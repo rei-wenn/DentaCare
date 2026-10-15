@@ -75,9 +75,9 @@ display: flex; align-items: center;
 padding: 4rem 5vw;
 color: var(--white);
 background:
-linear-gradient(90deg, rgba(12,59,68,0.88) 0%, rgba(12,59,68,0.55) 55%, rgba(12,59,68,0.15) 100%),
+linear-gradient(rgba(12, 59, 68, 0.85), rgba(12, 59, 68, 0.85)),
 url("../images/hero.jpg") center / cover no-repeat,
-linear-gradient(135deg, #0e5f64, #137c82 60%, #6fc1bd);
+#0c3b44;
 }
 .hero-text { max-width: 34rem; }
 .hero h1 { font-size: clamp(3rem, 8vw, 5.5rem); font-weight: 700; letter-spacing: -0.02em; }
@@ -86,13 +86,19 @@ linear-gradient(135deg, #0e5f64, #137c82 60%, #6fc1bd);
 /* ---------- About block (home and About page) ---------- */
 .about {
 display: grid; grid-template-columns: 1.1fr 1fr; gap: 4rem; align-items: center;
-padding: 6rem 5vw; background: var(--sky);
+padding: 6rem 5vw;
+/* Photo background for the Welcome section. Until you add the photo, the
+   solid color below shows. The light veil keeps dark text readable. */
+background:
+linear-gradient(rgba(242, 249, 249, 0.93), rgba(242, 249, 249, 0.93)),
+url("../images/welcome-bg.jpg") center / cover no-repeat,
+var(--sky);
 }
 .about h2 { font-size: clamp(2rem, 4vw, 2.75rem); color: var(--ink); margin-bottom: 1.25rem; }
 .about-text p { max-width: 38rem; margin-bottom: 1rem; color: var(--muted); }
 .about-photo {
 min-height: 24rem; border-radius: 14px;
-background-image: url("../images/about.jpg"), linear-gradient(135deg, #bfe3e0, #137c82);
+background-image: url("../images/about.jpg");
 }
 /* ---------- Services ---------- */
 .services { padding: 6rem 5vw; text-align: center; }
@@ -104,10 +110,10 @@ margin-bottom: 3.5rem; text-align: left;
 }
 .service h3 { font-size: 1.25rem; color: var(--ink); margin-bottom: 0.4rem; }
 .service p { color: var(--muted); font-size: 1rem; }
-.s-checkup { background-image: url("../images/checkup.jpg"), linear-gradient(135deg, #cfeae6, #4aa7a7); }
-.s-fillings { background-image: url("../images/fillings.jpg"), linear-gradient(135deg, #d8ecf2, #5aa3bd); }
-.s-braces { background-image: url("../images/braces.jpg"), linear-gradient(135deg, #e3f1e6, #6cb5a0); }
-.s-whitening { background-image: url("../images/whitening.jpg"), linear-gradient(135deg, #eaf5f5, #8ccfd0); }
+.s-checkup { background-image: url("../images/checkup.jpg"); }
+.s-fillings { background-image: url("../images/fillings.jpg"); }
+.s-braces { background-image: url("../images/braces.jpg"); }
+.s-whitening { background-image: url("../images/whitening.jpg"); }
 .services .btn-cta { background: var(--teal); color: var(--white); border-color: var(--teal); }
 .services .btn-cta:hover { background: var(--teal-dark); border-color: var(--teal-dark); }
 /* ---------- Inner pages (About, Services) ---------- */
@@ -179,10 +185,10 @@ background: rgba(11, 42, 91, 0.92); color: var(--white);
 font-size: 0.8rem; font-weight: 600; opacity: 0; transition: opacity 0.25s;
 }
 .media:hover::after, .media:focus-visible::after { opacity: 1; }
-.s-extraction { background-image: url("../images/extraction.jpg"), linear-gradient(135deg, #e4eef7, #6a9fcf); }
-.s-xray { background-image: url("../images/xray.jpg"), linear-gradient(135deg, #dfe8ee, #5f7f95); }
-.s-rootcanal { background-image: url("../images/rootcanal.jpg"), linear-gradient(135deg, #e9eef5, #7a8fc4); }
-.s-dentures { background-image: url("../images/dentures.jpg"), linear-gradient(135deg, #e8f3ee, #5fb09a); }
+.s-extraction { background-image: url("../images/extraction.jpg"); }
+.s-xray { background-image: url("../images/xray.jpg"); }
+.s-rootcanal { background-image: url("../images/rootcanal.jpg"); }
+.s-dentures { background-image: url("../images/dentures.jpg"); }
 .modal {
 width: min(92vw, 760px); max-height: 90vh; padding: 0; border: 0; border-radius: 16px;
 overflow: auto; color: var(--text); background: var(--white);
@@ -216,12 +222,12 @@ body:has(.modal[open]) { overflow: hidden; }
 .gallery figure { margin: 0; }
 .gallery .photo { aspect-ratio: 4 / 3; border-radius: 12px; }
 .gallery figcaption { margin-top: 0.6rem; color: var(--muted); }
-.d1 { background-image: url("../images/dentist1.jpg"), linear-gradient(160deg, #cfeae6, #137c82); }
-.d2 { background-image: url("../images/dentist2.jpg"), linear-gradient(160deg, #d8e3f2, #1a56b8); }
-.d3 { background-image: url("../images/dentist3.jpg"), linear-gradient(160deg, #e3f1e6, #3f9a86); }
-.g1 { background-image: url("../images/clinic1.jpg"), linear-gradient(135deg, #cfeae6, #4aa7a7); }
-.g2 { background-image: url("../images/clinic2.jpg"), linear-gradient(135deg, #d8ecf2, #5aa3bd); }
-.g3 { background-image: url("../images/clinic3.jpg"), linear-gradient(135deg, #e3f1e6, #6cb5a0); }
+.d1 { background-image: url("../images/dentist1.jpg"); }
+.d2 { background-image: url("../images/dentist2.jpg"); }
+.d3 { background-image: url("../images/dentist3.jpg"); }
+.g1 { background-image: url("../images/clinic1.jpg"); }
+.g2 { background-image: url("../images/clinic2.jpg"); }
+.g3 { background-image: url("../images/clinic3.jpg"); }
 @media (max-width: 760px) {
 .team, .gallery { padding: 4rem 6vw; }
 .team-grid, .gallery-grid { grid-template-columns: 1fr; }

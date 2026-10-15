@@ -37,7 +37,8 @@ frontend/
     js/account.js   login.html / signup.html forms
     js/booking.js   appointment.html: dentists, services, slots, booking, list
     images/         Site photos (frontend/assets/images/): hero.jpg,
-                    about.jpg, checkup.jpg, fillings.jpg, braces.jpg,
+                    about.jpg, welcome-bg.jpg (Welcome section backdrop),
+                    checkup.jpg, fillings.jpg, braces.jpg,
                     whitening.jpg, extraction.jpg, xray.jpg, rootcanal.jpg,
                     dentures.jpg, dentist1-3.jpg, clinic1-3.jpg.
                     Gradient placeholders cover for missing files.
