@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>About - DentaCare Clinic</title>
+    <meta
+      name="description"
+      content="DentaCare Clinic: gentle, organized dental care with easy appointment scheduling."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Figtree:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/style.css" />
+    <link rel="icon" href="assets/images/favicon.svg" type="image/svg+xml" />
+    <script type="importmap">
+      {
+        "imports": {
+          "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <!-- PART 1: Site header with nav + Sign Up / Log In (injected by assets/js/layout.js) -->
+    <div id="header-slot"></div>
+    <main>
+      <section class="page-hero">
+        <h1>About DentaCare Clinic</h1>
+        <p>Dental care that is gentle on you and easy to keep track of.</p>
+      </section>
+      <section class="about">
+        <div class="about-text">
+          <h2>Who we are</h2>
+          <p>
+            DentaCare Clinic is a family dental clinic focused on comfortable
+            treatment and clear communication. We explain what we are doing, why
+            it is needed, and what it will cost before we begin.
+          </p>
+          <p>
+            Behind the scenes, the clinic uses a digital system in place of
+            paper notebooks. Appointments, patient records, payments and
+            supplies are all organized in one place, so our staff spend less
+            time searching and more time caring for you.
+          </p>
+          <p>
+            Patients can check their schedule online and get a reminder before
+            every appointment.
+          </p>
+        </div>
+        <div
+          class="photo about-photo"
+          role="img"
+          aria-label="DentaCare Clinic team"
+        ></div>
+      </section>
+      <section class="mv">
+        <div>
+          <h2>Our mission</h2>
+          <p>
+            To give every patient safe, gentle and honest dental care, supported
+            by organized records and easy scheduling.
+          </p>
+        </div>
+        <div>
+          <h2>Our vision</h2>
+          <p>
+            To be the neighborhood clinic families trust for healthy smiles at
+            every age.
+          </p>
+        </div>
+      </section>
+      <section class="team">
+        <h2>Meet our dentists</h2>
+        <p class="section-sub">
+          Experienced, friendly and always ready to explain your options.
+        </p>
+        <div class="team-grid">
+          <article class="dentist">
+            <div
+              class="photo d1"
+              role="img"
+              aria-label="Dr. Maria Santos"
+            ></div>
+            <h3>Dr. Maria Santos</h3>
+            <p class="role">General Dentist</p>
+            <p>
+              Leads our check-ups, cleanings and fillings with a calm, patient
+              approach that puts nervous patients at ease.
+            </p>
+            <a class="btn btn-ghost" href="appointment.html?dentist=d1"
+              >Book with Dr. Santos</a
+            >
+          </article>
+          <article class="dentist">
+            <div class="photo d2" role="img" aria-label="Dr. Paolo Reyes"></div>
+            <h3>Dr. Paolo Reyes</h3>
+            <p class="role">Orthodontist</p>
+            <p>
+              Plans and monitors braces and teeth alignment for children, teens
+              and adults.
+            </p>
+            <a class="btn btn-ghost" href="appointment.html?dentist=d2"
+              >Book with Dr. Reyes</a
+            >
+          </article>
+          <article class="dentist">
+            <div class="photo d3" role="img" aria-label="Dr. Angela Cruz"></div>
+            <h3>Dr. Angela Cruz</h3>
+            <p class="role">Cosmetic and Restorative Dentist</p>
+            <p>
+              Focuses on whitening, crowns and restorations that look natural
+              and last.
+            </p>
+            <a class="btn btn-ghost" href="appointment.html?dentist=d3"
+              >Book with Dr. Cruz</a
+            >
+          </article>
+        </div>
+      </section>
+      <section class="gallery">
+        <h2>A glimpse of our clinic</h2>
+        <p class="section-sub">
+          Clean, bright and comfortable from the moment you walk in.
+        </p>
+        <div class="gallery-grid">
+          <figure>
+            <div
+              class="photo g1"
+              role="img"
+              aria-label="Reception and waiting area"
+            ></div>
+            <figcaption>Reception and waiting area</figcaption>
+          </figure>
+          <figure>
+            <div class="photo g2" role="img" aria-label="Treatment room"></div>
+            <figcaption>Treatment room</figcaption>
+          </figure>
+          <figure>
+            <div
+              class="photo g3"
+              role="img"
+              aria-label="Sterilization area"
+            ></div>
+            <figcaption>Sterilization area</figcaption>
+          </figure>
+        </div>
+      </section>
+      <section class="values">
+        <h2>What we stand for</h2>
+        <div class="values-grid">
+          <div>
+            <h3>Comfort first</h3>
+            <p>
+              A calm clinic and a gentle approach, so visits feel easier for
+              adults and children alike.
+            </p>
+          </div>
+          <div>
+            <h3>Clear records</h3>
+            <p>
+              Your medical history, past visits and balances are kept accurate
+              and easy to review.
+            </p>
+          </div>
+          <div>
+            <h3>On-time care</h3>
+            <p>
+              Organized scheduling and reminders help you keep appointments and
+              avoid long waits.
+            </p>
+          </div>
+        </div>
+      </section>
+      <section class="cta-band">
+        <h2>Meet us at your next visit</h2>
+        <p>See how simple dental care can be.</p>
+        <a class="btn btn-cta" href="appointment.html">BOOK AN APPOINTMENT</a>
+      </section>
+    </main>
+    <!-- PART 2: Site footer (injected by assets/js/layout.js) -->
+    <div id="footer-slot"></div>
+    <!-- PART 3: Scripts (shared layout first, then page logic) -->
+    <script type="module" src="assets/js/layout-boot.js"></script>
+    <script type="module" src="assets/js/script.js"></script>
+  </body>
+</html>

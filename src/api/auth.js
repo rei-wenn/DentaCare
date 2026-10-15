@@ -1,6 +1,7 @@
 import { supabase } from './supabaseClient';
 
 // "Sign Up (New Account)" -> Create email and password
+// ---------- PART 1: Sign up with email ----------
 export async function signUpWithEmail({ email, password, fullName }) {
   const { data, error } = await supabase.auth.signUp({
     email,
@@ -12,6 +13,7 @@ export async function signUpWithEmail({ email, password, fullName }) {
 }
 
 // "Login (As patient)" -> Email address + Password
+// ---------- PART 2: Log in with email ----------
 export async function signInWithEmail({ email, password }) {
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) throw error;
@@ -19,6 +21,7 @@ export async function signInWithEmail({ email, password }) {
 }
 
 // "Continue with Google" (used by both Sign Up and Login)
+// ---------- PART 3: Continue with Google ----------
 export async function continueWithGoogle(redirectPath = '/book') {
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
@@ -28,6 +31,7 @@ export async function continueWithGoogle(redirectPath = '/book') {
   return data;
 }
 
+// ---------- PART 4: Log out + session ----------
 export async function signOut() {
   const { error } = await supabase.auth.signOut();
   if (error) throw error;
@@ -39,6 +43,7 @@ export async function getSession() {
   return data.session;
 }
 
+// ---------- PART 5: My profile + where to send the user next ----------
 export async function getMyProfile() {
   const session = await getSession();
   if (!session) return null;
@@ -54,6 +59,7 @@ export async function getPostLoginPath() {
   return profile?.role === 'admin' ? '/admin' : '/book';
 }
 
+// ---------- PART 6: Update my profile (name, phone) ----------
 export async function updateMyProfile({ fullName, phone }) {
   const session = await getSession();
   const { error } = await supabase

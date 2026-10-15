@@ -1,4 +1,8 @@
 {
+  "scripts": {
+    "verify": "node scripts/verify-connection.mjs",
+    "web": "npx --yes serve frontend -l 8080"
+  },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.3"
   }

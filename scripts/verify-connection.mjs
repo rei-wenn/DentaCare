@@ -1,0 +1,171 @@
+// Verifies the backend (.env) actually reaches your live Supabase DB,
+// that every table from your schema is reachable, and that the flowchart
+// pieces (columns + RPCs from 20261014000000_flow_alignment.sql) exist.
+//
+// Run:  npm run verify   (or: node scripts/verify-connection.mjs)
+// Reads VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY (plus NEXT_PUBLIC_/
+// EXPO_PUBLIC_/SUPABASE_ variants). No service_role key needed.
+import { createClient } from '@supabase/supabase-js';
+
+function pick(...names) {
+  for (const n of names) {
+    if (process.env[n]) return process.env[n];
+  }
+  return undefined;
+}
+
+// Minimal .env loader (so plain `node scripts/verify-connection.mjs` works
+// without --env-file). Does not override real environment variables.
+async function loadDotEnv() {
+  try {
+    const { readFile } = await import('node:fs/promises');
+    const raw = await readFile(new URL('../.env', import.meta.url), 'utf8');
+    for (const line of raw.split('\n')) {
+      const t = line.trim();
+      if (!t || t.startsWith('#')) continue;
+      const eq = t.indexOf('=');
+      if (eq === -1) continue;
+      const k = t.slice(0, eq).trim();
+      let v = t.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
+      if (k && !(k in process.env)) process.env[k] = v;
+    }
+  } catch {
+    // no .env — rely on real env vars
+  }
+}
+
+await loadDotEnv();
+
+const url = pick('VITE_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_URL', 'SUPABASE_URL');
+const key = pick(
+  'VITE_SUPABASE_ANON_KEY',
+  'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+  'EXPO_PUBLIC_SUPABASE_ANON_KEY',
+  'SUPABASE_ANON_KEY',
+  'SUPABASE_PUBLISHABLE_KEY'
+);
+
+if (!url || !key) {
+  console.error('FAIL: missing VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY in env or .env');
+  process.exit(1);
+}
+
+console.log(`URL: ${url}`);
+console.log(`Key: ${key.slice(0, 12)}...${key.slice(-4)}`);
+const supabase = createClient(url, key);
+
+let failures = 0;
+let pendingMigration = 0;
+
+async function checkTable(table, { adminOnly = false } = {}) {
+  const { data, error } = await supabase.from(table).select('*').limit(1);
+  if (error) {
+    // RLS denials on anon (e.g. profiles/appointments) still prove connectivity
+    const rls = /row-level|policy|permission|JWT|auth/i.test(error.message);
+    console.log(`${rls ? 'OK  ' : 'FAIL'}  ${table}: ${error.message}${adminOnly ? ' (admin-only table, expected without login)' : ''}`);
+    if (!rls) failures++;
+  } else {
+    console.log(`OK    ${table}: reachable (${data.length} row(s) sampled)`);
+  }
+}
+
+// Flowchart columns: report EXISTS vs MISSING (migration not applied yet).
+async function checkColumn(table, column) {
+  const { error } = await supabase.from(table).select(column).limit(1);
+  if (error) {
+    console.log(`WARN  ${table}.${column}: MISSING (${error.message.slice(0, 90)})`);
+    pendingMigration++;
+  } else {
+    console.log(`OK    ${table}.${column}: exists`);
+  }
+}
+
+async function checkRpc(fn, args, { needsAuth = false } = {}) {
+  const { data, error } = await supabase.rpc(fn, args);
+  if (error) {
+    if (/schema cache|Could not find the function/i.test(error.message)) {
+      console.log(`WARN  rpc ${fn}: missing — apply 20261014000000_flow_alignment.sql`);
+      pendingMigration++;
+    } else if (/permission denied|FORBIDDEN|NOT_AUTHENTICATED|JWT|auth/i.test(error.message)) {
+      console.log(`OK    rpc ${fn}: exists (needs login${needsAuth ? '/admin' : ''}, got: ${error.message.slice(0, 60)})`);
+    } else {
+      console.log(`INFO  rpc ${fn}: ${error.message.slice(0, 120)}`);
+    }
+  } else {
+    const n = Array.isArray(data) ? `${data.length} row(s)` : 'ok';
+    console.log(`OK    rpc ${fn}: reachable (${n})`);
+  }
+}
+
+// Tables visible to anon/linked key (public reads)
+await checkTable('clinic_info');
+await checkTable('services');
+await checkTable('dentists');
+await checkTable('dentist_schedules');
+// Tables that require login / admin (RLS-blocked reads still count as "connected")
+await checkTable('profiles');
+await checkTable('appointments');
+await checkTable('dentist_time_off', { adminOnly: true });
+await checkTable('inventory');
+await checkTable('inventory_logs', { adminOnly: true });
+await checkTable('billing');
+await checkTable('payments');
+await checkTable('medical_records');
+
+console.log('\n-- flowchart columns --');
+// Booking flow (broken live until the migration adds these)
+await checkColumn('services', 'duration_minutes');
+await checkColumn('services', 'is_featured');
+// Medicine and Supplies: Add item form
+await checkColumn('inventory', 'category');
+await checkColumn('inventory', 'description');
+await checkColumn('inventory', 'supplier');
+await checkColumn('inventory', 'min_stock_level');
+// Walk-in registration
+await checkColumn('appointments', 'walk_in_name');
+await checkColumn('appointments', 'walk_in_contact');
+await checkColumn('appointments', 'priority');
+await checkColumn('appointments', 'type');
+// Diagnostic & Documents
+await checkColumn('medical_records', 'document_url');
+await checkColumn('dentists', 'profile_id');
+
+console.log('\n-- flowchart RPCs --');
+await checkRpc('is_dentist_available', {
+  p_dentist_id: '00000000-0000-0000-0000-000000000000',
+  p_starts_at: new Date().toISOString(),
+  p_ends_at: new Date().toISOString(),
+});
+await checkRpc('admin_dashboard_stats', {}, { needsAuth: true });
+await checkRpc('admin_reports', { p_days: 7 }, { needsAuth: true });
+await checkRpc('admin_today_schedule', {}, { needsAuth: true });
+await checkRpc('get_patient_details', { p_patient_id: '00000000-0000-0000-0000-000000000000' }, { needsAuth: true });
+await checkRpc('admin_set_appointment_status', {
+  p_appointment_id: '00000000-0000-0000-0000-000000000000',
+  p_status: 'confirmed',
+}, { needsAuth: true });
+
+// Real end-to-end availability check with live service + dentist rows.
+console.log('\n-- live availability check --');
+const svc = await supabase.from('services').select('id').limit(1).single();
+const den = await supabase.from('dentists').select('id').eq('is_active', true).limit(1).single();
+if (svc.data && den.data) {
+  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  await checkRpc('get_available_slots', {
+    p_dentist_id: den.data.id,
+    p_date: tomorrow,
+    p_service_id: svc.data.id,
+  });
+} else {
+  console.log('INFO  skipped (no service/dentist rows to test with)');
+}
+
+if (failures === 0 && pendingMigration === 0) {
+  console.log('\nPASS: backend is connected and fully aligned with the flowchart.');
+} else if (failures === 0) {
+  console.log(`\nPASS (with notes): connected, but ${pendingMigration} flowchart item(s) are missing live.`);
+  console.log('Apply supabase/migrations/20261014000000_flow_alignment.sql in Dashboard > SQL Editor, then re-run.');
+} else {
+  console.log(`\nFAIL: ${failures} table(s) unreachable for non-RLS reasons — check URL/key.`);
+  process.exit(1);
+}

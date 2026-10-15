@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sign Up - DentaCare Clinic</title>
+    <meta
+      name="description"
+      content="DentaCare Clinic: gentle, organized dental care with easy appointment scheduling."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Figtree:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/style.css" />
+    <link rel="icon" href="assets/images/favicon.svg" type="image/svg+xml" />
+    <script type="importmap">
+      {
+        "imports": {
+          "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <!-- PART 1: Site header with nav + Sign Up / Log In (injected by assets/js/layout.js) -->
+    <div id="header-slot"></div>
+    <main class="auth-page">
+      <section class="auth-card">
+        <h1>Create an account</h1>
+        <p class="auth-sub">Sign up to book and manage your appointments.</p>
+        <button type="button" class="btn btn-google" id="googleBtn">
+          Continue with Google
+        </button>
+        <p class="or">or use your email</p>
+        <form id="signupForm" novalidate>
+          <label
+            >Full name <input type="text" id="name" autocomplete="name"
+          /></label>
+          <label
+            >Email address <input type="email" id="email" autocomplete="email"
+          /></label>
+          <label
+            >Password (at least 8 characters)
+            <input type="password" id="password" autocomplete="new-password"
+          /></label>
+          <p class="form-msg" id="msg" role="alert"></p>
+          <button class="btn btn-solid" type="submit">Sign Up</button>
+        </form>
+        <p class="auth-alt">
+          Already have an account? <a href="login.html">Log in</a>
+        </p>
+      </section>
+    </main>
+    <!-- PART 2: Site footer (injected by assets/js/layout.js) -->
+    <div id="footer-slot"></div>
+    <!-- PART 3: Scripts (shared layout first, then page logic) -->
+    <script type="module" src="assets/js/layout-boot.js"></script>
+    <script type="module" src="assets/js/script.js"></script>
+    <script type="module" src="assets/js/account.js"></script>
+  </body>
+</html>
