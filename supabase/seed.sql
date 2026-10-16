@@ -36,9 +36,9 @@ where not exists (select 1 from public.services);
 -- Same 3 dentists as about.html (booking preselect ?dentist=d1/d2/d3 follows this order).
 insert into public.dentists (full_name, specialization, bio)
 select * from (values
-  ('Dr. Rheywen M. De Guzman', 'General Dentist', 'Leads our check-ups, cleanings and fillings with a calm, patient approach that puts nervous patients at ease.'),
-  ('Dr. Bianca A. Montalbo',  'Orthodontist',    'Plans and monitors braces and teeth alignment for children, teens and adults.'),
-  ('Dr. Jade Jagger M. Casalme',  'Cosmetic and Restorative Dentist', 'Focuses on whitening, crowns and restorations that look natural and last.')
+  ('Dr. Maria Santos', 'General Dentist', 'Leads our check-ups, cleanings and fillings with a calm, patient approach that puts nervous patients at ease.'),
+  ('Dr. Paolo Reyes',  'Orthodontist',    'Plans and monitors braces and teeth alignment for children, teens and adults.'),
+  ('Dr. Angela Cruz',  'Cosmetic and Restorative Dentist', 'Focuses on whitening, crowns and restorations that look natural and last.')
 ) as v(full_name, specialization, bio)
 where not exists (select 1 from public.dentists);
 

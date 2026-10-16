@@ -44,20 +44,38 @@
 
       <!-- 1. HERO -->
       <section class="hero" id="home">
+
+        <!-- Background (decorative): looping clinic video -> readability scrim.
+             Footage: "Video of a Dental Clinic" from Pexels (free for commercial use,
+             no attribution required): https://www.pexels.com/video/video-of-a-dental-clinic-6763242/
+             The poster image shows instantly while the video loads.
+             To host it yourself, download the clip, save it as assets/videos/hero.mp4,
+             and change the src below to "assets/videos/hero.mp4". -->
+        <div class="hero-bg" aria-hidden="true">
+          <video class="hero-video" autoplay muted loop playsinline preload="auto" disablepictureinpicture
+                 poster="https://images.pexels.com/videos/6763242/aching-tooth-clinic-computer-dentist-6763242.jpeg?auto=compress&amp;w=1920">
+            <source src="https://videos.pexels.com/video-files/6763242/6763242-hd_1920_1080_25fps.mp4" type="video/mp4" />
+          </video>
+          <div class="hero-scrim"></div>
+        </div>
+
         <div class="hero-text">
-          
+
           <h1>DentaCare</h1>
 
-            <p class="motto"> Where Healthy Smiles Begin </p>
+          <p class="motto">Where Healthy Smiles Begin</p>
 
-            <p class="sub">
-              Trusted dentists, clear appointments, and a comfortable clinic experience from your very first visit.
-            </p>
+          <p class="sub">
+            Trusted dentists, clear appointments, and a comfortable clinic experience from your very first visit.
+          </p>
 
-          <a class="btn btn-cta" href="appointment.html">BOOK AN APPOINTMENT</a>
+          <div class="hero-ctas">
+            <a class="btn btn-cta" href="appointment.html">BOOK AN APPOINTMENT</a>
+            <a class="btn btn-hero-ghost" href="#services">VIEW SERVICES</a>
+          </div>
 
         </div>
-        
+
       </section>
 
       <!-- 2. WELCOME -->
@@ -249,6 +267,7 @@
     <div id="footer-slot"></div>
     <!-- PART 3: Scripts (shared layout first, then page logic) -->
     <script type="module" src="assets/js/layout-boot.js"></script>
+    <script src="assets/js/hero.js" defer></script>
     <script type="module" src="assets/js/script.js"></script>
   </body>
 </html>
