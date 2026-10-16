@@ -15,7 +15,19 @@ export async function getSession() {
   return data.session ?? null;
 }
 
-// ---------- PART 4: Friendly auth error messages ----------
+// ---------- PART 4: My role (patient or admin) ----------
+export async function getMyRole() {
+  const session = await getSession();
+  if (!session) return null;
+  const { data } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', session.user.id)
+    .single();
+  return data?.role ?? 'patient';
+}
+
+// ---------- PART 5: Friendly auth error messages ----------
 export function friendlyAuthError(error, fallback) {
   const msg = error?.message ?? '';
   if (/invalid login credentials/i.test(msg)) return 'Email or password is incorrect.';

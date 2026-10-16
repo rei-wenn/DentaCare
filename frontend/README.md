@@ -26,6 +26,7 @@ frontend/
   login.html        Log in (email or Google)
   signup.html       Create account
   appointment.html  Book + view your appointments (login required)
+  admin.html        Staff dashboard (admin login required)
   assets/
     css/style.css   All styling
     js/supabase.js  Backend connection (URL + publishable key) and auth helpers
@@ -34,14 +35,18 @@ frontend/
     js/layout-boot.js Dependency-free bootstrap that renders layout.js first,
                     so nav/buttons survive even a Supabase CDN outage
     js/script.js    Service modal + header sign-in state
-    js/account.js   login.html / signup.html forms
+    js/account.js   login.html / signup.html forms (no account → signup
+                    prompt; admin → admin.html, patient → appointment.html)
     js/booking.js   appointment.html: dentists, services, slots, booking, list
-    images/         Site photos (frontend/assets/images/): hero.jpg,
-                    about.jpg, welcome-bg.jpg (Welcome section backdrop),
-                    checkup.jpg, fillings.jpg, braces.jpg,
+    js/admin-page.js admin.html: stats, schedule, appointments + actions,
+                    walk-ins, patients, bills, stock alerts
+    images/         Site photos (frontend/assets/images/): favicon.jpg
+                    (your tooth-shield logo, shown on browser tabs),
+                    hero.jpg, about.jpg, welcome-bg.jpg (Welcome section
+                    backdrop), checkup.jpg, fillings.jpg, braces.jpg,
                     whitening.jpg, extraction.jpg, xray.jpg, rootcanal.jpg,
                     dentures.jpg, dentist1-3.jpg, clinic1-3.jpg.
-                    Gradient placeholders cover for missing files.
+                    Missing photos fall back to flat placeholders.
 ```
 
 ## Backend connection

@@ -4,7 +4,7 @@
 DentaCare/
   frontend/                 Website (no build step — see frontend/README.md)
     index.html, about.html, services.html, contact.html,
-    login.html, signup.html, appointment.html
+    login.html, signup.html, appointment.html, admin.html (staff only)
     assets/css/             Styling
     assets/js/              Supabase wiring (supabase.js, script.js,
                             account.js, booking.js)

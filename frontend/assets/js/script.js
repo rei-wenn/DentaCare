@@ -29,13 +29,15 @@ if (authBox) {
   const session = await getSession();
   if (session) {
     let first = (session.user.email ?? 'Hi').split('@')[0];
+    let isAdmin = false;
     try {
       const { data: profile } = await supabase
         .from('profiles')
-        .select('full_name')
+        .select('full_name, role')
         .eq('id', session.user.id)
         .single();
       if (profile?.full_name) first = profile.full_name.split(' ')[0];
+      isAdmin = profile?.role === 'admin';
     } catch {
       // Profile unreadable (RLS) — fall back to the email prefix.
     }
@@ -52,5 +54,12 @@ if (authBox) {
       location.href = 'index.html';
     });
     authBox.append(hi, out);
+    if (isAdmin) {
+      const dash = document.createElement('a');
+      dash.className = 'btn btn-ghost';
+      dash.href = 'admin.html';
+      dash.textContent = 'Dashboard';
+      authBox.prepend(dash);
+    }
   }
 }

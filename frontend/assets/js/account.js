@@ -1,4 +1,4 @@
-import { supabase, friendlyAuthError } from './supabase.js';
+import { supabase, friendlyAuthError, getMyRole } from './supabase.js';
 
 // Auth forms (login.html, signup.html) backed by Supabase Auth.
 // Replaces the old localStorage prototype (dc_users / dc_user).
@@ -57,7 +57,16 @@ if ($('loginForm')) {
     if (!pw) return say('Please enter your password.');
     say('');
     const { error } = await supabase.auth.signInWithPassword({ email, password: pw });
-    if (error) return say(friendlyAuthError(error, 'Email or password is incorrect.'));
-    location.href = 'appointment.html';
+    if (error) {
+      // Supabase never reveals whether the email exists, so anyone without
+      // an account gets pointed to the sign-up link right below this form.
+      const base = friendlyAuthError(error, 'Email or password is incorrect.');
+      return say(
+        /incorrect/i.test(base) ? `${base} No account yet? Create one below.` : base
+      );
+    }
+    // Flowchart: admins go to the dashboard, patients go to booking.
+    const role = await getMyRole();
+    location.href = role === 'admin' ? 'admin.html' : 'appointment.html';
   });
 }

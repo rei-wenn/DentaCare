@@ -116,6 +116,7 @@ margin-bottom: 3.5rem; text-align: left;
 .s-whitening { background-image: url("../images/whitening.jpg"); }
 .services .btn-cta { background: var(--teal); color: var(--white); border-color: var(--teal); }
 .services .btn-cta:hover { background: var(--teal-dark); border-color: var(--teal-dark); }
+
 /* ---------- Inner pages (About, Services) ---------- */
 .page-hero { padding: 5rem 5vw 3.5rem; background: var(--mint); text-align: center; }
 .page-hero h1 { font-size: clamp(2.25rem, 5vw, 3.5rem); color: var(--ink); }
@@ -308,4 +309,28 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .why, .how, .mv { padding: 4rem 6vw; }
 .why-grid, .steps { grid-template-columns: 1fr; }
 .panel { padding: 1.25rem; }
+}
+/* ---------- Admin dashboard ---------- */
+.admin-wrap { display: grid; gap: 2.5rem; padding: 3rem 5vw 5rem; }
+.admin-wrap h2 { font-size: 1.5rem; color: var(--ink); margin-bottom: 1rem; }
+.stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem; }
+.stat { background: var(--white); border: 1px solid var(--mint); border-radius: 12px; padding: 1rem 1.25rem; }
+.stat .num { font-size: 1.6rem; font-weight: 700; color: var(--ink); }
+.stat .lbl { color: var(--muted); font-size: 0.9rem; }
+.table-wrap { overflow-x: auto; background: var(--white); border: 1px solid var(--mint); border-radius: 12px; }
+table.grid { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
+table.grid th, table.grid td { text-align: left; padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--mint); }
+table.grid th { background: var(--sky); color: var(--ink); }
+table.grid tr:last-child td { border-bottom: 0; }
+.btn-sm { padding: 0.3rem 0.7rem; font-size: 0.8rem; }
+.row-btns { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.note { color: var(--muted); font-size: 0.9rem; }
+#patientDetail h3 { font-size: 1.25rem; color: var(--ink); }
+#patientDetail h4 { font-size: 1rem; color: var(--ink); margin: 1rem 0 0.25rem; }
+#patientDetail ul { margin: 0.25rem 0 0; padding-left: 1.25rem; color: var(--muted); }
+@media (max-width: 1000px) {
+.stats { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 760px) {
+.stats { grid-template-columns: 1fr; }
 }

@@ -102,15 +102,20 @@ async function initBooking() {
   );
   fillOptions(serviceSel, services, (s) => s.name);
 
-  // Preselect ?dentist= : UUID, legacy d1/d2/d3 slot, or a name fragment.
+  // Preselect ?dentist= : a UUID, a legacy d1/d2/d3 card from
+  // about.html (matched by surname, so list order never matters),
+  // or a name fragment.
   const pre = new URLSearchParams(location.search).get('dentist');
   if (pre) {
-    const byId = dentists.find((d) => d.id === pre);
-    const legacy = { d1: 0, d2: 1, d3: 2 }[pre];
-    const byName = dentists.find((d) =>
-      d.full_name.toLowerCase().includes(pre.toLowerCase())
-    );
-    const hit = byId ?? (legacy !== undefined ? dentists[legacy] : undefined) ?? byName;
+    const legacySurname = { d1: 'santos', d2: 'reyes', d3: 'cruz' }[
+      pre.toLowerCase()
+    ];
+    const hit =
+      dentists.find((d) => d.id === pre) ??
+      (legacySurname
+        ? dentists.find((d) => d.full_name.toLowerCase().includes(legacySurname))
+        : undefined) ??
+      dentists.find((d) => d.full_name.toLowerCase().includes(pre.toLowerCase()));
     if (hit) dentistSel.value = hit.id;
   }
 
