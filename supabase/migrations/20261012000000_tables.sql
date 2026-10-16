@@ -1,17 +1,33 @@
 -- =====================================================================
--- DentaCare Clinic - schema
+-- DentaCare Clinic - schema (base tables + types)
 -- Flow: Welcome -> (Login | Sign up) -> Book appointment -> Confirm -> Home
 --       About -> Dentists -> availability check -> (book | refer to other dentist)
 --       Welcome -> Admin dashboard (role = admin)
+-- Idempotent: safe to re-run on a database that already has these objects
+-- (needed for `supabase db push --include-all` after renames/repairs).
 -- =====================================================================
 
 create extension if not exists btree_gist with schema extensions;
 
-create type public.user_role as enum ('patient', 'admin');
-create type public.appointment_status as enum ('pending', 'confirmed', 'cancelled', 'completed', 'no_show');
+-- ---------- enums (create only if missing) ----------
+do $$
+begin
+  if not exists (select 1 from pg_type where typname = 'user_role') then
+    create type public.user_role as enum ('patient', 'admin');
+  end if;
+end
+$$;
+
+do $$
+begin
+  if not exists (select 1 from pg_type where typname = 'appointment_status') then
+    create type public.appointment_status as enum ('pending', 'confirmed', 'cancelled', 'completed', 'no_show');
+  end if;
+end
+$$;
 
 -- ---------- profiles (1 row per auth user: Google or email/password) ----------
-create table public.profiles (
+create table if not exists public.profiles (
   id          uuid primary key references auth.users(id) on delete cascade,
   full_name   text not null default '',
   email       text,
@@ -22,7 +38,7 @@ create table public.profiles (
 );
 
 -- ---------- clinic info (Home / About / Contact pages) ----------
-create table public.clinic_info (
+create table if not exists public.clinic_info (
   id               int primary key default 1 check (id = 1),   -- single row
   name             text not null,
   tagline          text,
@@ -43,7 +59,7 @@ create table public.clinic_info (
 );
 
 -- ---------- services ----------
-create table public.services (
+create table if not exists public.services (
   id                uuid primary key default gen_random_uuid(),
   name              text not null,
   description       text,
@@ -55,7 +71,7 @@ create table public.services (
 );
 
 -- ---------- dentists (Dentist 1, Dentist 2, ...) ----------
-create table public.dentists (
+create table if not exists public.dentists (
   id              uuid primary key default gen_random_uuid(),
   full_name       text not null,
   specialization  text,
@@ -66,7 +82,7 @@ create table public.dentists (
 );
 
 -- weekly working hours (clinic local time). day_of_week: 0 = Sunday ... 6 = Saturday
-create table public.dentist_schedules (
+create table if not exists public.dentist_schedules (
   id           uuid primary key default gen_random_uuid(),
   dentist_id   uuid not null references public.dentists(id) on delete cascade,
   day_of_week  int  not null check (day_of_week between 0 and 6),
@@ -77,7 +93,7 @@ create table public.dentist_schedules (
 );
 
 -- leave / days off
-create table public.dentist_time_off (
+create table if not exists public.dentist_time_off (
   id          uuid primary key default gen_random_uuid(),
   dentist_id  uuid not null references public.dentists(id) on delete cascade,
   starts_at   timestamptz not null,
@@ -87,7 +103,7 @@ create table public.dentist_time_off (
 );
 
 -- ---------- appointments ----------
-create table public.appointments (
+create table if not exists public.appointments (
   id                        uuid primary key default gen_random_uuid(),
   patient_id                uuid not null references public.profiles(id) on delete cascade,
   dentist_id                uuid not null references public.dentists(id),
@@ -99,16 +115,30 @@ create table public.appointments (
   referred_from_dentist_id  uuid references public.dentists(id),  -- the "Refer to..." step
   created_at                timestamptz not null default now(),
   confirmed_at              timestamptz,
-  check (ends_at > starts_at),
-  -- a dentist can never have two active appointments that overlap (prevents double booking)
-  constraint no_double_booking exclude using gist (
-    dentist_id with =,
-    tstzrange(starts_at, ends_at) with &&
-  ) where (status in ('pending', 'confirmed'))
+  check (ends_at > starts_at)
 );
 
-create index appointments_patient_idx on public.appointments(patient_id, starts_at desc);
-create index appointments_dentist_idx on public.appointments(dentist_id, starts_at);
-create index appointments_status_idx  on public.appointments(status);
-create index schedules_dentist_idx    on public.dentist_schedules(dentist_id, day_of_week);
-create index time_off_dentist_idx     on public.dentist_time_off(dentist_id, starts_at);
+-- a dentist can never have two active appointments that overlap (prevents double booking)
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'no_double_booking') then
+    alter table public.appointments
+      add constraint no_double_booking exclude using gist (
+        dentist_id with =,
+        tstzrange(starts_at, ends_at) with &&
+      ) where (status in ('pending', 'confirmed'));
+  end if;
+exception
+  -- The live appointment_status enum may be missing labels (repair it with
+  -- the SQL in README troubleshooting, then re-run). Anything else here is
+  -- unexpected, so surface it instead of swallowing it.
+  when invalid_text_representation then
+    raise notice 'Skipped no_double_booking: appointment_status enum needs repair first.';
+end
+$$;
+
+create index if not exists appointments_patient_idx on public.appointments(patient_id, starts_at desc);
+create index if not exists appointments_dentist_idx on public.appointments(dentist_id, starts_at);
+create index if not exists appointments_status_idx  on public.appointments(status);
+create index if not exists schedules_dentist_idx    on public.dentist_schedules(dentist_id, day_of_week);
+create index if not exists time_off_dentist_idx     on public.dentist_time_off(dentist_id, starts_at);

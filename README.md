@@ -55,3 +55,19 @@ python -m http.server 8080
    update public.profiles set role = 'admin' where email = 'YOUR_EMAIL';
 6. Copy `.env.example` to `.env` and fill in your project URL + anon key
 7. `npm run verify` to check the connection
+
+## Troubleshooting
+
+- `db push` complains about migrations "to be inserted before the last
+  migration on remote": run `npx supabase db push --include-all` instead.
+  All migrations in this repo are idempotent, so re-running them is safe.
+- Booking still fails with `invalid input value for enum appointment_status`:
+  the live enum lost labels during manual edits. Check it with:
+  ```sql
+  select enumlabel from pg_enum e
+  join pg_type t on t.oid = e.enumtypid
+  where t.typname = 'appointment_status' order by e.enumsortorder;
+  ```
+  It must contain pending, confirmed, cancelled, completed, no_show.
+  Re-add any missing label with (run alone, outside a transaction):
+  `alter type public.appointment_status add value 'confirmed';`
