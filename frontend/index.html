@@ -2,42 +2,27 @@
 <html lang="en">
   
   <head>
-
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DentaCare</title>
+    <meta name="description" content="DentaCare Clinic: gentle, organized dental care with easy appointment scheduling." />
 
-    <title> DentaCare </title>
-
-    <meta
-      name="description"
-      content="DentaCare Clinic: gentle, organized dental care with easy appointment scheduling."
-    />
-
+    <link rel="icon" href="assets/images/brand/favicon.jpg" type="image/jpeg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
-
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-
-    <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Figtree:wght@400;500;600&display=swap"
-      rel="stylesheet"
-    />
-
-    <link rel="stylesheet" href="assets/css/style.css" />
-
-    <link rel="icon" href="assets/images/favicon.jpg" type="image/jpeg" />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="assets/css/base.css" />
+    <link rel="stylesheet" href="assets/css/layout.css" />
+    <link rel="stylesheet" href="assets/css/components.css" />
+    <link rel="stylesheet" href="assets/css/pages/home.css" />
 
     <script type="importmap">
-      {
-        "imports": {
-          "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3"
-        }
-      }
+      { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
     </script>
-
   </head>
 
   <body>
-    <!-- PART 1: Site header with nav + Sign Up / Log In (injected by assets/js/layout.js) -->
+    <!-- PART 1: Site header with nav + Sign Up / Log In (injected by assets/js/components/site-layout.js) -->
     <div id="header-slot"></div>
 
     <main>
@@ -70,7 +55,7 @@
           </p>
 
           <div class="hero-ctas">
-            <a class="btn btn-cta" href="appointment.html">BOOK AN APPOINTMENT</a>
+            <a class="btn btn-cta" href="pages/appointment.html">BOOK AN APPOINTMENT</a>
             <a class="btn btn-hero-ghost" href="#services">VIEW SERVICES</a>
           </div>
 
@@ -191,7 +176,7 @@
             </p>
           </article>
         </div>
-        <a class="btn btn-cta" href="services.html">EXPLORE OUR SERVICES</a>
+        <a class="btn btn-cta" href="pages/services.html">EXPLORE OUR SERVICES</a>
       </section>
       <section class="why">
         <h2>Why choose us</h2>
@@ -245,7 +230,7 @@
             <p>Your payment and balance are recorded after the visit.</p>
           </li>
         </ol>
-        <a class="btn btn-cta" href="appointment.html">BOOK AN APPOINTMENT</a>
+        <a class="btn btn-cta" href="pages/appointment.html">BOOK AN APPOINTMENT</a>
       </section>
     </main>
     <dialog class="modal" id="serviceModal" aria-labelledby="modalTitle">
@@ -257,17 +242,18 @@
         <div class="modal-body">
           <h3 id="modalTitle"></h3>
           <p id="modalDesc"></p>
-          <a class="btn btn-solid" href="appointment.html" data-close
+          <a class="btn btn-solid" href="pages/appointment.html" data-close
             >Book an appointment</a
           >
         </div>
       </div>
     </dialog>
-    <!-- PART 2: Site footer (injected by assets/js/layout.js) -->
+    <!-- PART 2: Site footer (injected by assets/js/components/site-layout.js) -->
     <div id="footer-slot"></div>
-    <!-- PART 3: Scripts (shared layout first, then page logic) -->
-    <script type="module" src="assets/js/layout-boot.js"></script>
-    <script src="assets/js/hero.js" defer></script>
-    <script type="module" src="assets/js/script.js"></script>
+    <!-- PART 3: Scripts (layout first, then header sign-in state, then this page) -->
+    <script type="module" src="assets/js/components/site-layout.js"></script>
+    <script type="module" src="assets/js/components/header-auth.js"></script>
+    <script type="module" src="assets/js/components/service-modal.js"></script>
+    <script src="assets/js/pages/home.js" defer></script>
   </body>
 </html>

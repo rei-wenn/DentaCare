@@ -1,73 +1,57 @@
-# DentaCare (Supabase backend + static website)
+# DentaCare Clinic
+
+Patient website for DentaCare Clinic: clinic information, online
+appointment booking, patient accounts (email or Google) and a staff
+dashboard. Static HTML/CSS/JavaScript frontend, Supabase backend
+(Postgres, authentication, row-level security). No build step.
+
+## Quick start
+
+```powershell
+npm install
+npm run dev          # http://localhost:8080
+```
+
+First time on a new computer or Supabase project? Follow
+[docs/setup.md](docs/setup.md).
+
+## Project structure
 
 ```text
 DentaCare/
-  frontend/                 Website (no build step — see frontend/README.md)
-    index.html, about.html, services.html, contact.html,
-    login.html, signup.html, appointment.html, admin.html (staff only)
-    assets/css/             Styling
-    assets/js/              Supabase wiring (supabase.js, script.js,
-                            account.js, booking.js)
-    assets/images/          Site photos (drop them here)
-  src/api/                  Backend API helpers (copy into a framework
-                            frontend if you ever migrate off static HTML)
-    supabaseClient.js       Client init (Vite/Node env vars)
-    auth.js                 Sign up / login / Google / profile
-    appointments.js         Slots, booking, confirm/cancel, walk-ins, reschedule
-    content.js              Clinic info, services, dentists
-    admin.js                Dashboard stats, reports, schedules, patients
-    billing.js              Bills, payments, outstanding, revenue
-    inventory.js            Stock in/out, alerts
-    medicalRecords.js       Patient records + documents
-  supabase/
-    migrations/             Apply in filename order (timestamped):
-      20261012000000_tables.sql        Types + base tables
-      20261012000001_admin_stats.sql   Functions (booking, availability)
-      20261012000002_security_rules.sql  Row-level security
-      20261013000000_sync_full_schema.sql  Walk-ins, inventory, billing,
-                                           payments, medical records
-      20261013000001_new_tables_rls.sql    RLS for the new tables
-      20261014000000_flow_alignment.sql    Flowchart extras (reports,
-                                           walk-in queue, stock alerts)
-    seed.sql                Clinic info, 8 services, 3 dentists, Mon-Sat hours
-  scripts/
-    verify-connection.mjs   Backend health check (`npm run verify`)
+├── frontend/                  The website (deploy this folder)
+│   ├── index.html             Home
+│   ├── pages/                 Public pages: about, services, contact, appointment (booking)
+│   ├── account/               Login, sign-up, choose-username, welcome
+│   ├── admin/                 Staff dashboard
+│   ├── assets/
+│   │   ├── css/               base, layout, components + one file per page in pages/
+│   │   ├── js/
+│   │   │   ├── core/          Config, Supabase client, routes, accounts, errors, validation
+│   │   │   ├── components/    Header/footer, signed-in header, service pop-up
+│   │   │   └── pages/         One script per page
+│   │   └── images/            brand/ (logo), photos/ (site photos)
+│   └── serve.json             Local dev-server settings
+├── backend/
+│   ├── supabase/              Supabase CLI project: config, migrations, seed data
+│   └── scripts/               Health check for the live backend
+├── docs/                      Setup and architecture guides
+├── .editorconfig  .env.example  .gitignore
+├── package.json               npm scripts
+└── README.md
 ```
 
-## Run the website
+## npm scripts
 
-```powershell
-cd frontend
-python -m http.server 8080
-# open http://localhost:8080
-```
+| Command | What it does |
+|---|---|
+| `npm run dev` | Serve the website at http://localhost:8080 |
+| `npm run verify` | Check the live backend has every table, column and function the site needs |
+| `npm run db:link` | Link this folder to the Supabase project (once per computer) |
+| `npm run db:push` | Apply new database migrations to the live project |
+| `npm run db:status` | Compare local migrations with the live project |
 
-## Backend setup
+## Documentation
 
-1. `npm i @supabase/supabase-js` and `npm i -g supabase`
-2. `supabase login` -> `supabase init` -> `supabase link --project-ref YOUR_REF`
-3. `supabase db push` (applies `supabase/migrations/*` in order), then run
-   `supabase/seed.sql` in the Dashboard SQL Editor
-4. Dashboard -> Authentication -> Providers: enable Email and Google
-   Dashboard -> Authentication -> URL Configuration: add your site URL +
-   redirect URLs (for local dev: `http://localhost:8080/appointment.html`)
-5. Make yourself admin (SQL Editor, after signing up once):
-   update public.profiles set role = 'admin' where email = 'YOUR_EMAIL';
-6. Copy `.env.example` to `.env` and fill in your project URL + anon key
-7. `npm run verify` to check the connection
-
-## Troubleshooting
-
-- `db push` complains about migrations "to be inserted before the last
-  migration on remote": run `npx supabase db push --include-all` instead.
-  All migrations in this repo are idempotent, so re-running them is safe.
-- Booking still fails with `invalid input value for enum appointment_status`:
-  the live enum lost labels during manual edits. Check it with:
-  ```sql
-  select enumlabel from pg_enum e
-  join pg_type t on t.oid = e.enumtypid
-  where t.typname = 'appointment_status' order by e.enumsortorder;
-  ```
-  It must contain pending, confirmed, cancelled, completed, no_show.
-  Re-add any missing label with (run alone, outside a transaction):
-  `alter type public.appointment_status add value 'confirmed';`
+- [docs/setup.md](docs/setup.md): install, connect Supabase, configure sign-in, troubleshooting
+- [docs/architecture.md](docs/architecture.md): how the code is organised, page map, account flow, database

@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Pages in sub-folders resolve every link and file from the site root -->
+    <base href="../" />
+    <title>Admin Dashboard - DentaCare Clinic</title>
+    <meta name="description" content="DentaCare Clinic staff dashboard: schedule, patients, bills, and supplies." />
+
+    <link rel="icon" href="assets/images/brand/favicon.jpg" type="image/jpeg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="assets/css/base.css" />
+    <link rel="stylesheet" href="assets/css/layout.css" />
+    <link rel="stylesheet" href="assets/css/components.css" />
+    <link rel="stylesheet" href="assets/css/pages/admin.css" />
+
+    <script type="importmap">
+      { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
+    </script>
+  </head>
+  <body>
+    <!-- PART 1: Site header with nav + Sign Up / Log In (injected by assets/js/components/site-layout.js) -->
+    <div id="header-slot"></div>
+    <main>
+      <section class="page-hero">
+        <h1>Admin dashboard</h1>
+        <p id="adminName">Clinic staff only.</p>
+      </section>
+      <!-- PART 2: Staff-only gate (non-admins are redirected by assets/js/pages/admin.js) -->
+      <section class="gate" id="adminGate" hidden>
+        <h2>Staff only</h2>
+        <p>Log in with a staff account to open the dashboard.</p>
+        <div class="row">
+          <a class="btn btn-solid" href="account/login.html">Log in</a>
+        </div>
+      </section>
+      <!-- PART 3: Dashboard (stats, schedule, appointments, walk-ins, patients, bills, stock) -->
+      <section class="admin-wrap" id="dashboard" hidden>
+        <div>
+          <h2>Main overview</h2>
+          <p class="note" id="statsNote"></p>
+          <div class="stats" id="stats">
+            <div class="stat">
+              <div class="num" id="stToday">—</div>
+              <div class="lbl">Today's appointments</div>
+            </div>
+            <div class="stat">
+              <div class="num" id="stPending">—</div>
+              <div class="lbl">Pending</div>
+            </div>
+            <div class="stat">
+              <div class="num" id="stUpcoming">—</div>
+              <div class="lbl">Upcoming</div>
+            </div>
+            <div class="stat">
+              <div class="num" id="stCompleted">—</div>
+              <div class="lbl">Completed today</div>
+            </div>
+            <div class="stat">
+              <div class="num" id="stWalkins">—</div>
+              <div class="lbl">Walk-ins today</div>
+            </div>
+            <div class="stat">
+              <div class="num" id="stPatients">—</div>
+              <div class="lbl">Registered patients</div>
+            </div>
+            <div class="stat">
+              <div class="num" id="stUnpaid">—</div>
+              <div class="lbl">Unpaid bills</div>
+            </div>
+            <div class="stat">
+              <div class="num" id="stOutstanding">—</div>
+              <div class="lbl">Outstanding amount</div>
+            </div>
+            <div class="stat">
+              <div class="num" id="stRevenue">—</div>
+              <div class="lbl">Today's revenue</div>
+            </div>
+            <div class="stat">
+              <div class="num" id="stLowStock">—</div>
+              <div class="lbl">Items below minimum stock</div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <h2>Today's schedule</h2>
+          <div class="table-wrap">
+            <table class="grid">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Patient</th>
+                  <th>Dentist</th>
+                  <th>Service</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="todayBody">
+                <tr>
+                  <td colspan="5">Loading…</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h2>Appointments</h2>
+          <div class="row" style="margin-bottom: 1rem">
+            <label
+              >Status
+              <select id="fltStatus">
+                <option value="">All</option>
+                <option value="pending">Pending</option>
+                <option value="confirmed">Confirmed</option>
+                <option value="completed">Completed</option>
+                <option value="cancelled">Cancelled</option>
+                <option value="no_show">No-show</option>
+              </select>
+            </label>
+          </div>
+          <div class="table-wrap">
+            <table class="grid">
+              <thead>
+                <tr>
+                  <th>When</th>
+                  <th>Patient</th>
+                  <th>Dentist · Service</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="apptBody">
+                <tr>
+                  <td colspan="5">Loading…</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h2>Walk-in queue</h2>
+          <ul class="appt-list" id="walkinList">
+            <li>Loading…</li>
+          </ul>
+        </div>
+        <div>
+          <h2>Patients</h2>
+          <ul class="appt-list" id="patientList">
+            <li>Loading…</li>
+          </ul>
+          <div class="panel" id="patientDetail" style="margin-top: 1rem">
+            Select a patient to view demographics, visits, medical history, and bills.
+          </div>
+        </div>
+        <div>
+          <h2>Bills &amp; payments</h2>
+          <p class="note" id="billTotals"></p>
+          <div class="table-wrap">
+            <table class="grid">
+              <thead>
+                <tr>
+                  <th>Patient</th>
+                  <th>Description</th>
+                  <th>Balance</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="billBody">
+                <tr>
+                  <td colspan="4">Loading…</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h2>Stock alerts</h2>
+          <ul class="appt-list" id="stockList">
+            <li>Loading…</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+    <!-- PART 4: Site footer (injected by assets/js/components/site-layout.js) -->
+    <div id="footer-slot"></div>
+    <!-- PART 5: Scripts (shared layout first, then page logic) -->
+    <script type="module" src="assets/js/components/site-layout.js"></script>
+    <script type="module" src="assets/js/components/header-auth.js"></script>
+    <script type="module" src="assets/js/pages/admin.js"></script>
+  </body>
+</html>

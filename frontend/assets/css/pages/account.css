@@ -1,0 +1,41 @@
+/* DentaCare - Account pages (account/*.html) */
+.auth-page { display: grid; place-items: center; padding: 4rem 5vw; background: var(--sky); min-height: calc(100vh - var(--header-h)); }
+.auth-card { width: min(100%, 26rem); padding: 2.25rem; border-radius: 16px; background: var(--white); box-shadow: 0 12px 40px rgba(12, 59, 68, 0.12); }
+.auth-card h1 { font-size: 2rem; color: var(--ink); }
+.auth-sub { margin: 0.4rem 0 1.5rem; color: var(--muted); }
+.or { margin: 1.1rem 0; text-align: center; color: var(--muted); }
+.auth-alt { margin-top: 1.25rem; text-align: center; color: var(--muted); }
+.auth-alt a { color: var(--blue); font-weight: 600; }
+.auth-card form .btn { width: 100%; }
+/* ---------- Account forms: fields, messages, welcome ---------- */
+.field { margin-bottom: 0.6rem; }
+.field label { margin-bottom: 0; }
+.field-hint { margin-top: 0.3rem; font-size: 0.85rem; color: var(--muted); }
+.pw-wrap { position: relative; }
+.pw-wrap input { padding-right: 4.5rem; }
+.pw-toggle {
+position: absolute; right: 0.4rem; top: calc(50% + 0.175rem); transform: translateY(-50%);
+padding: 0.3rem 0.6rem; border: 0; border-radius: 6px; background: transparent;
+font: 600 0.85rem "Figtree", sans-serif; color: var(--teal); cursor: pointer;
+}
+.pw-toggle:hover { background: var(--mint); }
+.pw-toggle:focus-visible { outline: 3px solid #f0a23b; outline-offset: 2px; }
+.auth-card .or { display: flex; align-items: center; gap: 0.75rem; }
+.auth-card .or::before, .auth-card .or::after { content: ""; flex: 1; height: 1px; background: #d7e3e4; }
+.auth-badge {
+display: grid; place-items: center; width: 3.25rem; height: 3.25rem; margin-bottom: 1rem;
+border-radius: 50%; background: var(--sky); color: var(--teal);
+}
+.auth-badge.success { background: var(--mint); color: var(--teal-dark); }
+.auth-card .note { margin-top: 1.25rem; }
+.auth-card .row { margin-top: 0.5rem; }
+.welcome-card { width: min(100%, 32rem); text-align: center; }
+.welcome-card .auth-badge { margin: 0 auto 1rem; width: 4rem; height: 4rem; }
+.welcome-card h1 { font-size: clamp(1.75rem, 4vw, 2.25rem); }
+.notice-box {
+margin: 1.5rem 0; padding: 1rem 1.15rem; border-left: 4px solid var(--teal); border-radius: 8px;
+background: var(--sky); color: var(--muted); text-align: left;
+}
+.notice-box strong { display: block; margin-bottom: 0.25rem; color: var(--ink); }
+.welcome-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: center; }
+.welcome-actions .btn { flex: 1 1 12rem; padding: 0.8rem 1.25rem; }

@@ -1,0 +1,88 @@
+# Setup
+
+## Requirements
+
+- Node.js 22 or newer (for `npm` scripts and the health check)
+- A Supabase project (current project ref: `czlqntzkjtwgysfbyogr`)
+
+## 1. Install and run the website
+
+```powershell
+npm install
+npm run dev
+# open http://localhost:8080
+```
+
+Always open the site through `http://localhost:…`, not by double-clicking
+an HTML file: JavaScript modules and Google sign-in do not work from `file://`.
+
+## 2. Connect the database
+
+```powershell
+npx supabase login
+npm run db:link        # asks for the database password
+npm run db:push        # applies backend/supabase/migrations/ in order
+```
+
+Then run `backend/supabase/seed.sql` once in Dashboard -> SQL Editor to add
+the clinic info, services, dentists and opening hours.
+
+## 3. Configure sign-in (Supabase Dashboard)
+
+1. **Authentication -> Sign In / Providers**
+   - Email: turn **Confirm email** ON, minimum password length **8**
+   - Google: enable it, paste the client ID and secret from Google Cloud Console
+2. **Authentication -> URL Configuration**
+   - Site URL: `http://localhost:8080` (your real domain when you go live)
+   - Redirect URLs: add `http://localhost:8080/**`
+     (and `https://YOUR-DOMAIN/**` when you go live)
+3. Optional: **Authentication -> Emails -> Confirm signup**: set the subject
+   to "Confirm your DentaCare account"
+
+## 4. Make yourself an admin
+
+Sign up once on the website, then in SQL Editor:
+
+```sql
+update public.profiles set role = 'admin' where email = 'YOUR_EMAIL';
+```
+
+## 5. Check everything
+
+Copy `.env.example` to `.env`, paste your project URL and publishable key
+(Dashboard -> Project Settings -> API), then:
+
+```powershell
+npm run verify
+```
+
+`.env` is only read by this check. The website's own connection settings
+are in `frontend/assets/js/core/config.js`.
+
+## Deploying
+
+Upload the contents of `frontend/` to any static host (Netlify, Vercel,
+GitHub Pages, cPanel). Add the live address to the Supabase Site URL and
+Redirect URLs (step 3).
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| Sign-up says "This feature isn't ready yet" | The account migration isn't applied: `npm run db:push`, then `npm run verify` |
+| "This confirmation link didn't work" | The link expired or was used. Log in and choose "Resend confirmation email" |
+| Google sign-in skips the username step | Add `http://localhost:8080/**` to Redirect URLs (step 3) |
+| `db:push` says a migration would be "inserted before the last migration" | `npx supabase db push --workdir backend --include-all` (all migrations are safe to re-run) |
+| Booking fails with `invalid input value for enum appointment_status` | See below |
+
+The `appointment_status` type must contain pending, confirmed, cancelled,
+completed and no_show. Check it in SQL Editor:
+
+```sql
+select enumlabel from pg_enum e
+join pg_type t on t.oid = e.enumtypid
+where t.typname = 'appointment_status' order by e.enumsortorder;
+```
+
+Re-add a missing value on its own, outside a transaction:
+`alter type public.appointment_status add value 'confirmed';`

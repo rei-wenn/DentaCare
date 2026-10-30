@@ -25,19 +25,23 @@
     </script>
   </head>
   <body>
-    <!-- PART 1: Site header with nav + Sign Up / Log In (injected by assets/js/layout.js) -->
+    <!-- PART 1: Site header with nav + Sign Up / Log In (injected by assets/js/layout/layout.js) -->
     <div id="header-slot"></div>
     <main>
       <section class="page-hero">
         <h1>Book an appointment</h1>
         <p>Choose your dentist, service and schedule.</p>
       </section>
+      <!-- Shown to visitors who are not signed in: booking needs an account -->
       <section class="gate" id="gate" hidden>
-        <h2>Do you have an account?</h2>
-        <p>Log in or sign up first so your appointments stay in one place.</p>
+        <h2>You need an account to book</h2>
+        <p id="gateMsg">
+          Create a free account first so the clinic can confirm your visit
+          and keep your appointments in one place.
+        </p>
         <div class="row">
-          <a class="btn btn-solid" href="login.html">Yes, log me in</a>
-          <a class="btn btn-ghost" href="signup.html">No, sign me up</a>
+          <a class="btn btn-solid" href="signup.html">Create an account</a>
+          <a class="btn btn-ghost" href="login.html?next=appointment.html">I already have one, log in</a>
         </div>
       </section>
       <section class="booking" id="bookingArea" hidden>
@@ -113,11 +117,11 @@
         </aside>
       </section>
     </main>
-    <!-- PART 2: Site footer (injected by assets/js/layout.js) -->
+    <!-- PART 2: Site footer (injected by assets/js/layout/layout.js) -->
     <div id="footer-slot"></div>
-    <!-- PART 3: Scripts (shared layout first, then page logic) -->
-    <script type="module" src="assets/js/layout-boot.js"></script>
-    <script type="module" src="assets/js/script.js"></script>
-    <script type="module" src="assets/js/booking.js"></script>
+    <!-- PART 3: Scripts (layout first, then header sign-in state, then this page) -->
+    <script type="module" src="assets/js/layout/boot.js"></script>
+    <script type="module" src="assets/js/layout/header-auth.js"></script>
+    <script type="module" src="assets/js/pages/booking.js"></script>
   </body>
 </html>

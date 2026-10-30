@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Welcome - DentaCare Clinic</title>
+    <meta name="description" content="DentaCare Clinic: gentle, organized dental care with easy appointment scheduling." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="assets/css/style.css" />
+    <link rel="icon" href="assets/images/favicon.jpg" type="image/jpeg" />
+    <script type="importmap">
+      { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
+    </script>
+  </head>
+  <body>
+    <!-- PART 1: Site header (injected by assets/js/layout/layout.js) -->
+    <div id="header-slot"></div>
+    <main class="auth-page">
+      <section class="auth-card welcome-card" id="welcomeCard" hidden>
+        <div class="auth-badge success" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="30" height="30"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <h1>Welcome to DentaCare, <span id="welcomeName"></span>!</h1>
+        <p class="auth-sub">Your account has been created successfully.</p>
+
+        <div class="notice-box">
+          <strong>You may now book an appointment.</strong>
+          Choose a dentist, a service and a time that suits you. The clinic
+          will confirm your visit and remind you before it.
+        </div>
+
+        <div class="welcome-actions">
+          <a class="btn btn-solid" href="appointment.html">Book an appointment</a>
+          <a class="btn btn-ghost" href="index.html">Continue to Home</a>
+        </div>
+      </section>
+
+      <section class="auth-card" id="waitCard">
+        <h1 id="waitTitle">Setting up your account…</h1>
+        <div class="form-status" id="waitStatus" role="alert"></div>
+      </section>
+    </main>
+
+    <!-- PART 2: Site footer (injected by assets/js/layout/layout.js) -->
+    <div id="footer-slot"></div>
+    <!-- PART 3: Scripts (layout first, then header sign-in state, then this page) -->
+    <script type="module" src="assets/js/layout/boot.js"></script>
+    <script type="module" src="assets/js/layout/header-auth.js"></script>
+    <script type="module" src="assets/js/pages/welcome.js"></script>
+  </body>
+</html>

@@ -1,0 +1,43 @@
+# DentaCare - Supabase CLI configuration
+#
+# Used by the Supabase CLI (`npm run db:push`, `npm run db:status`) and by a
+# local Supabase stack (`npx supabase start --workdir backend`). Only the
+# settings DentaCare relies on are listed; everything else uses Supabase
+# defaults. Reference: https://supabase.com/docs/guides/local-development/cli/config
+#
+# The LIVE project's auth settings (email confirmation, Google sign-in,
+# redirect URLs) are set in the Supabase Dashboard; see docs/setup.md,
+# step 3. Keep the two in step when you change one.
+
+project_id = "dentacare-backend"
+
+[api]
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[auth]
+site_url = "http://localhost:8080"
+additional_redirect_urls = [
+  "http://localhost:8080/account/welcome.html",
+  "http://localhost:8080/account/complete-profile.html",
+  "http://localhost:8080/account/login.html",
+]
+enable_signup = true
+enable_anonymous_sign_ins = false
+minimum_password_length = 8
+
+[auth.email]
+enable_signup = true
+# Patients must click the link in the confirmation email before logging in.
+enable_confirmations = true
+double_confirm_changes = true

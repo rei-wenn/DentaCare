@@ -31,7 +31,7 @@
   </head>
 
   <body>
-    <!-- PART 1: Site header with nav + Sign Up / Log In (injected by assets/js/layout.js) -->
+    <!-- PART 1: Site header with nav + Sign Up / Log In (injected by assets/js/layout/layout.js) -->
     <div id="header-slot"></div>
 
     <main>
@@ -227,13 +227,12 @@
 
     </main>
 
-    <!-- PART 2: Site footer (injected by assets/js/layout.js) -->
+    <!-- PART 2: Site footer (injected by assets/js/layout/layout.js) -->
     <div id="footer-slot"></div>
 
-    <!-- PART 3: Scripts (shared layout first, then page logic) -->
-    <script type="module" src="assets/js/layout-boot.js"></script>
-    <script type="module" src="assets/js/script.js"></script>
-    
+    <!-- PART 3: Scripts (layout first, then header sign-in state, then this page) -->
+    <script type="module" src="assets/js/layout/boot.js"></script>
+    <script type="module" src="assets/js/layout/header-auth.js"></script>
   </body>
 
 </html>

@@ -1,0 +1,5 @@
+/* DentaCare - Services page (pages/services.html) */
+.s-extraction { background-image: url("../../images/photos/extraction.jpg"); }
+.s-xray { background-image: url("../../images/photos/xray.jpg"); }
+.s-rootcanal { background-image: url("../../images/photos/rootcanal.jpg"); }
+.s-dentures { background-image: url("../../images/photos/dentures.jpg"); }

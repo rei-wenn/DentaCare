@@ -1,3 +1,14 @@
+# Dependencies
 node_modules/
-.temp
+
+# Secrets (copy .env.example to .env)
 .env
+
+# Supabase CLI cache (project link, versions)
+.temp/
+.branches/
+
+# Editor / OS files
+.vscode/
+.DS_Store
+Thumbs.db
