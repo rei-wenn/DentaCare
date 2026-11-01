@@ -137,8 +137,56 @@ exception
 end
 $$;
 
-create index if not exists appointments_patient_idx on public.appointments(patient_id, starts_at desc);
-create index if not exists appointments_dentist_idx on public.appointments(dentist_id, starts_at);
-create index if not exists appointments_status_idx  on public.appointments(status);
-create index if not exists schedules_dentist_idx    on public.dentist_schedules(dentist_id, day_of_week);
-create index if not exists time_off_dentist_idx     on public.dentist_time_off(dentist_id, starts_at);
+-- Indexes are created only when their columns exist, so an older or
+-- hand-edited live table never aborts the push. Any missing canonical
+-- column is added afterwards by 20261017000001_appointments_reconcile.sql.
+do $$
+declare
+  has_appt_times boolean;
+  has_appt_status boolean;
+  has_sched_cols boolean;
+  has_off_cols boolean;
+begin
+  select exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'appointments'
+      and column_name in ('starts_at', 'ends_at')
+    having count(*) = 2
+  ) into has_appt_times;
+  select exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'appointments' and column_name = 'status'
+  ) into has_appt_status;
+  select exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'dentist_schedules'
+      and column_name in ('dentist_id', 'day_of_week')
+    having count(*) = 2
+  ) into has_sched_cols;
+  select exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'dentist_time_off'
+      and column_name in ('dentist_id', 'starts_at')
+    having count(*) = 2
+  ) into has_off_cols;
+
+  if has_appt_times then
+    create index if not exists appointments_patient_idx on public.appointments(patient_id, starts_at desc);
+    create index if not exists appointments_dentist_idx on public.appointments(dentist_id, starts_at);
+  else
+    raise notice 'Skipped appointments time indexes: starts_at/ends_at missing (see reconciliation migration).';
+  end if;
+
+  if has_appt_status then
+    create index if not exists appointments_status_idx on public.appointments(status);
+  end if;
+
+  if has_sched_cols then
+    create index if not exists schedules_dentist_idx on public.dentist_schedules(dentist_id, day_of_week);
+  end if;
+
+  if has_off_cols then
+    create index if not exists time_off_dentist_idx on public.dentist_time_off(dentist_id, starts_at);
+  end if;
+end
+$$;
