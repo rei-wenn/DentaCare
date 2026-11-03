@@ -14,6 +14,7 @@ margin-top: 2.5rem; text-align: left;
 @media (max-width: 760px) {
 .values { padding: 4rem 6vw; }
 }
+
 /* ---------- About page: dentists and clinic gallery ---------- */
 .team, .gallery { padding: 5rem 5vw; text-align: center; }
 .team h2, .gallery h2 { font-size: clamp(2rem, 4vw, 2.5rem); color: var(--ink); }
@@ -26,6 +27,7 @@ margin-top: 2.5rem; text-align: left;
 .gallery-grid { gap: 1.5rem; }
 .gallery figure { margin: 0; }
 .gallery .photo { aspect-ratio: 4 / 3; border-radius: 12px; }
+
 .gallery figcaption { margin-top: 0.6rem; color: var(--muted); }
 .d1 { background-image: url("../../images/photos/dentist1.jpg"); }
 .d2 { background-image: url("../../images/photos/dentist2.jpg"); }

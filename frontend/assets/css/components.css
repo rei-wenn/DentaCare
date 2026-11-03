@@ -86,6 +86,7 @@ body:has(.modal[open]) { overflow: hidden; }
 @media (max-width: 760px) {
 .panel { padding: 1.25rem; }
 }
+
 /* Space is always reserved so the page never jumps when a message appears
    or disappears (a jump can make the user's click miss the button). */
 .field-msg { min-height: 1.35rem; margin-top: 0.2rem; font-size: 0.9rem; line-height: 1.35rem; font-weight: 500; color: #b3261e; }
