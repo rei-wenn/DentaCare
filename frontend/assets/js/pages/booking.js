@@ -7,12 +7,12 @@
 import { supabase } from '../core/supabase.js';
 import { getProfile } from '../core/auth.js';
 import { MSG, friendlyError, errorCode } from '../core/errors.js';
-import { fmtDate, fmtTime } from '../core/format.js';
+import { fmtDate, fmtTime, todayInManila, dayOfWeek } from '../core/format.js';
 import { $, setBusy } from '../core/form.js';
 import { ROUTES, route } from '../core/routes.js';
 
 // ---------- PART 1: Small helpers (dropdowns, lists) ----------
-const isSunday = (yyyyMmDd) => new Date(yyyyMmDd + 'T00:00').getDay() === 0;
+const isSunday = (yyyyMmDd) => dayOfWeek(yyyyMmDd) === 0;
 
 function fillOptions(select, items, labelOf) {
   select.textContent = '';
@@ -73,9 +73,7 @@ async function initBooking() {
   }
   $('bookingArea').hidden = false;
 
-  const today = new Date();
-  today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
-  dateInput.min = today.toISOString().slice(0, 10);
+  dateInput.min = todayInManila();
 
   const dentistsById = new Map();
 
@@ -298,7 +296,7 @@ async function initBooking() {
       badge.className = 'badge';
       badge.textContent = a.status;
       li.append(
-        `${fmtDate(a.starts_at.slice(0, 10))}, ${fmtTime(a.starts_at)} with ` +
+        `${fmtDate(a.starts_at)}, ${fmtTime(a.starts_at)} with ` +
           `${a.dentist?.full_name ?? 'Dentist'} for ${a.service?.name ?? 'visit'} `,
         badge
       );
