@@ -18,62 +18,71 @@ npm run dev          # from the repo root (serves this folder on port 8080)
 ```text
 frontend/
   index.html             Home (hero video, services, how it works)
-  about.html             About + dental team (?dentist=d1/d2/d3 deep-links to booking)
-  services.html          All services
-  contact.html           Contact + map
-  signup.html            Create an account (username, email, password, or Google)
-  complete-profile.html  Google users choose a username
-  welcome.html           Welcome message after the account is created
-  login.html             Log in (email or Google)
-  appointment.html       Book + view your appointments (account required)
-  admin.html             Staff dashboard (admin only)
+  account/
+    signup.html          Create an account (username, email, password, or Google)
+    complete-profile.html Google users choose a username
+    welcome.html         Welcome message after the account is created
+    login.html           Log in (email or Google)
+  pages/
+    about.html           About + dental team (?dentist=d1/d2/d3 deep-links to booking)
+    services.html        All services
+    contact.html         Contact + map
+    appointment.html     Book + view your appointments (account required)
+  admin/
+    index.html           Staff dashboard (admin only)
 
-  assets/css/style.css   All styling (sections marked with /* ---- Name ---- */)
+  assets/css/
+    base.css             Tokens, reset, typography, buttons and form controls
+    layout.css           Header, footer, page heroes and responsive rules
+    components.css       Service cards, photo pop-up, about block and messages
+    pages/               One stylesheet per page (home, about, account, ...)
 
   assets/js/
     core/                Shared by every page. Change things here once.
+      config.js          Public site configuration
       supabase.js        Backend connection (URL + publishable key)
       auth.js            Session, profile, "where to go after login"
+      routes.js          Every page address in one place
       errors.js          EVERY user-facing error message (edit wording here)
       validate.js        Username / email / password rules + email domain check
       form.js            Show field errors, form messages, busy buttons
       format.js          Dates, times, pesos
-    layout/              Header + footer on every page
-      layout.js          Header nav + footer markup (edit links/address here)
-      boot.js            Draws the header/footer first (works even offline)
+    components/          Shared across pages
+      site-layout.js     Header nav + footer markup (edit links/address here)
       header-auth.js     Swaps Sign Up / Log In for "Hi, username" + Log Out
+      service-modal.js   Service details pop-up (index, services)
     pages/               One script per page
       home.js            index.html hero video
-      service-modal.js   Service details pop-up (index, services)
-      signup.js          signup.html
-      complete-profile.js complete-profile.html
-      welcome.js         welcome.html
-      login.js           login.html
-      booking.js         appointment.html
-      admin.js           admin.html
+      signup.js          account/signup.html
+      complete-profile.js account/complete-profile.html
+      welcome.js         account/welcome.html
+      login.js           account/login.html
+      booking.js         pages/appointment.html
+      admin.js           admin/index.html
 
-  assets/images/         Site photos: favicon.jpg, about.jpg, welcome-bg.jpg,
-                         checkup.jpg, fillings.jpg, braces.jpg, whitening.jpg,
-                         extraction.jpg, xray.jpg, rootcanal.jpg, dentures.jpg,
-                         dentist1-3.jpg, clinic1-3.jpg. Missing photos fall
-                         back to flat placeholders.
+  assets/images/
+    brand/favicon.jpg    Browser tab icon
+    photos/              Site photos with a replace-in-place README
 ```
 
-Every page loads its scripts the same way, at the bottom of `<body>`:
+Pages in `account/`, `pages/` and `admin/` set `<base href="../" />`, so every
+link and asset path is written relative to the site root. They load the layout
+first, then the page script, at the bottom of `<body>`:
 
 ```html
-<script type="module" src="assets/js/layout/boot.js"></script>
-<script type="module" src="assets/js/layout/header-auth.js"></script>
+<script type="module" src="assets/js/components/site-layout.js"></script>
+<script type="module" src="assets/js/components/header-auth.js"></script>
 <script type="module" src="assets/js/pages/THIS-PAGE.js"></script>
 ```
 
 ## Adding a page
 
-1. Copy `contact.html`, keep the `header-slot`, `footer-slot` and the two
-   layout scripts.
+1. Copy `pages/contact.html`, keep its `<base>` tag, `header-slot`,
+   `footer-slot` and the two layout scripts.
 2. Put its logic in `assets/js/pages/your-page.js`, importing what it needs
    from `../core/`.
-3. Add it to the nav in `assets/js/layout/layout.js` if it should be linked.
+3. Add its address to `assets/js/core/routes.js` and its link to
+   `assets/js/components/site-layout.js`.
 
 ## Backend connection
 

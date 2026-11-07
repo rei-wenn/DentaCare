@@ -4,6 +4,7 @@
 .summary { margin: 0 0 1.5rem; }
 .summary dt { margin-top: 0.75rem; font-weight: 600; color: var(--ink); }
 .summary dd { margin: 0.1rem 0 0; color: var(--muted); }
+
 @media (max-width: 1000px) {
 .booking { grid-template-columns: 1fr; }
 }

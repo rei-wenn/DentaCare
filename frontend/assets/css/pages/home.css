@@ -10,13 +10,9 @@ background: var(--ink);
 }
 
 .hero-text { position: relative; z-index: 2; max-width: 34rem; text-shadow: 0 1px 18px rgba(6, 30, 35, 0.35); }
-
 .hero h1 { font-size: clamp(3rem, 8vw, 5.5rem); font-weight: 700; letter-spacing: -0.02em; }
-
 .motto { font-family: "Bricolage Grotesque", sans-serif; font-size: clamp(1.4rem, 3vw, 2rem); margin-top: 0.75rem; }
-
 .sub { margin: 1rem 0 2rem; font-size: 1.15rem; max-width: 30rem; opacity: 0.95; }
-
 .hero-ctas { display: flex; flex-wrap: wrap; gap: 0.9rem; }
 .hero-ctas .btn { text-shadow: none; }
 
@@ -44,8 +40,8 @@ backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
 /* Scrim: darkest behind the text (left), lighter where the clinic shows (right) */
 .hero-scrim {
 background:
-linear-gradient(90deg, rgba(12, 59, 68, 0.94) 0%, rgba(12, 59, 68, 0.84) 38%, rgba(12, 59, 68, 0.5) 72%, rgba(102, 155, 165, 0.38) 100%),
-linear-gradient(0deg, rgba(108, 159, 169, 0.6), transparent 50%);
+linear-gradient(90deg, rgba(8, 30, 35, 0.94) 0%, rgba(8, 30, 35, 0.84) 38%, rgba(8, 30, 35, 0.52) 72%, rgba(8, 30, 35, 0.24) 100%),
+linear-gradient(0deg, rgba(8, 30, 35, 0.38), transparent 50%);
 }
 
 /* ---------- Services ---------- */
@@ -55,17 +51,20 @@ linear-gradient(0deg, rgba(108, 159, 169, 0.6), transparent 50%);
 .services .btn-cta { background: var(--teal); color: var(--white); border-color: var(--teal); }
 
 .services .btn-cta:hover { background: var(--teal-dark); border-color: var(--teal-dark); }
+
 @media (max-width: 760px) {
 .hero { padding: 3rem 6vw; }
 .hero-scrim {
-background: linear-gradient(180deg, rgba(12, 59, 68, 0.72), rgba(12, 59, 68, 0.88));
+background: linear-gradient(180deg, rgba(8, 30, 35, 0.7), rgba(8, 30, 35, 0.88));
 }
 .hero-ctas .btn { flex: 1 1 100%; padding: 0.9rem 1.25rem; }
 .services { padding: 4rem 6vw; }
 }
+
 @media (prefers-reduced-motion: reduce) {
 .hero-text > * { animation: none; }
 }
+
 .why, .how { padding: 5rem 5vw; }
 .why { background: var(--sky); text-align: center; }
 .how { text-align: center; }
@@ -75,17 +74,22 @@ background: linear-gradient(180deg, rgba(12, 59, 68, 0.72), rgba(12, 59, 68, 0.8
 .why-grid h3, .steps h3 { font-size: 1.25rem; color: var(--ink); margin-bottom: 0.4rem; }
 .why-grid p, .steps p { color: var(--muted); }
 .steps { list-style: none; counter-reset: s; display: grid; grid-template-columns: repeat(4, 1fr); gap: 2rem; margin: 2.5rem 0 3rem; padding: 0; text-align: left; }
+
 .steps li { counter-increment: s; }
+
 .steps li::before {
 content: counter(s); display: grid; place-items: center; width: 2.5rem; height: 2.5rem;
 margin-bottom: 0.9rem; border-radius: 50%; background: var(--blue); color: var(--white);
 font-weight: 600;
 }
+
 .how .btn-cta { background: var(--teal); color: var(--white); border-color: var(--teal); }
 .how .btn-cta:hover { background: var(--teal-dark); border-color: var(--teal-dark); }
+
 @media (max-width: 1000px) {
 .why-grid, .steps { grid-template-columns: repeat(2, 1fr); }
 }
+
 @media (max-width: 760px) {
 .why, .how { padding: 4rem 6vw; }
 .why-grid, .steps { grid-template-columns: 1fr; }

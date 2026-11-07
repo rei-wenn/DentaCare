@@ -233,10 +233,12 @@
         <a class="btn btn-cta" href="pages/appointment.html">BOOK AN APPOINTMENT</a>
       </section>
     </main>
-    <dialog class="modal" id="serviceModal" aria-labelledby="modalTitle">
+    <dialog class="modal" id="serviceModal" aria-labelledby="modalTitle" aria-describedby="modalDesc">
       <div class="modal-inner">
-        <button class="modal-close" type="button" data-close aria-label="Close">
-          &times;
+        <button class="modal-close" type="button" data-close aria-label="Close service details">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
         </button>
         <div class="photo modal-photo" id="modalPhoto"></div>
         <div class="modal-body">

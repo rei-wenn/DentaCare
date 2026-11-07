@@ -107,14 +107,16 @@ async function initBooking() {
   );
   fillOptions(serviceSel, services, (s) => s.name);
 
-  // Preselect ?dentist= : a UUID, a legacy d1/d2/d3 card from
+  // Preselect ?dentist= : a UUID, the legacy d1/d2/d3 card values from
   // pages/about.html (matched by surname, so list order never matters),
   // or a name fragment.
   const pre = new URLSearchParams(location.search).get('dentist');
   if (pre) {
-    const legacySurname = { d1: 'santos', d2: 'reyes', d3: 'cruz' }[
-      pre.toLowerCase()
-    ];
+    const legacySurname = {
+      d1: 'de guzman',
+      d2: 'montalbo',
+      d3: 'casalme',
+    }[pre.toLowerCase()];
     const hit =
       dentists.find((d) => d.id === pre) ??
       (legacySurname

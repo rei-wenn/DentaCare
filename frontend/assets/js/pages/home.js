@@ -7,6 +7,15 @@
   if (!video) return;
 
   video.muted = true; // required for autoplay in every browser
+
+  // Respect reduced-motion: keep the poster, drop the video download.
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    video.pause();
+    video.querySelectorAll('source').forEach((source) => source.remove());
+    video.load();
+    return;
+  }
+
   const play = () => { if (video.paused) video.play().catch(() => {}); };
 
   play();

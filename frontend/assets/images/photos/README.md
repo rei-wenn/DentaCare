@@ -1,11 +1,11 @@
 # Site photos
 
-Drop the clinic's photos here with these exact names. Until a photo is
-added, its spot shows a flat mint placeholder, so the site never breaks.
+Drop the clinic's photos here with these exact names, replacing the labelled
+placeholder images that ship with the site. Until a real photo is added, its
+spot keeps showing the placeholder, so the site never breaks.
 
 | File | Where it appears |
 |---|---|
-| `welcome-bg.jpg` | Background of the "Welcome to DentaCare Clinic" section (home, about) |
 | `about.jpg` | Photo beside the welcome text (home, about) |
 | `checkup.jpg` | Check-up and Cleaning service card |
 | `fillings.jpg` | Fillings and Restoration service card |

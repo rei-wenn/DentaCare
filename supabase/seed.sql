@@ -33,18 +33,25 @@ select * from (values
 ) as v(name, description, duration_minutes, price, is_featured)
 where not exists (select 1 from public.services);
 
--- Same 3 dentists as about.html (booking preselect ?dentist=d1/d2/d3 follows this order).
+-- Same 3 dentists as about.html (booking matches them by surname, so list order never matters).
 insert into public.dentists (full_name, specialization, bio)
 select * from (values
-  ('Dr. Maria Santos', 'General Dentist', 'Leads our check-ups, cleanings and fillings with a calm, patient approach that puts nervous patients at ease.'),
-  ('Dr. Paolo Reyes',  'Orthodontist',    'Plans and monitors braces and teeth alignment for children, teens and adults.'),
-  ('Dr. Angela Cruz',  'Cosmetic and Restorative Dentist', 'Focuses on whitening, crowns and restorations that look natural and last.')
+  ('Dr. Rheywen M. De Guzman', 'General Dentist', 'Leads our check-ups, cleanings and fillings with a calm, patient approach that puts nervous patients at ease.'),
+  ('Dr. Bianca A. Montalbo',   'Orthodontist',    'Plans and monitors braces and teeth alignment for children, teens and adults.'),
+  ('Dr. Jade Jagger M. Casalme', 'Prosthodontist', 'Focuses on whitening, crowns and restorations that look natural and last.')
 ) as v(full_name, specialization, bio)
 where not exists (select 1 from public.dentists);
 
--- Mon-Sat, 9:00-17:00 for every dentist (appointment.html blocks Sundays too).
+-- Real bookable hours: Mon/Wed/Fri 9-17, Tue/Thu 10-18, Sat 9-12 (Sun closed).
 insert into public.dentist_schedules (dentist_id, day_of_week, start_time, end_time)
-select d.id, dow, time '09:00', time '17:00'
+select d.id, s.dow, s.starts, s.ends
 from public.dentists d
-cross join generate_series(1, 6) as dow
+join (values
+  ('Dr. Rheywen M. De Guzman', 1, time '09:00', time '17:00'),
+  ('Dr. Rheywen M. De Guzman', 3, time '09:00', time '17:00'),
+  ('Dr. Rheywen M. De Guzman', 5, time '09:00', time '17:00'),
+  ('Dr. Bianca A. Montalbo',   2, time '10:00', time '18:00'),
+  ('Dr. Bianca A. Montalbo',   4, time '10:00', time '18:00'),
+  ('Dr. Jade Jagger M. Casalme', 6, time '09:00', time '12:00')
+) as s(name, dow, starts, ends) on s.name = d.full_name
 where not exists (select 1 from public.dentist_schedules);
