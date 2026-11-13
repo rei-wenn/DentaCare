@@ -42,7 +42,7 @@
             >
               <span class="photo s-checkup"></span>
             </button>
-            <h2>Check-up and Cleaning</h2>
+            <h3>Check-up and Cleaning</h3>
             <p>
               Routine exams and professional cleaning to keep problems from
               starting.
@@ -59,7 +59,7 @@
             >
               <span class="photo s-fillings"></span>
             </button>
-            <h2>Fillings and Restoration</h2>
+            <h3>Fillings and Restoration</h3>
             <p>
               Repair cavities and damaged teeth so you can chew and smile
               comfortably.
@@ -76,7 +76,7 @@
             >
               <span class="photo s-braces"></span>
             </button>
-            <h2>Braces and Alignment</h2>
+            <h3>Braces and Alignment</h3>
             <p>
               Straighten your teeth with a plan that fits your age and schedule.
             </p>
@@ -92,7 +92,7 @@
             >
               <span class="photo s-whitening"></span>
             </button>
-            <h2>Teeth Whitening</h2>
+            <h3>Teeth Whitening</h3>
             <p>
               Brighten your smile safely with treatment done by our dentists.
             </p>
@@ -108,7 +108,7 @@
             >
               <span class="photo s-extraction"></span>
             </button>
-            <h2>Tooth Extraction</h2>
+            <h3>Tooth Extraction</h3>
             <p>Gentle removal of teeth that are damaged, decayed or crowded.</p>
           </article>
           <article class="service">
@@ -122,7 +122,7 @@
             >
               <span class="photo s-xray"></span>
             </button>
-            <h2>Dental X-ray</h2>
+            <h3>Dental X-ray</h3>
             <p>Clear images that show what cannot be seen during an exam.</p>
           </article>
           <article class="service">
@@ -136,7 +136,7 @@
             >
               <span class="photo s-rootcanal"></span>
             </button>
-            <h2>Root Canal Treatment</h2>
+            <h3>Root Canal Treatment</h3>
             <p>
               Relieve pain and save a tooth with an infected or damaged nerve.
             </p>
@@ -152,7 +152,7 @@
             >
               <span class="photo s-dentures"></span>
             </button>
-            <h2>Dentures and Crowns</h2>
+            <h3>Dentures and Crowns</h3>
             <p>Replace or protect teeth to restore your bite and your smile.</p>
           </article>
         </div>
@@ -165,16 +165,14 @@
         <a class="btn btn-cta" href="pages/appointment.html">BOOK AN APPOINTMENT</a>
       </section>
     </main>
-    <dialog class="modal" id="serviceModal" aria-labelledby="modalTitle" aria-describedby="modalDesc">
+    <dialog class="modal" id="serviceModal" aria-labelledby="modalTitle">
       <div class="modal-inner">
-        <button class="modal-close" type="button" data-close aria-label="Close service details">
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-          </svg>
+        <button class="modal-close" type="button" data-close aria-label="Close">
+          &times;
         </button>
         <div class="photo modal-photo" id="modalPhoto"></div>
         <div class="modal-body">
-          <h2 id="modalTitle"></h2>
+          <h3 id="modalTitle"></h3>
           <p id="modalDesc"></p>
           <a class="btn btn-solid" href="pages/appointment.html" data-close
             >Book an appointment</a

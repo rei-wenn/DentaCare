@@ -58,11 +58,10 @@ function renderLayout() {
       '<footer class="site-footer" id="contact">' +
       '<div class="footer-brand"><div class="brand brand-light">' +
       `${TOOTH_WHITE}<span>DentaCare Clinic</span>` +
-      '</div><p class="footer-motto">Where Healthy Smiles Begin</p></div>' +
+      '</div></div>' +
       '<div class="footer-info"><h3>Information</h3>' +
-      '<p><strong>Location</strong><br>Batangas, Philippines</p>' +
-      '<p><strong>Contact number</strong><br>+63 900 000 0000</p>' +
-      '<p><strong>Email</strong><br><a href="mailto:hello@dentacare.example">hello@dentacare.example</a></p></div>' +
+      '<p><strong>Location</strong><br>Your clinic address here</p>' +
+      '<p><strong>Contact number</strong><br>0900 000 0000</p></div>' +
       `<nav class="footer-menu" aria-label="Footer"><h3>Menu</h3>${menu}</nav>` +
       '<p class="copyright">&copy; 2026 DentaCare Clinic. All rights reserved.</p>' +
       '</footer>';

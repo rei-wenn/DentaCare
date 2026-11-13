@@ -5,15 +5,12 @@
 display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.5rem;
 margin-top: 2.5rem; text-align: left;
 }
-
 .values-grid div { border-top: 3px solid var(--teal); padding-top: 1.25rem; }
 .values-grid h3 { font-size: 1.3rem; color: var(--ink); margin-bottom: 0.5rem; }
 .values-grid p { color: var(--muted); }
-
 @media (max-width: 1000px) {
 .values-grid { grid-template-columns: 1fr; gap: 1.75rem; }
 }
-
 @media (max-width: 760px) {
 .values { padding: 4rem 6vw; }
 }
@@ -23,12 +20,10 @@ margin-top: 2.5rem; text-align: left;
 .team h2, .gallery h2 { font-size: clamp(2rem, 4vw, 2.5rem); color: var(--ink); }
 .gallery { background: var(--sky); }
 .team-grid, .gallery-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem; text-align: left; }
-.dentist { display: flex; flex-direction: column; align-items: flex-start; }
-.dentist .photo { width: 100%; aspect-ratio: 3 / 4; border-radius: 14px; margin-bottom: 1rem; }
+.dentist .photo { aspect-ratio: 3 / 4; border-radius: 14px; margin-bottom: 1rem; }
 .dentist h3 { font-size: 1.35rem; color: var(--ink); }
 .dentist .role { color: var(--teal); font-weight: 600; margin: 0.15rem 0 0.5rem; }
 .dentist p { color: var(--muted); }
-.dentist > p:not(.role) { margin-bottom: 1rem; }
 .gallery-grid { gap: 1.5rem; }
 .gallery figure { margin: 0; }
 .gallery .photo { aspect-ratio: 4 / 3; border-radius: 12px; }
@@ -40,22 +35,19 @@ margin-top: 2.5rem; text-align: left;
 .g1 { background-image: url("../../images/photos/clinic1.jpg"); }
 .g2 { background-image: url("../../images/photos/clinic2.jpg"); }
 .g3 { background-image: url("../../images/photos/clinic3.jpg"); }
-
 @media (max-width: 760px) {
 .team, .gallery { padding: 4rem 6vw; }
 .team-grid, .gallery-grid { grid-template-columns: 1fr; }
-.dentist .photo { aspect-ratio: 1 / 1; }
 }
-
-.mv { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; padding: 5rem 5vw; }
-.mv h2 { font-size: clamp(2rem, 4vw, 2.5rem); color: var(--ink); margin-bottom: 0.75rem; }
+.mv { padding: 5rem 5vw; }
+.mv h2 { font-size: clamp(2rem, 4vw, 2.5rem); color: var(--ink); }
 .mv p { color: var(--muted); }
-.dentist .btn { margin-top: auto; }
-
+.mv { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; }
+.mv h2 { margin-bottom: 0.75rem; }
+.dentist .btn { margin-top: 1rem; }
 @media (max-width: 1000px) {
 .mv { grid-template-columns: 1fr; }
 }
-
 @media (max-width: 760px) {
 .mv { padding: 4rem 6vw; }
 }

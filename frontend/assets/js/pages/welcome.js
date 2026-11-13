@@ -7,9 +7,9 @@ import { MSG, friendlyError } from '../core/errors.js';
 import { $, setStatus } from '../core/form.js';
 import { ROUTES } from '../core/routes.js';
 
-function showProblem(title, text, actions, kind = 'error') {
+function showProblem(title, text, actions) {
   $('waitTitle').textContent = title;
-  setStatus($('waitStatus'), text, kind, actions);
+  setStatus($('waitStatus'), text, 'error', actions);
 }
 
 // Supabase puts errors from the email link in the URL (e.g. link expired).
@@ -29,8 +29,10 @@ try {
         [{ href: ROUTES.login, label: 'Log in' }]
       );
     } else {
-      $('waitCard').hidden = true;
-      $('loginPrompt').hidden = false;
+      showProblem('Please log in first', 'Log in to see your account.', [
+        { href: ROUTES.login, label: 'Log in' },
+        { href: ROUTES.signup, label: 'Create an account' },
+      ]);
     }
   } else if (!profile.username) {
     location.replace(ROUTES.completeProfile);

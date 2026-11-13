@@ -3,111 +3,85 @@
 .about {
 display: grid; grid-template-columns: 1.1fr 1fr; gap: 4rem; align-items: center;
 padding: 6rem 5vw;
-background: var(--sky);
+/* Photo background for the Welcome section. Until you add the photo, the
+   solid color below shows. The light veil keeps dark text readable. */
+background:
+linear-gradient(rgba(242, 249, 249, 0.93), rgba(242, 249, 249, 0.93)),
+url("../images/photos/welcome-bg.jpg") center / cover no-repeat,
+var(--sky);
 }
-
 .about h2 { font-size: clamp(2rem, 4vw, 2.75rem); color: var(--ink); margin-bottom: 1.25rem; }
 .about-text p { max-width: 38rem; margin-bottom: 1rem; color: var(--muted); }
 .about-photo {
 min-height: 24rem; border-radius: 14px;
 background-image: url("../images/photos/about.jpg");
 }
-
 .section-sub { margin: 0.75rem auto 3rem; color: var(--muted); }
 .service-grid {
 display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.75rem;
 margin-bottom: 3.5rem; text-align: left;
 }
-
-.service h2, .service h3 { font-size: 1.25rem; color: var(--ink); margin-bottom: 0.4rem; }
-
+.service h3 { font-size: 1.25rem; color: var(--ink); margin-bottom: 0.4rem; }
 .service p { color: var(--muted); font-size: 1rem; }
-
 .s-checkup { background-image: url("../images/photos/checkup.jpg"); }
-
 .s-fillings { background-image: url("../images/photos/fillings.jpg"); }
-
 .s-braces { background-image: url("../images/photos/braces.jpg"); }
-
 .s-whitening { background-image: url("../images/photos/whitening.jpg"); }
-
 @media (max-width: 1000px) {
 .service-grid { grid-template-columns: repeat(2, 1fr); }
 .about { grid-template-columns: 1fr; gap: 2.5rem; }
 }
-
 @media (max-width: 760px) {
 .about { padding: 4rem 6vw; }
 .service-grid { grid-template-columns: 1fr; }
 }
-
 .media {
 position: relative; display: block; width: 100%; padding: 0; border: 0;
 aspect-ratio: 4 / 3; margin-bottom: 1rem; overflow: hidden;
 border-radius: 12px; background: var(--mint); cursor: zoom-in;
 }
-
 .media .photo { display: block; width: 100%; height: 100%; transition: transform 0.45s ease; }
-
-.media:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
-
 .media:hover .photo, .media:focus-visible .photo { transform: scale(1.08); }
-
 .media::after {
 content: "View details"; position: absolute; left: 0.75rem; bottom: 0.75rem;
 padding: 0.25rem 0.7rem; border-radius: 999px;
 background: rgba(11, 42, 91, 0.92); color: var(--white);
 font-size: 0.8rem; font-weight: 600; opacity: 0; transition: opacity 0.25s;
 }
-
 .media:hover::after, .media:focus-visible::after { opacity: 1; }
-
 .modal {
 width: min(92vw, 760px); max-height: 90vh; padding: 0; border: 0; border-radius: 16px;
 overflow: auto; color: var(--text); background: var(--white);
 box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
 }
-
 .modal::backdrop { background: rgba(12, 59, 68, 0.72); }
-
 .modal[open] { animation: pop 0.3s ease; }
-
 @keyframes pop { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: scale(1); } }
-
 .modal-inner { position: relative; }
 .modal-photo { width: 100%; aspect-ratio: 16 / 9; }
 .modal-body { padding: 1.75rem 2rem 2rem; }
-.modal-body h2, .modal-body h3 { font-size: 1.75rem; color: var(--ink); margin-bottom: 0.75rem; }
+.modal-body h3 { font-size: 1.75rem; color: var(--ink); margin-bottom: 0.75rem; }
 .modal-body p { color: var(--muted); margin-bottom: 1.5rem; }
-
 .modal-close {
 position: absolute; top: 0.75rem; right: 0.75rem; width: 2.5rem; height: 2.5rem;
-display: grid; place-items: center; padding: 0;
 border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.92);
-color: var(--ink); cursor: pointer; transition: background 0.2s;
+color: var(--ink); font-size: 1.6rem; line-height: 1; cursor: pointer;
 }
-
 .modal-close:hover { background: var(--mint); }
-
 body:has(.modal[open]) { overflow: hidden; }
-
 @media (max-width: 760px) {
 .modal-body { padding: 1.25rem 1.25rem 1.5rem; }
 }
-
 @media (prefers-reduced-motion: reduce) {
 .media .photo, .media::after { transition: none; }
 .modal[open] { animation: none; }
-.modal-close { transition: none; }
 }
-
 .panel { padding: 2rem; border-radius: 14px; background: var(--sky); }
 .panel h2 { font-size: 1.5rem; color: var(--ink); margin-bottom: 1rem; }
 .panel > p { margin-bottom: 1rem; color: var(--muted); }
 .appt-list { list-style: none; display: grid; gap: 0.75rem; margin: 0; padding: 0; color: var(--muted); }
 .appt-list li { padding: 0.9rem 1rem; border-radius: 10px; background: var(--white); }
 .appt-list .appt-cancel { margin-left: 0.5rem; }
-
 .badge { display: inline-block; padding: 0.1rem 0.6rem; border-radius: 999px; background: var(--mint); color: var(--teal-dark); font-size: 0.85rem; font-weight: 600; }
 @media (max-width: 760px) {
 .panel { padding: 1.25rem; }
@@ -116,7 +90,6 @@ body:has(.modal[open]) { overflow: hidden; }
 /* Space is always reserved so the page never jumps when a message appears
    or disappears (a jump can make the user's click miss the button). */
 .field-msg { min-height: 1.35rem; margin-top: 0.2rem; font-size: 0.9rem; line-height: 1.35rem; font-weight: 500; color: #b3261e; }
-
 .field-msg.ok { color: var(--teal-dark); }
 .form-status:empty { display: none; }
 .form-status { margin-bottom: 1rem; padding: 0.75rem 0.9rem; border-radius: 8px; font-size: 0.95rem; line-height: 1.45; }

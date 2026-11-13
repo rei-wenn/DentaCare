@@ -8,16 +8,13 @@ padding: 0.75rem 5vw;
 background: var(--white);
 border-bottom: 1px solid var(--mint);
 }
-
 .brand {
 display: inline-flex; align-items: center; gap: 0.5rem;
 font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 1.35rem;
 color: var(--navy); text-decoration: none;
 }
-
 .brand .care { color: #0b8f95; }
 .brand-light { color: var(--white); }
-
 /* Menu: the page you are on gets a blue box with white text */
 .site-header nav { display: flex; gap: 0.5rem; margin-left: auto; }
 .site-header nav a {
@@ -25,70 +22,46 @@ text-decoration: none; font-weight: 500;
 padding: 0.45rem 1rem; border-radius: 6px;
 transition: background 0.2s, color 0.2s;
 }
-
 .site-header nav a:hover { background: var(--mint); }
 .site-header nav a[aria-current="page"] { background: var(--blue); color: var(--white); }
-.auth { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.6rem; min-width: 0; }
-
+.auth { display: flex; gap: 0.6rem; }
 /* ---------- Inner pages (About, Services) ---------- */
 .page-hero { padding: 5rem 5vw 3.5rem; background: var(--mint); text-align: center; }
 .page-hero h1 { font-size: clamp(2.25rem, 5vw, 3.5rem); color: var(--ink); }
 .page-hero p { margin-top: 0.75rem; color: var(--muted); }
 .page-content { padding: 4rem 5vw 2rem; }
-.cta-band { padding: 4.5rem 5vw; text-align: center; background: var(--teal-dark); color: var(--white); }
+.cta-band { padding: 4.5rem 5vw; text-align: center; background: var(--ink); color: var(--white); }
 .cta-band h2 { font-size: clamp(1.75rem, 4vw, 2.5rem); }
 .cta-band p { margin: 0.75rem 0 2rem; color: #d5e8e8; }
-
 /* ---------- Footer ---------- */
 .site-footer {
 display: grid; grid-template-columns: 1.3fr 1.3fr 1fr; gap: 3rem;
-padding: 4rem 5vw 2rem; background: #082e35; color: #d5e8e8;
-border-top: 1px solid rgba(255, 255, 255, 0.14);
+padding: 4rem 5vw 2rem; background: var(--ink); color: #d5e8e8;
 }
-
 .site-footer h3 { font-size: 1.1rem; color: var(--white); margin-bottom: 1rem; }
-.footer-brand .footer-motto { max-width: 18rem; margin-top: 0.85rem; color: #a9cdd2; line-height: 1.5; }
 .footer-info p { margin-bottom: 1rem; }
-.footer-info a { text-decoration: none; border-bottom: 1px solid rgba(213, 232, 232, 0.45); }
-.footer-info a:hover { color: var(--white); border-bottom-color: var(--white); }
 .footer-info strong { color: var(--white); font-weight: 600; }
 .footer-menu { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
 .footer-menu h3 { margin-bottom: 0.5rem; }
 .footer-menu a { text-decoration: none; padding: 0.15rem 0; border-bottom: 1px solid transparent; }
 .footer-menu a:hover { color: var(--white); border-bottom-color: var(--white); }
-
 .copyright {
 grid-column: 1 / -1; padding-top: 1.5rem; margin-top: 1rem;
 border-top: 1px solid rgba(255, 255, 255, 0.18); font-size: 0.9rem;
 }
-
 @media (max-width: 760px) {
 .site-header { flex-wrap: wrap; row-gap: 0.5rem; }
 .site-header nav { order: 3; width: 100%; margin: 0; justify-content: space-between; gap: 0.25rem; }
 .site-header nav a { padding: 0.4rem 0.7rem; }
 .brand { font-size: 1.2rem; }
-.page-hero { padding: 3.5rem 6vw 2.75rem; }
-.page-hero p { max-width: 28rem; margin-inline: auto; }
 .site-footer { grid-template-columns: 1fr; gap: 2rem; }
 }
-
-@media (max-width: 380px) {
-.site-header { padding-inline: 4vw; }
-.brand { font-size: 1.05rem; gap: 0.35rem; }
-.brand svg { width: 24px; height: 24px; }
-.auth { gap: 0.4rem; }
-.auth .btn { padding: 0.45rem 0.65rem; font-size: 0.9rem; }
-.site-header nav { gap: 0; }
-.site-header nav a { padding: 0.4rem 0.35rem; font-size: 0.92rem; }
-}
-
 @media (prefers-reduced-motion: reduce) {
 .site-header nav a { transition: none; }
 }
-
-.hello { align-self: center; min-width: 0; font-weight: 500; color: var(--ink); overflow-wrap: anywhere; }
-.gate { max-width: 40rem; margin: 4.5rem auto 5rem; padding: 0 5vw; text-align: center; }
+.hello { align-self: center; font-weight: 500; color: var(--ink); }
+.gate { max-width: 34rem; margin: 4rem auto; padding: 0 5vw; text-align: center; }
 .gate h2 { font-size: 1.9rem; color: var(--ink); }
 .gate p { margin: 0.5rem 0 1.5rem; color: var(--muted); }
 .gate .row { justify-content: center; }
-.gate p { max-width: 32rem; margin-inline: auto; }
+.gate p { max-width: 30rem; margin-inline: auto; }

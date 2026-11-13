@@ -15,9 +15,9 @@ const fmtDate = (yyyyMmDd) => formatDate(yyyyMmDd, 'short');
 // Manila day window [start, end) for "today" queries.
 function manilaDayRange(date = new Date()) {
   const day = date.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
-  const nextDay = new Date(new Date(`${day}T00:00:00Z`).getTime() + 86400000)
-    .toISOString()
-    .slice(0, 10);
+  const next = new Date(`${day}T12:00:00+08:00`);
+  next.setDate(next.getDate() + 1);
+  const nextDay = next.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
   return [`${day}T00:00:00+08:00`, `${nextDay}T00:00:00+08:00`];
 }
 
@@ -163,7 +163,7 @@ async function loadAppointments() {
       const tr = document.createElement('tr');
       const who = a.patient?.full_name ?? (a.walk_in_name ? `${a.walk_in_name} (walk-in)` : 'Walk-in');
       tr.innerHTML =
-        `<td>${fmtDate(a.starts_at)}, ${fmtTime(a.starts_at)}</td>` +
+        `<td>${fmtDate(a.starts_at.slice(0, 10))}, ${fmtTime(a.starts_at)}</td>` +
         `<td>${who}</td><td>${a.dentist?.full_name ?? '—'} · ${a.service?.name ?? '—'}</td>` +
         `<td><span class="badge">${a.status}</span></td><td></td>`;
       const cell = tr.lastChild;
