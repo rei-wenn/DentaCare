@@ -32,9 +32,9 @@ margin-top: 2.5rem; text-align: left;
 .d1 { background-image: url("../../images/photos/dentist1.jpg"); }
 .d2 { background-image: url("../../images/photos/dentist2.jpg"); }
 .d3 { background-image: url("../../images/photos/dentist3.jpg"); }
-.g1 { background-image: url("../../images/photos/clinic1.jpg"); }
-.g2 { background-image: url("../../images/photos/clinic2.jpg"); }
-.g3 { background-image: url("../../images/photos/clinic3.jpg"); }
+.g1 { background-image: url("../../images/photos/receptionArea.jpg"); }
+.g2 { background-image: url("../../images/photos/treatmentRoom.jpg"); }
+.g3 { background-image: url("../../images/photos/sterilizationArea.jpg"); }
 @media (max-width: 760px) {
 .team, .gallery { padding: 4rem 6vw; }
 .team-grid, .gallery-grid { grid-template-columns: 1fr; }

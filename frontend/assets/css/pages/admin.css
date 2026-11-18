@@ -1,4 +1,4 @@
-/* DentaCare - Staff dashboard (admin/index.html) */
+/* DentaCare - Staff dashboard (admin/index.html) and patient profile (admin/patient.html) */
 /* ---------- Admin dashboard ---------- */
 .admin-wrap { display: grid; gap: 2.5rem; padding: 3rem 5vw 5rem; }
 .admin-wrap h2 { font-size: 1.5rem; color: var(--ink); margin-bottom: 1rem; }
@@ -21,3 +21,49 @@ table.grid tr:last-child td { border-bottom: 0; }
 @media (max-width: 760px) {
 .stats { grid-template-columns: 1fr; }
 }
+
+/* ---------- Analytics, records, stock and profile blocks ---------- */
+.x-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
+.x-head h2 { margin: 0; }
+.x-head input { width: auto; margin: 0; }
+.seg { display: flex; overflow: hidden; border: 1.5px solid var(--blue, #0b2a5b); border-radius: 8px; }
+.seg button { padding: 0.5rem 1rem; border: 0; background: #fff; font: inherit; font-weight: 500; color: var(--blue, #0b2a5b); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--blue, #0b2a5b); color: #fff; }
+.x-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
+#xKpis { grid-template-columns: repeat(4, 1fr); }
+.x-card { padding: 1.25rem 1.5rem; border-radius: 12px; background: #fff; border: 1px solid var(--mint, #ddf2ee); }
+.x-card h3 { margin: 0 0 1rem; font-size: 1.1rem; color: var(--ink, #0c3b44); }
+.plot { display: flex; align-items: flex-end; gap: 0.35rem; height: 13rem; }
+.col { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; align-items: center; gap: 0.2rem; min-width: 0; height: 100%; }
+.bar { width: 70%; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--teal, #137c82); }
+.val, .lab { font-size: 0.7rem; color: var(--muted, #4f6a70); white-space: nowrap; }
+.hrow { display: grid; grid-template-columns: 9.5rem 1fr 4.5rem; gap: 0.75rem; align-items: center; margin-bottom: 0.6rem; font-size: 0.95rem; }
+.hrow b { text-align: right; font-weight: 600; }
+.track { height: 0.7rem; border-radius: 99px; background: var(--mint, #ddf2ee); }
+.track i { display: block; height: 100%; border-radius: 99px; background: var(--blue, #0b2a5b); }
+.hrow.low .track i { background: #d2552f; }
+.hrow.low b { color: #b3261e; }
+.x-empty { padding: 0.75rem 0; color: var(--muted, #4f6a70); }
+.x-list { display: grid; gap: 1rem; }
+.x-meta { margin-bottom: 0.6rem; }
+.x-badge { display: inline-block; padding: 0.1rem 0.6rem; border-radius: 999px; font-size: 0.85rem; font-weight: 600; }
+.x-new, .x-low, .x-pending { background: #fdf0d8; color: #8a5a00; }
+.x-replied, .x-in-stock, .x-completed { background: #d9f0e2; color: #1b6e3a; }
+.x-out-of-stock, .x-no-show, .x-cancelled { background: #f6dcd8; color: #b3261e; }
+.x-confirmed { background: #dbe7fb; color: #0b2a5b; }
+.x-dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 0 0 1rem; }
+.x-dl dt { font-size: 0.85rem; font-weight: 600; color: var(--muted, #4f6a70); }
+.x-dl dd { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.2rem 0 0; }
+.x-dl input { width: 5rem; margin: 0; padding: 0.35rem 0.5rem; }
+.x-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem; margin-bottom: 1rem; }
+.x-form label { flex: 1; min-width: 8rem; margin: 0; }
+.qty { display: inline-flex; align-items: center; gap: 0.6rem; }
+.qty button { width: 2rem; height: 2rem; border: 1.5px solid var(--blue, #0b2a5b); border-radius: 50%; background: #fff; color: var(--blue, #0b2a5b); font-size: 1.2rem; line-height: 1; cursor: pointer; }
+.qty button:hover { background: var(--blue, #0b2a5b); color: #fff; }
+.qty strong { min-width: 2rem; text-align: center; }
+@media (max-width: 1000px) { .x-grid { grid-template-columns: 1fr; } .x-dl { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 760px) { .hrow { grid-template-columns: 7rem 1fr 4rem; } }
+
+.x-page { max-width: 68rem; margin: 0 auto; padding: 2rem 5vw 4rem; }
+.x-back { display: inline-block; margin-bottom: 1rem; font-weight: 600; color: var(--blue, #0b2a5b); }
+#xProfile > h3:first-child { font-size: 1.6rem; }

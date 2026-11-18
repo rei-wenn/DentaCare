@@ -28,7 +28,10 @@
       <!-- Step 1: account details -->
       <section class="auth-card" id="signupCard">
         <h1>Create an account</h1>
-        <p class="auth-sub">You need an account to book an appointment.</p>
+        <p class="auth-sub">Sign up to book and manage your appointments.</p>
+
+        <button type="button" class="btn btn-google" id="googleBtn">Continue with Google</button>
+        <p class="or"><span>or use your email</span></p>
 
         <form id="signupForm" novalidate>
           <div class="field">
@@ -36,6 +39,11 @@
             <input type="text" id="username" autocomplete="username" maxlength="20" spellcheck="false" />
             <p class="field-hint">3–20 letters, numbers or underscores.</p>
             <p class="field-msg" id="username-msg" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label for="age">Age</label>
+            <input type="number" id="age" min="0" max="120" inputmode="numeric" autocomplete="off" />
+            <p class="field-msg" id="age-msg" aria-live="polite"></p>
           </div>
           <div class="field">
             <label for="email">Email address</label>
@@ -56,8 +64,6 @@
           <button class="btn btn-solid btn-block" type="submit" id="submitBtn">Create account</button>
         </form>
 
-        <p class="or"><span>or</span></p>
-        <button type="button" class="btn btn-google" id="googleBtn">Continue with Google</button>
         <p class="auth-alt">Already have an account? <a href="account/login.html">Log in</a></p>
       </section>
 

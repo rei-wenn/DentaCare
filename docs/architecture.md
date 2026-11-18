@@ -31,6 +31,7 @@ caller first.
 | Choose a username | `account/complete-profile.html` | `pages/complete-profile.js` | `pages/account.css` |
 | Welcome | `account/welcome.html` | `pages/welcome.js` | `pages/account.css` |
 | Staff dashboard | `admin/index.html` | `pages/admin.js` | `pages/admin.css` |
+| Patient profile (staff) | `admin/patient.html` | `pages/admin.js` | `pages/admin.css` |
 
 Script and style paths are under `frontend/assets/js/` and `frontend/assets/css/`.
 

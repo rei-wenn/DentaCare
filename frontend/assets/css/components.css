@@ -3,12 +3,7 @@
 .about {
 display: grid; grid-template-columns: 1.1fr 1fr; gap: 4rem; align-items: center;
 padding: 6rem 5vw;
-/* Photo background for the Welcome section. Until you add the photo, the
-   solid color below shows. The light veil keeps dark text readable. */
-background:
-linear-gradient(rgba(242, 249, 249, 0.93), rgba(242, 249, 249, 0.93)),
-url("../images/photos/welcome-bg.jpg") center / cover no-repeat,
-var(--sky);
+background: var(--sky);
 }
 .about h2 { font-size: clamp(2rem, 4vw, 2.75rem); color: var(--ink); margin-bottom: 1.25rem; }
 .about-text p { max-width: 38rem; margin-bottom: 1rem; color: var(--muted); }

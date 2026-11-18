@@ -34,11 +34,11 @@
           <h2>Clinic information</h2>
           <dl>
             <dt>Address</dt>
-            <dd>Your clinic address here</dd>
+            <dd>Golden Country Homes, Alangilan, Batangas City, Philippines 4200</dd>
             <dt>Contact number</dt>
-            <dd>0900 000 0000</dd>
+            <dd>0910 879 1234</dd>
             <dt>Email</dt>
-            <dd>hello@dentacare.example</dd>
+            <dd>dentacareclinic@gmail.com</dd>
             <dt>Clinic hours</dt>
             <dd>
               Monday to Saturday, 9:00 AM to 4:00 PM (last appointment)<br />Closed
@@ -58,11 +58,22 @@
           ></iframe>
         </div>
       </section>
+      <section class="inquiry">
+        <h2>Send us an inquiry</h2>
+        <form id="inquiryForm" novalidate>
+          <label>Name <input type="text" id="inqName" autocomplete="name" /></label>
+          <label>Email address <input type="email" id="inqEmail" autocomplete="email" /></label>
+          <label>Message <textarea id="inqText" rows="4"></textarea></label>
+          <p class="form-msg" id="inqMsg" role="alert"></p>
+          <button class="btn btn-solid" type="submit">Send inquiry</button>
+        </form>
+      </section>
     </main>
     <!-- PART 2: Site footer (injected by assets/js/components/site-layout.js) -->
     <div id="footer-slot"></div>
     <!-- PART 3: Scripts (layout first, then header sign-in state, then this page) -->
     <script type="module" src="assets/js/components/site-layout.js"></script>
     <script type="module" src="assets/js/components/header-auth.js"></script>
+    <script type="module" src="assets/js/pages/contact.js"></script>
   </body>
 </html>

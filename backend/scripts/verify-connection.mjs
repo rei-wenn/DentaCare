@@ -73,8 +73,14 @@ async function checkTable(table, { adminOnly = false } = {}) {
 async function checkColumn(table, column) {
   const { error } = await supabase.from(table).select(column).limit(1);
   if (error) {
-    console.log(`WARN  ${table}.${column}: MISSING (${error.message.slice(0, 90)})`);
-    pendingMigration++;
+    // Permission/RLS denial means the column exists but anon may not probe it.
+    // Only a missing column in the schema cache means the migration is pending.
+    if (/permission|row-level|policy/i.test(error.message)) {
+      console.log(`OK    ${table}.${column}: exists (RLS-protected)`);
+    } else {
+      console.log(`WARN  ${table}.${column}: MISSING (${error.message.slice(0, 90)})`);
+      pendingMigration++;
+    }
   } else {
     console.log(`OK    ${table}.${column}: exists`);
   }

@@ -14,6 +14,7 @@ export const ROUTES = {
   completeProfile: 'account/complete-profile.html',
   welcome: 'account/welcome.html',
   admin: 'admin/index.html',
+  adminPatient: 'admin/patient.html',
 };
 
 // A page path plus optional query values: route(ROUTES.login, { next: ROUTES.book })

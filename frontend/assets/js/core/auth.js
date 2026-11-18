@@ -52,6 +52,6 @@ export function pathAfterLogin(profile, next) {
   if (!profile?.username) {
     return route(ROUTES.completeProfile, { next: safeNext(next, '') });
   }
-  if (profile.role === 'admin') return ROUTES.admin;
+  if (profile.role === 'admin') return safeNext(next, ROUTES.admin);
   return safeNext(next, ROUTES.book);
 }

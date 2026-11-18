@@ -60,8 +60,8 @@ function renderLayout() {
       `${TOOTH_WHITE}<span>DentaCare Clinic</span>` +
       '</div></div>' +
       '<div class="footer-info"><h3>Information</h3>' +
-      '<p><strong>Location</strong><br>Your clinic address here</p>' +
-      '<p><strong>Contact number</strong><br>0900 000 0000</p></div>' +
+      '<p><strong>Location</strong><br>Batangas, Philippines</p>' +
+      '<p><strong>Contact number</strong><br>+63 900 000 0000</p></div>' +
       `<nav class="footer-menu" aria-label="Footer"><h3>Menu</h3>${menu}</nav>` +
       '<p class="copyright">&copy; 2026 DentaCare Clinic. All rights reserved.</p>' +
       '</footer>';

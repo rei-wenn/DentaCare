@@ -85,6 +85,25 @@
             </div>
           </div>
         </div>
+        <div id="analytics">
+          <div class="x-head">
+            <h2>Analytics</h2>
+            <div class="seg" id="unitSeg" role="group" aria-label="Time filter">
+              <button type="button" data-unit="day">Days</button>
+              <button type="button" data-unit="week">Weeks</button>
+              <button type="button" data-unit="month" aria-pressed="true">Months</button>
+              <button type="button" data-unit="year">Years</button>
+            </div>
+          </div>
+          <p class="note" id="xNote"></p>
+          <div class="stats" id="xKpis"></div>
+          <div class="x-grid">
+            <div class="x-card"><h3>Patients</h3><div class="plot" id="chPatients"></div></div>
+            <div class="x-card"><h3>Sales</h3><div class="plot" id="chSales"></div></div>
+            <div class="x-card"><h3>Most common treatments</h3><div id="chTreat"></div></div>
+            <div class="x-card"><h3>Stock levels</h3><div id="chStock"></div></div>
+          </div>
+        </div>
         <div>
           <h2>Today's schedule</h2>
           <div class="table-wrap">
@@ -181,6 +200,38 @@
           <ul class="appt-list" id="stockList">
             <li>Loading…</li>
           </ul>
+        </div>
+        <div>
+          <h2>Inquiries</h2>
+          <div class="x-list" id="inqList"></div>
+        </div>
+        <div>
+          <div class="x-head">
+            <h2>Patient records</h2>
+            <input type="search" id="xPatSearch" placeholder="Search by name" aria-label="Search patients" />
+          </div>
+          <div class="table-wrap">
+            <table class="grid">
+              <thead><tr><th>Name</th><th>Age</th><th>First appointment</th><th>Appointments</th><th></th></tr></thead>
+              <tbody id="xPatBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h2>Stock management</h2>
+          <form class="x-form" id="stockForm" novalidate>
+            <label>Item name <input type="text" id="stName" /></label>
+            <label>Unit <input type="text" id="stUnit" placeholder="box, pcs..." /></label>
+            <label>Quantity <input type="number" id="stQty" min="0" value="0" /></label>
+            <label>Minimum <input type="number" id="stMin" min="0" value="5" /></label>
+            <button class="btn btn-solid" type="submit">Add item</button>
+          </form>
+          <div class="table-wrap">
+            <table class="grid">
+              <thead><tr><th>Item</th><th>Unit</th><th>Quantity</th><th>Minimum</th><th>Status</th><th></th></tr></thead>
+              <tbody id="stockBody"></tbody>
+            </table>
+          </div>
         </div>
       </section>
     </main>

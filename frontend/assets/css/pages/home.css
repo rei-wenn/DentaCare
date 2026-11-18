@@ -22,12 +22,12 @@ background: var(--ink);
 
 .btn-hero-ghost {
 font-size: 1rem; letter-spacing: 0.06em; padding: 1rem 2.25rem;
-color: var(--white); background: rgba(255, 255, 255, 0.06);
+color: var(--white); background: rgba(255, 255, 255, 0.119);
 border-color: rgba(255, 255, 255, 0.75);
 backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
 }
 
-.btn-hero-ghost:hover { background: rgba(255, 255, 255, 0.16); border-color: var(--white); }
+.btn-hero-ghost:hover { background: rgba(255, 255, 255, 0.255); border-color: var(--white); }
 
 /* Hero text eases in once on load */
 .hero-text > * { animation: hero-rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
@@ -44,8 +44,8 @@ backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
 /* Scrim: darkest behind the text (left), lighter where the clinic shows (right) */
 .hero-scrim {
 background:
-linear-gradient(90deg, rgba(12, 59, 68, 0.94) 0%, rgba(12, 59, 68, 0.84) 38%, rgba(12, 59, 68, 0.5) 72%, rgba(102, 155, 165, 0.38) 100%),
-linear-gradient(0deg, rgba(108, 159, 169, 0.6), transparent 50%);
+linear-gradient(90deg, #0c3b44b8 0%, #094653b8 0%, #0c3b4480 72%, #70b3c161 100%),
+linear-gradient(0deg, #7ab3bf99, transparent 100%);
 }
 
 /* ---------- Services ---------- */
@@ -58,7 +58,7 @@ linear-gradient(0deg, rgba(108, 159, 169, 0.6), transparent 50%);
 @media (max-width: 760px) {
 .hero { padding: 3rem 6vw; }
 .hero-scrim {
-background: linear-gradient(180deg, rgba(12, 59, 68, 0.72), rgba(12, 59, 68, 0.88));
+background: linear-gradient(180deg, #0c3b44b8, rgba(12, 59, 68, 0.88));
 }
 .hero-ctas .btn { flex: 1 1 100%; padding: 0.9rem 1.25rem; }
 .services { padding: 4rem 6vw; }

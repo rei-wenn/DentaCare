@@ -30,6 +30,7 @@ frontend/
     appointment.html     Book + view your appointments (account required)
   admin/
     index.html           Staff dashboard (admin only)
+    patient.html         Patient profile for staff (admin only)
 
   assets/css/
     base.css             Tokens, reset, typography, buttons and form controls
@@ -58,7 +59,8 @@ frontend/
       welcome.js         account/welcome.html
       login.js           account/login.html
       booking.js         pages/appointment.html
-      admin.js           admin/index.html
+      admin.js           admin/index.html and admin/patient.html (staff gate,
+                         analytics, records, stock and patient profile)
 
   assets/images/
     brand/favicon.jpg    Browser tab icon

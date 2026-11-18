@@ -18,6 +18,7 @@ import { ROUTES } from '../core/routes.js';
 
 const form = $('signupForm');
 const username = $('username');
+const age = $('age');
 const email = $('email');
 const password = $('password');
 const status = $('status');
@@ -59,7 +60,7 @@ async function emailProblem(address) {
 let submitting = false;
 const afterBlur = (fn) => setTimeout(() => { if (!submitting) fn(); }, 250);
 
-for (const input of [username, email, password]) {
+for (const input of [username, age, email, password]) {
   input.addEventListener('input', () => {
     if (input.getAttribute('aria-invalid') === 'true' || $(`${input.id}-msg`)?.textContent) setFieldError(input, '');
   });
@@ -93,11 +94,18 @@ form.addEventListener('submit', async (e) => {
   const name = username.value.trim();
   const address = email.value.trim().toLowerCase();
   const pw = password.value;
+  const ageRaw = age.value.trim();
+  const ageValue = ageRaw === '' ? null : Number(ageRaw);
+  const ageIssue =
+    ageRaw !== '' && (!Number.isInteger(ageValue) || ageValue < 0 || ageValue > 120)
+      ? 'Enter an age between 0 and 120.'
+      : '';
 
   const ok = showFieldErrors([
     [username, checkUsername(name)],
     [email, checkEmail(address)],
     [password, checkNewPassword(pw)],
+    [age, ageIssue],
   ]);
   if (!ok) {
     submitting = false;
@@ -128,7 +136,7 @@ form.addEventListener('submit', async (e) => {
       email: address,
       password: pw,
       options: {
-        data: { username: name, full_name: name },
+        data: { username: name, full_name: name, age: ageValue },
         emailRedirectTo: pageUrl(ROUTES.welcome),
       },
     });
