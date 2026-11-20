@@ -1,9 +1,191 @@
 /* DentaCare - Booking page (pages/appointment.html) */
-.booking { display: grid; grid-template-columns: 1.3fr 1fr; gap: 2.5rem; padding: 3.5rem 5vw 5rem; align-items: start; }
-#alts { margin-bottom: 1rem; }
-.summary { margin: 0 0 1.5rem; }
-.summary dt { margin-top: 0.75rem; font-weight: 600; color: var(--ink); }
-.summary dd { margin: 0.1rem 0 0; color: var(--muted); }
+
+/* Compact, calm opening band: the page below is the task. */
+.booking-hero {
+  padding: 2.6rem 5vw 2.4rem;
+  background: #e9f6f0;
+  text-align: center;
+}
+.booking-hero h1 {
+  color: var(--ink);
+  font-size: clamp(1.7rem, 3vw, 2.15rem);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.booking-hero p {
+  margin-top: 0.4rem;
+  color: #5d7579;
+  font-size: 0.9rem;
+}
+
+.booking {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 2rem 5vw 4rem;
+}
+
+.booking-card {
+  padding: 1.35rem 1.4rem 1.5rem;
+  border: 1px solid #e4f0eb;
+  border-radius: 0.55rem;
+  background: var(--white);
+  box-shadow: 0 1px 3px rgba(12, 59, 68, 0.05);
+}
+.booking-card h2 {
+  margin: 0 0 1rem;
+  color: var(--ink);
+  font-family: "Figtree", system-ui, sans-serif;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.booking-card label {
+  margin-bottom: 0.8rem;
+  color: #315257;
+  font-size: 0.74rem;
+  font-weight: 500;
+}
+.booking-card input,
+.booking-card select,
+.booking-card textarea {
+  margin-top: 0.3rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid #d5e6e0;
+  border-radius: 0.35rem;
+  background: var(--white);
+  font-size: 0.8rem;
+}
+.booking-card textarea {
+  resize: vertical;
+}
+.booking-card .btn {
+  padding: 0.5rem 0.9rem;
+  border-width: 1px;
+  border-radius: 0.3rem;
+  font-size: 0.75rem;
+}
+.booking-card .form-msg {
+  font-size: 0.78rem;
+}
+.booking-card .row {
+  gap: 0.5rem;
+}
+#alts {
+  margin-bottom: 1rem;
+}
+#review h2,
+#done h2 {
+  margin-top: 0;
+}
+#review > p,
+#done > p {
+  margin-bottom: 0.75rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.summary {
+  margin: 0 0 1.25rem;
+}
+.summary dt {
+  margin-top: 0.65rem;
+  color: var(--ink);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+.summary dd {
+  margin: 0.1rem 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+/* "Your appointments" — one row per visit, status at the edge. */
+.booking .appt-list {
+  display: block;
+  margin: 0;
+  padding: 0;
+  color: inherit;
+}
+.booking .appt-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.1rem 0.65rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid #edf4f1;
+  border-radius: 0;
+  background: transparent;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.booking .appt-list > li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.booking .appt-list > li:last-child {
+  padding-bottom: 0;
+}
+.appt-when {
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.appt-desc {
+  color: #5d7579;
+  font-size: 0.7rem;
+}
+.appt-aside {
+  display: flex;
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+.appt-cancel {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0;
+  background: none;
+  color: #b3261e;
+  font: inherit;
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.appt-cancel:focus-visible {
+  outline: 3px solid #f0a23b;
+  outline-offset: 2px;
+}
+.booking .appt-list > li.appt-empty {
+  display: block;
+  padding: 0.4rem 0;
+  border-top: 0;
+  color: #6a8084;
+}
+.appt-note {
+  grid-column: 1 / -1;
+  margin: 0.25rem 0 0;
+}
+
 @media (max-width: 1000px) {
-.booking { grid-template-columns: 1fr; }
+  .booking {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 640px;
+  }
+}
+@media (max-width: 760px) {
+  .booking-hero {
+    padding: 2rem 6vw 1.9rem;
+  }
+  .booking {
+    padding: 1.5rem 5vw 3rem;
+  }
+  .booking-card {
+    padding: 1.1rem 1.1rem 1.25rem;
+  }
 }

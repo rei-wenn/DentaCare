@@ -26,6 +26,41 @@ function setNote(id, text) {
   if (el) el.textContent = text;
 }
 
+// Status wording shared by the dashboard widgets. The database stores
+// snake_case values; staff read the sentence-case labels.
+const STATUS_LABEL = {
+  pending: 'Pending',
+  confirmed: 'Confirmed',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+  no_show: 'No-show',
+};
+
+function statusPill(status) {
+  const key = String(status || '').toLowerCase().replace(/[\s-]/g, '_');
+  const pill = document.createElement('span');
+  pill.className = 'status-pill status-pill--' + key;
+  pill.textContent = STATUS_LABEL[key] || status || '—';
+  return pill;
+}
+
+function announce(message) {
+  const live = $('adminLive');
+  if (live) live.textContent = message;
+}
+
+// The date pill matches the clinic's day, not the browser's local day.
+const adminDate = $('adminDate');
+if (adminDate) {
+  adminDate.textContent = new Date().toLocaleDateString('en-PH', {
+    timeZone: 'Asia/Manila',
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+}
+
 // ---------- PART 2: Staff-only gate ----------
 // Exported so the extras below wait until the role check has passed.
 // The same guard runs on admin/index.html and admin/patient.html, so both
@@ -69,7 +104,6 @@ async function initDashboard() {
     loadToday(),
     loadAppointments(),
     loadWalkins(),
-    loadPatients(),
     loadBills(),
     loadStock(),
   ]);
@@ -97,7 +131,7 @@ async function loadStats() {
     document.querySelectorAll('#stats .num').forEach((el) => {
       el.textContent = '—';
     });
-    setNote('statsNote', 'Stats are unavailable (login as admin, or apply the flow-alignment migration).');
+    setNote('statsNote', 'We could not load the overview numbers. Check your connection and try again.');
   }
 }
 
@@ -108,15 +142,21 @@ async function loadToday() {
     const { data, error } = await supabase.rpc('admin_today_schedule');
     if (error) throw error;
     if (!data?.length) {
-      body.innerHTML = '<tr><td colspan="5">No appointments today.</td></tr>';
+      body.innerHTML = '<tr><td colspan="5" class="empty-line">No appointments today.</td></tr>';
       return;
     }
-    body.innerHTML = data
-      .map(
-        (a) => `<tr><td>${fmtTime(a.starts_at)}</td><td>${a.patient ?? '—'}</td>` +
-          `<td>${a.dentist ?? '—'}</td><td>${a.service ?? '—'}</td><td>${a.status}</td></tr>`
-      )
-      .join('');
+    body.textContent = '';
+    data.forEach((a) => {
+      const row = document.createElement('tr');
+      row.append(
+        cell(fmtTime(a.starts_at)),
+        cell(a.patient ?? '—'),
+        cell(a.dentist ?? '—'),
+        cell(a.service ?? '—'),
+        cell(statusPill(a.status))
+      );
+      body.append(row);
+    });
   } catch {
     // Fallback: same list straight from the appointments table.
     try {
@@ -128,14 +168,24 @@ async function loadToday() {
         .lt('starts_at', to)
         .order('starts_at');
       if (error) throw error;
-      body.innerHTML = data.length
-        ? data.map((a) => `<tr><td>${fmtTime(a.starts_at)}</td>` +
-            `<td>${a.patient?.full_name ?? a.walk_in_name ?? 'Walk-in'}</td>` +
-            `<td>${a.dentist?.full_name ?? '—'}</td><td>${a.service?.name ?? '—'}</td>` +
-            `<td>${a.status}</td></tr>`).join('')
-        : '<tr><td colspan="5">No appointments today.</td></tr>';
+      body.textContent = '';
+      if (!data.length) {
+        body.innerHTML = '<tr><td colspan="5" class="empty-line">No appointments today.</td></tr>';
+        return;
+      }
+      data.forEach((a) => {
+        const row = document.createElement('tr');
+        row.append(
+          cell(fmtTime(a.starts_at)),
+          cell(a.patient?.full_name ?? a.walk_in_name ?? 'Walk-in'),
+          cell(a.dentist?.full_name ?? '—'),
+          cell(a.service?.name ?? '—'),
+          cell(statusPill(a.status))
+        );
+        body.append(row);
+      });
     } catch {
-      body.innerHTML = '<tr><td colspan="5">Schedule unavailable.</td></tr>';
+      body.innerHTML = '<tr><td colspan="5" class="empty-line">Today\'s schedule could not be loaded.</td></tr>';
     }
   }
 }
@@ -161,6 +211,9 @@ async function setAppointmentStatus(id, status) {
 async function loadAppointments() {
   const body = $('apptBody');
   const status = $('fltStatus').value || undefined;
+  const message = $('apptMsg');
+  if (message) message.textContent = '';
+  body.innerHTML = '<tr><td colspan="5" class="empty-line">Loading…</td></tr>';
   try {
     let q = supabase
       .from('appointments')
@@ -171,55 +224,67 @@ async function loadAppointments() {
     const { data, error } = await q;
     if (error) throw error;
     if (!data.length) {
-      body.innerHTML = '<tr><td colspan="5">No appointments found.</td></tr>';
+      body.innerHTML = '<tr><td colspan="5" class="empty-line">No appointments found.</td></tr>';
       return;
     }
-    body.innerHTML = '';
+    body.textContent = '';
     data.forEach((a) => {
       const tr = document.createElement('tr');
       const who = a.patient?.full_name ?? (a.walk_in_name ? `${a.walk_in_name} (walk-in)` : 'Walk-in');
-      tr.innerHTML =
-        `<td>${fmtDate(a.starts_at.slice(0, 10))}, ${fmtTime(a.starts_at)}</td>` +
-        `<td>${who}</td><td>${a.dentist?.full_name ?? '—'} · ${a.service?.name ?? '—'}</td>` +
-        `<td><span class="badge">${a.status}</span></td><td></td>`;
-      const cell = tr.lastChild;
       const actions = document.createElement('div');
-      actions.className = 'row-btns';
+      actions.className = 'row-actions';
       [
-        ['Confirm', 'confirmed'],
-        ['Complete', 'completed'],
-        ['Cancel', 'cancelled'],
-        ['No-show', 'no_show'],
-      ].forEach(([label, next]) => {
+        ['Confirm', 'confirmed', 'primary'],
+        ['Complete', 'completed', 'primary'],
+        ['Cancel', 'cancelled', 'danger'],
+        ['No-show', 'no_show', 'muted'],
+      ].forEach(([label, next, tone]) => {
         if (a.status === next) return;
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'btn btn-ghost btn-sm';
+        b.className = 'row-action row-action--' + tone;
         b.textContent = label;
+        b.setAttribute('aria-label', `${label} appointment for ${who}`);
         b.addEventListener('click', async () => {
+          if (
+            (next === 'cancelled' || next === 'no_show') &&
+            !confirm(`Mark ${who}'s appointment as ${label.toLowerCase()}?`)
+          ) {
+            return;
+          }
           b.disabled = true;
           try {
             await setAppointmentStatus(a.id, next);
-            await loadAppointments();
-            await loadToday();
+            announce(`${who}'s appointment is now ${STATUS_LABEL[next]}.`);
+            await Promise.all([loadAppointments(), loadToday(), loadStats()]);
+            loadExtras().then(updateSideCounts);
           } catch (e) {
-            alert(e.message ?? 'Could not update the appointment.');
+            if (message) message.textContent = 'We could not update that appointment. Please try again.';
+            announce('The appointment could not be updated.');
             b.disabled = false;
           }
         });
         actions.append(b);
       });
-      cell.append(actions);
+      tr.append(
+        cell(`${fmtDate(a.starts_at.slice(0, 10))}, ${fmtTime(a.starts_at)}`),
+        cell(who),
+        cell(`${a.dentist?.full_name ?? '—'} · ${a.service?.name ?? '—'}`),
+        cell(statusPill(a.status)),
+        cell(actions)
+      );
       body.append(tr);
     });
   } catch {
-    body.innerHTML = '<tr><td colspan="5">Appointments unavailable (admin login required).</td></tr>';
+    body.innerHTML = '<tr><td colspan="5" class="empty-line">Appointments could not be loaded. Check your connection and try again.</td></tr>';
+    if (message) message.textContent = 'We could not load the appointment list.';
   }
 }
 
 // ---------- PART 6: Walk-in queue (today's walk-ins by arrival time) ----------
 async function loadWalkins() {
   const list = $('walkinList');
+  if (!list) return;
   try {
     const [from, to] = manilaDayRange();
     const { data, error } = await supabase
@@ -233,27 +298,33 @@ async function loadWalkins() {
     list.textContent = '';
     if (!data.length) {
       const li = document.createElement('li');
+      li.className = 'empty-line';
       li.textContent = 'No walk-ins today.';
       list.append(li);
       return;
     }
     data.forEach((w) => {
       const li = document.createElement('li');
-      const badge = document.createElement('span');
-      badge.className = 'badge';
-      badge.textContent = w.status;
-      li.append(
-        `${fmtTime(w.starts_at)} — ${w.walk_in_name ?? 'Walk-in'}` +
-          `${w.walk_in_contact ? ` (${w.walk_in_contact})` : ''} · ` +
-          `${w.service?.name ?? 'visit'} with ${w.dentist?.full_name ?? '—'} `,
-        badge
-      );
+      li.className = 'queue-item';
+      const copy = document.createElement('div');
+      const head = document.createElement('p');
+      head.className = 'queue-head';
+      head.textContent =
+        `${fmtTime(w.starts_at)} · ${w.walk_in_name ?? 'Walk-in'}` +
+        `${w.walk_in_contact ? ` (${w.walk_in_contact})` : ''}`;
+      const sub = document.createElement('p');
+      sub.className = 'queue-sub';
+      sub.textContent =
+        `${w.service?.name ?? 'Visit'} with ${w.dentist?.full_name ?? '—'}`;
+      copy.append(head, sub);
+      li.append(copy, statusPill(w.status));
       list.append(li);
     });
   } catch {
     list.textContent = '';
     const li = document.createElement('li');
-    li.textContent = 'Walk-in queue unavailable.';
+    li.className = 'empty-line';
+    li.textContent = 'The walk-in queue could not be loaded.';
     list.append(li);
   }
 }
@@ -261,6 +332,7 @@ async function loadWalkins() {
 // ---------- PART 7: Patients + Patient Information ----------
 async function loadPatients() {
   const list = $('patientList');
+  if (!list) return;
   try {
     const { data, error } = await supabase
       .from('profiles')
@@ -365,15 +437,16 @@ async function loadBills() {
       .limit(50);
     if (error) throw error;
     const total = data.reduce((sum, b) => sum + Number(b.balance ?? 0), 0);
-    $('billTotals').textContent =
-      `${data.length} outstanding bill(s), total balance ${peso(total)}.`;
+    $('billTotals').textContent = data.length
+      ? `${data.length} outstanding ${data.length === 1 ? 'bill' : 'bills'}, total balance ${peso(total)}.`
+      : 'No outstanding bills.';
     body.innerHTML = data.length
       ? data.map((b) => `<tr><td>${b.patient?.full_name ?? '—'}</td><td>${b.description}</td>` +
           `<td>${peso(b.balance)}</td><td>${b.status}</td></tr>`).join('')
-      : '<tr><td colspan="4">No outstanding bills.</td></tr>';
+      : '<tr><td colspan="4" class="empty-line">No outstanding bills.</td></tr>';
   } catch {
     $('billTotals').textContent = '';
-    body.innerHTML = '<tr><td colspan="4">Bills unavailable.</td></tr>';
+    body.innerHTML = '<tr><td colspan="4" class="empty-line">Bills could not be loaded. Check your connection and try again.</td></tr>';
   }
 }
 
@@ -392,8 +465,22 @@ function itemAlert(item, todayStr) {
   return null;
 }
 
+const ALERT_LABEL = {
+  'out of stock': 'Out of stock',
+  'low stock': 'Low stock',
+  'near expiration': 'Near expiration',
+  expired: 'Expired',
+};
+const ALERT_CLASS = {
+  'out of stock': 'x-out-of-stock',
+  'low stock': 'x-low',
+  'near expiration': 'x-near-expiration',
+  expired: 'x-expired',
+};
+
 async function loadStock() {
   const list = $('stockList');
+  if (!list) return;
   try {
     const { data, error } = await supabase
       .from('inventory')
@@ -407,22 +494,33 @@ async function loadStock() {
     list.textContent = '';
     if (!flagged.length) {
       const li = document.createElement('li');
+      li.className = 'empty-line';
       li.textContent = 'All stocked — nothing needs attention.';
       list.append(li);
       return;
     }
     flagged.forEach((i) => {
       const li = document.createElement('li');
-      const badge = document.createElement('span');
-      badge.className = 'badge';
-      badge.textContent = i.alert;
-      li.append(`${i.item_name} — qty ${i.quantity} `, badge);
+      li.className = 'alert-item';
+      const copy = document.createElement('div');
+      const name = document.createElement('p');
+      name.className = 'alert-name';
+      name.textContent = i.item_name;
+      const qty = document.createElement('p');
+      qty.className = 'alert-qty';
+      qty.textContent = `Quantity: ${i.quantity}`;
+      copy.append(name, qty);
+      const chip = document.createElement('span');
+      chip.className = 'x-badge ' + (ALERT_CLASS[i.alert] || 'x-low');
+      chip.textContent = ALERT_LABEL[i.alert] || i.alert;
+      li.append(copy, chip);
       list.append(li);
     });
   } catch {
     list.textContent = '';
     const li = document.createElement('li');
-    li.textContent = 'Stock alerts unavailable.';
+    li.className = 'empty-line';
+    li.textContent = 'Stock alerts could not be loaded.';
     list.append(li);
   }
 }
@@ -590,19 +688,22 @@ function bars(host, labels, vals, fmt = String) {
 }
 
 function hbars(host, rows) {
-  // [label, text, ratio, warn]
+  // [label, text, ratio, state?] where state is "low" or "out".
   if (!host) return;
   host.textContent = '';
   if (!rows.length) return host.append(empty('No data yet.'));
-  rows.forEach(([name, text, ratio, warn]) => {
-    const i = el('i');
-    i.style.width = Math.max(ratio * 100, 2) + '%';
+  rows.forEach(([name, text, ratio, state]) => {
+    const fill = el('i');
+    fill.style.width = state === 'out' ? '0%' : Math.max(ratio * 100, 2) + '%';
+    const metric = el('div', { className: 'metric' });
+    if (state) metric.append(el('span', { className: 'hdot hdot--' + state }));
+    metric.append(el('div', { className: 'track' }, fill));
     host.append(
       el(
         'div',
-        { className: 'hrow' + (warn ? ' low' : '') },
+        { className: 'hrow' + (state ? ' hrow--' + state : '') },
         el('span', { textContent: name }),
-        el('div', { className: 'track' }, i),
+        metric,
         el('b', { textContent: text })
       )
     );
@@ -659,13 +760,14 @@ function renderAnalytics() {
   );
   const low = DB.stock.filter((i) => i.qty <= i.min).length;
 
+  if (warnings.length) console.warn('Dashboard data:', warnings.join('; '));
   $('xNote').textContent =
-    (warnings.length ? 'Could not read: ' + warnings.join('; ') + '. ' : '') +
     'Showing ' +
     fdate(from) +
     ' to ' +
     fdate(new Date(to.getTime() - 1)) +
-    '.';
+    '.' +
+    (warnings.length ? ' Some data could not be loaded, so these numbers may be incomplete.' : '');
 
   const kpi = (l, v) =>
     el(
@@ -683,7 +785,15 @@ function renderAnalytics() {
   );
 
   bars($('chPatients'), bs.map((b) => b.l), pts);
+  $('chPatients')?.setAttribute(
+    'aria-label',
+    'Patients: ' + bs.map((b, i) => `${b.l} ${pts[i]}`).join(', ')
+  );
   bars($('chSales'), bs.map((b) => b.l), sales, compact);
+  $('chSales')?.setAttribute(
+    'aria-label',
+    'Sales: ' + bs.map((b, i) => `${b.l} ${peso(sales[i])}`).join(', ')
+  );
 
   const count = {};
   inRange.forEach((a) => (count[a.service] = (count[a.service] || 0) + 1));
@@ -698,12 +808,15 @@ function renderAnalytics() {
       .slice()
       .sort((a, b) => a.qty / (a.min || 1) - b.qty / (b.min || 1))
       .slice(0, 8)
-      .map((i) => [
-        i.name,
-        i.qty + ' ' + i.unit,
-        Math.min(1, i.qty / ((i.min || 1) * 2)),
-        i.qty <= i.min,
-      ])
+      .map((i) => {
+        const state = i.qty === 0 ? 'out' : i.qty <= i.min ? 'low' : '';
+        return [
+          i.name,
+          i.qty + ' ' + i.unit,
+          Math.min(1, i.qty / ((i.min || 1) * 2)),
+          state,
+        ];
+      })
   );
 }
 
@@ -798,7 +911,7 @@ function renderPatients() {
         cell(mine.length),
         cell(
           el('a', {
-            className: 'btn btn-ghost',
+            className: 'row-action row-action--primary',
             href: 'admin/patient.html?id=' + encodeURIComponent(p.id),
             textContent: 'View profile',
           })
@@ -905,6 +1018,7 @@ async function adjust(i, d) {
   i.qty = qty;
   renderStock();
   renderAnalytics();
+  updateSideCounts();
 }
 
 function renderStock() {
@@ -954,6 +1068,7 @@ function renderStock() {
               DB.stock = DB.stock.filter((x) => x !== i);
               renderStock();
               renderAnalytics();
+              updateSideCounts();
             },
           })
         )
@@ -982,11 +1097,25 @@ $('stockForm')?.addEventListener('submit', async (e) => {
 });
 
 // ---------- PART 16: Extras: start after the staff gate passes ----------
+function setSideBadge(id, count) {
+  const node = $(id);
+  if (!node) return;
+  node.textContent = count > 0 ? String(count) : '';
+  node.hidden = count <= 0;
+}
+
+function updateSideCounts() {
+  setSideBadge('navApptCount', DB.appts.filter((a) => a.status === 'pending').length);
+  setSideBadge('navStockCount', DB.stock.filter((i) => i.qty <= i.min).length);
+  setSideBadge('navInqCount', DB.inquiries.filter((q) => q.status === 'new').length);
+}
+
 function renderAll() {
   renderAnalytics();
   renderInq();
   renderPatients();
   renderStock();
+  updateSideCounts();
 }
 
 async function initExtras() {
@@ -1001,11 +1130,43 @@ document.querySelectorAll('#unitSeg button').forEach((b) =>
     unit = b.dataset.unit;
     document
       .querySelectorAll('#unitSeg button')
-      .forEach((x) => x.setAttribute('aria-pressed', x === b));
+      .forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     renderAnalytics();
   })
 );
 $('xPatSearch')?.addEventListener('input', renderPatients);
+
+// ---------- PART 17: Sidebar views ----------
+const VIEWS = ['overview', 'analytics', 'appointments', 'patients', 'bills', 'stock', 'inquiries'];
+
+function showView(name) {
+  if (!VIEWS.includes(name)) name = 'overview';
+  document.querySelectorAll('.side-link').forEach((button) => {
+    if (button.dataset.view === name) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  });
+  document.querySelectorAll('.admin-view').forEach((view) => {
+    view.hidden = view.id !== 'view-' + name;
+  });
+  if (location.hash !== '#' + name) {
+    history.replaceState(null, '', '#' + name);
+  }
+}
+
+if (document.querySelector('.admin-shell')) {
+  document.querySelectorAll('.side-link').forEach((button) =>
+    button.addEventListener('click', () => {
+      showView(button.dataset.view);
+      const heading = document.querySelector('#view-' + button.dataset.view + ' h2');
+      if (heading) {
+        heading.setAttribute('tabindex', '-1');
+        heading.focus({ preventScroll: true });
+      }
+    })
+  );
+  window.addEventListener('hashchange', () => showView(location.hash.slice(1)));
+  showView(location.hash.slice(1));
+}
 
 // Profile page (admin/patient.html reuses this same file).
 async function openProfile() {

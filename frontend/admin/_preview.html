@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Pages in sub-folders resolve every link and file from the site root -->
+    <base href="../" />
+    <title>Admin Dashboard - DentaCare Clinic</title>
+    <meta name="description" content="DentaCare Clinic staff dashboard: schedule, patients, bills, and supplies." />
+
+    <link rel="icon" href="assets/images/brand/favicon.jpg" type="image/jpeg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="assets/css/base.css" />
+    <link rel="stylesheet" href="assets/css/layout.css" />
+    <link rel="stylesheet" href="assets/css/components.css" />
+    <link rel="stylesheet" href="assets/css/pages/admin.css" />
+
+    <script type="importmap">
+      { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
+    </script>
+  </head>
+  <body class="app-page">
+    <!-- PART 1: Site header with nav + Sign Up / Log In (injected by assets/js/components/site-layout.js) -->
+    <div id="header-slot"></div>
+    <main>
+      <!-- PART 2: Staff-only gate (non-admins are redirected by assets/js/pages/admin.js) -->
+      <section class="gate" id="adminGate" hidden>
+        <h2>Staff only</h2>
+        <p>Log in with a staff account to open the dashboard.</p>
+        <div class="row">
+          <a class="btn btn-solid" href="account/login.html">Log in</a>
+        </div>
+      </section>
+
+      <!-- PART 3: Dashboard shell (sidebar + views) -->
+      <div class="admin-shell" id="dashboard">
+        <aside class="admin-sidebar">
+          <p class="side-label">Staff dashboard</p>
+          <nav class="side-nav" aria-label="Dashboard sections">
+            <button type="button" class="side-link" data-view="overview" aria-current="page" aria-controls="view-overview">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
+              Overview
+            </button>
+            <button type="button" class="side-link" data-view="analytics" aria-controls="view-analytics">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10" /><path d="M10 20V4" /><path d="M16 20v-7" /><path d="M22 20H2" /></svg>
+              Analytics
+            </button>
+            <button type="button" class="side-link" data-view="appointments" aria-controls="view-appointments">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4M16 3v4M3 10h18" /></svg>
+              Appointments
+              <span class="side-badge" id="navApptCount">2</span>
+            </button>
+            <button type="button" class="side-link" data-view="patients" aria-controls="view-patients">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg>
+              Patients
+            </button>
+            <button type="button" class="side-link" data-view="bills" aria-controls="view-bills">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg>
+              Bills &amp; payments
+            </button>
+            <button type="button" class="side-link" data-view="stock" aria-controls="view-stock">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5M12 22V12" /></svg>
+              Stock
+              <span class="side-badge" id="navStockCount">2</span>
+            </button>
+            <button type="button" class="side-link" data-view="inquiries" aria-controls="view-inquiries">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" /></svg>
+              Inquiries
+              <span class="side-badge" id="navInqCount">1</span>
+            </button>
+          </nav>
+        </aside>
+
+        <div class="admin-main">
+          <header class="admin-top">
+            <div>
+              <h1>Admin dashboard</h1>
+              <p class="admin-hi" id="adminName">Hi, staff</p>
+            </div>
+            <p class="admin-date" id="adminDate">Thursday, November 19, 2026</p>
+          </header>
+          <p class="sr-only" id="adminLive" aria-live="polite"></p>
+
+          <!-- Overview -->
+          <section class="admin-view" id="view-overview" aria-labelledby="overviewTitle">
+            <div class="view-head">
+              <h2 id="overviewTitle">Main overview</h2>
+            </div>
+
+            <div class="kpi-grid" id="stats">
+              <div class="kpi kpi--teal">
+                <div class="num kpi-value" id="stToday">4</div>
+                <div class="kpi-label">Today's appointments</div>
+              </div>
+              <div class="kpi kpi--green">
+                <div class="num kpi-value" id="stCompleted">1</div>
+                <div class="kpi-label">Completed today</div>
+              </div>
+              <div class="kpi kpi--green">
+                <div class="num kpi-value" id="stWalkins">1</div>
+                <div class="kpi-label">Walk-ins today</div>
+              </div>
+              <div class="kpi kpi--green">
+                <div class="num kpi-value" id="stRevenue">₱800</div>
+                <div class="kpi-label">Today's revenue</div>
+              </div>
+              <div class="kpi kpi--amber">
+                <div class="num kpi-value" id="stPending">6</div>
+                <div class="kpi-label">Pending</div>
+              </div>
+              <div class="kpi kpi--teal">
+                <div class="num kpi-value" id="stUpcoming">9</div>
+                <div class="kpi-label">Upcoming</div>
+              </div>
+              <div class="kpi kpi--teal">
+                <div class="num kpi-value" id="stPatients">5</div>
+                <div class="kpi-label">Registered patients</div>
+              </div>
+              <div class="kpi kpi--amber">
+                <div class="num kpi-value" id="stUnpaid">2</div>
+                <div class="kpi-label">Unpaid bills</div>
+              </div>
+              <div class="kpi kpi--green">
+                <div class="num kpi-value" id="stOutstanding">₱5,000</div>
+                <div class="kpi-label">Outstanding amount</div>
+              </div>
+              <div class="kpi kpi--amber">
+                <div class="num kpi-value" id="stLowStock">2</div>
+                <div class="kpi-label">Items below minimum stock</div>
+              </div>
+            </div>
+            <p class="view-note" id="statsNote"></p>
+
+            <div class="overview-grid">
+              <section class="card schedule-card">
+                <h3 class="card-title">Today's schedule</h3>
+                <div class="table-wrap">
+                  <table class="grid">
+                    <caption class="sr-only">Today's schedule</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Time</th>
+                        <th scope="col">Patient</th>
+                        <th scope="col">Dentist</th>
+                        <th scope="col">Service</th>
+                        <th scope="col">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody id="todayBody"><tr><td>9:00 AM</td><td>Maria Santos</td><td>Dr. Anna Reyes</td><td>Check-up and Cleaning</td><td><span class="status-pill status-pill--confirmed">Confirmed</span></td></tr><tr><td>10:30 AM</td><td>Juan Dela Cruz</td><td>Dr. Marco Lim</td><td>Tooth Extraction</td><td><span class="status-pill status-pill--pending">Pending</span></td></tr><tr><td>1:00 PM</td><td>Carlo Mendoza (walk-in)</td><td>Dr. Anna Reyes</td><td>Fillings and Restoration</td><td><span class="status-pill status-pill--completed">Completed</span></td></tr><tr><td>3:30 PM</td><td>Liza Garcia</td><td>Dr. Marco Lim</td><td>Braces and Alignment</td><td><span class="status-pill status-pill--pending">Pending</span></td></tr></tbody>
+                  </table>
+                </div>
+              </section>
+
+              <aside class="overview-side">
+                <section class="card">
+                  <h3 class="card-title">Walk-in queue</h3>
+                  <ul class="stack-list" id="walkinList"><li class="queue-item"><div><p class="queue-head">1:00 PM · Carlo Mendoza (0917 555 0134)</p><p class="queue-sub">Fillings and Restoration with Dr. Anna Reyes</p></div><span class="status-pill status-pill--completed">Completed</span></li></ul>
+                </section>
+
+                <section class="card">
+                  <h3 class="card-title">Stock alerts</h3>
+                  <ul class="stack-list" id="stockList"><li class="alert-item"><div><p class="alert-name">Dental floss</p><p class="alert-qty">Quantity: 0</p></div><span class="x-badge x-out-of-stock">Out of stock</span></li>
+<li class="alert-item"><div><p class="alert-name">Anesthetic cartridges</p><p class="alert-qty">Quantity: 3</p></div><span class="x-badge x-low">Low stock</span></li></ul>
+                </section>
+              </aside>
+            </div>
+          </section>
+
+          <!-- Analytics -->
+          <section class="admin-view" id="view-analytics" aria-labelledby="analyticsTitle" hidden>
+            <div class="view-head view-head--split">
+              <h2 id="analyticsTitle">Analytics</h2>
+              <div class="range-tabs" id="unitSeg" role="group" aria-label="Time filter">
+                <button type="button" data-unit="day">Days</button>
+                <button type="button" data-unit="week">Weeks</button>
+                <button type="button" data-unit="month" aria-pressed="true">Months</button>
+                <button type="button" data-unit="year">Years</button>
+              </div>
+            </div>
+            <p class="view-note" id="xNote">Showing Dec 1, 2025 to Nov 30, 2026.</p>
+
+            <div class="kpi-grid kpi-grid--4" id="xKpis"><div class="stat"><div class="num">6</div><div class="lbl">Patients</div></div><div class="stat"><div class="num">41</div><div class="lbl">Appointments</div></div><div class="stat"><div class="num">₱23,900</div><div class="lbl">Sales</div></div><div class="stat"><div class="num">2</div><div class="lbl">Low or out of stock</div></div></div>
+
+            <div class="chart-grid">
+              <section class="card chart-card">
+                <h3>Patients</h3>
+                <div class="plot" id="chPatients" role="img" aria-label="Patients over time"><div class="col" title="Dec: 2"><span class="val">2</span><div class="bar" style="height:26%"></div><span class="lab">Dec</span></div><div class="col" title="Jan: 3"><span class="val">3</span><div class="bar" style="height:39%"></div><span class="lab">Jan</span></div><div class="col" title="Feb: 4"><span class="val">4</span><div class="bar" style="height:52%"></div><span class="lab">Feb</span></div><div class="col" title="Mar: 2"><span class="val">2</span><div class="bar" style="height:26%"></div><span class="lab">Mar</span></div><div class="col" title="Apr: 5"><span class="val">5</span><div class="bar" style="height:65%"></div><span class="lab">Apr</span></div><div class="col" title="May: 4"><span class="val">4</span><div class="bar" style="height:52%"></div><span class="lab">May</span></div><div class="col" title="Jun: 6"><span class="val">6</span><div class="bar" style="height:78%"></div><span class="lab">Jun</span></div><div class="col" title="Jul: 5"><span class="val">5</span><div class="bar" style="height:65%"></div><span class="lab">Jul</span></div><div class="col" title="Aug: 4"><span class="val">4</span><div class="bar" style="height:52%"></div><span class="lab">Aug</span></div><div class="col" title="Sep: 6"><span class="val">6</span><div class="bar" style="height:78%"></div><span class="lab">Sep</span></div><div class="col" title="Oct: 5"><span class="val">5</span><div class="bar" style="height:65%"></div><span class="lab">Oct</span></div><div class="col" title="Nov: 6"><span class="val">6</span><div class="bar" style="height:78%"></div><span class="lab">Nov</span></div></div>
+              </section>
+              <section class="card chart-card">
+                <h3>Sales</h3>
+                <div class="plot" id="chSales" role="img" aria-label="Sales over time"><div class="col" title="Dec: ₱1.2k"><span class="val">₱1.2k</span><div class="bar" style="height:17.660377358490567%"></div><span class="lab">Dec</span></div><div class="col" title="Jan: ₱2.4k"><span class="val">₱2.4k</span><div class="bar" style="height:35.320754716981135%"></div><span class="lab">Jan</span></div><div class="col" title="Feb: ₱3.1k"><span class="val">₱3.1k</span><div class="bar" style="height:45.62264150943396%"></div><span class="lab">Feb</span></div><div class="col" title="Mar: ₱1.8k"><span class="val">₱1.8k</span><div class="bar" style="height:26.490566037735846%"></div><span class="lab">Mar</span></div><div class="col" title="Apr: ₱4.2k"><span class="val">₱4.2k</span><div class="bar" style="height:61.81132075471699%"></div><span class="lab">Apr</span></div><div class="col" title="May: ₱3.4k"><span class="val">₱3.4k</span><div class="bar" style="height:50.0377358490566%"></div><span class="lab">May</span></div><div class="col" title="Jun: ₱4.8k"><span class="val">₱4.8k</span><div class="bar" style="height:70.64150943396227%"></div><span class="lab">Jun</span></div><div class="col" title="Jul: ₱2.9k"><span class="val">₱2.9k</span><div class="bar" style="height:42.679245283018865%"></div><span class="lab">Jul</span></div><div class="col" title="Aug: ₱3.6k"><span class="val">₱3.6k</span><div class="bar" style="height:52.98113207547169%"></div><span class="lab">Aug</span></div><div class="col" title="Sep: ₱5.2k"><span class="val">₱5.2k</span><div class="bar" style="height:76.52830188679245%"></div><span class="lab">Sep</span></div><div class="col" title="Oct: ₱4.1k"><span class="val">₱4.1k</span><div class="bar" style="height:60.339622641509436%"></div><span class="lab">Oct</span></div><div class="col" title="Nov: ₱5.3k"><span class="val">₱5.3k</span><div class="bar" style="height:78%"></div><span class="lab">Nov</span></div></div>
+              </section>
+              <section class="card chart-card">
+                <h3>Most common treatments</h3>
+                <div id="chTreat"><div class="hrow"><span>Check-up and Cleaning</span><div class="metric"><div class="track"><i style="width:100%"></i></div></div><b>18</b></div><div class="hrow"><span>Fillings and Restoration</span><div class="metric"><div class="track"><i style="width:50%"></i></div></div><b>9</b></div><div class="hrow"><span>Tooth Extraction</span><div class="metric"><div class="track"><i style="width:39%"></i></div></div><b>7</b></div><div class="hrow"><span>Braces and Alignment</span><div class="metric"><div class="track"><i style="width:22%"></i></div></div><b>4</b></div><div class="hrow"><span>Teeth Whitening</span><div class="metric"><div class="track"><i style="width:17%"></i></div></div><b>3</b></div></div>
+              </section>
+              <section class="card chart-card">
+                <h3>Stock levels</h3>
+                <div id="chStock"><div class="hrow hrow--out"><span>Dental floss</span><div class="metric"><span class="hdot hdot--out"></span><div class="track"><i style="width:0%"></i></div></div><b>0 pcs</b></div><div class="hrow hrow--low"><span>Anesthetic cartridges</span><div class="metric"><span class="hdot hdot--low"></span><div class="track"><i style="width:30%"></i></div></div><b>3 box</b></div><div class="hrow"><span>Orthodontic wire</span><div class="metric"><div class="track"><i style="width:62%"></i></div></div><b>5 roll</b></div><div class="hrow"><span>Composite resin</span><div class="metric"><div class="track"><i style="width:80%"></i></div></div><b>8 syringe</b></div><div class="hrow"><span>Fluoride varnish</span><div class="metric"><div class="track"><i style="width:100%"></i></div></div><b>12 box</b></div><div class="hrow"><span>Latex gloves</span><div class="metric"><div class="track"><i style="width:100%"></i></div></div><b>40 box</b></div></div>
+              </section>
+            </div>
+          </section>
+
+          <!-- Appointments -->
+          <section class="admin-view" id="view-appointments" aria-labelledby="appointmentsTitle" hidden>
+            <div class="view-head view-head--split">
+              <h2 id="appointmentsTitle">Appointments</h2>
+              <label class="filter">
+                <span>Status</span>
+                <select id="fltStatus">
+                  <option value="">All</option>
+                  <option value="pending">Pending</option>
+                  <option value="confirmed">Confirmed</option>
+                  <option value="completed">Completed</option>
+                  <option value="cancelled">Cancelled</option>
+                  <option value="no_show">No-show</option>
+                </select>
+              </label>
+            </div>
+
+            <p class="view-note" id="apptMsg" role="alert"></p>
+
+            <section class="card table-card">
+              <div class="table-wrap">
+                <table class="grid table-appointments">
+                  <caption class="sr-only">All appointments</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">When</th>
+                      <th scope="col">Patient</th>
+                      <th scope="col">Dentist · Service</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="apptBody"><tr><td>Nov 19, 2026, 1:00 PM</td><td>Carlo Mendoza (walk-in)</td><td>Dr. Anna Reyes · Fillings and Restoration</td><td><span class="status-pill status-pill--completed">Completed</span></td><td><div class="row-actions"><button type="button" class="row-action row-action--danger">Cancel</button><button type="button" class="row-action row-action--muted">No-show</button></div></td></tr><tr><td>Nov 19, 2026, 10:30 AM</td><td>Juan Dela Cruz</td><td>Dr. Marco Lim · Tooth Extraction</td><td><span class="status-pill status-pill--pending">Pending</span></td><td><div class="row-actions"><button type="button" class="row-action row-action--primary">Confirm</button><button type="button" class="row-action row-action--primary">Complete</button><button type="button" class="row-action row-action--danger">Cancel</button><button type="button" class="row-action row-action--muted">No-show</button></div></td></tr><tr><td>Nov 18, 2026, 2:00 PM</td><td>Maria Santos</td><td>Dr. Anna Reyes · Check-up and Cleaning</td><td><span class="status-pill status-pill--confirmed">Confirmed</span></td><td><div class="row-actions"><button type="button" class="row-action row-action--primary">Complete</button><button type="button" class="row-action row-action--danger">Cancel</button><button type="button" class="row-action row-action--muted">No-show</button></div></td></tr><tr><td>Nov 17, 2026, 9:30 AM</td><td>Liza Garcia</td><td>Dr. Marco Lim · Braces and Alignment</td><td><span class="status-pill status-pill--completed">Completed</span></td><td><div class="row-actions"><button type="button" class="row-action row-action--danger">Cancel</button><button type="button" class="row-action row-action--muted">No-show</button></div></td></tr><tr><td>Nov 16, 2026, 11:15 AM</td><td>Paolo Reyes</td><td>Dr. Anna Reyes · Teeth Whitening</td><td><span class="status-pill status-pill--cancelled">Cancelled</span></td><td><div class="row-actions"><button type="button" class="row-action row-action--primary">Confirm</button><button type="button" class="row-action row-action--primary">Complete</button><button type="button" class="row-action row-action--muted">No-show</button></div></td></tr><tr><td>Nov 15, 2026, 4:00 PM</td><td>Ana Villanueva</td><td>Dr. Marco Lim · Dental X-ray</td><td><span class="status-pill status-pill--no_show">No-show</span></td><td><div class="row-actions"><button type="button" class="row-action row-action--primary">Confirm</button><button type="button" class="row-action row-action--primary">Complete</button><button type="button" class="row-action row-action--danger">Cancel</button></div></td></tr></tbody>
+                </table>
+              </div>
+            </section>
+          </section>
+
+          <!-- Patients -->
+          <section class="admin-view" id="view-patients" aria-labelledby="patientsTitle" hidden>
+            <div class="view-head view-head--split">
+              <h2 id="patientsTitle">Patients</h2>
+              <input type="search" id="xPatSearch" placeholder="Search by name" aria-label="Search patients" />
+            </div>
+
+            <section class="card table-card">
+              <div class="table-wrap">
+                <table class="grid">
+                  <caption class="sr-only">Patient records</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Name</th>
+                      <th scope="col">Age</th>
+                      <th scope="col">First appointment</th>
+                      <th scope="col">Appointments</th>
+                      <th scope="col"><span class="sr-only">Actions</span></th>
+                    </tr>
+                  </thead>
+                  <tbody id="xPatBody"><tr><td>Maria Santos</td><td>34</td><td>Nov 3, 2026</td><td>4</td><td><a class="row-action row-action--primary" href="admin/patient.html?id=1">View profile</a></td></tr><tr><td>Juan Dela Cruz</td><td>41</td><td>Oct 21, 2026</td><td>3</td><td><a class="row-action row-action--primary" href="admin/patient.html?id=1">View profile</a></td></tr><tr><td>Liza Garcia</td><td>29</td><td>Sep 14, 2026</td><td>6</td><td><a class="row-action row-action--primary" href="admin/patient.html?id=1">View profile</a></td></tr><tr><td>Paolo Reyes</td><td>52</td><td>Aug 30, 2026</td><td>2</td><td><a class="row-action row-action--primary" href="admin/patient.html?id=1">View profile</a></td></tr><tr><td>Ana Villanueva</td><td>37</td><td>Jul 8, 2026</td><td>5</td><td><a class="row-action row-action--primary" href="admin/patient.html?id=1">View profile</a></td></tr></tbody>
+                </table>
+              </div>
+            </section>
+          </section>
+
+          <!-- Bills & payments -->
+          <section class="admin-view" id="view-bills" aria-labelledby="billsTitle" hidden>
+            <div class="view-head">
+              <h2 id="billsTitle">Bills &amp; payments</h2>
+            </div>
+            <p class="view-note" id="billTotals">2 outstanding bills, total balance ₱5,000.</p>
+
+            <section class="card table-card">
+              <div class="table-wrap">
+                <table class="grid">
+                  <caption class="sr-only">Outstanding bills</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Patient</th>
+                      <th scope="col">Description</th>
+                      <th scope="col">Balance</th>
+                      <th scope="col">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="billBody"><tr><td>Juan Dela Cruz</td><td>Tooth Extraction</td><td>₱1,200</td><td>partial</td></tr><tr><td>Paolo Reyes</td><td>Braces and Alignment</td><td>₱3,800</td><td>unpaid</td></tr></tbody>
+                </table>
+              </div>
+            </section>
+          </section>
+
+          <!-- Stock -->
+          <section class="admin-view" id="view-stock" aria-labelledby="stockTitle" hidden>
+            <div class="view-head">
+              <h2 id="stockTitle">Stock</h2>
+            </div>
+
+            <section class="card stock-form-card">
+              <form class="x-form" id="stockForm" novalidate>
+                <label>Item name <input type="text" id="stName" /></label>
+                <label>Unit <input type="text" id="stUnit" placeholder="box, pcs..." /></label>
+                <label>Quantity <input type="number" id="stQty" min="0" value="0" /></label>
+                <label>Minimum <input type="number" id="stMin" min="0" value="5" /></label>
+                <button class="btn btn-solid" type="submit">Add item</button>
+              </form>
+            </section>
+
+            <section class="card table-card">
+              <div class="table-wrap">
+                <table class="grid">
+                  <caption class="sr-only">Stock items</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Item</th>
+                      <th scope="col">Unit</th>
+                      <th scope="col">Quantity</th>
+                      <th scope="col">Minimum</th>
+                      <th scope="col">Status</th>
+                      <th scope="col"><span class="sr-only">Actions</span></th>
+                    </tr>
+                  </thead>
+                  <tbody id="stockBody"><tr><td>Anesthetic cartridges</td><td>box</td><td><div class="qty"><button type="button" aria-label="Reduce Anesthetic cartridges">−</button><strong>3</strong><button type="button" aria-label="Add Anesthetic cartridges">+</button></div></td><td>10</td><td><span class="x-badge x-low">Low</span></td><td><button type="button" class="btn btn-ghost">Remove</button></td></tr><tr><td>Dental floss</td><td>pcs</td><td><div class="qty"><button type="button" aria-label="Reduce Dental floss">−</button><strong>0</strong><button type="button" aria-label="Add Dental floss">+</button></div></td><td>5</td><td><span class="x-badge x-out-of-stock">Out of stock</span></td><td><button type="button" class="btn btn-ghost">Remove</button></td></tr><tr><td>Composite resin</td><td>syringe</td><td><div class="qty"><button type="button" aria-label="Reduce Composite resin">−</button><strong>8</strong><button type="button" aria-label="Add Composite resin">+</button></div></td><td>5</td><td><span class="x-badge x-in-stock">In stock</span></td><td><button type="button" class="btn btn-ghost">Remove</button></td></tr><tr><td>Latex gloves</td><td>box</td><td><div class="qty"><button type="button" aria-label="Reduce Latex gloves">−</button><strong>40</strong><button type="button" aria-label="Add Latex gloves">+</button></div></td><td>20</td><td><span class="x-badge x-in-stock">In stock</span></td><td><button type="button" class="btn btn-ghost">Remove</button></td></tr><tr><td>Fluoride varnish</td><td>box</td><td><div class="qty"><button type="button" aria-label="Reduce Fluoride varnish">−</button><strong>12</strong><button type="button" aria-label="Add Fluoride varnish">+</button></div></td><td>6</td><td><span class="x-badge x-in-stock">In stock</span></td><td><button type="button" class="btn btn-ghost">Remove</button></td></tr><tr><td>Orthodontic wire</td><td>roll</td><td><div class="qty"><button type="button" aria-label="Reduce Orthodontic wire">−</button><strong>5</strong><button type="button" aria-label="Add Orthodontic wire">+</button></div></td><td>4</td><td><span class="x-badge x-in-stock">In stock</span></td><td><button type="button" class="btn btn-ghost">Remove</button></td></tr></tbody>
+                </table>
+              </div>
+            </section>
+          </section>
+
+          <!-- Inquiries -->
+          <section class="admin-view" id="view-inquiries" aria-labelledby="inquiriesTitle" hidden>
+            <div class="view-head">
+              <h2 id="inquiriesTitle">Inquiries</h2>
+            </div>
+            <div class="x-list" id="inqList"><article class="x-card"><p class="x-meta"><strong>Maria Santos</strong> <a href="mailto:maria@example.com">maria@example.com</a> <small>Nov 18, 2026</small> <span class="x-badge x-new">new</span></p><p>Hi, do you accept HMO for braces? I would like to know the monthly installment options.</p><a class="btn btn-solid" href="mailto:maria@example.com">Reply by email</a> <button type="button" class="btn btn-ghost">Mark as replied</button></article>
+<article class="x-card"><p class="x-meta"><strong>Jun Alvarez</strong> <a href="mailto:jun@example.com">jun@example.com</a> <small>Nov 12, 2026</small> <span class="x-badge x-replied">replied</span></p><p>What are your clinic hours on Saturdays? I need a cleaning and check-up.</p><a class="btn btn-solid" href="mailto:jun@example.com">Reply by email</a> <button type="button" class="btn btn-ghost">Mark as new</button></article></div>
+          </section>
+        </div>
+      </div>
+    </main>
+    <!-- PART 4: Site footer (injected by assets/js/components/site-layout.js) -->
+    <div id="footer-slot"></div>
+    <!-- PART 5: Scripts (shared layout first, then page logic) -->
+    <script type="module" src="assets/js/components/site-layout.js"></script>
+    
+    <script type="module">
+const views = ['overview', 'analytics', 'appointments', 'patients', 'bills', 'stock', 'inquiries'];
+function show(name) {
+  if (!views.includes(name)) name = 'overview';
+  document.querySelectorAll('.side-link').forEach((b) => {
+    if (b.dataset.view === name) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+  document.querySelectorAll('.admin-view').forEach((v) => (v.hidden = v.id !== 'view-' + name));
+}
+document.querySelectorAll('.side-link').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
+show((location.hash || '#overview').slice(1));
+const auth = document.querySelector('.site-header .auth');
+if (auth) auth.innerHTML = '<span class="hello">Hi, staff</span><a class="btn btn-ghost" href="#">Log out</a>';
+</script>
+  </body>
+</html>
