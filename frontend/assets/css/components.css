@@ -78,6 +78,18 @@ body:has(.modal[open]) { overflow: hidden; }
 .appt-list li { padding: 0.9rem 1rem; border-radius: 10px; background: var(--white); }
 .appt-list .appt-cancel { margin-left: 0.5rem; }
 .badge { display: inline-block; padding: 0.1rem 0.6rem; border-radius: 999px; background: var(--mint); color: var(--teal-dark); font-size: 0.85rem; font-weight: 600; }
+
+/* Status chips shared by the staff dashboard and the booking page */
+.status-pill {
+display: inline-flex; align-items: center; justify-content: center;
+padding: 0.12rem 0.5rem; border: 1px solid transparent; border-radius: 0.3rem;
+font-size: 0.63rem; font-weight: 600; line-height: 1.45; white-space: nowrap;
+}
+.status-pill--pending { background: #fdf3e2; border-color: #f3ddb6; color: #90560f; }
+.status-pill--confirmed { background: #edf4fd; border-color: #d7e6f8; color: #245a94; }
+.status-pill--completed { background: #e8f6ec; border-color: #cfe9d7; color: #1d7a45; }
+.status-pill--cancelled { background: #fdeceb; border-color: #f5d3cf; color: #b3261e; }
+.status-pill--no_show { background: #f2f4f5; border-color: #e1e7e8; color: #5b6b6f; }
 @media (max-width: 760px) {
 .panel { padding: 1.25rem; }
 }

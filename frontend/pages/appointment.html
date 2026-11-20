@@ -21,11 +21,11 @@
       { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
     </script>
   </head>
-  <body>
+  <body class="app-page">
     <!-- PART 1: Site header with nav + Sign Up / Log In (injected by assets/js/components/site-layout.js) -->
     <div id="header-slot"></div>
     <main>
-      <section class="page-hero">
+      <section class="booking-hero">
         <h1>Book an appointment</h1>
         <p>Choose your dentist, service and schedule.</p>
       </section>
@@ -42,7 +42,8 @@
         </div>
       </section>
       <section class="booking" id="bookingArea" hidden>
-        <div class="panel">
+        <div class="booking-card">
+          <h2>Appointment details</h2>
           <form id="bookForm" novalidate>
             <label
               >Dentist
@@ -91,7 +92,7 @@
             <a class="btn btn-solid" href="index.html">Back to Home</a>
           </div>
         </div>
-        <aside class="panel">
+        <aside class="booking-card">
           <h2>Your appointments</h2>
           <ul class="appt-list" id="myAppts"></ul>
         </aside>

@@ -37,8 +37,25 @@ function fillSummary(dl, rows) {
 
 function addNotice(list, text) {
   const li = document.createElement('li');
+  li.className = 'appt-empty';
   li.textContent = text;
   list.append(li);
+}
+
+const APPT_STATUS = {
+  pending: 'Pending',
+  confirmed: 'Confirmed',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+  no_show: 'No-show',
+};
+
+function apptStatusChip(status) {
+  const key = String(status || '').toLowerCase().replace(/[\s-]/g, '_');
+  const chip = document.createElement('span');
+  chip.className = 'status-pill status-pill--' + key;
+  chip.textContent = APPT_STATUS[key] || status || '—';
+  return chip;
 }
 
 if ($('bookForm')) await initBooking();
@@ -294,18 +311,24 @@ async function initBooking() {
     }
     mine.forEach((a) => {
       const li = document.createElement('li');
-      const badge = document.createElement('span');
-      badge.className = 'badge';
-      badge.textContent = a.status;
-      li.append(
-        `${fmtDate(a.starts_at)}, ${fmtTime(a.starts_at)} with ` +
-          `${a.dentist?.full_name ?? 'Dentist'} for ${a.service?.name ?? 'visit'} `,
-        badge
-      );
+
+      const when = document.createElement('p');
+      when.className = 'appt-when';
+      when.textContent = `${fmtDate(a.starts_at)}, ${fmtTime(a.starts_at)}`;
+
+      const desc = document.createElement('p');
+      desc.className = 'appt-desc';
+      desc.textContent =
+        `${a.service?.name ?? 'Visit'} with ${a.dentist?.full_name ?? 'Dentist'}`;
+
+      const aside = document.createElement('div');
+      aside.className = 'appt-aside';
+      aside.append(apptStatusChip(a.status));
+
       if (a.status === 'pending' || a.status === 'confirmed') {
         const cancel = document.createElement('button');
         cancel.type = 'button';
-        cancel.className = 'btn btn-ghost appt-cancel';
+        cancel.className = 'appt-cancel';
         cancel.textContent = 'Cancel';
         cancel.addEventListener('click', async () => {
           if (!confirm('Cancel this appointment?')) return;
@@ -314,15 +337,17 @@ async function initBooking() {
           });
           if (cancelError) {
             const note = document.createElement('p');
-            note.className = 'form-msg';
+            note.className = 'form-msg appt-note';
             note.textContent = friendlyError(cancelError);
             li.append(note);
             return;
           }
           await showList();
         });
-        li.append(' ', cancel);
+        aside.append(cancel);
       }
+
+      li.append(when, desc, aside);
       list.append(li);
     });
   }

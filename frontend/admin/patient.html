@@ -21,18 +21,13 @@
       { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
     </script>
   </head>
-  <body>
+  <body class="app-page">
     <!-- PART 1: Site header (injected by assets/js/components/site-layout.js) -->
     <div id="header-slot"></div>
-    <main>
-      <section class="page-hero">
-        <h1>Patient profile</h1>
-        <p>Clinic staff only.</p>
-      </section>
-      <section class="x-page" id="profilePage">
-        <a class="x-back" href="admin/index.html">&larr; Back to dashboard</a>
-        <div class="x-card" id="xProfile"><p class="x-empty">Loading…</p></div>
-      </section>
+    <main class="x-page" id="profilePage">
+      <a class="x-back" href="admin/index.html">&larr; Back to dashboard</a>
+      <h1>Patient profile</h1>
+      <div class="x-card" id="xProfile"><p class="x-empty">Loading…</p></div>
     </main>
     <!-- PART 2: Site footer (injected by assets/js/components/site-layout.js) -->
     <div id="footer-slot"></div>

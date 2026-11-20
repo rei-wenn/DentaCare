@@ -155,3 +155,103 @@
     border-top: 1px solid rgba(255, 255, 255, 0.18);
     font-size: 0.8rem;
 }
+
+/* ---------- Small screens ---------- */
+@media (max-width: 760px) {
+    .site-header {
+        flex-wrap: wrap;
+        row-gap: 0.5rem;
+    }
+
+    .site-header nav {
+        order: 3;
+        width: 100%;
+        margin: 0;
+        justify-content: space-between;
+        gap: 0.25rem;
+    }
+
+    .site-header nav a {
+        padding: 0.4rem 0.7rem;
+    }
+
+    .brand {
+        font-size: 1.2rem;
+    }
+
+    .site-footer {
+        grid-template-columns: 1fr;
+        gap: 2rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .site-header nav a {
+        transition: none;
+    }
+}
+
+.hello {
+    align-self: center;
+    font-weight: 500;
+    color: var(--ink);
+}
+
+/* App pages (staff dashboard, booking, patient profile) use a slightly more
+   compact site header so the working area starts sooner. */
+body.app-page {
+    background: #f4faf7;
+}
+
+body.app-page .site-header {
+    min-height: 60px;
+    padding-block: 0.55rem;
+}
+
+body.app-page .brand {
+    font-size: 1.2rem;
+}
+
+body.app-page .site-header nav a {
+    font-size: 0.9rem;
+}
+
+body.app-page .auth .btn {
+    padding: 0.42rem 0.9rem;
+    font-size: 0.8rem;
+}
+
+body.app-page .hello {
+    font-size: 0.8rem;
+}
+
+body.app-page .site-footer {
+    font-size: 0.92rem;
+}
+
+/* Staff-only / login gate */
+.gate {
+    max-width: 34rem;
+    margin: 4rem auto;
+    padding: 0 5vw;
+    text-align: center;
+}
+
+.gate h2 {
+    font-size: 1.9rem;
+    color: var(--ink);
+}
+
+.gate p {
+    margin: 0.5rem 0 1.5rem;
+    color: var(--muted);
+}
+
+.gate .row {
+    justify-content: center;
+}
+
+.gate p {
+    max-width: 30rem;
+    margin-inline: auto;
+}
