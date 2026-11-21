@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="../" />
+    <title>My Patient Portal - DentaCare Clinic</title>
+    <meta name="description" content="Manage your appointments, treatment history, bills, and notification preferences at DentaCare Clinic." />
+
+    <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="assets/css/base.css" />
+    <link rel="stylesheet" href="assets/css/layout.css" />
+    <link rel="stylesheet" href="assets/css/components.css" />
+    <link rel="stylesheet" href="assets/css/pages/portal.css" />
+
+    <script type="importmap">
+      { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
+    </script>
+  </head>
+  <body class="app-page">
+    <div id="header-slot"></div>
+
+    <main id="main-content">
+      <section class="gate" id="portalGate" hidden>
+        <h2>Log in to open your Patient Portal</h2>
+        <p>View upcoming visits, treatment history, receipts, and email reminders in one place.</p>
+        <div class="row">
+          <a class="btn btn-solid" href="account/login.html?next=account/portal.html">Log in</a>
+          <a class="btn btn-ghost" href="account/signup.html">Create an account</a>
+        </div>
+      </section>
+
+      <div class="portal-shell" id="portalApp" hidden>
+        <header class="portal-head">
+          <div>
+            <h1>My Patient Portal</h1>
+            <p class="note" id="portalGreeting">Loading your account…</p>
+          </div>
+          <div class="row">
+            <span class="badge" id="realtimeBadge" aria-live="polite">Live sync ready</span>
+            <a class="btn btn-solid" href="pages/appointment.html">+ Book appointment</a>
+          </div>
+        </header>
+
+        <div class="portal-tabs" role="tablist" aria-label="Patient portal sections">
+          <button type="button" class="portal-tab" role="tab" id="tab-appointments" aria-controls="panel-appointments" aria-selected="true" data-tab="appointments">
+            My Appointments
+          </button>
+          <button type="button" class="portal-tab" role="tab" id="tab-records" aria-controls="panel-records" aria-selected="false" data-tab="records">
+            Treatment History
+          </button>
+          <button type="button" class="portal-tab" role="tab" id="tab-bills" aria-controls="panel-bills" aria-selected="false" data-tab="bills">
+            Bills &amp; Receipts
+          </button>
+          <button type="button" class="portal-tab" role="tab" id="tab-profile" aria-controls="panel-profile" aria-selected="false" data-tab="profile">
+            Profile &amp; Preferences
+          </button>
+        </div>
+
+        <!-- Tab 1: My Appointments -->
+        <section class="portal-panel" id="panel-appointments" role="tabpanel" aria-labelledby="tab-appointments">
+          <div class="portal-section">
+            <h2>Upcoming appointments</h2>
+            <div class="portal-cards" id="upcomingList" aria-live="polite"></div>
+          </div>
+
+          <div class="portal-section">
+            <h2>Past &amp; cancelled</h2>
+            <div class="portal-cards" id="pastList"></div>
+          </div>
+        </section>
+
+        <!-- Tab 2: Treatment History -->
+        <section class="portal-panel" id="panel-records" role="tabpanel" aria-labelledby="tab-records" hidden>
+          <h2>Treatment history</h2>
+          <p class="note">Read-only clinical records logged by your dentist after visits.</p>
+          <div class="records-timeline" id="recordsList"></div>
+        </section>
+
+        <!-- Tab 3: Bills & Receipts -->
+        <section class="portal-panel" id="panel-bills" role="tabpanel" aria-labelledby="tab-bills" hidden>
+          <h2>Bills &amp; receipts</h2>
+          <div class="bill-summary-grid" id="billSummary"></div>
+          <div class="portal-card table-card">
+            <div class="table-wrap">
+              <table class="portal-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Date</th>
+                    <th scope="col">Description</th>
+                    <th scope="col">Total</th>
+                    <th scope="col">Paid</th>
+                    <th scope="col">Balance</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="portalBillsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 4: Profile & Preferences -->
+        <section class="portal-panel" id="panel-profile" role="tabpanel" aria-labelledby="tab-profile" hidden>
+          <div class="profile-grid">
+            <form class="portal-card" id="profilePrefsForm" novalidate>
+              <div class="profile-avatar-row">
+                <div class="profile-avatar-lg" id="profileAvatarPreview" aria-hidden="true">DC</div>
+                <div>
+                  <h2 id="profileDisplayName">Your profile</h2>
+                  <div class="provider-badges" id="providerBadges"></div>
+                </div>
+              </div>
+
+              <label for="profFullName">
+                Full name
+                <input type="text" id="profFullName" autocomplete="name" />
+              </label>
+
+              <label for="profPhone">
+                Mobile / Phone number
+                <input type="tel" id="profPhone" autocomplete="tel" placeholder="+63 9XX XXX XXXX" />
+              </label>
+
+              <label for="profAge">
+                Age
+                <input type="number" id="profAge" min="0" max="120" inputmode="numeric" />
+              </label>
+
+              <fieldset class="prefs-box">
+                <legend>Email notification preferences</legend>
+                <label class="toggle-row" for="prefStatusEmails">
+                  <input type="checkbox" id="prefStatusEmails" checked />
+                  <span>Status updates (confirmation, reschedule, cancellation emails)</span>
+                </label>
+                <label class="toggle-row" for="prefReminderEmails">
+                  <input type="checkbox" id="prefReminderEmails" checked />
+                  <span>24-hour appointment reminders before each visit</span>
+                </label>
+              </fieldset>
+
+              <div class="form-status" id="profileStatus" role="status"></div>
+              <button type="submit" class="btn btn-solid" id="saveProfileBtn">Save changes</button>
+            </form>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <dialog class="confirm-dialog" id="portalCancelDialog" aria-labelledby="portalCancelTitle">
+      <h3 id="portalCancelTitle">Cancel this appointment?</h3>
+      <p id="portalCancelDesc">This slot will be released immediately.</p>
+      <div class="confirm-dialog__actions">
+        <button type="button" class="btn btn-ghost" id="portalCancelKeep">Keep appointment</button>
+        <button type="button" class="btn btn-danger" id="portalCancelConfirm">Yes, cancel</button>
+      </div>
+    </dialog>
+
+    <div id="footer-slot"></div>
+
+    <script type="module" src="assets/js/components/site-layout.js"></script>
+    <script type="module" src="assets/js/components/header-auth.js"></script>
+    <script type="module" src="assets/js/pages/portal.js"></script>
+  </body>
+</html>

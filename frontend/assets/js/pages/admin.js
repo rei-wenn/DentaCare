@@ -1,33 +1,32 @@
+// Admin Dashboard (admin/index.html) & Patient Profile (admin/patient.html).
+// Architecture:
+//  - Single-fetch shared `adminStore` consumed by Overview, Appointments, Patients,
+//    Bills (admin-billing.js), Stock (admin-stock.js), Records (admin-records.js),
+//    Analytics, and Dr. Quack (dr-quack.js).
+//  - Uses accessible dialogs/toasts and strict DOM construction (textContent/createElement only).
 import { supabase } from '../core/supabase.js';
 import { getSession } from '../core/auth.js';
-import { fmtDate as formatDate, fmtTime, peso } from '../core/format.js';
+import { fmtDate as formatDate, fmtTime, todayInManila, peso } from '../core/format.js';
 import { ROUTES, route } from '../core/routes.js';
+import { subscribeAdminWorkspace } from '../core/realtime.js';
+import { showToast, createRetryBanner } from '../components/toast.js';
+import { createDrawer } from '../components/drawer.js';
+import { initDrQuack } from '../components/dr-quack.js';
+import { renderBillsView, openCreateBillDrawer } from './admin-billing.js';
+import { renderStockView, openStockItemDrawer, itemAlertState } from './admin-stock.js';
+import { renderPatientProfilePage } from './admin-records.js';
 
-// Admin dashboard (admin/index.html) and patient profile (admin/patient.html).
-// booking, visitors to login. Every section degrades to a short note when
-// its table/RPC is not available yet, so the page never renders broken.
-
-// ---------- PART 1: Helpers ----------
 const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => {
+  const node = document.createElement(tag);
+  Object.assign(node, props);
+  node.append(...kids);
+  return node;
+};
+const cell = (...kids) => el('td', {}, ...kids);
+const fmtDate = (v) => (v ? formatDate(v, 'short') : '—');
+const compact = (n) => (n >= 1000 ? '₱' + +(n / 1000).toFixed(1) + 'k' : '₱' + n);
 
-const fmtDate = (yyyyMmDd) => formatDate(yyyyMmDd, 'short');
-
-// Manila day window [start, end) for "today" queries.
-function manilaDayRange(date = new Date()) {
-  const day = date.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
-  const next = new Date(`${day}T12:00:00+08:00`);
-  next.setDate(next.getDate() + 1);
-  const nextDay = next.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
-  return [`${day}T00:00:00+08:00`, `${nextDay}T00:00:00+08:00`];
-}
-
-function setNote(id, text) {
-  const el = $(id);
-  if (el) el.textContent = text;
-}
-
-// Status wording shared by the dashboard widgets. The database stores
-// snake_case values; staff read the sentence-case labels.
 const STATUS_LABEL = {
   pending: 'Pending',
   confirmed: 'Confirmed',
@@ -38,10 +37,10 @@ const STATUS_LABEL = {
 
 function statusPill(status) {
   const key = String(status || '').toLowerCase().replace(/[\s-]/g, '_');
-  const pill = document.createElement('span');
-  pill.className = 'status-pill status-pill--' + key;
-  pill.textContent = STATUS_LABEL[key] || status || '—';
-  return pill;
+  return el('span', {
+    className: 'status-pill status-pill--' + key,
+    textContent: STATUS_LABEL[key] || status || '—',
+  });
 }
 
 function announce(message) {
@@ -49,7 +48,35 @@ function announce(message) {
   if (live) live.textContent = message;
 }
 
-// The date pill matches the clinic's day, not the browser's local day.
+// ---------- Single-Fetch Shared State Store ----------
+export const adminStore = {
+  stats: null,
+  today: [],
+  appts: [],
+  patients: [],
+  bills: [],
+  stock: [],
+  inquiries: [],
+  dentists: [],
+  services: [],
+  reports: null,
+  loadedAt: null,
+};
+
+export function getAdminStore() {
+  return adminStore;
+}
+
+// View state: sorting, pagination, bulk selection, analytics range
+let apptSort = { key: 'starts_at', dir: 'desc' };
+let apptLimit = 25;
+let patLimit = 25;
+let analyticsUnit = 'month';
+const selectedPendingIds = new Set();
+let quackApi = null;
+let walkinDrawer = null;
+
+// Set clinic Manila date pill
 const adminDate = $('adminDate');
 if (adminDate) {
   adminDate.textContent = new Date().toLocaleDateString('en-PH', {
@@ -61,10 +88,1161 @@ if (adminDate) {
   });
 }
 
-// ---------- PART 2: Staff-only gate ----------
-// Exported so the extras below wait until the role check has passed.
-// The same guard runs on admin/index.html and admin/patient.html, so both
-// pages stay staff-only even though only one of them has a dashboard.
+// ---------- Reusable Accessible Confirm Dialog ----------
+function openConfirmDialog({ title, message, confirmLabel = 'Confirm', showReason = false, onConfirm }) {
+  const dialog = $('confirmDialog');
+  if (!dialog) {
+    onConfirm?.('');
+    return;
+  }
+  $('confirmDialogTitle').textContent = title || 'Confirm action';
+  $('confirmDialogMsg').textContent = message || '';
+  const reasonWrap = $('confirmReasonWrap');
+  const reasonInput = $('confirmReasonInput');
+  reasonWrap.hidden = !showReason;
+  reasonInput.value = '';
+  const okBtn = $('confirmDialogOk');
+  const cancelBtn = $('confirmDialogCancel');
+  okBtn.textContent = confirmLabel;
+
+  const cleanup = () => {
+    okBtn.onclick = null;
+    cancelBtn.onclick = null;
+  };
+  cancelBtn.onclick = () => {
+    cleanup();
+    dialog.close();
+  };
+  okBtn.onclick = async () => {
+    const reason = reasonInput.value.trim();
+    cleanup();
+    dialog.close();
+    await onConfirm?.(reason);
+  };
+  dialog.showModal();
+}
+
+// ---------- Single-Fetch Data Loader ----------
+async function fetchAdminStore() {
+  const errHost = $('adminErrorBanner');
+  if (errHost) errHost.textContent = '';
+
+  const [
+    statsRes,
+    todayRes,
+    apptsRes,
+    patientsRes,
+    billsRes,
+    stockRes,
+    inqRes,
+    dentistsRes,
+    servicesRes,
+    reportsRes,
+  ] = await Promise.all([
+    supabase.rpc('admin_dashboard_stats').then((r) => r, (e) => ({ error: e })),
+    supabase.rpc('admin_today_schedule').then((r) => r, (e) => ({ error: e })),
+    supabase
+      .from('appointments')
+      .select(
+        'id, patient_id, dentist_id, service_id, starts_at, created_at, status, type, priority, walk_in_name, walk_in_contact, notes, confirmed_at, patient:profiles(full_name), dentist:dentists(full_name), service:services(name, price, duration_minutes)'
+      )
+      .order('starts_at', { ascending: false }),
+    supabase
+      .from('profiles')
+      .select('id, full_name, username, email, phone, age, role, created_at')
+      .eq('role', 'patient')
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('billing')
+      .select('id, patient_id, description, total_amount, amount_paid, balance, status, created_at, patient:profiles(full_name)')
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('inventory')
+      .select('id, item_name, category, supplier, unit, quantity, min_stock_level, expiry_date')
+      .order('item_name'),
+    supabase.from('inquiries').select('*').order('created_at', { ascending: false }),
+    supabase.from('dentists').select('id, full_name, specialization').eq('is_active', true).order('full_name'),
+    supabase.from('services').select('id, name, duration_minutes, price').eq('is_active', true).order('name'),
+    supabase.rpc('admin_reports', { p_days: 365 }).then((r) => r, (e) => ({ error: e })),
+  ]);
+
+  const anyFatal = apptsRes.error && patientsRes.error && billsRes.error;
+  if (anyFatal && errHost) {
+    errHost.append(
+      createRetryBanner({
+        message: 'Could not refresh clinic data. Check your connection and try again.',
+        onRetry: refreshAll,
+      })
+    );
+  }
+
+  adminStore.stats = !statsRes.error ? statsRes.data : null;
+  adminStore.dentists = !dentistsRes.error && dentistsRes.data ? dentistsRes.data : [];
+  adminStore.services = !servicesRes.error && servicesRes.data ? servicesRes.data : [];
+  adminStore.reports = !reportsRes.error ? reportsRes.data : null;
+
+  adminStore.appts = (!apptsRes.error && apptsRes.data ? apptsRes.data : []).map((r) => {
+    const start = r.starts_at ? new Date(r.starts_at) : null;
+    return {
+      id: r.id,
+      patient: r.patient_id,
+      dentist_id: r.dentist_id,
+      service_id: r.service_id,
+      name: r.patient?.full_name || r.walk_in_name || 'Walk-in',
+      walk_in_contact: r.walk_in_contact || '',
+      starts_at: r.starts_at,
+      created_at: r.created_at,
+      confirmed_at: r.confirmed_at,
+      date: start ? start.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }) : '',
+      time: start ? fmtTime(r.starts_at) : '',
+      dentist: r.dentist?.full_name || '—',
+      service: r.service?.name || 'Dental Visit',
+      duration: r.service?.duration_minutes ?? 30,
+      status: String(r.status || 'pending').toLowerCase().replace(/[\s-]/g, '_'),
+      type: r.type || 'online',
+      priority: r.priority || 'normal',
+      notes: r.notes || '',
+    };
+  });
+
+  const todayIso = todayInManila();
+  if (!todayRes.error && Array.isArray(todayRes.data)) {
+    adminStore.today = todayRes.data;
+  } else {
+    adminStore.today = adminStore.appts
+      .filter((a) => a.date === todayIso)
+      .sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)))
+      .map((a) => ({
+        starts_at: a.starts_at,
+        patient: a.name,
+        dentist: a.dentist,
+        service: a.service,
+        status: a.status,
+      }));
+  }
+
+  adminStore.patients = (!patientsRes.error && patientsRes.data ? patientsRes.data : []).map((r) => ({
+    id: r.id,
+    name: r.full_name || r.username || r.email || 'Patient',
+    email: r.email || '',
+    phone: r.phone || '',
+    age: r.age ?? null,
+    created_at: r.created_at,
+  }));
+
+  adminStore.bills = (!billsRes.error && billsRes.data ? billsRes.data : []).map((b) => ({
+    ...b,
+    status: String(b.status || 'unpaid').toLowerCase(),
+    patientName: b.patient?.full_name || 'Patient',
+  }));
+
+  adminStore.stock = (!stockRes.error && stockRes.data ? stockRes.data : []).map((s) => ({
+    id: s.id,
+    name: s.item_name || 'Item',
+    category: s.category || '',
+    supplier: s.supplier || '',
+    unit: s.unit || 'pcs',
+    qty: Number(s.quantity ?? 0),
+    min: Number(s.min_stock_level ?? 0),
+    expiry_date: s.expiry_date || '',
+  }));
+
+  adminStore.inquiries = (!inqRes.error && inqRes.data ? inqRes.data : []).map((q) => ({
+    id: q.id,
+    name: q.name,
+    email: q.email,
+    message: q.message,
+    date: q.created_at || new Date().toISOString(),
+    status: String(q.status || 'new').toLowerCase(),
+  }));
+
+  adminStore.loadedAt = new Date();
+}
+
+// ---------- Overview KPIs, Today's Schedule ("Now" + Next Up), Walk-ins & Stock Alerts ----------
+function renderOverview() {
+  const s = adminStore.stats;
+  const set = (id, val) => {
+    const node = $(id);
+    if (node) node.textContent = val ?? '—';
+  };
+  if (s) {
+    set('stToday', s.today);
+    set('stPending', s.pending);
+    set('stUpcoming', s.upcoming ?? s.confirmed_upcoming);
+    set('stCompleted', s.completed_today ?? s.completed);
+    set('stWalkins', s.walk_ins_today);
+    set('stPatients', s.total_patients ?? s.registered_patients);
+    set('stUnpaid', s.unpaid_bills);
+    set('stOutstanding', peso(s.outstanding_amount));
+    set('stRevenue', peso(s.revenue_today));
+    set('stLowStock', s.low_stock_items);
+  }
+
+  // Today's Schedule with Manila "Now" highlight & "Next up" badge
+  const todayBody = $('todayBody');
+  if (todayBody) {
+    todayBody.textContent = '';
+    if (!adminStore.today.length) {
+      todayBody.append(el('tr', {}, el('td', { colSpan: 5, className: 'empty-line', textContent: 'No appointments today.' })));
+    } else {
+      const nowMs = Date.now();
+      let nextUpMarked = false;
+      adminStore.today.forEach((a) => {
+        const tr = el('tr');
+        const startMs = new Date(a.starts_at).getTime();
+        const isNow = Math.abs(nowMs - startMs) <= 30 * 60 * 1000 && a.status !== 'completed' && a.status !== 'cancelled';
+        const isNextUp =
+          !nextUpMarked && startMs > nowMs && (a.status === 'confirmed' || a.status === 'pending');
+
+        if (isNow) tr.classList.add('row-now');
+        if (isNextUp) nextUpMarked = true;
+
+        const timeCell = el('td', {}, fmtTime(a.starts_at));
+        if (isNow) timeCell.append(el('span', { className: 'next-up-badge', textContent: 'Now' }));
+        else if (isNextUp) timeCell.append(el('span', { className: 'next-up-badge', textContent: 'Next up' }));
+
+        tr.append(
+          timeCell,
+          cell(a.patient ?? '—'),
+          cell(a.dentist ?? '—'),
+          cell(a.service ?? '—'),
+          cell(statusPill(a.status))
+        );
+        todayBody.append(tr);
+      });
+    }
+  }
+
+  // Walk-in queue with live wait-time counter
+  const walkinList = $('walkinList');
+  if (walkinList) {
+    walkinList.textContent = '';
+    const todayIso = todayInManila();
+    const walkins = adminStore.appts
+      .filter((a) => a.type === 'walk-in' && a.date === todayIso)
+      .sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)));
+
+    if (!walkins.length) {
+      walkinList.append(el('li', { className: 'empty-line', textContent: 'No walk-ins today.' }));
+    } else {
+      const nowMs = Date.now();
+      walkins.forEach((w) => {
+        const arrivedMs = new Date(w.created_at || w.starts_at).getTime();
+        const waitMins = Math.max(0, Math.round((nowMs - arrivedMs) / 60000));
+        const copy = el('div');
+        copy.append(
+          el('p', {
+            className: 'queue-head',
+            textContent: `${w.time} · ${w.name}${w.walk_in_contact ? ` (${w.walk_in_contact})` : ''}`,
+          }),
+          el('p', { className: 'queue-sub', textContent: `${w.service} with ${w.dentist}` })
+        );
+        if (w.status === 'pending' || w.status === 'confirmed') {
+          copy.append(
+            el('span', {
+              className: 'wait-pill',
+              textContent: `${w.priority === 'urgent' ? 'URGENT · ' : ''}Waiting ${waitMins}m`,
+            })
+          );
+        }
+        walkinList.append(el('li', { className: 'queue-item' }, copy, statusPill(w.status)));
+      });
+    }
+  }
+
+  // Stock alerts
+  const stockList = $('stockList');
+  if (stockList) {
+    stockList.textContent = '';
+    const todayStr = todayInManila();
+    const flagged = adminStore.stock
+      .map((i) => ({ ...i, alert: itemAlertState(i, todayStr) }))
+      .filter((i) => i.alert);
+    if (!flagged.length) {
+      stockList.append(el('li', { className: 'empty-line', textContent: 'All stocked — nothing needs attention.' }));
+    } else {
+      flagged.slice(0, 8).forEach((i) => {
+        const tone = i.alert === 'expired' || i.alert === 'out of stock' ? 'cancelled' : 'pending';
+        stockList.append(
+          el(
+            'li',
+            { className: 'alert-item' },
+            el(
+              'div',
+              {},
+              el('p', { className: 'alert-name', textContent: i.name }),
+              el('p', { className: 'alert-qty', textContent: `Quantity: ${i.qty} ${i.unit}` })
+            ),
+            el('span', { className: `status-pill status-pill--${tone}`, textContent: i.alert })
+          )
+        );
+      });
+    }
+  }
+}
+
+// ---------- "+ Register Walk-In" Slide-Over Drawer ----------
+function openRegisterWalkinDrawer(presetPatient = null) {
+  if (!walkinDrawer) {
+    walkinDrawer = createDrawer({
+      id: 'walkinDrawer',
+      title: 'Register Walk-In Patient',
+      subtitle: 'Inserts immediately into today’s walk-in queue with live wait timer.',
+      width: '28rem',
+    });
+  }
+
+  const form = el('form', { noValidate: true });
+  const nameIn = el('input', { type: 'text', value: presetPatient?.name ?? '', placeholder: 'Patient full name' });
+  const contactIn = el('input', { type: 'tel', value: presetPatient?.phone ?? '', placeholder: '+63 9XX XXX XXXX' });
+
+  const dentistSel = el('select', {});
+  adminStore.dentists.forEach((d) => dentistSel.append(el('option', { value: d.id, textContent: d.full_name })));
+
+  const serviceSel = el('select', {});
+  adminStore.services.forEach((s) =>
+    serviceSel.append(el('option', { value: s.id, textContent: `${s.name} (${s.duration_minutes ?? 30}m)` }))
+  );
+
+  const prioritySel = el('select', {});
+  prioritySel.append(
+    el('option', { value: 'normal', textContent: 'Normal priority' }),
+    el('option', { value: 'urgent', textContent: 'Urgent (pain / emergency)' })
+  );
+
+  const notesIn = el('textarea', { rows: 2, placeholder: 'Chief complaint or notes (optional)' });
+  const msg = el('p', { className: 'form-msg', role: 'alert' });
+
+  form.append(
+    el('label', { textContent: 'Patient name' }, nameIn),
+    el('label', { textContent: 'Contact number' }, contactIn),
+    el('label', { textContent: 'Dentist' }, dentistSel),
+    el('label', { textContent: 'Service' }, serviceSel),
+    el('label', { textContent: 'Priority' }, prioritySel),
+    el('label', { textContent: 'Notes' }, notesIn),
+    msg
+  );
+
+  const cancel = el('button', {
+    type: 'button',
+    className: 'btn btn-ghost',
+    textContent: 'Cancel',
+    onclick: () => walkinDrawer.close(),
+  });
+  const save = el('button', {
+    type: 'button',
+    className: 'btn btn-solid',
+    textContent: 'Add to walk-in queue',
+  });
+
+  save.addEventListener('click', async () => {
+    const walkInName = nameIn.value.trim();
+    if (!walkInName) return (msg.textContent = 'Enter the walk-in patient name.');
+    if (!dentistSel.value || !serviceSel.value) return (msg.textContent = 'Select a dentist and service.');
+
+    save.disabled = true;
+    msg.textContent = '';
+
+    const nowIso = new Date().toISOString();
+    const { error } = await supabase.from('appointments').insert({
+      patient_id: presetPatient?.id || null,
+      dentist_id: dentistSel.value,
+      service_id: serviceSel.value,
+      starts_at: nowIso,
+      status: 'confirmed',
+      type: 'walk-in',
+      priority: prioritySel.value,
+      walk_in_name: walkInName,
+      walk_in_contact: contactIn.value.trim() || null,
+      notes: notesIn.value.trim() || null,
+    });
+
+    save.disabled = false;
+    if (error) {
+      msg.textContent = error.message || 'Could not register walk-in.';
+      return;
+    }
+    walkinDrawer.close();
+    showToast({ message: `Walk-in added for ${walkInName}.`, tone: 'success' });
+    await refreshAll();
+  });
+
+  walkinDrawer.open({ content: form, footer: [cancel, save] });
+}
+
+// ---------- Appointment Status Updates + 5s Undo Toast ----------
+async function commitAppointmentStatus(id, nextStatus, reason = '') {
+  const { error } = await supabase.rpc('admin_set_appointment_status', {
+    p_appointment_id: id,
+    p_status: nextStatus,
+  });
+  if (error && /schema cache|does not exist/i.test(error.message)) {
+    const patch = { status: nextStatus };
+    if (nextStatus === 'confirmed') patch.confirmed_at = new Date().toISOString();
+    if (reason) patch.notes = reason;
+    const { error: directErr } = await supabase.from('appointments').update(patch).eq('id', id);
+    if (directErr) throw directErr;
+    return;
+  }
+  if (error) throw error;
+}
+
+function transitionWithUndo(appt, nextStatus) {
+  const prevStatus = appt.status;
+  appt.status = nextStatus;
+  renderAppointments();
+  updateSideCounts();
+
+  showToast({
+    message: `Marked ${STATUS_LABEL[nextStatus]} for ${appt.name} — Email queued`,
+    tone: 'success',
+    duration: 5000,
+    actionLabel: 'Undo',
+    onUndo: () => {
+      appt.status = prevStatus;
+      renderAppointments();
+      updateSideCounts();
+      announce(`Reverted ${appt.name}'s appointment back to ${STATUS_LABEL[prevStatus]}.`);
+    },
+    onCommit: async () => {
+      try {
+        await commitAppointmentStatus(appt.id, nextStatus);
+        announce(`${appt.name}'s appointment is now ${STATUS_LABEL[nextStatus]}.`);
+        await refreshAll();
+      } catch {
+        appt.status = prevStatus;
+        renderAppointments();
+        showToast({ message: `Could not update ${appt.name}'s appointment.`, tone: 'error' });
+      }
+    },
+  });
+}
+
+// ---------- Admin Reschedule Modal ----------
+async function openAdminRescheduleModal(appt) {
+  const dialog = $('rescheduleDialog');
+  if (!dialog) return;
+
+  $('reschedSub').textContent = `${appt.name} · ${appt.service} (currently ${fmtDate(appt.date)}, ${appt.time})`;
+  const dSel = $('reschedDentist');
+  dSel.textContent = '';
+  adminStore.dentists.forEach((d) => {
+    const opt = el('option', { value: d.id, textContent: d.full_name });
+    if (d.id === appt.dentist_id) opt.selected = true;
+    dSel.append(opt);
+  });
+
+  const dateIn = $('reschedDate');
+  dateIn.min = todayInManila();
+  dateIn.value = appt.date >= dateIn.min ? appt.date : dateIn.min;
+
+  const slotsBox = $('reschedSlots');
+  const msg = $('reschedMsg');
+  let chosenSlot = '';
+
+  async function loadModalSlots() {
+    chosenSlot = '';
+    msg.textContent = '';
+    slotsBox.textContent = 'Loading slots…';
+    const { data, error } = await supabase.rpc('get_available_slots', {
+      p_dentist_id: dSel.value,
+      p_date: dateIn.value,
+      p_service_id: appt.service_id,
+    });
+    slotsBox.textContent = '';
+    if (error || !data?.length) {
+      slotsBox.append(el('span', { className: 'note', textContent: 'No open slots on this date.' }));
+      return;
+    }
+    data.forEach((s) => {
+      const btn = el('button', {
+        type: 'button',
+        className: 'slot-pill',
+        textContent: fmtTime(s.slot_start),
+      });
+      btn.addEventListener('click', () => {
+        slotsBox.querySelectorAll('.slot-pill').forEach((x) => x.classList.remove('is-selected'));
+        btn.classList.add('is-selected');
+        chosenSlot = s.slot_start;
+      });
+      slotsBox.append(btn);
+    });
+  }
+
+  dSel.onchange = loadModalSlots;
+  dateIn.onchange = loadModalSlots;
+  $('reschedCancelBtn').onclick = () => dialog.close();
+
+  $('adminReschedForm').onsubmit = async (e) => {
+    e.preventDefault();
+    if (!chosenSlot) {
+      msg.textContent = 'Select a new time slot first.';
+      return;
+    }
+    const saveBtn = $('reschedSaveBtn');
+    saveBtn.disabled = true;
+
+    const rpc = await supabase.rpc('admin_reschedule_appointment', {
+      p_appointment_id: appt.id,
+      p_dentist_id: dSel.value,
+      p_starts_at: chosenSlot,
+    });
+    if (rpc.error) {
+      const upd = await supabase
+        .from('appointments')
+        .update({ dentist_id: dSel.value, starts_at: chosenSlot })
+        .eq('id', appt.id);
+      if (upd.error) {
+        saveBtn.disabled = false;
+        msg.textContent = upd.error.message || 'Could not reschedule.';
+        return;
+      }
+    }
+
+    saveBtn.disabled = false;
+    dialog.close();
+    showToast({ message: `Rescheduled ${appt.name} to ${fmtDate(dateIn.value)}, ${fmtTime(chosenSlot)}.`, tone: 'success' });
+    await refreshAll();
+  };
+
+  dialog.showModal();
+  await loadModalSlots();
+}
+
+// ---------- Appointments Table (Bulk, Sort, Pagination, Overflow Menu, Email Visibility) ----------
+function updateBulkBar() {
+  const bar = $('bulkBar');
+  if (!bar) return;
+  const n = selectedPendingIds.size;
+  bar.hidden = n === 0;
+  $('bulkCount').textContent = `${n} pending visit${n === 1 ? '' : 's'} selected`;
+}
+
+function closeAllOverflows() {
+  document.querySelectorAll('.overflow-popover:not([hidden])').forEach((p) => {
+    p.hidden = true;
+    p.previousElementSibling?.setAttribute('aria-expanded', 'false');
+  });
+}
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest?.('.overflow-menu')) closeAllOverflows();
+});
+
+function renderAppointments() {
+  const body = $('apptBody');
+  if (!body) return;
+  const statusFilter = $('fltStatus')?.value || '';
+  const query = ($('apptSearch')?.value || '').trim().toLowerCase();
+
+  let list = adminStore.appts.filter((a) => {
+    if (statusFilter && a.status !== statusFilter) return false;
+    if (query && !a.name.toLowerCase().includes(query) && !a.dentist.toLowerCase().includes(query) && !a.service.toLowerCase().includes(query)) {
+      return false;
+    }
+    return true;
+  });
+
+  list.sort((a, b) => {
+    const av = String(a[apptSort.key] || '');
+    const bv = String(b[apptSort.key] || '');
+    return apptSort.dir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
+  });
+
+  const visible = list.slice(0, apptLimit);
+  const pageInfo = $('apptPageInfo');
+  const loadMore = $('apptLoadMore');
+  if (pageInfo) pageInfo.textContent = `Showing ${visible.length} of ${list.length} appointments`;
+  if (loadMore) loadMore.hidden = visible.length >= list.length;
+
+  body.textContent = '';
+  if (!visible.length) {
+    body.append(el('tr', {}, el('td', { colSpan: 7, className: 'empty-line', textContent: 'No appointments found.' })));
+    return;
+  }
+
+  visible.forEach((a) => {
+    const tr = el('tr');
+
+    // Bulk checkbox (enabled for pending visits)
+    const chk = el('input', {
+      type: 'checkbox',
+      checked: selectedPendingIds.has(a.id),
+      disabled: a.status !== 'pending',
+      ariaLabel: `Select ${a.name}`,
+    });
+    chk.addEventListener('change', () => {
+      if (chk.checked) selectedPendingIds.add(a.id);
+      else selectedPendingIds.delete(a.id);
+      updateBulkBar();
+    });
+
+    // Email delivery visibility cell
+    const emailCell = el('span', {
+      className: 'email-status',
+      title: a.confirmed_at
+        ? `Confirmation email sent ${fmtTime(a.confirmed_at)}`
+        : a.status === 'pending'
+        ? 'Confirmation email pending approval'
+        : 'Notification logged',
+      textContent: a.confirmed_at ? `Sent ${fmtTime(a.confirmed_at)}` : a.status === 'pending' ? 'Queued' : 'Logged',
+    });
+
+    // Contextual single 44px primary action + overflow menu (⋯)
+    const actions = el('div', { className: 'row-actions' });
+    if (a.status === 'pending') {
+      actions.append(
+        el('button', {
+          type: 'button',
+          className: 'row-action row-action--primary',
+          textContent: 'Confirm',
+          onclick: () => transitionWithUndo(a, 'confirmed'),
+        })
+      );
+    } else if (a.status === 'confirmed') {
+      actions.append(
+        el('button', {
+          type: 'button',
+          className: 'row-action row-action--primary',
+          textContent: 'Complete',
+          onclick: () => transitionWithUndo(a, 'completed'),
+        })
+      );
+    }
+
+    const menuWrap = el('div', { className: 'overflow-menu' });
+    const trigger = el('button', {
+      type: 'button',
+      className: 'overflow-trigger',
+      textContent: '⋯',
+      ariaLabel: `More actions for ${a.name}`,
+    });
+    trigger.setAttribute('aria-expanded', 'false');
+
+    const pop = el('div', { className: 'overflow-popover', hidden: true });
+    const addMenuItem = (label, handler, danger = false) => {
+      pop.append(
+        el('button', {
+          type: 'button',
+          className: `overflow-item${danger ? ' overflow-item--danger' : ''}`,
+          textContent: label,
+          onclick: () => {
+            pop.hidden = true;
+            trigger.setAttribute('aria-expanded', 'false');
+            handler();
+          },
+        })
+      );
+    };
+
+    if (a.status === 'pending' || a.status === 'confirmed') {
+      addMenuItem('Reschedule…', () => openAdminRescheduleModal(a));
+    }
+    addMenuItem('Audit info', () => {
+      showToast({
+        message: `${a.name} · Created ${fmtDate(a.created_at)} · Status: ${STATUS_LABEL[a.status] || a.status}${a.confirmed_at ? ` · Confirmed ${fmtTime(a.confirmed_at)}` : ''}`,
+        tone: 'info',
+        duration: 6000,
+      });
+    });
+    if (a.status !== 'cancelled' && a.status !== 'completed') {
+      addMenuItem(
+        'Cancel with reason…',
+        () =>
+          openConfirmDialog({
+            title: `Cancel ${a.name}'s appointment?`,
+            message: `${fmtDate(a.date)}, ${a.time} · ${a.service}`,
+            confirmLabel: 'Cancel appointment',
+            showReason: true,
+            onConfirm: async (reason) => {
+              await commitAppointmentStatus(a.id, 'cancelled', reason);
+              showToast({ message: `Cancelled ${a.name}'s visit.`, tone: 'info' });
+              await refreshAll();
+            },
+          }),
+        true
+      );
+    }
+    if (a.status !== 'no_show' && a.status !== 'completed' && a.status !== 'cancelled') {
+      addMenuItem(
+        'Mark no-show',
+        () =>
+          openConfirmDialog({
+            title: `Mark ${a.name} as no-show?`,
+            message: 'This records the missed visit in the schedule history.',
+            confirmLabel: 'Mark no-show',
+            onConfirm: async () => {
+              await commitAppointmentStatus(a.id, 'no_show');
+              showToast({ message: `${a.name} marked no-show.`, tone: 'warning' });
+              await refreshAll();
+            },
+          }),
+        true
+      );
+    }
+
+    trigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = pop.hidden;
+      closeAllOverflows();
+      pop.hidden = !willOpen;
+      trigger.setAttribute('aria-expanded', String(willOpen));
+    });
+
+    menuWrap.append(trigger, pop);
+    actions.append(menuWrap);
+
+    tr.append(
+      cell(chk),
+      cell(`${fmtDate(a.date)}, ${a.time}`),
+      cell(a.type === 'walk-in' ? `${a.name} (walk-in)` : a.name),
+      cell(`${a.dentist} · ${a.service}`),
+      cell(statusPill(a.status)),
+      cell(emailCell),
+      cell(actions)
+    );
+    body.append(tr);
+  });
+}
+
+// ---------- Patients Table (with Pagination) ----------
+function renderPatients() {
+  const body = $('xPatBody');
+  if (!body) return;
+  const q = ($('xPatSearch')?.value || '').trim().toLowerCase();
+  const filtered = adminStore.patients.filter(
+    (p) => !q || p.name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q)
+  );
+  const visible = filtered.slice(0, patLimit);
+
+  const info = $('patPageInfo');
+  const more = $('patLoadMore');
+  if (info) info.textContent = `Showing ${visible.length} of ${filtered.length} patients`;
+  if (more) more.hidden = visible.length >= filtered.length;
+
+  body.textContent = '';
+  if (!visible.length) {
+    body.append(el('tr', {}, el('td', { colSpan: 5, className: 'empty-line', textContent: 'No patients found.' })));
+    return;
+  }
+
+  visible.forEach((p) => {
+    const mine = adminStore.appts.filter((a) => a.patient === p.id && a.status !== 'cancelled');
+    const firstDate = mine.length ? mine[mine.length - 1].date : '';
+    body.append(
+      el(
+        'tr',
+        {},
+        cell(p.name),
+        cell(p.age ?? '—'),
+        cell(firstDate ? fmtDate(firstDate) : '—'),
+        cell(String(mine.length)),
+        cell(
+          el('a', {
+            className: 'row-action row-action--primary',
+            href: `admin/patient.html?id=${encodeURIComponent(p.id)}`,
+            textContent: 'View profile',
+          })
+        )
+      )
+    );
+  });
+}
+
+// ---------- Inquiries ----------
+function renderInquiries() {
+  const host = $('inqList');
+  if (!host) return;
+  host.textContent = '';
+  if (!adminStore.inquiries.length) {
+    host.append(el('p', { className: 'x-empty', textContent: 'No inquiries yet.' }));
+    return;
+  }
+  adminStore.inquiries.forEach((q) => {
+    const next = q.status === 'new' ? 'replied' : 'new';
+    const flip = el('button', {
+      type: 'button',
+      className: 'btn btn-ghost',
+      textContent: q.status === 'new' ? 'Mark as replied' : 'Mark as new',
+      onclick: async () => {
+        const { error } = await supabase.from('inquiries').update({ status: next }).eq('id', q.id);
+        if (error) {
+          showToast({ message: error.message || 'Could not update inquiry.', tone: 'error' });
+          return;
+        }
+        q.status = next;
+        renderInquiries();
+        updateSideCounts();
+      },
+    });
+    host.append(
+      el(
+        'article',
+        { className: 'x-card' },
+        el(
+          'p',
+          { className: 'x-meta' },
+          el('strong', { textContent: q.name }),
+          ' ',
+          el('a', { href: 'mailto:' + q.email, textContent: q.email }),
+          ' ',
+          el('small', { textContent: fmtDate(q.date) }),
+          ' ',
+          el('span', {
+            className: `status-pill status-pill--${q.status === 'new' ? 'pending' : 'completed'}`,
+            textContent: q.status,
+          })
+        ),
+        el('p', { textContent: q.message }),
+        el(
+          'div',
+          { className: 'row' },
+          el('a', {
+            className: 'btn btn-solid',
+            href: 'mailto:' + q.email + '?subject=' + encodeURIComponent('Re: your inquiry to DentaCare Clinic'),
+            textContent: 'Reply by email',
+          }),
+          flip
+        )
+      )
+    );
+  });
+}
+
+// ---------- Analytics (Real Billing/Payments Aggregates + CSV Export) ----------
+function buckets(u) {
+  const n = { day: 14, week: 12, month: 12, year: 5 }[u] || 12;
+  const t = new Date();
+  t.setHours(0, 0, 0, 0);
+  const out = [];
+  for (let i = n - 1; i >= 0; i--) {
+    let s, e, l;
+    const short = (d) => d.toLocaleDateString('en', { month: 'short', day: 'numeric' });
+    if (u === 'day') {
+      s = new Date(t); s.setDate(t.getDate() - i);
+      e = new Date(s); e.setDate(s.getDate() + 1);
+      l = short(s);
+    } else if (u === 'week') {
+      s = new Date(t); s.setDate(t.getDate() - i * 7 - 6);
+      e = new Date(s); e.setDate(s.getDate() + 7);
+      l = short(s);
+    } else if (u === 'month') {
+      s = new Date(t.getFullYear(), t.getMonth() - i, 1);
+      e = new Date(t.getFullYear(), t.getMonth() - i + 1, 1);
+      l = s.toLocaleDateString('en', { month: 'short' });
+    } else {
+      s = new Date(t.getFullYear() - i, 0, 1);
+      e = new Date(t.getFullYear() - i + 1, 0, 1);
+      l = String(s.getFullYear());
+    }
+    out.push({ s, e, l });
+  }
+  return out;
+}
+
+function bars(host, labels, vals, fmt = String) {
+  if (!host) return;
+  host.textContent = '';
+  const max = Math.max(...vals, 1);
+  labels.forEach((l, i) => {
+    const bar = el('div', { className: 'bar' });
+    bar.style.height = (vals[i] / max) * 78 + '%';
+    host.append(
+      el(
+        'div',
+        { className: 'col', title: `${l}: ${fmt(vals[i])}` },
+        el('span', { className: 'val', textContent: fmt(vals[i]) }),
+        bar,
+        el('span', { className: 'lab', textContent: l })
+      )
+    );
+  });
+}
+
+function hbars(host, rows) {
+  if (!host) return;
+  host.textContent = '';
+  if (!rows.length) {
+    host.append(el('p', { className: 'x-empty', textContent: 'No data yet.' }));
+    return;
+  }
+  rows.forEach(([name, text, ratio, state]) => {
+    const fill = el('i');
+    fill.style.width = state === 'out' ? '0%' : Math.max(ratio * 100, 2) + '%';
+    const metric = el('div', { className: 'metric' });
+    if (state) metric.append(el('span', { className: 'hdot hdot--' + state }));
+    metric.append(el('div', { className: 'track' }, fill));
+    host.append(
+      el('div', { className: 'hrow' + (state ? ' hrow--' + state : '') }, el('span', { textContent: name }), metric, el('b', { textContent: text }))
+    );
+  });
+}
+
+let lastAnalyticsRows = [];
+
+function renderAnalytics() {
+  if (!$('xNote')) return;
+  const bs = buckets(analyticsUnit);
+  const from = bs[0].s;
+  const to = bs[bs.length - 1].e;
+  const liveAppts = adminStore.appts.filter((a) => a.status !== 'cancelled' && a.date);
+  const within = (dateStr, b) => {
+    const d = new Date(`${String(dateStr).slice(0, 10)}T00:00`);
+    return d >= b.s && d < b.e;
+  };
+
+  const inRange = liveAppts.filter((a) => within(a.date, { s: from, e: to }));
+  const perAppts = bs.map((b) => liveAppts.filter((a) => within(a.date, b)));
+  const pts = perAppts.map((l) => new Set(l.map((a) => a.patient || a.name)).size);
+
+  // Use real billing/payment amounts instead of estimated FALLBACK_PRICES
+  const paidBills = adminStore.bills.filter((b) => b.status !== 'cancelled' && b.created_at);
+  const rev = bs.map((b) =>
+    paidBills.filter((bill) => within(bill.created_at, b)).reduce((s, bill) => s + Number(bill.amount_paid ?? 0), 0)
+  );
+  const totalRev = adminStore.reports?.revenue_total ?? rev.reduce((x, y) => x + y, 0);
+  const low = adminStore.stock.filter((i) => i.qty <= i.min).length;
+
+  lastAnalyticsRows = bs.map((b, i) => ({
+    period: b.l,
+    patients: pts[i],
+    appointments: perAppts[i].length,
+    revenue_php: rev[i],
+  }));
+
+  $('xNote').textContent = `Showing ${fmtDate(from.toISOString())} to ${fmtDate(new Date(to.getTime() - 1).toISOString())} (real recorded payments).`;
+
+  const kpi = (l, v) => el('div', { className: 'stat' }, el('div', { className: 'num', textContent: String(v) }), el('div', { className: 'lbl', textContent: l }));
+  $('xKpis').textContent = '';
+  $('xKpis').append(
+    kpi('Unique patients', new Set(inRange.map((a) => a.patient || a.name)).size),
+    kpi('Appointments', inRange.length),
+    kpi('Recorded revenue', peso(totalRev)),
+    kpi('Low or out of stock', low)
+  );
+
+  bars($('chPatients'), bs.map((b) => b.l), pts);
+  bars($('chSales'), bs.map((b) => b.l), rev, compact);
+
+  const count = {};
+  inRange.forEach((a) => (count[a.service] = (count[a.service] || 0) + 1));
+  const top = Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  hbars($('chTreat'), top.length ? top.map(([n, v]) => [n, String(v), v / top[0][1]]) : []);
+
+  hbars(
+    $('chStock'),
+    adminStore.stock
+      .slice()
+      .sort((a, b) => a.qty / (a.min || 1) - b.qty / (b.min || 1))
+      .slice(0, 8)
+      .map((i) => [
+        i.name,
+        `${i.qty} ${i.unit}`,
+        Math.min(1, i.qty / ((i.min || 1) * 2)),
+        i.qty === 0 ? 'out' : i.qty <= i.min ? 'low' : '',
+      ])
+  );
+}
+
+function exportAnalyticsCsv() {
+  const header = 'Period,Unique Patients,Appointments,Recorded Revenue (PHP)';
+  const lines = lastAnalyticsRows.map((r) => `${r.period},${r.patients},${r.appointments},${r.revenue_php}`);
+  const blob = new Blob([[header, ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = el('a', { href: url, download: `dentacare-analytics-${todayInManila()}.csv` });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast({ message: 'Analytics CSV exported.', tone: 'success' });
+}
+
+// ---------- Sidebar Badges & View Switching ----------
+const VIEWS = ['overview', 'analytics', 'appointments', 'patients', 'bills', 'stock', 'inquiries', 'dr-quack'];
+
+function setSideBadge(id, count) {
+  const node = $(id);
+  if (!node) return;
+  node.textContent = count > 0 ? String(count) : '';
+  node.hidden = count <= 0;
+}
+
+function updateSideCounts() {
+  setSideBadge('navApptCount', adminStore.appts.filter((a) => a.status === 'pending').length);
+  setSideBadge('navStockCount', adminStore.stock.filter((i) => i.qty <= i.min).length);
+  setSideBadge('navInqCount', adminStore.inquiries.filter((q) => q.status === 'new').length);
+}
+
+function showView(name) {
+  if (!VIEWS.includes(name)) name = 'overview';
+  document.querySelectorAll('.side-link').forEach((button) => {
+    if (button.dataset.view === name) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  });
+  document.querySelectorAll('.admin-view').forEach((view) => {
+    view.hidden = view.id !== 'view-' + name;
+  });
+  if (location.hash !== '#' + name) {
+    history.replaceState(null, '', '#' + name);
+  }
+}
+
+function renderAll() {
+  renderOverview();
+  renderAnalytics();
+  renderAppointments();
+  renderPatients();
+  renderBillsView({ store: adminStore, onRefresh: refreshAll });
+  renderStockView({ store: adminStore, onRefresh: refreshAll, onConfirmDelete: openConfirmDialog });
+  renderInquiries();
+  updateSideCounts();
+}
+
+async function refreshAll() {
+  await fetchAdminStore();
+  if ($('profilePage')) {
+    await openPatientProfile();
+    return;
+  }
+  renderAll();
+}
+
+async function openPatientProfile() {
+  const id = new URLSearchParams(location.search).get('id');
+  const patient = adminStore.patients.find((p) => String(p.id) === id);
+  const box = $('xProfile');
+  if (!box) return;
+  if (!patient) {
+    box.textContent = '';
+    box.append(el('p', { className: 'x-empty', textContent: 'Patient not found, or you do not have access.' }));
+    return;
+  }
+  await renderPatientProfilePage({
+    patient,
+    store: adminStore,
+    onRefresh: refreshAll,
+    onAddWalkin: (p) => openRegisterWalkinDrawer(p),
+  });
+}
+
+// ---------- Wiring & Keyboard Shortcuts ('/', 'R', 'Q') ----------
+function wireControls() {
+  document.querySelectorAll('.side-link').forEach((button) =>
+    button.addEventListener('click', () => {
+      showView(button.dataset.view);
+      const heading = document.querySelector('#view-' + button.dataset.view + ' h2');
+      if (heading) {
+        heading.setAttribute('tabindex', '-1');
+        heading.focus({ preventScroll: true });
+      }
+    })
+  );
+  window.addEventListener('hashchange', () => showView(location.hash.slice(1)));
+  showView(location.hash.slice(1));
+
+  $('registerWalkinBtn')?.addEventListener('click', () => openRegisterWalkinDrawer());
+  $('createBillBtn')?.addEventListener('click', () =>
+    openCreateBillDrawer({ store: adminStore, onSaved: refreshAll })
+  );
+  $('addStockItemBtn')?.addEventListener('click', () => openStockItemDrawer({ onSaved: refreshAll }));
+  $('billFilterStatus')?.addEventListener('change', () =>
+    renderBillsView({ store: adminStore, onRefresh: refreshAll })
+  );
+  $('exportAnalyticsCsv')?.addEventListener('click', exportAnalyticsCsv);
+  $('adminRefreshBtn')?.addEventListener('click', async () => {
+    await refreshAll();
+    showToast({ message: 'Dashboard refreshed.', tone: 'info', duration: 2200 });
+  });
+
+  $('fltStatus')?.addEventListener('change', renderAppointments);
+  $('apptSearch')?.addEventListener('input', renderAppointments);
+  $('xPatSearch')?.addEventListener('input', renderPatients);
+
+  $('apptLoadMore')?.addEventListener('click', () => {
+    apptLimit += 25;
+    renderAppointments();
+  });
+  $('patLoadMore')?.addEventListener('click', () => {
+    patLimit += 25;
+    renderPatients();
+  });
+
+  document.querySelectorAll('.sort-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.sort;
+      apptSort = { key, dir: apptSort.key === key && apptSort.dir === 'desc' ? 'asc' : 'desc' };
+      renderAppointments();
+    });
+  });
+
+  $('apptSelectAll')?.addEventListener('change', (e) => {
+    selectedPendingIds.clear();
+    if (e.target.checked) {
+      adminStore.appts.filter((a) => a.status === 'pending').forEach((a) => selectedPendingIds.add(a.id));
+    }
+    renderAppointments();
+    updateBulkBar();
+  });
+
+  $('bulkClearBtn')?.addEventListener('click', () => {
+    selectedPendingIds.clear();
+    if ($('apptSelectAll')) $('apptSelectAll').checked = false;
+    renderAppointments();
+    updateBulkBar();
+  });
+
+  $('bulkConfirmBtn')?.addEventListener('click', async () => {
+    const ids = [...selectedPendingIds];
+    if (!ids.length) return;
+    selectedPendingIds.clear();
+    updateBulkBar();
+    await Promise.allSettled(ids.map((id) => commitAppointmentStatus(id, 'confirmed')));
+    showToast({ message: `Confirmed ${ids.length} pending visit${ids.length === 1 ? '' : 's'}.`, tone: 'success' });
+    await refreshAll();
+  });
+
+  document.querySelectorAll('#unitSeg button').forEach((b) =>
+    b.addEventListener('click', () => {
+      analyticsUnit = b.dataset.unit;
+      document.querySelectorAll('#unitSeg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      renderAnalytics();
+    })
+  );
+
+  // Power-user keyboard shortcuts: / to search, R to refresh, Q to toggle Dr. Quack
+  document.addEventListener('keydown', (event) => {
+    const tag = (document.activeElement?.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || event.metaKey || event.ctrlKey || event.altKey) {
+      return;
+    }
+    if (event.key === '/') {
+      event.preventDefault();
+      const search = !$('view-patients')?.hidden ? $('xPatSearch') : $('apptSearch');
+      if (search && search.offsetParent !== null) {
+        search.focus();
+      } else {
+        showView('appointments');
+        $('apptSearch')?.focus();
+      }
+    } else if (event.key.toLowerCase() === 'r') {
+      event.preventDefault();
+      refreshAll().then(() => showToast({ message: 'Refreshed clinic data.', tone: 'info', duration: 2000 }));
+    } else if (event.key.toLowerCase() === 'q') {
+      event.preventDefault();
+      quackApi?.toggleDrawer();
+    }
+  });
+
+  quackApi = initDrQuack({ getStore: getAdminStore, onNavigate: showView });
+
+  // Refresh walk-in wait timers every 60s
+  setInterval(() => {
+    if (!$('view-overview')?.hidden) renderOverview();
+  }, 60000);
+}
+
+// ---------- Staff Gate & Boot ----------
 export const adminReady = (async () => {
   const session = await getSession();
   if (!session) {
@@ -89,1111 +1267,17 @@ export const adminReady = (async () => {
   if ($('adminGate')) $('adminGate').hidden = true;
   if ($('dashboard')) $('dashboard').hidden = false;
   if ($('adminName')) {
-    $('adminName').textContent = me.full_name ? `Hi, ${me.full_name.split(' ')[0]}` : 'Hi';
+    $('adminName').textContent = me.full_name ? `Hi, ${me.full_name.split(' ')[0]}` : 'Hi, staff';
   }
 
-  if ($('dashboard')) await initDashboard();
+  if ($('dashboard')) wireControls();
+  await refreshAll();
+
+  subscribeAdminWorkspace({
+    onAppointments: refreshAll,
+    onInquiries: refreshAll,
+    onInventory: refreshAll,
+  });
+
   return true;
 })();
-
-async function initDashboard() {
-  const filter = $('fltStatus');
-  if (filter) filter.addEventListener('change', loadAppointments);
-  await Promise.allSettled([
-    loadStats(),
-    loadToday(),
-    loadAppointments(),
-    loadWalkins(),
-    loadBills(),
-    loadStock(),
-  ]);
-}
-
-// ---------- PART 3: Main Overview stat cards ----------
-async function loadStats() {
-  const set = (id, v) => {
-    $(id).textContent = v ?? '—';
-  };
-  try {
-    const { data, error } = await supabase.rpc('admin_dashboard_stats');
-    if (error) throw error;
-    set('stToday', data.today);
-    set('stPending', data.pending);
-    set('stUpcoming', data.upcoming ?? data.confirmed_upcoming);
-    set('stCompleted', data.completed_today ?? data.completed);
-    set('stWalkins', data.walk_ins_today);
-    set('stPatients', data.total_patients ?? data.registered_patients);
-    set('stUnpaid', data.unpaid_bills);
-    set('stOutstanding', peso(data.outstanding_amount));
-    set('stRevenue', peso(data.revenue_today));
-    set('stLowStock', data.low_stock_items);
-  } catch {
-    document.querySelectorAll('#stats .num').forEach((el) => {
-      el.textContent = '—';
-    });
-    setNote('statsNote', 'We could not load the overview numbers. Check your connection and try again.');
-  }
-}
-
-// ---------- PART 4: Today's schedule (Calendar view data) ----------
-async function loadToday() {
-  const body = $('todayBody');
-  try {
-    const { data, error } = await supabase.rpc('admin_today_schedule');
-    if (error) throw error;
-    if (!data?.length) {
-      body.innerHTML = '<tr><td colspan="5" class="empty-line">No appointments today.</td></tr>';
-      return;
-    }
-    body.textContent = '';
-    data.forEach((a) => {
-      const row = document.createElement('tr');
-      row.append(
-        cell(fmtTime(a.starts_at)),
-        cell(a.patient ?? '—'),
-        cell(a.dentist ?? '—'),
-        cell(a.service ?? '—'),
-        cell(statusPill(a.status))
-      );
-      body.append(row);
-    });
-  } catch {
-    // Fallback: same list straight from the appointments table.
-    try {
-      const [from, to] = manilaDayRange();
-      const { data, error } = await supabase
-        .from('appointments')
-        .select('starts_at, status, walk_in_name, patient:profiles(full_name), dentist:dentists(full_name), service:services(name)')
-        .gte('starts_at', from)
-        .lt('starts_at', to)
-        .order('starts_at');
-      if (error) throw error;
-      body.textContent = '';
-      if (!data.length) {
-        body.innerHTML = '<tr><td colspan="5" class="empty-line">No appointments today.</td></tr>';
-        return;
-      }
-      data.forEach((a) => {
-        const row = document.createElement('tr');
-        row.append(
-          cell(fmtTime(a.starts_at)),
-          cell(a.patient?.full_name ?? a.walk_in_name ?? 'Walk-in'),
-          cell(a.dentist?.full_name ?? '—'),
-          cell(a.service?.name ?? '—'),
-          cell(statusPill(a.status))
-        );
-        body.append(row);
-      });
-    } catch {
-      body.innerHTML = '<tr><td colspan="5" class="empty-line">Today\'s schedule could not be loaded.</td></tr>';
-    }
-  }
-}
-
-// ---------- PART 5: Appointments table + Confirm / Complete / Cancel / No-show ----------
-async function setAppointmentStatus(id, status) {
-  const { error } = await supabase.rpc('admin_set_appointment_status', {
-    p_appointment_id: id,
-    p_status: status,
-  });
-  if (error && /schema cache|does not exist/i.test(error.message)) {
-    // Migration not applied yet: same update the RPC would do (admin RLS allows it).
-    const patch = { status };
-    if (status === 'confirmed') patch.confirmed_at = new Date().toISOString();
-    const { error: directError } = await supabase
-      .from('appointments').update(patch).eq('id', id);
-    if (directError) throw directError;
-    return;
-  }
-  if (error) throw error;
-}
-
-async function loadAppointments() {
-  const body = $('apptBody');
-  const status = $('fltStatus').value || undefined;
-  const message = $('apptMsg');
-  if (message) message.textContent = '';
-  body.innerHTML = '<tr><td colspan="5" class="empty-line">Loading…</td></tr>';
-  try {
-    let q = supabase
-      .from('appointments')
-      .select('id, starts_at, status, type, walk_in_name, patient:profiles(full_name), dentist:dentists(full_name), service:services(name)')
-      .order('starts_at', { ascending: false })
-      .limit(50);
-    if (status) q = q.eq('status', status);
-    const { data, error } = await q;
-    if (error) throw error;
-    if (!data.length) {
-      body.innerHTML = '<tr><td colspan="5" class="empty-line">No appointments found.</td></tr>';
-      return;
-    }
-    body.textContent = '';
-    data.forEach((a) => {
-      const tr = document.createElement('tr');
-      const who = a.patient?.full_name ?? (a.walk_in_name ? `${a.walk_in_name} (walk-in)` : 'Walk-in');
-      const actions = document.createElement('div');
-      actions.className = 'row-actions';
-      [
-        ['Confirm', 'confirmed', 'primary'],
-        ['Complete', 'completed', 'primary'],
-        ['Cancel', 'cancelled', 'danger'],
-        ['No-show', 'no_show', 'muted'],
-      ].forEach(([label, next, tone]) => {
-        if (a.status === next) return;
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'row-action row-action--' + tone;
-        b.textContent = label;
-        b.setAttribute('aria-label', `${label} appointment for ${who}`);
-        b.addEventListener('click', async () => {
-          if (
-            (next === 'cancelled' || next === 'no_show') &&
-            !confirm(`Mark ${who}'s appointment as ${label.toLowerCase()}?`)
-          ) {
-            return;
-          }
-          b.disabled = true;
-          try {
-            await setAppointmentStatus(a.id, next);
-            announce(`${who}'s appointment is now ${STATUS_LABEL[next]}.`);
-            await Promise.all([loadAppointments(), loadToday(), loadStats()]);
-            loadExtras().then(updateSideCounts);
-          } catch (e) {
-            if (message) message.textContent = 'We could not update that appointment. Please try again.';
-            announce('The appointment could not be updated.');
-            b.disabled = false;
-          }
-        });
-        actions.append(b);
-      });
-      tr.append(
-        cell(`${fmtDate(a.starts_at.slice(0, 10))}, ${fmtTime(a.starts_at)}`),
-        cell(who),
-        cell(`${a.dentist?.full_name ?? '—'} · ${a.service?.name ?? '—'}`),
-        cell(statusPill(a.status)),
-        cell(actions)
-      );
-      body.append(tr);
-    });
-  } catch {
-    body.innerHTML = '<tr><td colspan="5" class="empty-line">Appointments could not be loaded. Check your connection and try again.</td></tr>';
-    if (message) message.textContent = 'We could not load the appointment list.';
-  }
-}
-
-// ---------- PART 6: Walk-in queue (today's walk-ins by arrival time) ----------
-async function loadWalkins() {
-  const list = $('walkinList');
-  if (!list) return;
-  try {
-    const [from, to] = manilaDayRange();
-    const { data, error } = await supabase
-      .from('appointments')
-      .select('starts_at, status, priority, walk_in_name, walk_in_contact, notes, dentist:dentists(full_name), service:services(name)')
-      .eq('type', 'walk-in')
-      .gte('starts_at', from)
-      .lt('starts_at', to)
-      .order('starts_at');
-    if (error) throw error;
-    list.textContent = '';
-    if (!data.length) {
-      const li = document.createElement('li');
-      li.className = 'empty-line';
-      li.textContent = 'No walk-ins today.';
-      list.append(li);
-      return;
-    }
-    data.forEach((w) => {
-      const li = document.createElement('li');
-      li.className = 'queue-item';
-      const copy = document.createElement('div');
-      const head = document.createElement('p');
-      head.className = 'queue-head';
-      head.textContent =
-        `${fmtTime(w.starts_at)} · ${w.walk_in_name ?? 'Walk-in'}` +
-        `${w.walk_in_contact ? ` (${w.walk_in_contact})` : ''}`;
-      const sub = document.createElement('p');
-      sub.className = 'queue-sub';
-      sub.textContent =
-        `${w.service?.name ?? 'Visit'} with ${w.dentist?.full_name ?? '—'}`;
-      copy.append(head, sub);
-      li.append(copy, statusPill(w.status));
-      list.append(li);
-    });
-  } catch {
-    list.textContent = '';
-    const li = document.createElement('li');
-    li.className = 'empty-line';
-    li.textContent = 'The walk-in queue could not be loaded.';
-    list.append(li);
-  }
-}
-
-// ---------- PART 7: Patients + Patient Information ----------
-async function loadPatients() {
-  const list = $('patientList');
-  if (!list) return;
-  try {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id, full_name, email, phone, created_at')
-      .eq('role', 'patient')
-      .order('created_at', { ascending: false })
-      .limit(100);
-    if (error) throw error;
-    list.textContent = '';
-    if (!data.length) {
-      const li = document.createElement('li');
-      li.textContent = 'No patients yet.';
-      list.append(li);
-      return;
-    }
-    data.forEach((p) => {
-      const li = document.createElement('li');
-      li.append(`${p.full_name || p.email} — ${p.email ?? ''} `);
-      const view = document.createElement('button');
-      view.type = 'button';
-      view.className = 'btn btn-ghost btn-sm';
-      view.textContent = 'View';
-      view.addEventListener('click', () => showPatientDetails(p.id));
-      li.append(view);
-      list.append(li);
-    });
-  } catch {
-    list.textContent = '';
-    const li = document.createElement('li');
-    li.textContent = 'Patients unavailable.';
-    list.append(li);
-  }
-}
-
-async function showPatientDetails(patientId) {
-  const box = $('patientDetail');
-  box.textContent = 'Loading…';
-  try {
-    const { data, error } = await supabase.rpc('get_patient_details', {
-      p_patient_id: patientId,
-    });
-    if (error) throw error;
-    renderPatientDetails(data);
-  } catch {
-    // Fallback: same pieces assembled from readable tables.
-    try {
-      const [{ data: profile }, { data: appts }, { data: medical }, { data: bills }] =
-        await Promise.all([
-          supabase.from('profiles').select('*').eq('id', patientId).single(),
-          supabase.from('appointments')
-            .select('starts_at, status, dentist:dentists(full_name), service:services(name)')
-            .eq('patient_id', patientId).order('starts_at', { ascending: false }),
-          supabase.from('medical_records').select('*').eq('patient_id', patientId)
-            .order('record_date', { ascending: false }),
-          supabase.from('billing').select('*, payments(*)').eq('patient_id', patientId)
-            .order('created_at', { ascending: false }),
-        ].map((p) => p.then(
-          (r) => r,
-          () => ({ data: null, error: new Error('unavailable') })
-        )));
-      renderPatientDetails({
-        profile,
-        appointments: appts ?? [],
-        medical_history: medical ?? [],
-        bills: bills ?? [],
-      });
-    } catch {
-      box.textContent = 'Patient details unavailable.';
-    }
-  }
-}
-
-function renderPatientDetails(d) {
-  const box = $('patientDetail');
-  const appts = (d.appointments ?? [])
-    .map((a) => `<li>${a.starts_at.slice(0, 10)} — ${a.dentist?.full_name ?? a.dentist ?? ''} · ` +
-      `${a.service?.name ?? a.service ?? ''} (${a.status})</li>`)
-    .join('');
-  const medical = (d.medical_history ?? [])
-    .map((m) => `<li>${(m.record_date ?? '').slice(0, 10)} — ${m.diagnosis} / ${m.treatment}</li>`)
-    .join('');
-  const bills = (d.bills ?? [])
-    .map((b) => `<li>${b.description} — balance ₱${Number(b.balance ?? 0).toLocaleString()} (${b.status})</li>`)
-    .join('');
-  box.innerHTML =
-    `<h3>${d.profile?.full_name ?? ''}</h3>` +
-    `<p class="note">${d.profile?.email ?? ''} · ${d.profile?.phone ?? 'no phone'}</p>` +
-    `<h4>Appointments &amp; visit history</h4><ul>${appts || '<li>None.</li>'}</ul>` +
-    `<h4>Medical history</h4><ul>${medical || '<li>None.</li>'}</ul>` +
-    `<h4>Bills</h4><ul>${bills || '<li>None.</li>'}</ul>`;
-}
-
-// ---------- PART 8: Outstanding bills ----------
-async function loadBills() {
-  const body = $('billBody');
-  try {
-    const { data, error } = await supabase
-      .from('billing')
-      .select('description, total_amount, amount_paid, balance, status, patient:profiles(full_name)')
-      .in('status', ['unpaid', 'partial'])
-      .order('created_at', { ascending: false })
-      .limit(50);
-    if (error) throw error;
-    const total = data.reduce((sum, b) => sum + Number(b.balance ?? 0), 0);
-    $('billTotals').textContent = data.length
-      ? `${data.length} outstanding ${data.length === 1 ? 'bill' : 'bills'}, total balance ${peso(total)}.`
-      : 'No outstanding bills.';
-    body.innerHTML = data.length
-      ? data.map((b) => `<tr><td>${b.patient?.full_name ?? '—'}</td><td>${b.description}</td>` +
-          `<td>${peso(b.balance)}</td><td>${b.status}</td></tr>`).join('')
-      : '<tr><td colspan="4" class="empty-line">No outstanding bills.</td></tr>';
-  } catch {
-    $('billTotals').textContent = '';
-    body.innerHTML = '<tr><td colspan="4" class="empty-line">Bills could not be loaded. Check your connection and try again.</td></tr>';
-  }
-}
-
-// ---------- PART 9: Stock alerts (low / out / near expiry / expired) ----------
-function itemAlert(item, todayStr) {
-  if (item.expiry_date && item.expiry_date < todayStr) return 'expired';
-  if (item.quantity <= 0) return 'out of stock';
-  if (item.expiry_date) {
-    const limit = new Date();
-    limit.setDate(limit.getDate() + 30);
-    if (item.expiry_date <= limit.toISOString().slice(0, 10)) return 'near expiration';
-  }
-  if ((item.min_stock_level ?? 0) > 0 && item.quantity <= item.min_stock_level) {
-    return 'low stock';
-  }
-  return null;
-}
-
-const ALERT_LABEL = {
-  'out of stock': 'Out of stock',
-  'low stock': 'Low stock',
-  'near expiration': 'Near expiration',
-  expired: 'Expired',
-};
-const ALERT_CLASS = {
-  'out of stock': 'x-out-of-stock',
-  'low stock': 'x-low',
-  'near expiration': 'x-near-expiration',
-  expired: 'x-expired',
-};
-
-async function loadStock() {
-  const list = $('stockList');
-  if (!list) return;
-  try {
-    const { data, error } = await supabase
-      .from('inventory')
-      .select('item_name, quantity, min_stock_level, expiry_date')
-      .order('item_name');
-    if (error) throw error;
-    const todayStr = new Date().toISOString().slice(0, 10);
-    const flagged = (data ?? [])
-      .map((i) => ({ ...i, alert: itemAlert(i, todayStr) }))
-      .filter((i) => i.alert);
-    list.textContent = '';
-    if (!flagged.length) {
-      const li = document.createElement('li');
-      li.className = 'empty-line';
-      li.textContent = 'All stocked — nothing needs attention.';
-      list.append(li);
-      return;
-    }
-    flagged.forEach((i) => {
-      const li = document.createElement('li');
-      li.className = 'alert-item';
-      const copy = document.createElement('div');
-      const name = document.createElement('p');
-      name.className = 'alert-name';
-      name.textContent = i.item_name;
-      const qty = document.createElement('p');
-      qty.className = 'alert-qty';
-      qty.textContent = `Quantity: ${i.quantity}`;
-      copy.append(name, qty);
-      const chip = document.createElement('span');
-      chip.className = 'x-badge ' + (ALERT_CLASS[i.alert] || 'x-low');
-      chip.textContent = ALERT_LABEL[i.alert] || i.alert;
-      li.append(copy, chip);
-      list.append(li);
-    });
-  } catch {
-    list.textContent = '';
-    const li = document.createElement('li');
-    li.className = 'empty-line';
-    li.textContent = 'Stock alerts could not be loaded.';
-    list.append(li);
-  }
-}
-
-// =====================================================================
-// Extras for the new dashboard layout and the patient profile page:
-// analytics, inquiries, patient records and stock management.
-// Kept in this file so the admin pages load a single script.
-// =====================================================================
-
-// ---------- PART 10: Extras: helpers ----------
-const el = (tag, props = {}, ...kids) => {
-  const e = document.createElement(tag);
-  Object.assign(e, props);
-  e.append(...kids);
-  return e;
-};
-
-// Fallback prices, used only when an appointment's service row has no price.
-const PRICES = {
-  'Check-up and Cleaning': 800,
-  'Fillings and Restoration': 1000,
-  'Braces and Alignment': 500,
-  'Teeth Whitening': 3500,
-  'Tooth Extraction': 1200,
-  'Dental X-ray': 600,
-  'Root Canal Treatment': 2500,
-  'Dentures and Crowns': 4000,
-};
-
-const compact = (n) => (n >= 1000 ? '₱' + +(n / 1000).toFixed(1) + 'k' : '₱' + n);
-const iso = (d) =>
-  d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-const day = (s) => new Date(`${s}T00:00`);
-const fdate = (s) => {
-  if (!s) return '—';
-  const d = day(typeof s === 'string' ? s.slice(0, 10) : iso(s));
-  return Number.isNaN(d.getTime())
-    ? '—'
-    : d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
-};
-const pick = (row, keys, d = null) => {
-  for (const k of keys) if (row[k] != null && row[k] !== '') return row[k];
-  return d;
-};
-const cell = (...kids) => el('td', {}, ...kids);
-const badge = (t) =>
-  el('span', { className: 'x-badge x-' + t.replace(/\s/g, '-').toLowerCase(), textContent: t });
-const empty = (t) => el('p', { className: 'x-empty', textContent: t });
-
-// Tables in this project. Kept in one place so the dashboard queries are easy
-// to follow; the aliases match the wording used on the page.
-const T = {
-  appointments: 'appointments',
-  patients: 'profiles',
-  inquiries: 'inquiries',
-  stock: 'inventory',
-};
-
-let DB = { appts: [], patients: [], inquiries: [], stock: [] };
-let unit = 'month';
-let started = false;
-const warnings = [];
-
-// ---------- PART 11: Extras: loading ----------
-// The dashboard shows names, not ids, so appointments are read with their
-// related profile, dentist and service rows in the same request.
-const APPT_SELECT =
-  'id, patient_id, starts_at, status, notes, type, walk_in_name, ' +
-  'patient:profiles(full_name), dentist:dentists(full_name), service:services(name, price)';
-
-const normAppt = (r) => {
-  const start = r.starts_at ? new Date(r.starts_at) : null;
-  return {
-    id: r.id,
-    patient: r.patient_id,
-    name: r.patient?.full_name || r.walk_in_name || 'Walk-in',
-    date: start ? start.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }) : '',
-    time: start
-      ? start.toLocaleTimeString('en-PH', {
-          timeZone: 'Asia/Manila',
-          hour: 'numeric',
-          minute: '2-digit',
-        })
-      : '',
-    dentist: r.dentist?.full_name || '',
-    service: r.service?.name || 'Other',
-    status: String(r.status || 'pending').toLowerCase().replace(/[\s-]/g, '_'),
-    notes: r.notes || '',
-    fee: Number(r.service?.price ?? NaN),
-    type: r.type || 'online',
-  };
-};
-
-const normPatient = (r) => ({
-  id: pick(r, ['id', 'user_id']),
-  name: pick(r, ['full_name', 'name', 'username'], 'Patient'),
-  email: pick(r, ['email'], ''),
-  age: pick(r, ['age']),
-});
-
-const normInq = (r) => ({
-  id: r.id,
-  name: r.name,
-  email: r.email,
-  message: r.message,
-  date: r.created_at || new Date().toISOString(),
-  status: String(r.status || 'new').toLowerCase(),
-});
-
-const normStock = (r) => ({
-  id: r.id,
-  name: pick(r, ['item_name', 'name', 'item'], 'Item'),
-  unit: pick(r, ['unit'], 'pcs'),
-  qty: Number(pick(r, ['quantity', 'qty', 'current_stock', 'current_quantity'], 0)),
-  min: Number(pick(r, ['min_stock_level', 'min_quantity', 'minimum', 'min_stock'], 0)),
-});
-
-const feeOf = (a) => (Number.isFinite(a.fee) ? a.fee : PRICES[a.service] ?? 0);
-
-async function safe(table, select = '*') {
-  const { data, error } = await supabase.from(table).select(select);
-  if (error) {
-    warnings.push(table + ': ' + error.message);
-    return [];
-  }
-  return data ?? [];
-}
-
-async function loadExtras() {
-  warnings.length = 0;
-  const [a, p, q, s] = await Promise.all([
-    safe(T.appointments, APPT_SELECT),
-    safe(T.patients, 'id, full_name, email, age, role'),
-    safe(T.inquiries),
-    safe(T.stock, 'id, item_name, unit, quantity, min_stock_level'),
-  ]);
-
-  DB = {
-    appts: a.map(normAppt),
-    patients: p.filter((x) => x.role === 'patient').map(normPatient),
-    inquiries: q.map(normInq),
-    stock: s.map(normStock),
-  };
-}
-
-// ---------- PART 12: Extras: analytics ----------
-function bars(host, labels, vals, fmt = String) {
-  if (!host) return;
-  host.textContent = '';
-  const max = Math.max(...vals, 1);
-  labels.forEach((l, i) => {
-    const bar = el('div', { className: 'bar' });
-    bar.style.height = (vals[i] / max) * 78 + '%';
-    host.append(
-      el(
-        'div',
-        { className: 'col', title: l + ': ' + fmt(vals[i]) },
-        el('span', { className: 'val', textContent: fmt(vals[i]) }),
-        bar,
-        el('span', { className: 'lab', textContent: l })
-      )
-    );
-  });
-}
-
-function hbars(host, rows) {
-  // [label, text, ratio, state?] where state is "low" or "out".
-  if (!host) return;
-  host.textContent = '';
-  if (!rows.length) return host.append(empty('No data yet.'));
-  rows.forEach(([name, text, ratio, state]) => {
-    const fill = el('i');
-    fill.style.width = state === 'out' ? '0%' : Math.max(ratio * 100, 2) + '%';
-    const metric = el('div', { className: 'metric' });
-    if (state) metric.append(el('span', { className: 'hdot hdot--' + state }));
-    metric.append(el('div', { className: 'track' }, fill));
-    host.append(
-      el(
-        'div',
-        { className: 'hrow' + (state ? ' hrow--' + state : '') },
-        el('span', { textContent: name }),
-        metric,
-        el('b', { textContent: text })
-      )
-    );
-  });
-}
-
-function buckets(u) {
-  const n = { day: 14, week: 12, month: 12, year: 5 }[u];
-  const t = new Date();
-  const out = [];
-  t.setHours(0, 0, 0, 0);
-  for (let i = n - 1; i >= 0; i--) {
-    let s, e, l;
-    const short = (d) => d.toLocaleDateString('en', { month: 'short', day: 'numeric' });
-    if (u === 'day') {
-      s = new Date(t);
-      s.setDate(t.getDate() - i);
-      e = new Date(s);
-      e.setDate(s.getDate() + 1);
-      l = short(s);
-    } else if (u === 'week') {
-      s = new Date(t);
-      s.setDate(t.getDate() - i * 7 - 6);
-      e = new Date(s);
-      e.setDate(s.getDate() + 7);
-      l = short(s);
-    } else if (u === 'month') {
-      s = new Date(t.getFullYear(), t.getMonth() - i, 1);
-      e = new Date(t.getFullYear(), t.getMonth() - i + 1, 1);
-      l = s.toLocaleDateString('en', { month: 'short' });
-    } else {
-      s = new Date(t.getFullYear() - i, 0, 1);
-      e = new Date(t.getFullYear() - i + 1, 0, 1);
-      l = String(s.getFullYear());
-    }
-    out.push({ s, e, l });
-  }
-  return out;
-}
-
-function renderAnalytics() {
-  if (!$('xNote')) return;
-  const bs = buckets(unit);
-  const from = bs[0].s;
-  const to = bs[bs.length - 1].e;
-  const live = DB.appts.filter((a) => a.status !== 'cancelled' && a.date);
-  const within = (a, b) => day(a.date) >= b.s && day(a.date) < b.e;
-  const inRange = live.filter((a) => within(a, { s: from, e: to }));
-  const per = bs.map((b) => live.filter((a) => within(a, b)));
-
-  const pts = per.map((l) => new Set(l.map((a) => a.patient || a.name)).size);
-  const sales = per.map((l) =>
-    l.filter((a) => a.status === 'completed').reduce((s, a) => s + feeOf(a), 0)
-  );
-  const low = DB.stock.filter((i) => i.qty <= i.min).length;
-
-  if (warnings.length) console.warn('Dashboard data:', warnings.join('; '));
-  $('xNote').textContent =
-    'Showing ' +
-    fdate(from) +
-    ' to ' +
-    fdate(new Date(to.getTime() - 1)) +
-    '.' +
-    (warnings.length ? ' Some data could not be loaded, so these numbers may be incomplete.' : '');
-
-  const kpi = (l, v) =>
-    el(
-      'div',
-      { className: 'stat' },
-      el('div', { className: 'num', textContent: v }),
-      el('div', { className: 'lbl', textContent: l })
-    );
-  $('xKpis').textContent = '';
-  $('xKpis').append(
-    kpi('Patients', new Set(inRange.map((a) => a.patient || a.name)).size),
-    kpi('Appointments', inRange.length),
-    kpi('Sales', peso(sales.reduce((x, y) => x + y, 0))),
-    kpi('Low or out of stock', low)
-  );
-
-  bars($('chPatients'), bs.map((b) => b.l), pts);
-  $('chPatients')?.setAttribute(
-    'aria-label',
-    'Patients: ' + bs.map((b, i) => `${b.l} ${pts[i]}`).join(', ')
-  );
-  bars($('chSales'), bs.map((b) => b.l), sales, compact);
-  $('chSales')?.setAttribute(
-    'aria-label',
-    'Sales: ' + bs.map((b, i) => `${b.l} ${peso(sales[i])}`).join(', ')
-  );
-
-  const count = {};
-  inRange.forEach((a) => (count[a.service] = (count[a.service] || 0) + 1));
-  const top = Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 8);
-  hbars(
-    $('chTreat'),
-    top.length ? top.map(([n, v]) => [n, v, v / top[0][1]]) : []
-  );
-  hbars(
-    $('chStock'),
-    DB.stock
-      .slice()
-      .sort((a, b) => a.qty / (a.min || 1) - b.qty / (b.min || 1))
-      .slice(0, 8)
-      .map((i) => {
-        const state = i.qty === 0 ? 'out' : i.qty <= i.min ? 'low' : '';
-        return [
-          i.name,
-          i.qty + ' ' + i.unit,
-          Math.min(1, i.qty / ((i.min || 1) * 2)),
-          state,
-        ];
-      })
-  );
-}
-
-// ---------- PART 13: Extras: inquiries ----------
-function renderInq() {
-  const host = $('inqList');
-  if (!host) return;
-  host.textContent = '';
-  if (!DB.inquiries.length) {
-    return host.append(
-      empty('No inquiries yet. Messages sent from the Contact page appear here.')
-    );
-  }
-  DB.inquiries
-    .slice()
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .forEach((q) => {
-      const next = q.status === 'new' ? 'replied' : 'new';
-      const flip = el('button', {
-        type: 'button',
-        className: 'btn btn-ghost',
-        textContent: q.status === 'new' ? 'Mark as replied' : 'Mark as new',
-        onclick: async () => {
-          const { error } = await supabase
-            .from(T.inquiries)
-            .update({ status: next })
-            .eq('id', q.id);
-          if (error) return alert(error.message);
-          q.status = next;
-          renderInq();
-        },
-      });
-      host.append(
-        el(
-          'article',
-          { className: 'x-card' },
-          el(
-            'p',
-            { className: 'x-meta' },
-            el('strong', { textContent: q.name }),
-            ' ',
-            el('a', { href: 'mailto:' + q.email, textContent: q.email }),
-            ' ',
-            el('small', { textContent: fdate(q.date) }),
-            ' ',
-            badge(q.status)
-          ),
-          el('p', { textContent: q.message }),
-          el('a', {
-            className: 'btn btn-solid',
-            href:
-              'mailto:' +
-              q.email +
-              '?subject=' +
-              encodeURIComponent('Re: your inquiry to DentaCare Clinic'),
-            textContent: 'Reply by email',
-          }),
-          ' ',
-          flip
-        )
-      );
-    });
-}
-
-// ---------- PART 14: Extras: patient records ----------
-const byDate = (a, b) => (a.date + a.time).localeCompare(b.date + b.time);
-const mineOf = (p) =>
-  DB.appts.filter(
-    (a) => (a.patient && a.patient === p.id) || (!a.patient && a.name === p.name)
-  );
-
-function renderPatients() {
-  const body = $('xPatBody');
-  if (!body) return;
-  const q = ($('xPatSearch')?.value || '').trim().toLowerCase();
-  body.textContent = '';
-  const list = DB.patients.filter((p) => p.name.toLowerCase().includes(q));
-  if (!list.length) {
-    return body.append(el('tr', {}, el('td', { colSpan: 5 }, empty('No patients found.'))));
-  }
-  list.forEach((p) => {
-    const mine = mineOf(p)
-      .filter((a) => a.status !== 'cancelled')
-      .sort(byDate);
-    body.append(
-      el(
-        'tr',
-        {},
-        cell(p.name),
-        cell(p.age ?? '—'),
-        cell(mine[0] ? fdate(mine[0].date) : '—'),
-        cell(mine.length),
-        cell(
-          el('a', {
-            className: 'row-action row-action--primary',
-            href: 'admin/patient.html?id=' + encodeURIComponent(p.id),
-            textContent: 'View profile',
-          })
-        )
-      )
-    );
-  });
-}
-
-function showProfile(p) {
-  const box = $('xProfile');
-  if (!box) return;
-  const mine = mineOf(p).sort(byDate);
-  const real = mine.filter((a) => a.status !== 'cancelled');
-  const billed = mine
-    .filter((a) => a.status === 'completed')
-    .reduce((s, a) => s + feeOf(a), 0);
-
-  const age = el('input', {
-    type: 'number',
-    min: 0,
-    max: 120,
-    value: p.age ?? '',
-    ariaLabel: 'Age',
-  });
-  const save = el('button', {
-    type: 'button',
-    className: 'btn btn-ghost',
-    textContent: 'Save age',
-    onclick: async () => {
-      const v = Number(age.value) || null;
-      const { error } = await supabase.from(T.patients).update({ age: v }).eq('id', p.id);
-      if (error) return alert(error.message);
-      p.age = v;
-      if ($('xPatBody')) renderPatients();
-      showProfile(p);
-    },
-  });
-
-  const item = (k, ...v) =>
-    el('div', {}, el('dt', { textContent: k }), el('dd', {}, ...v));
-  const rows = mine
-    .slice()
-    .reverse()
-    .map((a) =>
-      el(
-        'tr',
-        {},
-        cell(fdate(a.date) + (a.time ? ', ' + a.time : '')),
-        cell(a.service),
-        cell(a.dentist || '—'),
-        cell(badge(a.status.replace('_', '-'))),
-        cell(a.status === 'completed' ? peso(feeOf(a)) : '—'),
-        cell(a.notes || '—')
-      )
-    );
-
-  box.textContent = '';
-  box.append(
-    el('h3', { textContent: p.name }),
-    el(
-      'dl',
-      { className: 'x-dl' },
-      item('Email', p.email || '—'),
-      item('Age', age, save),
-      item('First appointment', real[0] ? fdate(real[0].date) : '—'),
-      item('Total billed', peso(billed))
-    ),
-    el('h3', { textContent: 'Appointments and treatment records' }),
-    el(
-      'div',
-      { className: 'table-wrap' },
-      el(
-        'table',
-        { className: 'grid' },
-        el(
-          'thead',
-          {},
-          el(
-            'tr',
-            {},
-            ...['Date and time', 'Treatment', 'Dentist', 'Status', 'Fee', 'Notes'].map((h) =>
-              el('th', { textContent: h })
-            )
-          )
-        ),
-        el(
-          'tbody',
-          {},
-          ...(rows.length
-            ? rows
-            : [el('tr', {}, el('td', { colSpan: 6 }, empty('No appointments yet.')))])
-        )
-      )
-    )
-  );
-}
-
-// ---------- PART 15: Extras: stock management ----------
-async function adjust(i, d) {
-  const qty = Math.max(0, i.qty + d);
-  const { error } = await supabase.from(T.stock).update({ quantity: qty }).eq('id', i.id);
-  if (error) return alert(error.message);
-  i.qty = qty;
-  renderStock();
-  renderAnalytics();
-  updateSideCounts();
-}
-
-function renderStock() {
-  const body = $('stockBody');
-  if (!body) return;
-  body.textContent = '';
-  if (!DB.stock.length) {
-    return body.append(el('tr', {}, el('td', { colSpan: 6 }, empty('No items yet. Add one above.'))));
-  }
-  DB.stock.forEach((i) => {
-    const status = i.qty === 0 ? 'Out of stock' : i.qty <= i.min ? 'Low' : 'In stock';
-    const qty = el(
-      'div',
-      { className: 'qty' },
-      el('button', {
-        type: 'button',
-        textContent: '−',
-        ariaLabel: 'Reduce ' + i.name,
-        onclick: () => adjust(i, -1),
-      }),
-      el('strong', { textContent: i.qty }),
-      el('button', {
-        type: 'button',
-        textContent: '+',
-        ariaLabel: 'Add ' + i.name,
-        onclick: () => adjust(i, 1),
-      })
-    );
-    body.append(
-      el(
-        'tr',
-        {},
-        cell(i.name),
-        cell(i.unit),
-        cell(qty),
-        cell(i.min),
-        cell(badge(status)),
-        cell(
-          el('button', {
-            type: 'button',
-            className: 'btn btn-ghost',
-            textContent: 'Remove',
-            onclick: async () => {
-              if (!confirm('Remove ' + i.name + ' from stock?')) return;
-              const { error } = await supabase.from(T.stock).delete().eq('id', i.id);
-              if (error) return alert(error.message);
-              DB.stock = DB.stock.filter((x) => x !== i);
-              renderStock();
-              renderAnalytics();
-              updateSideCounts();
-            },
-          })
-        )
-      )
-    );
-  });
-}
-
-$('stockForm')?.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const name = $('stName').value.trim();
-  if (!name) return $('stName').focus();
-  const row = {
-    item_name: name,
-    unit: $('stUnit').value.trim() || 'pcs',
-    quantity: Math.max(0, Number($('stQty').value) || 0),
-    min_stock_level: Math.max(0, Number($('stMin').value) || 0),
-  };
-  const { error } = await supabase.from(T.stock).insert(row);
-  if (error) return alert(error.message);
-  await loadExtras();
-  e.target.reset();
-  $('stQty').value = 0;
-  $('stMin').value = 5;
-  renderAll();
-});
-
-// ---------- PART 16: Extras: start after the staff gate passes ----------
-function setSideBadge(id, count) {
-  const node = $(id);
-  if (!node) return;
-  node.textContent = count > 0 ? String(count) : '';
-  node.hidden = count <= 0;
-}
-
-function updateSideCounts() {
-  setSideBadge('navApptCount', DB.appts.filter((a) => a.status === 'pending').length);
-  setSideBadge('navStockCount', DB.stock.filter((i) => i.qty <= i.min).length);
-  setSideBadge('navInqCount', DB.inquiries.filter((q) => q.status === 'new').length);
-}
-
-function renderAll() {
-  renderAnalytics();
-  renderInq();
-  renderPatients();
-  renderStock();
-  updateSideCounts();
-}
-
-async function initExtras() {
-  if (started) return;
-  started = true;
-  await loadExtras();
-  renderAll();
-}
-
-document.querySelectorAll('#unitSeg button').forEach((b) =>
-  b.addEventListener('click', () => {
-    unit = b.dataset.unit;
-    document
-      .querySelectorAll('#unitSeg button')
-      .forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    renderAnalytics();
-  })
-);
-$('xPatSearch')?.addEventListener('input', renderPatients);
-
-// ---------- PART 17: Sidebar views ----------
-const VIEWS = ['overview', 'analytics', 'appointments', 'patients', 'bills', 'stock', 'inquiries'];
-
-function showView(name) {
-  if (!VIEWS.includes(name)) name = 'overview';
-  document.querySelectorAll('.side-link').forEach((button) => {
-    if (button.dataset.view === name) button.setAttribute('aria-current', 'page');
-    else button.removeAttribute('aria-current');
-  });
-  document.querySelectorAll('.admin-view').forEach((view) => {
-    view.hidden = view.id !== 'view-' + name;
-  });
-  if (location.hash !== '#' + name) {
-    history.replaceState(null, '', '#' + name);
-  }
-}
-
-if (document.querySelector('.admin-shell')) {
-  document.querySelectorAll('.side-link').forEach((button) =>
-    button.addEventListener('click', () => {
-      showView(button.dataset.view);
-      const heading = document.querySelector('#view-' + button.dataset.view + ' h2');
-      if (heading) {
-        heading.setAttribute('tabindex', '-1');
-        heading.focus({ preventScroll: true });
-      }
-    })
-  );
-  window.addEventListener('hashchange', () => showView(location.hash.slice(1)));
-  showView(location.hash.slice(1));
-}
-
-// Profile page (admin/patient.html reuses this same file).
-async function openProfile() {
-  await loadExtras();
-  const id = new URLSearchParams(location.search).get('id');
-  const p = DB.patients.find((x) => String(x.id) === id);
-  const box = $('xProfile');
-  if (!box) return;
-  if (!p) {
-    box.textContent = '';
-    box.append(empty('Patient not found, or you do not have access.'));
-    return;
-  }
-  showProfile(p);
-}
-
-const dash = $('dashboard');
-adminReady.then((ok) => {
-  if (!ok) return;
-  if ($('profilePage')) {
-    openProfile();
-    return;
-  }
-  if (dash) {
-    if (!dash.hidden) initExtras();
-    new MutationObserver(() => {
-      if (!dash.hidden) initExtras();
-    }).observe(dash, { attributes: true, attributeFilter: ['hidden'] });
-  }
-});

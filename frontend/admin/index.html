@@ -3,12 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- Pages in sub-folders resolve every link and file from the site root -->
     <base href="../" />
     <title>Admin Dashboard - DentaCare Clinic</title>
     <meta name="description" content="DentaCare Clinic staff dashboard: schedule, patients, bills, and supplies." />
 
-    <link rel="icon" href="assets/images/brand/favicon.jpg" type="image/jpeg" />
+    <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -16,16 +15,16 @@
     <link rel="stylesheet" href="assets/css/layout.css" />
     <link rel="stylesheet" href="assets/css/components.css" />
     <link rel="stylesheet" href="assets/css/pages/admin.css" />
+    <link rel="stylesheet" href="assets/css/components/dr-quack.css" />
 
     <script type="importmap">
       { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
     </script>
   </head>
   <body class="app-page">
-    <!-- PART 1: Site header with nav + Sign Up / Log In (injected by assets/js/components/site-layout.js) -->
     <div id="header-slot"></div>
-    <main>
-      <!-- PART 2: Staff-only gate (non-admins are redirected by assets/js/pages/admin.js) -->
+    <main id="main-content">
+      <!-- Staff-only gate -->
       <section class="gate" id="adminGate" hidden>
         <h2>Staff only</h2>
         <p>Log in with a staff account to open the dashboard.</p>
@@ -34,7 +33,7 @@
         </div>
       </section>
 
-      <!-- PART 3: Dashboard shell (sidebar + views) -->
+      <!-- Dashboard shell -->
       <div class="admin-shell" id="dashboard" hidden>
         <aside class="admin-sidebar">
           <p class="side-label">Staff dashboard</p>
@@ -70,6 +69,10 @@
               Inquiries
               <span class="side-badge" id="navInqCount" hidden></span>
             </button>
+            <button type="button" class="side-link" data-view="dr-quack" aria-controls="view-dr-quack">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9 10h.01M15 10h.01M9 15c1.5 1 4.5 1 6 0" /></svg>
+              Dr. Quack AI
+            </button>
           </nav>
         </aside>
 
@@ -79,14 +82,24 @@
               <h1>Admin dashboard</h1>
               <p class="admin-hi" id="adminName">Hi, staff</p>
             </div>
-            <p class="admin-date" id="adminDate">Thursday, November 19, 2026</p>
+            <div class="admin-top-tools">
+              <button type="button" class="quack-trigger" id="askDrQuackBtn" aria-label="Toggle Dr. Quack assistant (shortcut Q)">
+                <span class="quack-avatar" id="quackBtnIcon"></span>
+                <span>Ask Dr. Quack</span>
+                <kbd class="quack-kbd">Q</kbd>
+              </button>
+              <button type="button" class="btn btn-ghost" id="adminRefreshBtn" title="Refresh data (shortcut R)">Refresh</button>
+              <p class="admin-date" id="adminDate">Manila Time</p>
+            </div>
           </header>
           <p class="sr-only" id="adminLive" aria-live="polite"></p>
+          <div id="adminErrorBanner"></div>
 
           <!-- Overview -->
           <section class="admin-view" id="view-overview" aria-labelledby="overviewTitle">
-            <div class="view-head">
+            <div class="view-head view-head--split">
               <h2 id="overviewTitle">Main overview</h2>
+              <button type="button" class="btn btn-solid" id="registerWalkinBtn">+ Register Walk-In</button>
             </div>
 
             <div class="kpi-grid" id="stats">
@@ -150,7 +163,7 @@
                     </thead>
                     <tbody id="todayBody">
                       <tr>
-                        <td colspan="5" class="empty-line">Loading…</td>
+                        <td colspan="5"><span class="skeleton skeleton--row"></span></td>
                       </tr>
                     </tbody>
                   </table>
@@ -161,14 +174,14 @@
                 <section class="card">
                   <h3 class="card-title">Walk-in queue</h3>
                   <ul class="stack-list" id="walkinList">
-                    <li class="empty-line">Loading…</li>
+                    <li><span class="skeleton skeleton--row"></span></li>
                   </ul>
                 </section>
 
                 <section class="card">
                   <h3 class="card-title">Stock alerts</h3>
                   <ul class="stack-list" id="stockList">
-                    <li class="empty-line">Loading…</li>
+                    <li><span class="skeleton skeleton--row"></span></li>
                   </ul>
                 </section>
               </aside>
@@ -179,11 +192,14 @@
           <section class="admin-view" id="view-analytics" aria-labelledby="analyticsTitle" hidden>
             <div class="view-head view-head--split">
               <h2 id="analyticsTitle">Analytics</h2>
-              <div class="range-tabs" id="unitSeg" role="group" aria-label="Time filter">
-                <button type="button" data-unit="day">Days</button>
-                <button type="button" data-unit="week">Weeks</button>
-                <button type="button" data-unit="month" aria-pressed="true">Months</button>
-                <button type="button" data-unit="year">Years</button>
+              <div class="row">
+                <div class="range-tabs" id="unitSeg" role="group" aria-label="Time filter">
+                  <button type="button" data-unit="day">Days</button>
+                  <button type="button" data-unit="week">Weeks</button>
+                  <button type="button" data-unit="month" aria-pressed="true">Months</button>
+                  <button type="button" data-unit="year">Years</button>
+                </div>
+                <button type="button" class="btn btn-ghost" id="exportAnalyticsCsv">Export CSV</button>
               </div>
             </div>
             <p class="view-note" id="xNote"></p>
@@ -196,8 +212,8 @@
                 <div class="plot" id="chPatients" role="img" aria-label="Patients over time"></div>
               </section>
               <section class="card chart-card">
-                <h3>Sales</h3>
-                <div class="plot" id="chSales" role="img" aria-label="Sales over time"></div>
+                <h3>Revenue (real billing &amp; payments)</h3>
+                <div class="plot" id="chSales" role="img" aria-label="Revenue over time"></div>
               </section>
               <section class="card chart-card">
                 <h3>Most common treatments</h3>
@@ -214,17 +230,26 @@
           <section class="admin-view" id="view-appointments" aria-labelledby="appointmentsTitle" hidden>
             <div class="view-head view-head--split">
               <h2 id="appointmentsTitle">Appointments</h2>
-              <label class="filter">
-                <span>Status</span>
-                <select id="fltStatus">
-                  <option value="">All</option>
-                  <option value="pending">Pending</option>
-                  <option value="confirmed">Confirmed</option>
-                  <option value="completed">Completed</option>
-                  <option value="cancelled">Cancelled</option>
-                  <option value="no_show">No-show</option>
-                </select>
-              </label>
+              <div class="row">
+                <input type="search" id="apptSearch" placeholder="Search patient or dentist (/)" aria-label="Search appointments" />
+                <label class="filter">
+                  <span>Status</span>
+                  <select id="fltStatus">
+                    <option value="">All</option>
+                    <option value="pending">Pending</option>
+                    <option value="confirmed">Confirmed</option>
+                    <option value="completed">Completed</option>
+                    <option value="cancelled">Cancelled</option>
+                    <option value="no_show">No-show</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            <div class="bulk-bar" id="bulkBar" hidden>
+              <span id="bulkCount">0 selected</span>
+              <button type="button" class="btn btn-solid" id="bulkConfirmBtn">Confirm Selected</button>
+              <button type="button" class="btn btn-ghost" id="bulkClearBtn">Clear</button>
             </div>
 
             <p class="view-note" id="apptMsg" role="alert"></p>
@@ -235,28 +260,34 @@
                   <caption class="sr-only">All appointments</caption>
                   <thead>
                     <tr>
-                      <th scope="col">When</th>
-                      <th scope="col">Patient</th>
+                      <th scope="col"><input type="checkbox" id="apptSelectAll" aria-label="Select all pending appointments" /></th>
+                      <th scope="col"><button type="button" class="sort-btn" data-sort="starts_at">When ↕</button></th>
+                      <th scope="col"><button type="button" class="sort-btn" data-sort="name">Patient ↕</button></th>
                       <th scope="col">Dentist · Service</th>
-                      <th scope="col">Status</th>
+                      <th scope="col"><button type="button" class="sort-btn" data-sort="status">Status ↕</button></th>
+                      <th scope="col">Email</th>
                       <th scope="col">Actions</th>
                     </tr>
                   </thead>
                   <tbody id="apptBody">
                     <tr>
-                      <td colspan="5" class="empty-line">Loading…</td>
+                      <td colspan="7"><span class="skeleton skeleton--row"></span></td>
                     </tr>
                   </tbody>
                 </table>
               </div>
             </section>
+            <div class="pagination-row" id="apptPager">
+              <span class="note" id="apptPageInfo"></span>
+              <button type="button" class="btn btn-ghost" id="apptLoadMore" hidden>Load more</button>
+            </div>
           </section>
 
           <!-- Patients -->
           <section class="admin-view" id="view-patients" aria-labelledby="patientsTitle" hidden>
             <div class="view-head view-head--split">
               <h2 id="patientsTitle">Patients</h2>
-              <input type="search" id="xPatSearch" placeholder="Search by name" aria-label="Search patients" />
+              <input type="search" id="xPatSearch" placeholder="Search by name (/)" aria-label="Search patients" />
             </div>
 
             <section class="card table-card">
@@ -272,35 +303,54 @@
                       <th scope="col"><span class="sr-only">Actions</span></th>
                     </tr>
                   </thead>
-                  <tbody id="xPatBody"><tr><td colspan="5" class="empty-line">Loading…</td></tr></tbody>
+                  <tbody id="xPatBody">
+                    <tr><td colspan="5"><span class="skeleton skeleton--row"></span></td></tr>
+                  </tbody>
                 </table>
               </div>
             </section>
+            <div class="pagination-row">
+              <span class="note" id="patPageInfo"></span>
+              <button type="button" class="btn btn-ghost" id="patLoadMore" hidden>Load more</button>
+            </div>
           </section>
 
           <!-- Bills & payments -->
           <section class="admin-view" id="view-bills" aria-labelledby="billsTitle" hidden>
-            <div class="view-head">
+            <div class="view-head view-head--split">
               <h2 id="billsTitle">Bills &amp; payments</h2>
+              <div class="row">
+                <label class="filter">
+                  <span>Status</span>
+                  <select id="billFilterStatus">
+                    <option value="">All</option>
+                    <option value="unpaid">Unpaid</option>
+                    <option value="partial">Partial</option>
+                    <option value="paid">Paid</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                </label>
+                <button type="button" class="btn btn-solid" id="createBillBtn">+ Create Bill</button>
+              </div>
             </div>
             <p class="view-note" id="billTotals"></p>
 
             <section class="card table-card">
               <div class="table-wrap">
                 <table class="grid">
-                  <caption class="sr-only">Outstanding bills</caption>
+                  <caption class="sr-only">Clinic bills</caption>
                   <thead>
                     <tr>
                       <th scope="col">Patient</th>
                       <th scope="col">Description</th>
+                      <th scope="col">Total</th>
                       <th scope="col">Balance</th>
                       <th scope="col">Status</th>
+                      <th scope="col">Actions</th>
                     </tr>
                   </thead>
                   <tbody id="billBody">
-                    <tr>
-                      <td colspan="4" class="empty-line">Loading…</td>
-                    </tr>
+                    <tr><td colspan="6"><span class="skeleton skeleton--row"></span></td></tr>
                   </tbody>
                 </table>
               </div>
@@ -309,19 +359,10 @@
 
           <!-- Stock -->
           <section class="admin-view" id="view-stock" aria-labelledby="stockTitle" hidden>
-            <div class="view-head">
+            <div class="view-head view-head--split">
               <h2 id="stockTitle">Stock</h2>
+              <button type="button" class="btn btn-solid" id="addStockItemBtn">+ Add Stock Item</button>
             </div>
-
-            <section class="card stock-form-card">
-              <form class="x-form" id="stockForm" novalidate>
-                <label>Item name <input type="text" id="stName" /></label>
-                <label>Unit <input type="text" id="stUnit" placeholder="box, pcs..." /></label>
-                <label>Quantity <input type="number" id="stQty" min="0" value="0" /></label>
-                <label>Minimum <input type="number" id="stMin" min="0" value="5" /></label>
-                <button class="btn btn-solid" type="submit">Add item</button>
-              </form>
-            </section>
 
             <section class="card table-card">
               <div class="table-wrap">
@@ -330,11 +371,13 @@
                   <thead>
                     <tr>
                       <th scope="col">Item</th>
-                      <th scope="col">Unit</th>
+                      <th scope="col">Category</th>
+                      <th scope="col">Supplier</th>
                       <th scope="col">Quantity</th>
-                      <th scope="col">Minimum</th>
+                      <th scope="col">Min</th>
+                      <th scope="col">Expiry</th>
                       <th scope="col">Status</th>
-                      <th scope="col"><span class="sr-only">Actions</span></th>
+                      <th scope="col">Actions</th>
                     </tr>
                   </thead>
                   <tbody id="stockBody"></tbody>
@@ -350,12 +393,57 @@
             </div>
             <div class="x-list" id="inqList"></div>
           </section>
+
+          <!-- Dr. Quack full view -->
+          <section class="admin-view" id="view-dr-quack" aria-labelledby="drQuackTitle" hidden>
+            <div class="view-head">
+              <h2 id="drQuackTitle">Dr. Quack · Clinical Operations Assistant</h2>
+            </div>
+            <section class="card" style="padding: 1.15rem;">
+              <div id="drQuackFullHost"></div>
+            </section>
+          </section>
         </div>
       </div>
     </main>
-    <!-- PART 4: Site footer (injected by assets/js/components/site-layout.js) -->
+
+    <!-- Reusable Confirmation + Optional Cancellation Reason Dialog -->
+    <dialog class="confirm-dialog" id="confirmDialog" aria-labelledby="confirmDialogTitle">
+      <h3 id="confirmDialogTitle">Confirm action</h3>
+      <p id="confirmDialogMsg"></p>
+      <div id="confirmReasonWrap" hidden>
+        <label for="confirmReasonInput">
+          Reason (optional — included in patient notification email)
+          <textarea id="confirmReasonInput" rows="2" placeholder="e.g. Dentist emergency, requested by patient…"></textarea>
+        </label>
+      </div>
+      <div class="confirm-dialog__actions">
+        <button type="button" class="btn btn-ghost" id="confirmDialogCancel">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirmDialogOk">Confirm</button>
+      </div>
+    </dialog>
+
+    <!-- Admin Reschedule Modal -->
+    <dialog class="confirm-dialog" id="rescheduleDialog" aria-labelledby="reschedTitle">
+      <h3 id="reschedTitle">Reschedule appointment</h3>
+      <p id="reschedSub" class="note"></p>
+      <form id="adminReschedForm" novalidate>
+        <label for="reschedDentist">Dentist <select id="reschedDentist"></select></label>
+        <label for="reschedDate">Date <input type="date" id="reschedDate" /></label>
+        <div>
+          <span class="note">Available time slots</span>
+          <div class="slot-pill-grid" id="reschedSlots" style="margin-top: 0.45rem;" aria-live="polite"></div>
+        </div>
+        <p class="form-msg" id="reschedMsg" role="alert"></p>
+        <div class="confirm-dialog__actions">
+          <button type="button" class="btn btn-ghost" id="reschedCancelBtn">Cancel</button>
+          <button type="submit" class="btn btn-solid" id="reschedSaveBtn">Save new time</button>
+        </div>
+      </form>
+    </dialog>
+
     <div id="footer-slot"></div>
-    <!-- PART 5: Scripts (shared layout first, then page logic) -->
+
     <script type="module" src="assets/js/components/site-layout.js"></script>
     <script type="module" src="assets/js/components/header-auth.js"></script>
     <script type="module" src="assets/js/pages/admin.js"></script>

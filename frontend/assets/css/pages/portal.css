@@ -1,0 +1,225 @@
+/* DentaCare - Dedicated Patient Portal (account/portal.html) */
+.portal-section {
+  margin-bottom: 2rem;
+}
+.portal-section h2,
+.portal-panel > h2 {
+  font-size: 1.25rem;
+  color: var(--ink);
+  margin-bottom: 0.85rem;
+}
+.portal-cards {
+  display: grid;
+  gap: 0.9rem;
+}
+.portal-card {
+  padding: 1.25rem 1.35rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
+}
+.visit-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.visit-card-title {
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+.visit-card-meta {
+  color: var(--muted);
+  font-size: 0.875rem;
+  margin-top: 0.2rem;
+}
+
+/* Status progress tracker: Requested -> Confirmed -> Reminder Sent -> Completed */
+.visit-tracker {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0.85rem 0 1rem;
+  padding: 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+}
+.visit-tracker li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+.visit-tracker li::before {
+  content: "";
+  width: 0.65rem;
+  height: 0.65rem;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  background: var(--bg-card);
+}
+.visit-tracker li.is-done {
+  color: var(--teal-dark);
+  font-weight: 600;
+}
+.visit-tracker li.is-done::before {
+  border-color: var(--teal);
+  background: var(--teal);
+}
+.visit-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+/* Treatment History Timeline */
+.records-timeline {
+  display: grid;
+  gap: 0.9rem;
+  margin-top: 1rem;
+}
+.record-card {
+  padding: 1.15rem 1.3rem;
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--teal);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
+}
+.record-date {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--teal-dark);
+}
+.record-card h3 {
+  font-size: 1.05rem;
+  color: var(--ink);
+  margin: 0.25rem 0 0.4rem;
+}
+.record-card p {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin-top: 0.3rem;
+}
+
+/* Bills & Receipts */
+.bill-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1.15rem;
+}
+.bill-kpi {
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
+}
+.bill-kpi strong {
+  display: block;
+  font-size: 1.4rem;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.bill-kpi span {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+.portal-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+.portal-table th,
+.portal-table td {
+  padding: 0.7rem 0.85rem;
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+}
+.portal-table th {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+/* Profile & Preferences */
+.profile-grid {
+  max-width: 38rem;
+}
+.profile-avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+.profile-avatar-lg {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--teal);
+  color: var(--white);
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+.provider-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+}
+.prefs-box {
+  margin: 1.15rem 0;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+}
+.prefs-box legend {
+  padding: 0 0.35rem;
+  font-weight: 600;
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+.toggle-row {
+  display: flex !important;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: var(--touch-min);
+  margin: 0.25rem 0 !important;
+  cursor: pointer;
+}
+.toggle-row input[type="checkbox"] {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  flex: none;
+  accent-color: var(--teal);
+}
+
+@media (max-width: 760px) {
+  .visit-tracker {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bill-summary-grid {
+    grid-template-columns: 1fr;
+  }
+}

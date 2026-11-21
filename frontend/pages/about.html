@@ -1,22 +1,17 @@
 <!doctype html>
 <html lang="en">
-
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- Pages in sub-folders resolve every link and file from the site root -->
     <base href="../" />
     <title>About - DentaCare Clinic</title>
     <meta name="description" content="DentaCare Clinic: gentle, organized dental care with easy appointment scheduling." />
 
-    <link rel="icon" href="assets/images/brand/favicon.jpg" type="image/jpeg" />
-
+    <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
-
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" />
-    
+
     <link rel="stylesheet" href="assets/css/base.css" />
     <link rel="stylesheet" href="assets/css/layout.css" />
     <link rel="stylesheet" href="assets/css/components.css" />
@@ -28,192 +23,176 @@
   </head>
 
   <body>
-    <!-- PART 1: Site header with nav + Sign Up / Log In (injected by assets/js/components/site-layout.js) -->
     <div id="header-slot"></div>
 
-    <main>
-
+    <main id="main-content">
       <section class="page-hero">
         <h1>About DentaCare Clinic</h1>
         <p>Dental care that is gentle on you and easy to keep track of.</p>
       </section>
 
-      <section class="about">
-
+      <section class="about" data-reveal>
         <div class="about-text">
           <h2>Who we are</h2>
-
           <p>
-            DentaCare Clinic is a family dental clinic focused on comfortable
-            treatment and clear communication. We explain what we are doing, why
-            it is needed, and what it will cost before we begin.
+            DentaCare Clinic is a family dental clinic focused on comfortable treatment and clear communication.
+            We explain what we are doing, why it is needed, and what it will cost before we begin.
           </p>
-
           <p>
-            Behind the scenes, the clinic uses a digital system in place of
-            paper notebooks. Appointments, patient records, payments and
-            supplies are all organized in one place, so our staff spend less
+            Behind the scenes, the clinic uses a digital system in place of paper notebooks. Appointments,
+            patient records, payments and supplies are all organized in one place, so our staff spend less
             time searching and more time caring for you.
           </p>
-
           <p>
-            Patients can check their schedule online and get a reminder before
-            every appointment.
+            Patients can check their schedule online and get a reminder before every appointment.
           </p>
-
         </div>
 
-        <div
-          class="photo about-photo"
-          role="img"
-          aria-label="DentaCare Clinic team"
-        ></div>
-
+        <div class="about-photo">
+          <picture>
+            <source
+              type="image/webp"
+              srcset="assets/images/photos/about-480.webp 480w, assets/images/photos/about-960.webp 960w, assets/images/photos/about-1440.webp 1440w"
+              sizes="(max-width: 1000px) 92vw, 45vw"
+            />
+            <img
+              src="assets/images/photos/about-960.jpg"
+              width="960"
+              height="640"
+              loading="lazy"
+              decoding="async"
+              alt="DentaCare Clinic team"
+            />
+          </picture>
+        </div>
       </section>
 
-      <section class="mv">
-
+      <section class="mv" data-reveal>
         <div>
           <h2>Our mission</h2>
           <p>
-            To give every patient safe, gentle and honest dental care, supported
-            by organized records and easy scheduling.
+            To give every patient safe, gentle and honest dental care, supported by organized records and easy scheduling.
           </p>
         </div>
-
         <div>
           <h2>Our vision</h2>
           <p>
-            To be the neighborhood clinic families trust for healthy smiles at
-            every age.
+            To be the neighborhood clinic families trust for healthy smiles at every age.
           </p>
         </div>
-
       </section>
 
-      <section class="team">
-
+      <section class="team" data-reveal>
         <h2>Meet our dentists</h2>
         <p class="section-sub">
           Experienced, friendly and always ready to explain your options.
+          <span class="sample-badge">Sample dentist profiles</span>
         </p>
 
-        <div class="team-grid">
-
+        <div class="team-grid" id="teamGrid">
           <article class="dentist">
-            <div
-              class="photo d1"
-              role="img"
-              aria-label="Dr. Rheywen M. De Guzman"
-            ></div>
-
+            <div class="dentist-photo">
+              <picture>
+                <source type="image/webp" srcset="assets/images/photos/dentist1-480.webp 480w, assets/images/photos/dentist1-960.webp 960w" sizes="(max-width: 760px) 90vw, 30vw" />
+                <img src="assets/images/photos/dentist1-480.jpg" width="480" height="640" loading="lazy" decoding="async" alt="Dr. Rheywen M. De Guzman" />
+              </picture>
+            </div>
             <h3>Dr. Rheywen M. De Guzman</h3>
-            <p class="role">General Dentist</p>
-            <p>
-              Leads our check-ups, cleanings and fillings with a calm, patient
-              approach that puts nervous patients at ease.
-            </p>
-            <a class="btn btn-ghost" href="pages/appointment.html?dentist=De%20Guzman"
-              >Book with Dr. De Guzman</a
-            >
+            <div class="dentist-tags">
+              <span class="badge">General Dentist</span>
+              <span class="sample-badge">Mon · Wed · Fri</span>
+            </div>
+            <p>Leads our check-ups, cleanings and fillings with a calm, patient approach that puts nervous patients at ease.</p>
+            <a class="btn btn-ghost" href="pages/appointment.html?dentist=De%20Guzman">Book with Dr. De Guzman</a>
           </article>
 
           <article class="dentist">
-            <div class="photo d2" role="img" aria-label="Dr. Bianca A. Montalbo"></div>
+            <div class="dentist-photo">
+              <picture>
+                <source type="image/webp" srcset="assets/images/photos/dentist2-480.webp 480w, assets/images/photos/dentist2-960.webp 960w" sizes="(max-width: 760px) 90vw, 30vw" />
+                <img src="assets/images/photos/dentist2-480.jpg" width="480" height="640" loading="lazy" decoding="async" alt="Dr. Bianca A. Montalbo" />
+              </picture>
+            </div>
             <h3>Dr. Bianca A. Montalbo</h3>
-            <p class="role">Orthodontist</p>
-            <p>
-              Plans and monitors braces and teeth alignment for children, teens
-              and adults.
-            </p>
-            <a class="btn btn-ghost" href="pages/appointment.html?dentist=Montalbo"
-              >Book with Dr. Montalbo</a
-            >
+            <div class="dentist-tags">
+              <span class="badge">Orthodontist</span>
+              <span class="sample-badge">Tue · Thu</span>
+            </div>
+            <p>Plans and monitors braces and teeth alignment for children, teens and adults.</p>
+            <a class="btn btn-ghost" href="pages/appointment.html?dentist=Montalbo">Book with Dr. Montalbo</a>
           </article>
 
           <article class="dentist">
-            <div class="photo d3" role="img" aria-label="Dr. Jade Jagger M. Casalme"></div>
+            <div class="dentist-photo">
+              <picture>
+                <source type="image/webp" srcset="assets/images/photos/dentist3-480.webp 480w, assets/images/photos/dentist3-960.webp 960w" sizes="(max-width: 760px) 90vw, 30vw" />
+                <img src="assets/images/photos/dentist3-480.jpg" width="480" height="640" loading="lazy" decoding="async" alt="Dr. Jade Jagger M. Casalme" />
+              </picture>
+            </div>
             <h3>Dr. Jade Jagger M. Casalme</h3>
-            <p class="role">Prosthodontist</p>
-            <p>
-              Focuses on whitening, crowns and restorations that look natural
-              and last.
-            </p>
-
-            <a class="btn btn-ghost" href="pages/appointment.html?dentist=Casalme"
-              >Book with Dr. Casalme</a
-            >
+            <div class="dentist-tags">
+              <span class="badge">Prosthodontist</span>
+              <span class="sample-badge">Sat</span>
+            </div>
+            <p>Focuses on whitening, crowns and restorations that look natural and last.</p>
+            <a class="btn btn-ghost" href="pages/appointment.html?dentist=Casalme">Book with Dr. Casalme</a>
           </article>
-
         </div>
-
       </section>
 
-      <section class="gallery">
+      <section class="gallery" data-reveal>
         <h2>A glimpse of our clinic</h2>
-
-        <p class="section-sub">
-          Clean, bright and comfortable from the moment you walk in.
-        </p>
+        <p class="section-sub">Clean, bright and comfortable from the moment you walk in. Select any photo to enlarge.</p>
 
         <div class="gallery-grid">
           <figure>
-            <div
-              class="photo g1"
-              role="img"
-              aria-label="Reception and waiting area"
-            ></div>
+            <button type="button" class="gallery-trigger" data-photo="receptionArea" data-caption="Reception and waiting area" aria-label="Inspect Reception and waiting area">
+              <picture>
+                <source type="image/webp" srcset="assets/images/photos/receptionArea-480.webp 480w, assets/images/photos/receptionArea-960.webp 960w" sizes="(max-width: 760px) 90vw, 30vw" />
+                <img src="assets/images/photos/receptionArea-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="Reception and waiting area" />
+              </picture>
+            </button>
             <figcaption>Reception and waiting area</figcaption>
           </figure>
 
           <figure>
-            <div class="photo g2" role="img" aria-label="Treatment room"></div>
+            <button type="button" class="gallery-trigger" data-photo="treatmentRoom" data-caption="Treatment room" aria-label="Inspect Treatment room">
+              <picture>
+                <source type="image/webp" srcset="assets/images/photos/treatmentRoom-480.webp 480w, assets/images/photos/treatmentRoom-960.webp 960w" sizes="(max-width: 760px) 90vw, 30vw" />
+                <img src="assets/images/photos/treatmentRoom-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="Treatment room" />
+              </picture>
+            </button>
             <figcaption>Treatment room</figcaption>
           </figure>
 
           <figure>
-            <div
-              class="photo g3"
-              role="img"
-              aria-label="Sterilization area"
-            ></div>
+            <button type="button" class="gallery-trigger" data-photo="sterilizationArea" data-caption="Sterilization area" aria-label="Inspect Sterilization area">
+              <picture>
+                <source type="image/webp" srcset="assets/images/photos/sterilizationArea-480.webp 480w, assets/images/photos/sterilizationArea-960.webp 960w" sizes="(max-width: 760px) 90vw, 30vw" />
+                <img src="assets/images/photos/sterilizationArea-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="Sterilization area" />
+              </picture>
+            </button>
             <figcaption>Sterilization area</figcaption>
           </figure>
         </div>
-
       </section>
 
-      <section class="values">
-
+      <section class="values" data-reveal>
         <h2>What we stand for</h2>
         <div class="values-grid">
-
           <div>
             <h3>Comfort first</h3>
-            <p>
-              A calm clinic and a gentle approach, so visits feel easier for
-              adults and children alike.
-            </p>
+            <p>A calm clinic and a gentle approach, so visits feel easier for adults and children alike.</p>
           </div>
-
           <div>
             <h3>Clear records</h3>
-            <p>
-              Your medical history, past visits and balances are kept accurate
-              and easy to review.
-            </p>
+            <p>Your medical history, past visits and balances are kept accurate and easy to review.</p>
           </div>
-
           <div>
             <h3>On-time care</h3>
-            <p>
-              Organized scheduling and reminders help you keep appointments and
-              avoid long waits.
-            </p>
+            <p>Organized scheduling and reminders help you keep appointments and avoid long waits.</p>
           </div>
-
         </div>
-        
       </section>
 
       <section class="cta-band">
@@ -221,15 +200,27 @@
         <p>See how simple dental care can be.</p>
         <a class="btn btn-cta" href="pages/appointment.html">BOOK AN APPOINTMENT</a>
       </section>
-
     </main>
 
-    <!-- PART 2: Site footer (injected by assets/js/components/site-layout.js) -->
+    <dialog class="lightbox" id="galleryLightbox" aria-label="Clinic photo viewer">
+      <div class="lightbox-stage">
+        <img id="lightboxImg" src="assets/images/photos/receptionArea-960.jpg" alt="" />
+      </div>
+      <div class="lightbox-bar">
+        <span class="lightbox-caption" id="lightboxCaption"></span>
+        <div class="lightbox-controls">
+          <button type="button" class="lightbox-btn" id="lightboxPrev" aria-label="Previous photo">&larr; Prev</button>
+          <span class="lightbox-counter" id="lightboxCounter" aria-live="polite">1 / 3</span>
+          <button type="button" class="lightbox-btn" id="lightboxNext" aria-label="Next photo">Next &rarr;</button>
+          <button type="button" class="lightbox-btn" id="lightboxClose" aria-label="Close photo viewer">Close</button>
+        </div>
+      </div>
+    </dialog>
+
     <div id="footer-slot"></div>
 
-    <!-- PART 3: Scripts (layout first, then header sign-in state, then this page) -->
     <script type="module" src="assets/js/components/site-layout.js"></script>
     <script type="module" src="assets/js/components/header-auth.js"></script>
+    <script type="module" src="assets/js/pages/about.js"></script>
   </body>
-
 </html>

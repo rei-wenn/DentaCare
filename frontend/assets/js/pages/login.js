@@ -27,6 +27,9 @@ const params = new URLSearchParams(location.search);
 if (params.get('notice') === 'book' || next === ROUTES.book) {
   setStatus($('notice'), 'Please log in or create an account to book an appointment.', 'info');
 }
+if (params.get('reset') === 'ok') {
+  setStatus($('notice'), 'Your password has been updated. Log in with your new password.', 'success');
+}
 if (params.get('error_description')) {
   setStatus($('notice'), friendlyError({ message: params.get('error_description') }, MSG.GOOGLE_FAILED));
 }

@@ -1,20 +1,15 @@
 <!doctype html>
 <html lang="en">
-  
   <head>
-
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
     <title>DentaCare</title>
     <meta name="description" content="DentaCare Clinic: gentle, organized dental care with easy appointment scheduling." />
 
-    <link rel="icon" href="assets/images/brand/favicon.jpg" type="image/jpeg" />
-
+    <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
-
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" />
 
     <link rel="stylesheet" href="assets/css/base.css" />
@@ -25,198 +20,263 @@
     <script type="importmap">
       { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
     </script>
-    
   </head>
 
   <body>
-    <!-- PART 1: Site header with nav + Sign Up / Log In (injected by assets/js/components/site-layout.js) -->
     <div id="header-slot"></div>
 
-    <main>
-
+    <main id="main-content">
       <!-- 1. HERO -->
       <section class="hero" id="home">
-
-        <!-- Background (decorative): looping clinic video -> readability scrim.
-             Footage: "Video of a Dental Clinic" from Pexels (free for commercial use,
-             no attribution required): https://www.pexels.com/video/video-of-a-dental-clinic-6763242/
-             The poster image shows instantly while the video loads.
-             To host it yourself, download the clip, save it as assets/videos/hero.mp4,
-             and change the src below to "assets/videos/hero.mp4". -->
         <div class="hero-bg" aria-hidden="true">
-          <video class="hero-video" autoplay muted loop playsinline preload="auto" disablepictureinpicture
-                 poster="https://images.pexels.com/videos/6763242/aching-tooth-clinic-computer-dentist-6763242.jpeg?auto=compress&amp;w=1920">
+          <video
+            class="hero-video"
+            autoplay
+            muted
+            loop
+            playsinline
+            preload="metadata"
+            disablepictureinpicture
+            poster="assets/images/photos/hero-poster.jpg"
+          >
             <source src="https://videos.pexels.com/video-files/6763242/6763242-hd_1920_1080_25fps.mp4" type="video/mp4" />
           </video>
           <div class="hero-scrim"></div>
         </div>
 
         <div class="hero-text">
-
           <h1>DentaCare</h1>
-
-          <p class="motto">Better Care for Healthier Smiles</p>
-
+          <p class="motto">Where Healthy Smiles Begin</p>
           <p class="sub">
             Trusted dentists, clear appointments, and a comfortable clinic experience from your very first visit.
           </p>
-
           <div class="hero-ctas">
             <a class="btn btn-cta" href="pages/appointment.html">BOOK AN APPOINTMENT</a>
             <a class="btn btn-hero-ghost" href="#services">VIEW SERVICES</a>
           </div>
-
         </div>
 
+        <aside class="quick-peek" aria-label="Quick Availability Peek">
+          <div class="quick-peek-head">
+            <h2>Quick Availability Peek</h2>
+            <span class="sample-badge">Live schedule</span>
+          </div>
+          <p class="quick-peek-sub">Pick a treatment to see the soonest open time.</p>
+          <form id="quickPeekForm">
+            <label for="peekService">
+              Treatment
+              <select id="peekService">
+                <option value="">Loading services…</option>
+              </select>
+            </label>
+            <div class="quick-peek-result" id="peekResult" aria-live="polite">Checking open slots…</div>
+            <a class="btn btn-solid btn-block" id="peekBookLink" href="pages/appointment.html">
+              Book this slot
+            </a>
+          </form>
+        </aside>
       </section>
 
       <!-- 2. WELCOME -->
-      <section class="about" id="about">
-
+      <section class="about" id="about" data-reveal>
         <div class="about-text">
-
           <h2>Welcome to DentaCare Clinic</h2>
-
           <p>
-            We are a dental clinic built around one idea. Your visit should be simple from start to finish. 
+            We are a dental clinic built around one idea. Your visit should be simple from start to finish.
             Our team looks after your teeth, and our system keeps everything else in order.
           </p>
-
           <p>
-            Your patient record, medical history and payments are stored
-            securely in one place. You can view your upcoming appointments
-            online and receive a reminder before each visit, so you always know
-            what is next.
+            Your patient record, medical history and payments are stored securely in one place.
+            You can view your upcoming appointments online and receive a reminder before each visit,
+            so you always know what is next.
           </p>
-
           <p>
-            Whether you come in for a routine check-up or a longer treatment, we
-            take time to explain each step and keep you comfortable.
+            Whether you come in for a routine check-up or a longer treatment, we take time to explain
+            each step and keep you comfortable.
           </p>
-
         </div>
 
-        <div
-          class="photo about-photo"
-          role="img"
-          aria-label="Dentist and patient at DentaCare Clinic"
-        ></div>
-
+        <div class="about-photo">
+          <picture>
+            <source
+              type="image/webp"
+              srcset="assets/images/photos/about-480.webp 480w, assets/images/photos/about-960.webp 960w, assets/images/photos/about-1440.webp 1440w"
+              sizes="(max-width: 1000px) 92vw, 45vw"
+            />
+            <img
+              src="assets/images/photos/about-960.jpg"
+              srcset="assets/images/photos/about-480.jpg 480w, assets/images/photos/about-960.jpg 960w, assets/images/photos/about-1440.jpg 1440w"
+              sizes="(max-width: 1000px) 92vw, 45vw"
+              width="960"
+              height="640"
+              loading="lazy"
+              decoding="async"
+              alt="Dentist and patient at DentaCare Clinic"
+            />
+          </picture>
+        </div>
       </section>
 
       <!-- 3. SERVICES -->
-      <section class="services" id="services">
-
+      <section class="services" id="services" data-reveal>
         <h2>Our Clinical Services</h2>
         <p class="section-sub">
           Complete care for you and your family, all under one roof.
+          <span class="sample-badge">Sample fees shown</span>
         </p>
 
-        <div class="service-grid">
-          
+        <div class="service-grid" id="homeServiceGrid">
           <article class="service">
             <button
               type="button"
               class="media"
-              data-photo="s-checkup"
+              data-photo="checkup"
               data-title="Check-up and Cleaning"
-              data-desc="A check-up is the foundation of good oral health. Our dentist examines your teeth, gums and bite, and a professional cleaning removes plaque and tartar that brushing cannot reach. We recommend a visit about every six months, or as advised by your dentist. Any concern is explained to you, with your options, before treatment begins."
+              data-duration="30"
+              data-price="800"
+              data-desc="A check-up is the foundation of good oral health. Our dentist examines your teeth, gums and bite, and a professional cleaning removes plaque and tartar that brushing cannot reach."
               aria-label="View details: Check-up and Cleaning"
             >
-              <span class="photo s-checkup"></span>
+              <picture>
+                <source type="image/webp" srcset="assets/images/photos/checkup-480.webp 480w, assets/images/photos/checkup-960.webp 960w" sizes="(max-width: 760px) 90vw, 24vw" />
+                <img src="assets/images/photos/checkup-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="Check-up and Cleaning" />
+              </picture>
             </button>
             <h3>Check-up and Cleaning</h3>
-            <p>
-              Routine exams and professional cleaning to keep problems from
-              starting.
-            </p>
+            <p>Routine exams and professional cleaning to keep problems from starting.</p>
           </article>
 
           <article class="service">
             <button
               type="button"
               class="media"
-              data-photo="s-fillings"
+              data-photo="fillings"
               data-title="Fillings and Restoration"
-              data-desc="When a tooth has a cavity or a small chip, a filling restores its shape and function. Our dentist removes the decayed part, cleans the area and fills it with a tooth-colored material that blends with your natural teeth. Most fillings are done in a single visit."
+              data-duration="45"
+              data-price="1000"
+              data-desc="When a tooth has a cavity or a small chip, a filling restores its shape and function using tooth-colored material matched to your natural teeth."
               aria-label="View details: Fillings and Restoration"
             >
-              <span class="photo s-fillings"></span>
+              <picture>
+                <source type="image/webp" srcset="assets/images/photos/fillings-480.webp 480w, assets/images/photos/fillings-960.webp 960w" sizes="(max-width: 760px) 90vw, 24vw" />
+                <img src="assets/images/photos/fillings-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="Fillings and Restoration" />
+              </picture>
             </button>
             <h3>Fillings and Restoration</h3>
-            <p>
-              Repair cavities and damaged teeth so you can chew and smile
-              comfortably.
-            </p>
+            <p>Repair cavities and damaged teeth so you can chew and smile comfortably.</p>
           </article>
+
           <article class="service">
             <button
               type="button"
               class="media"
-              data-photo="s-braces"
+              data-photo="braces"
               data-title="Braces and Alignment"
-              data-desc="Braces gradually move teeth into a better position to improve your bite and the look of your smile. After an exam and X-rays, our dentist designs a treatment plan for you. You return regularly for adjustments, and how long treatment lasts depends on your case."
+              data-duration="30"
+              data-price="500"
+              data-desc="Braces gradually move teeth into a better position to improve your bite and the look of your smile with a personalized adjustment schedule."
               aria-label="View details: Braces and Alignment"
             >
-              <span class="photo s-braces"></span>
+              <picture>
+                <source type="image/webp" srcset="assets/images/photos/braces-480.webp 480w, assets/images/photos/braces-960.webp 960w" sizes="(max-width: 760px) 90vw, 24vw" />
+                <img src="assets/images/photos/braces-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="Braces and Alignment" />
+              </picture>
             </button>
             <h3>Braces and Alignment</h3>
-            <p>
-              Straighten your teeth with a plan that fits your age and schedule.
-            </p>
+            <p>Straighten your teeth with a plan that fits your age and schedule.</p>
           </article>
+
           <article class="service">
             <button
               type="button"
               class="media"
-              data-photo="s-whitening"
+              data-photo="whitening"
               data-title="Teeth Whitening"
-              data-desc="Over time, coffee, tea and daily habits can stain teeth. Our dentist first checks that your teeth and gums are healthy, then applies a professional whitening treatment to lighten them safely. Results vary from person to person."
+              data-duration="60"
+              data-price="3500"
+              data-desc="Our dentist first checks that your teeth and gums are healthy, then applies a professional whitening treatment to lighten them safely."
               aria-label="View details: Teeth Whitening"
             >
-              <span class="photo s-whitening"></span>
+              <picture>
+                <source type="image/webp" srcset="assets/images/photos/whitening-480.webp 480w, assets/images/photos/whitening-960.webp 960w" sizes="(max-width: 760px) 90vw, 24vw" />
+                <img src="assets/images/photos/whitening-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="Teeth Whitening" />
+              </picture>
             </button>
             <h3>Teeth Whitening</h3>
-            <p>
-              Brighten your smile safely with treatment done by our dentists.
-            </p>
+            <p>Brighten your smile safely with treatment done by our dentists.</p>
           </article>
         </div>
+
         <a class="btn btn-cta" href="pages/services.html">EXPLORE OUR SERVICES</a>
       </section>
-      <section class="why">
+
+      <!-- 4. BEFORE YOUR FIRST VISIT TIMELINE -->
+      <section class="first-visit" id="firstVisitTimeline" data-reveal>
+        <h2>Before Your First Visit</h2>
+        <p class="section-sub">Know what happens at every step — zero surprises.</p>
+
+        <div class="timeline-tabs" role="tablist" aria-label="Before your first visit steps">
+          <button type="button" class="timeline-step-btn is-active" role="tab" aria-selected="true" aria-controls="tv-panel-0" id="tv-tab-0">
+            <span class="timeline-step-num">Step 1</span>
+            <span class="timeline-step-label">Book &amp; Confirm</span>
+          </button>
+          <button type="button" class="timeline-step-btn" role="tab" aria-selected="false" aria-controls="tv-panel-1" id="tv-tab-1">
+            <span class="timeline-step-num">Step 2</span>
+            <span class="timeline-step-label">Arrive 10m Early</span>
+          </button>
+          <button type="button" class="timeline-step-btn" role="tab" aria-selected="false" aria-controls="tv-panel-2" id="tv-tab-2">
+            <span class="timeline-step-num">Step 3</span>
+            <span class="timeline-step-label">Plain-Spoken Exam</span>
+          </button>
+          <button type="button" class="timeline-step-btn" role="tab" aria-selected="false" aria-controls="tv-panel-3" id="tv-tab-3">
+            <span class="timeline-step-num">Step 4</span>
+            <span class="timeline-step-label">Clear Plan &amp; Receipt</span>
+          </button>
+        </div>
+
+        <div class="timeline-panel" role="tabpanel" id="tv-panel-0" aria-labelledby="tv-tab-0">
+          <h3>Reserve online in under a minute</h3>
+          <p>Choose your preferred dentist, treatment, and Manila time slot. Add your visit directly to Google Calendar or download an <code>.ics</code> invite, and track confirmation live in your Patient Portal.</p>
+        </div>
+        <div class="timeline-panel" role="tabpanel" id="tv-panel-1" aria-labelledby="tv-tab-1" hidden>
+          <h3>Relaxed check-in — no clipboard piles</h3>
+          <p>Arrive 10 minutes before your slot and bring any recent dental X-rays or medication notes. Because your profile is already in our system, check-in takes seconds.</p>
+        </div>
+        <div class="timeline-panel" role="tabpanel" id="tv-panel-2" aria-labelledby="tv-tab-2" hidden>
+          <h3>Your dentist explains before anything begins</h3>
+          <p>We review your teeth and gums gently, walk you through what we see in plain language, and confirm exact options and costs before starting treatment.</p>
+        </div>
+        <div class="timeline-panel" role="tabpanel" id="tv-panel-3" aria-labelledby="tv-tab-3" hidden>
+          <h3>Treatment notes &amp; payment history in one place</h3>
+          <p>After your visit, your clinical summary, receipt, and remaining balance (if any) appear automatically inside your Patient Portal.</p>
+        </div>
+      </section>
+
+      <!-- 5. WHY CHOOSE US -->
+      <section class="why" data-reveal>
         <h2>Why choose us</h2>
         <div class="why-grid">
           <div>
             <h3>Gentle dentists</h3>
-            <p>
-              Experienced dentists who explain every step and keep you
-              comfortable.
-            </p>
+            <p>Experienced dentists who explain every step and keep you comfortable.</p>
           </div>
           <div>
             <h3>Easy scheduling</h3>
-            <p>
-              Book online, see your schedule anytime and get a reminder before
-              each visit.
-            </p>
+            <p>Book online, see your schedule anytime and get a reminder before each visit.</p>
           </div>
           <div>
             <h3>Clear records</h3>
-            <p>
-              Your history, visits and payments are kept accurate in one patient
-              file.
-            </p>
+            <p>Your history, visits and payments are kept accurate in one patient file.</p>
           </div>
           <div>
             <h3>Modern clinic</h3>
-            <p>
-              A clean, bright space with the equipment needed for complete care.
-            </p>
+            <p>A clean, bright space with the equipment needed for complete care.</p>
           </div>
         </div>
       </section>
-      <section class="how">
+
+      <!-- 6. HOW IT WORKS -->
+      <section class="how" data-reveal>
         <h2>How it works</h2>
         <ol class="steps">
           <li>
@@ -239,27 +299,33 @@
         <a class="btn btn-cta" href="pages/appointment.html">BOOK AN APPOINTMENT</a>
       </section>
     </main>
+
     <dialog class="modal" id="serviceModal" aria-labelledby="modalTitle">
       <div class="modal-inner">
-        <button class="modal-close" type="button" data-close aria-label="Close">
-          &times;
-        </button>
-        <div class="photo modal-photo" id="modalPhoto"></div>
+        <button class="modal-close" type="button" data-close aria-label="Close">&times;</button>
+        <div class="modal-photo" id="modalPhoto"></div>
         <div class="modal-body">
           <h3 id="modalTitle"></h3>
+          <div class="modal-meta" id="modalMeta"></div>
           <p id="modalDesc"></p>
-          <a class="btn btn-solid" href="pages/appointment.html" data-close
-            >Book an appointment</a
-          >
+          <ol class="modal-steps" id="modalSteps"></ol>
+          <div class="modal-slots-box">
+            <p class="modal-slots-title">Next open slots</p>
+            <div class="modal-slots-list" id="modalSlots" aria-live="polite"></div>
+          </div>
+          <div class="modal-actions">
+            <a class="btn btn-solid" id="modalBookBtn" href="pages/appointment.html" data-close>Book an appointment</a>
+            <button class="btn btn-ghost" id="modalAskDenBtn" type="button">Ask Den</button>
+          </div>
         </div>
       </div>
     </dialog>
-    <!-- PART 2: Site footer (injected by assets/js/components/site-layout.js) -->
+
     <div id="footer-slot"></div>
-    <!-- PART 3: Scripts (layout first, then header sign-in state, then this page) -->
+
     <script type="module" src="assets/js/components/site-layout.js"></script>
     <script type="module" src="assets/js/components/header-auth.js"></script>
     <script type="module" src="assets/js/components/service-modal.js"></script>
-    <script src="assets/js/pages/home.js" defer></script>
+    <script type="module" src="assets/js/pages/home.js"></script>
   </body>
 </html>

@@ -3,12 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- Pages in sub-folders resolve every link and file from the site root -->
     <base href="../" />
     <title>Patient Profile - DentaCare Clinic</title>
-    <meta name="description" content="DentaCare Clinic staff dashboard: schedule, patients, bills, and supplies." />
+    <meta name="description" content="DentaCare Clinic staff dashboard: patient visits, clinical notes, and billing ledger." />
 
-    <link rel="icon" href="assets/images/brand/favicon.jpg" type="image/jpeg" />
+    <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -22,16 +21,16 @@
     </script>
   </head>
   <body class="app-page">
-    <!-- PART 1: Site header (injected by assets/js/components/site-layout.js) -->
     <div id="header-slot"></div>
-    <main class="x-page" id="profilePage">
-      <a class="x-back" href="admin/index.html">&larr; Back to dashboard</a>
-      <h1>Patient profile</h1>
-      <div class="x-card" id="xProfile"><p class="x-empty">Loading…</p></div>
+    <main id="main-content" class="x-page">
+      <div id="profilePage">
+        <a class="x-back" href="admin/index.html">&larr; Back to dashboard</a>
+        <h1>Patient profile</h1>
+        <div class="x-card" id="xProfile"><span class="skeleton skeleton--card"></span></div>
+      </div>
     </main>
-    <!-- PART 2: Site footer (injected by assets/js/components/site-layout.js) -->
     <div id="footer-slot"></div>
-    <!-- PART 3: Scripts (admin.js checks the staff role, then draws the profile) -->
+
     <script type="module" src="assets/js/components/site-layout.js"></script>
     <script type="module" src="assets/js/components/header-auth.js"></script>
     <script type="module" src="assets/js/pages/admin.js"></script>

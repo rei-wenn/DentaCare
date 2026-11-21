@@ -1,9 +1,8 @@
 /* DentaCare - Booking page (pages/appointment.html) */
 
-/* Compact, calm opening band: the page below is the task. */
 .booking-hero {
   padding: 2.6rem 5vw 2.4rem;
-  background: #e9f6f0;
+  background: var(--mint);
   text-align: center;
 }
 .booking-hero h1 {
@@ -14,67 +13,198 @@
 }
 .booking-hero p {
   margin-top: 0.4rem;
-  color: #5d7579;
-  font-size: 0.9rem;
+  color: var(--muted);
+  font-size: 0.95rem;
 }
 
 .booking {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   align-items: start;
   gap: 1.5rem;
-  max-width: 1080px;
+  max-width: 1120px;
   margin: 0 auto;
   padding: 2rem 5vw 4rem;
 }
 
 .booking-card {
-  padding: 1.35rem 1.4rem 1.5rem;
-  border: 1px solid #e4f0eb;
-  border-radius: 0.55rem;
-  background: var(--white);
-  box-shadow: 0 1px 3px rgba(12, 59, 68, 0.05);
+  padding: 1.45rem 1.5rem 1.6rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
 }
 .booking-card h2 {
   margin: 0 0 1rem;
   color: var(--ink);
   font-family: "Figtree", system-ui, sans-serif;
-  font-size: 1rem;
+  font-size: 1.08rem;
   font-weight: 600;
   line-height: 1.35;
 }
+.aside-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.aside-head h2 {
+  margin: 0;
+}
+.aside-head .link-btn {
+  font-size: 0.85rem;
+}
 
 .booking-card label {
-  margin-bottom: 0.8rem;
+  margin-bottom: 0.9rem;
   color: #315257;
-  font-size: 0.74rem;
-  font-weight: 500;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.field-label {
+  display: block;
+  color: #315257;
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 .booking-card input,
 .booking-card select,
 .booking-card textarea {
   margin-top: 0.3rem;
-  padding: 0.5rem 0.65rem;
-  border: 1px solid #d5e6e0;
-  border-radius: 0.35rem;
-  background: var(--white);
-  font-size: 0.8rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  font-size: 0.9rem;
 }
 .booking-card textarea {
   resize: vertical;
 }
 .booking-card .btn {
-  padding: 0.5rem 0.9rem;
-  border-width: 1px;
-  border-radius: 0.3rem;
-  font-size: 0.75rem;
+  min-height: var(--touch-min);
+  padding: 0.55rem 1rem;
+  border-width: 1.5px;
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
 }
 .booking-card .form-msg {
-  font-size: 0.78rem;
+  font-size: 0.875rem;
 }
 .booking-card .row {
+  gap: 0.55rem;
+}
+
+/* ---------- 14-day Calendar Strip ---------- */
+.date-section {
+  margin-bottom: 1.15rem;
+}
+.date-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.55rem;
+}
+.native-date-wrap {
+  margin: 0 !important;
+}
+.native-date-wrap input[type="date"] {
+  width: auto;
+  margin: 0;
+  min-height: var(--touch-min);
+  padding: 0.4rem 0.65rem;
+  font-size: 0.85rem;
+}
+.date-strip {
+  display: flex;
+  gap: 0.45rem;
+  overflow-x: auto;
+  padding: 0.25rem 0.1rem 0.5rem;
+  scrollbar-width: thin;
+}
+.date-chip {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 4.1rem;
+  min-height: 4.3rem;
+  padding: 0.45rem 0.5rem;
+  border: 1.5px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) ease, background var(--dur-fast) ease, transform var(--dur-fast) ease;
+}
+.date-chip:hover:not(:disabled) {
+  border-color: var(--teal);
+  background: var(--bg-tinted);
+}
+.date-chip.is-selected {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: var(--white);
+}
+.date-chip.is-today:not(.is-selected) {
+  border-color: var(--teal);
+}
+.date-chip:disabled {
+  opacity: 0.5;
+  background: #f1f5f6;
+  cursor: not-allowed;
+}
+.date-chip-day {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.date-chip-num {
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.date-chip-tag {
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+
+/* ---------- Grouped Time-Slot Pills ---------- */
+.slot-section {
+  margin-bottom: 1.15rem;
+}
+.slot-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+.slot-groups {
+  display: grid;
+  gap: 0.9rem;
+}
+.slot-group-title {
+  margin-bottom: 0.45rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.slot-pill-grid {
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
+
+/* ---------- Review / Reschedule / Done ---------- */
 #alts {
   margin-bottom: 1rem;
 }
@@ -84,9 +214,39 @@
 }
 #review > p,
 #done > p {
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.85rem;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 0.9rem;
+}
+.reschedule-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.compare-box {
+  padding: 0.8rem 0.95rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+}
+.compare-box--new {
+  border-color: var(--teal);
+  background: var(--bg-tinted);
+}
+.compare-box strong {
+  display: block;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.compare-box span {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 0.9rem;
 }
 .summary {
   margin: 0 0 1.25rem;
@@ -94,16 +254,19 @@
 .summary dt {
   margin-top: 0.65rem;
   color: var(--ink);
-  font-size: 0.72rem;
+  font-size: 0.82rem;
   font-weight: 600;
 }
 .summary dd {
   margin: 0.1rem 0 0;
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: 0.9rem;
+}
+.done-actions {
+  margin-top: 1rem;
 }
 
-/* "Your appointments" — one row per visit, status at the edge. */
+/* ---------- "Your appointments" sidebar ---------- */
 .booking .appt-list {
   display: block;
   margin: 0;
@@ -113,12 +276,12 @@
 .booking .appt-list > li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.1rem 0.65rem;
-  padding: 0.75rem 0;
-  border-top: 1px solid #edf4f1;
+  gap: 0.2rem 0.65rem;
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--border-subtle);
   border-radius: 0;
   background: transparent;
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   line-height: 1.5;
 }
 .booking .appt-list > li:first-child {
@@ -130,12 +293,12 @@
 }
 .appt-when {
   color: var(--ink);
-  font-size: 0.78rem;
+  font-size: 0.9rem;
   font-weight: 600;
 }
 .appt-desc {
-  color: #5d7579;
-  font-size: 0.7rem;
+  color: var(--muted);
+  font-size: 0.82rem;
 }
 .appt-aside {
   display: flex;
@@ -143,19 +306,36 @@
   grid-column: 2;
   flex-direction: column;
   align-items: flex-end;
-  gap: 0.25rem;
+  gap: 0.35rem;
+}
+.appt-links {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.appt-resched {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--teal-dark);
+  text-decoration: underline;
+  padding: 0.35rem 0.4rem;
 }
 .appt-cancel {
   margin: 0 !important;
-  padding: 0 !important;
+  padding: 0.35rem 0.5rem !important;
+  min-height: 36px;
   border: 0;
+  border-radius: var(--radius-sm);
   background: none;
   color: #b3261e;
   font: inherit;
-  font-size: 0.65rem;
+  font-size: 0.8rem;
   font-weight: 600;
   text-decoration: underline;
   cursor: pointer;
+}
+.appt-cancel:hover {
+  background: #fdeceb;
 }
 .appt-cancel:focus-visible {
   outline: 3px solid #f0a23b;
@@ -165,7 +345,7 @@
   display: block;
   padding: 0.4rem 0;
   border-top: 0;
-  color: #6a8084;
+  color: var(--muted);
 }
 .appt-note {
   grid-column: 1 / -1;
@@ -175,7 +355,7 @@
 @media (max-width: 1000px) {
   .booking {
     grid-template-columns: minmax(0, 1fr);
-    max-width: 640px;
+    max-width: 680px;
   }
 }
 @media (max-width: 760px) {
@@ -186,6 +366,14 @@
     padding: 1.5rem 5vw 3rem;
   }
   .booking-card {
-    padding: 1.1rem 1.1rem 1.25rem;
+    padding: 1.15rem 1.15rem 1.3rem;
+  }
+  .reschedule-compare {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .date-chip {
+    transition: none;
   }
 }

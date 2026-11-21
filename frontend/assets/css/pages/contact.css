@@ -1,14 +1,96 @@
 /* DentaCare - Contact page (pages/contact.html) */
-.contact-wrap { display: grid; grid-template-columns: 1fr 1.2fr; gap: 3rem; padding: 4rem 5vw 5rem; }
-.contact-info h2 { font-size: 1.75rem; color: var(--ink); margin-bottom: 1.25rem; }
-.contact-info dt { margin-top: 1rem; font-weight: 600; color: var(--ink); }
-.contact-info dd { margin: 0.15rem 0 0; color: var(--muted); }
-.contact-info .btn { margin-top: 2rem; }
-.map iframe { display: block; width: 100%; height: 100%; min-height: 22rem; border: 0; border-radius: 14px; }
-/* ---------- Inquiry form ---------- */
-.inquiry { max-width: 42rem; margin: 0 auto; padding: 1rem 5vw 5rem; }
-.inquiry h2 { font-size: 1.75rem; color: var(--ink); margin-bottom: 1.25rem; }
-.inquiry .form-msg.ok { color: var(--teal-dark); }
+.contact-wrap {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 3rem;
+  padding: 4rem 5vw 5rem;
+}
+.contact-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 1.25rem;
+}
+.contact-info h2 {
+  font-size: 1.75rem;
+  color: var(--ink);
+}
+.contact-info dt {
+  margin-top: 1rem;
+  font-weight: 600;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.contact-info dd {
+  margin: 0.2rem 0 0;
+  color: var(--muted);
+}
+.contact-info .btn {
+  margin-top: 2rem;
+}
+.map iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 22rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+/* ---------- Inquiry form & confirmation card ---------- */
+.inquiry {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 1rem 5vw 5rem;
+}
+.inquiry h2 {
+  font-size: 1.75rem;
+  color: var(--ink);
+  margin-bottom: 1.25rem;
+}
+.inquiry .form-msg.ok {
+  color: var(--teal-dark);
+}
+.inquiry-receipt {
+  padding: 1.5rem 1.75rem;
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--teal);
+  border-radius: var(--radius-lg);
+  background: var(--bg-tinted);
+  box-shadow: var(--shadow-sm);
+}
+.inquiry-receipt h3 {
+  font-size: 1.35rem;
+  color: var(--ink);
+  margin: 0.6rem 0 0.35rem;
+}
+.inquiry-receipt dl {
+  margin: 1rem 0 1.25rem;
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+}
+.inquiry-receipt dt {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: 0.55rem;
+}
+.inquiry-receipt dt:first-child {
+  margin-top: 0;
+}
+.inquiry-receipt dd {
+  margin: 0.15rem 0 0;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+
 @media (max-width: 1000px) {
-.contact-wrap { grid-template-columns: 1fr; }
+  .contact-wrap {
+    grid-template-columns: 1fr;
+  }
 }

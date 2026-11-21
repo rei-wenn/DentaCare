@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "npx --yes serve frontend -l 8080",
+    "test": "node --test tests/*.test.js",
     "verify": "node backend/scripts/verify-connection.mjs",
     "db:link": "npx --yes supabase link --workdir backend --project-ref czlqntzkjtwgysfbyogr",
     "db:push": "npx --yes supabase db push --workdir backend",

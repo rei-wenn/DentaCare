@@ -3,12 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- Pages in sub-folders resolve every link and file from the site root -->
     <base href="../" />
     <title>Services - DentaCare Clinic</title>
     <meta name="description" content="DentaCare Clinic: gentle, organized dental care with easy appointment scheduling." />
 
-    <link rel="icon" href="assets/images/brand/favicon.jpg" type="image/jpeg" />
+    <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -22,169 +21,162 @@
     </script>
   </head>
   <body>
-    <!-- PART 1: Site header with nav + Sign Up / Log In (injected by assets/js/components/site-layout.js) -->
     <div id="header-slot"></div>
-    <main>
+    <main id="main-content">
       <section class="page-hero">
         <h1>Our Clinical Services</h1>
         <p>Complete care for you and your family, all under one roof.</p>
       </section>
+
       <section class="page-content">
-        <div class="service-grid">
+        <div class="services-toolbar">
+          <div class="services-controls">
+            <label for="serviceSearch">
+              Filter treatments
+              <input type="search" id="serviceSearch" placeholder="e.g. cleaning, braces, whitening" />
+            </label>
+            <label for="serviceSort">
+              Sort by
+              <select id="serviceSort">
+                <option value="popular">Popular</option>
+                <option value="duration-asc">Duration (shortest first)</option>
+                <option value="price-asc">Sample fee (low to high)</option>
+                <option value="price-desc">Sample fee (high to low)</option>
+              </select>
+            </label>
+          </div>
+          <div class="services-toolbar-actions">
+            <button type="button" class="btn btn-ghost" id="compareServicesBtn" disabled>
+              Compare / Estimate
+            </button>
+            <button type="button" class="btn btn-solid" id="askDenServicesBtn">
+              Not sure? Ask Den
+            </button>
+          </div>
+        </div>
+
+        <div class="services-subbar">
+          <p class="note" id="serviceCount" aria-live="polite">Showing 8 clinical services</p>
+          <span class="sample-badge">Sample fees — final pricing confirmed at your visit</span>
+        </div>
+
+        <div class="service-grid" id="servicesGrid">
           <article class="service">
-            <button
-              type="button"
-              class="media"
-              data-photo="s-checkup"
-              data-title="Check-up and Cleaning"
-              data-desc="A check-up is the foundation of good oral health. Our dentist examines your teeth, gums and bite, and a professional cleaning removes plaque and tartar that brushing cannot reach. We recommend a visit about every six months, or as advised by your dentist. Any concern is explained to you, with your options, before treatment begins."
-              aria-label="View details: Check-up and Cleaning"
-            >
-              <span class="photo s-checkup"></span>
+            <button type="button" class="media" data-photo="checkup" data-title="Check-up and Cleaning" data-duration="30" data-price="800" data-desc="Routine exams and professional cleaning to keep problems from starting." aria-label="View details: Check-up and Cleaning">
+              <picture>
+                <source type="image/webp" srcset="assets/images/photos/checkup-480.webp 480w, assets/images/photos/checkup-960.webp 960w" sizes="(max-width: 760px) 90vw, 24vw" />
+                <img src="assets/images/photos/checkup-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="Check-up and Cleaning" />
+              </picture>
             </button>
             <h3>Check-up and Cleaning</h3>
-            <p>
-              Routine exams and professional cleaning to keep problems from
-              starting.
-            </p>
+            <p>Routine exams and professional cleaning to keep problems from starting.</p>
           </article>
           <article class="service">
-            <button
-              type="button"
-              class="media"
-              data-photo="s-fillings"
-              data-title="Fillings and Restoration"
-              data-desc="When a tooth has a cavity or a small chip, a filling restores its shape and function. Our dentist removes the decayed part, cleans the area and fills it with a tooth-colored material that blends with your natural teeth. Most fillings are done in a single visit."
-              aria-label="View details: Fillings and Restoration"
-            >
-              <span class="photo s-fillings"></span>
+            <button type="button" class="media" data-photo="fillings" data-title="Fillings and Restoration" data-duration="45" data-price="1000" data-desc="Repair cavities and damaged teeth so you can chew and smile comfortably." aria-label="View details: Fillings and Restoration">
+              <picture>
+                <source type="image/webp" srcset="assets/images/photos/fillings-480.webp 480w, assets/images/photos/fillings-960.webp 960w" sizes="(max-width: 760px) 90vw, 24vw" />
+                <img src="assets/images/photos/fillings-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="Fillings and Restoration" />
+              </picture>
             </button>
             <h3>Fillings and Restoration</h3>
-            <p>
-              Repair cavities and damaged teeth so you can chew and smile
-              comfortably.
-            </p>
+            <p>Repair cavities and damaged teeth so you can chew and smile comfortably.</p>
           </article>
           <article class="service">
-            <button
-              type="button"
-              class="media"
-              data-photo="s-braces"
-              data-title="Braces and Alignment"
-              data-desc="Braces gradually move teeth into a better position to improve your bite and the look of your smile. After an exam and X-rays, our dentist designs a treatment plan for you. You return regularly for adjustments, and how long treatment lasts depends on your case."
-              aria-label="View details: Braces and Alignment"
-            >
-              <span class="photo s-braces"></span>
+            <button type="button" class="media" data-photo="braces" data-title="Braces and Alignment" data-duration="30" data-price="500" data-desc="Straighten your teeth with a plan that fits your age and schedule." aria-label="View details: Braces and Alignment">
+              <picture>
+                <source type="image/webp" srcset="assets/images/photos/braces-480.webp 480w, assets/images/photos/braces-960.webp 960w" sizes="(max-width: 760px) 90vw, 24vw" />
+                <img src="assets/images/photos/braces-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="Braces and Alignment" />
+              </picture>
             </button>
             <h3>Braces and Alignment</h3>
-            <p>
-              Straighten your teeth with a plan that fits your age and schedule.
-            </p>
+            <p>Straighten your teeth with a plan that fits your age and schedule.</p>
           </article>
           <article class="service">
-            <button
-              type="button"
-              class="media"
-              data-photo="s-whitening"
-              data-title="Teeth Whitening"
-              data-desc="Over time, coffee, tea and daily habits can stain teeth. Our dentist first checks that your teeth and gums are healthy, then applies a professional whitening treatment to lighten them safely. Results vary from person to person."
-              aria-label="View details: Teeth Whitening"
-            >
-              <span class="photo s-whitening"></span>
+            <button type="button" class="media" data-photo="whitening" data-title="Teeth Whitening" data-duration="60" data-price="3500" data-desc="Brighten your smile safely with treatment done by our dentists." aria-label="View details: Teeth Whitening">
+              <picture>
+                <source type="image/webp" srcset="assets/images/photos/whitening-480.webp 480w, assets/images/photos/whitening-960.webp 960w" sizes="(max-width: 760px) 90vw, 24vw" />
+                <img src="assets/images/photos/whitening-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="Teeth Whitening" />
+              </picture>
             </button>
             <h3>Teeth Whitening</h3>
-            <p>
-              Brighten your smile safely with treatment done by our dentists.
-            </p>
+            <p>Brighten your smile safely with treatment done by our dentists.</p>
           </article>
           <article class="service">
-            <button
-              type="button"
-              class="media"
-              data-photo="s-extraction"
-              data-title="Tooth Extraction"
-              data-desc="Sometimes a tooth is too damaged to save, or must be removed to make room for other treatment. After numbing the area, our dentist removes the tooth as gently as possible and explains how to care for the area afterwards so it heals well."
-              aria-label="View details: Tooth Extraction"
-            >
-              <span class="photo s-extraction"></span>
+            <button type="button" class="media" data-photo="extraction" data-title="Tooth Extraction" data-duration="45" data-price="1200" data-desc="Gentle removal of teeth that are damaged, decayed or crowded." aria-label="View details: Tooth Extraction">
+              <picture>
+                <source type="image/webp" srcset="assets/images/photos/extraction-480.webp 480w, assets/images/photos/extraction-960.webp 960w" sizes="(max-width: 760px) 90vw, 24vw" />
+                <img src="assets/images/photos/extraction-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="Tooth Extraction" />
+              </picture>
             </button>
             <h3>Tooth Extraction</h3>
             <p>Gentle removal of teeth that are damaged, decayed or crowded.</p>
           </article>
           <article class="service">
-            <button
-              type="button"
-              class="media"
-              data-photo="s-xray"
-              data-title="Dental X-ray"
-              data-desc="X-rays let our dentist see between teeth, below the gum line and inside the jaw, where problems often start unseen. They help us find cavities and infections early, and plan treatments such as braces or extractions."
-              aria-label="View details: Dental X-ray"
-            >
-              <span class="photo s-xray"></span>
+            <button type="button" class="media" data-photo="xray" data-title="Dental X-ray" data-duration="30" data-price="600" data-desc="Clear images that show what cannot be seen during an exam." aria-label="View details: Dental X-ray">
+              <picture>
+                <source type="image/webp" srcset="assets/images/photos/xray-480.webp 480w, assets/images/photos/xray-960.webp 960w" sizes="(max-width: 760px) 90vw, 24vw" />
+                <img src="assets/images/photos/xray-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="Dental X-ray" />
+              </picture>
             </button>
             <h3>Dental X-ray</h3>
             <p>Clear images that show what cannot be seen during an exam.</p>
           </article>
           <article class="service">
-            <button
-              type="button"
-              class="media"
-              data-photo="s-rootcanal"
-              data-title="Root Canal Treatment"
-              data-desc="When the inside of a tooth becomes infected or inflamed, a root canal removes the damaged tissue, cleans the space and seals it, so you can keep your natural tooth. The area is numbed during the procedure, and the tooth is usually protected with a filling or crown afterwards."
-              aria-label="View details: Root Canal Treatment"
-            >
-              <span class="photo s-rootcanal"></span>
+            <button type="button" class="media" data-photo="rootcanal" data-title="Root Canal Treatment" data-duration="60" data-price="2500" data-desc="Relieve pain and save a tooth with an infected or damaged nerve." aria-label="View details: Root Canal Treatment">
+              <picture>
+                <source type="image/webp" srcset="assets/images/photos/rootcanal-480.webp 480w, assets/images/photos/rootcanal-960.webp 960w" sizes="(max-width: 760px) 90vw, 24vw" />
+                <img src="assets/images/photos/rootcanal-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="Root Canal Treatment" />
+              </picture>
             </button>
             <h3>Root Canal Treatment</h3>
-            <p>
-              Relieve pain and save a tooth with an infected or damaged nerve.
-            </p>
+            <p>Relieve pain and save a tooth with an infected or damaged nerve.</p>
           </article>
           <article class="service">
-            <button
-              type="button"
-              class="media"
-              data-photo="s-dentures"
-              data-title="Dentures and Crowns"
-              data-desc="A crown covers a weak or heavily filled tooth to protect it, while dentures replace one or several missing teeth. Our dentist takes measurements, designs the fit for comfort and appearance, and adjusts it at follow-up visits."
-              aria-label="View details: Dentures and Crowns"
-            >
-              <span class="photo s-dentures"></span>
+            <button type="button" class="media" data-photo="dentures" data-title="Dentures and Crowns" data-duration="60" data-price="4000" data-desc="Replace or protect teeth to restore your bite and your smile." aria-label="View details: Dentures and Crowns">
+              <picture>
+                <source type="image/webp" srcset="assets/images/photos/dentures-480.webp 480w, assets/images/photos/dentures-960.webp 960w" sizes="(max-width: 760px) 90vw, 24vw" />
+                <img src="assets/images/photos/dentures-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="Dentures and Crowns" />
+              </picture>
             </button>
             <h3>Dentures and Crowns</h3>
             <p>Replace or protect teeth to restore your bite and your smile.</p>
           </article>
         </div>
       </section>
+
       <section class="cta-band">
         <h2>Not sure which service you need?</h2>
-        <p>
-          Book a check-up and our dentist will recommend the right treatment.
-        </p>
+        <p>Book a check-up and our dentist will recommend the right treatment.</p>
         <a class="btn btn-cta" href="pages/appointment.html">BOOK AN APPOINTMENT</a>
       </section>
     </main>
+
     <dialog class="modal" id="serviceModal" aria-labelledby="modalTitle">
       <div class="modal-inner">
-        <button class="modal-close" type="button" data-close aria-label="Close">
-          &times;
-        </button>
-        <div class="photo modal-photo" id="modalPhoto"></div>
+        <button class="modal-close" type="button" data-close aria-label="Close">&times;</button>
+        <div class="modal-photo" id="modalPhoto"></div>
         <div class="modal-body">
           <h3 id="modalTitle"></h3>
+          <div class="modal-meta" id="modalMeta"></div>
           <p id="modalDesc"></p>
-          <a class="btn btn-solid" href="pages/appointment.html" data-close
-            >Book an appointment</a
-          >
+          <ol class="modal-steps" id="modalSteps"></ol>
+          <div class="modal-slots-box">
+            <p class="modal-slots-title">Next open slots</p>
+            <div class="modal-slots-list" id="modalSlots" aria-live="polite"></div>
+          </div>
+          <div class="modal-actions">
+            <a class="btn btn-solid" id="modalBookBtn" href="pages/appointment.html" data-close>Book an appointment</a>
+            <button class="btn btn-ghost" id="modalAskDenBtn" type="button">Ask Den</button>
+          </div>
         </div>
       </div>
     </dialog>
-    <!-- PART 2: Site footer (injected by assets/js/components/site-layout.js) -->
+
     <div id="footer-slot"></div>
-    <!-- PART 3: Scripts (layout first, then header sign-in state, then this page) -->
+
     <script type="module" src="assets/js/components/site-layout.js"></script>
     <script type="module" src="assets/js/components/header-auth.js"></script>
     <script type="module" src="assets/js/components/service-modal.js"></script>
+    <script type="module" src="assets/js/pages/services.js"></script>
   </body>
 </html>

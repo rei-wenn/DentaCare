@@ -3,7 +3,7 @@
 // username yet) pick one, then go to the welcome page. Returning users
 // who already have a username skip straight to where they were going.
 import { supabase } from '../core/supabase.js';
-import { getProfile, pathAfterLogin, nextParam, signOut } from '../core/auth.js';
+import { getProfile, waitForOAuthSession, pathAfterLogin, nextParam, signOut } from '../core/auth.js';
 import { MSG, friendlyError, errorCode } from '../core/errors.js';
 import { checkUsername, suggestUsername } from '../core/validate.js';
 import { $, setFieldError, setFieldOk, showFieldErrors, setStatus, setBusy } from '../core/form.js';
@@ -25,6 +25,7 @@ const oauthError = query.get('error_description') || hash.get('error_description
 
 let profile = null;
 try {
+  await waitForOAuthSession();
   profile = await getProfile();
 } catch (error) {
   showProblem('We couldn’t finish signing you in', friendlyError(error), [{ href: ROUTES.login, label: 'Back to log in' }]);

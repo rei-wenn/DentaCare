@@ -1,0 +1,120 @@
+/* DentaCare - Dr. Quack Admin White Duck Assistant (drawer + full view) */
+.quack-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--touch-min);
+  padding: 0.45rem 0.9rem;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: background var(--dur-fast) ease, border-color var(--dur-fast) ease, transform var(--dur-fast) ease;
+}
+.quack-trigger:hover {
+  background: var(--mint);
+  border-color: var(--teal);
+  transform: translateY(-1px);
+}
+.quack-avatar {
+  display: grid;
+  place-items: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 50%;
+  background: var(--bg-tinted);
+  border: 1px solid var(--border-subtle);
+}
+.quack-kbd {
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background: var(--bg-canvas);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.quack-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  height: 100%;
+  min-height: 24rem;
+}
+.quack-feed {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.85rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+}
+.quack-msg {
+  max-width: 90%;
+  padding: 0.75rem 0.95rem;
+  border-radius: 12px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.quack-msg--bot {
+  align-self: flex-start;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--ink);
+}
+.quack-msg--user {
+  align-self: flex-end;
+  background: var(--navy);
+  color: var(--white);
+}
+.quack-quick-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.quack-quick-btn {
+  min-height: 36px;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-tinted);
+  color: var(--teal-dark);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.quack-quick-btn:hover {
+  background: var(--mint);
+}
+.quack-form {
+  display: flex;
+  gap: 0.5rem;
+}
+.quack-form input {
+  flex: 1 1 auto;
+  margin: 0;
+  min-height: var(--touch-min);
+}
+.quack-form button {
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quack-trigger {
+    transition: none;
+  }
+  .quack-trigger:hover {
+    transform: none;
+  }
+}

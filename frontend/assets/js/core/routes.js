@@ -13,6 +13,8 @@ export const ROUTES = {
   signup: 'account/signup.html',
   completeProfile: 'account/complete-profile.html',
   welcome: 'account/welcome.html',
+  resetPassword: 'account/reset-password.html',
+  portal: 'account/portal.html',
   admin: 'admin/index.html',
   adminPatient: 'admin/patient.html',
 };

@@ -3,12 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- Pages in sub-folders resolve every link and file from the site root -->
     <base href="../" />
     <title>Contact - DentaCare Clinic</title>
     <meta name="description" content="DentaCare Clinic: gentle, organized dental care with easy appointment scheduling." />
 
-    <link rel="icon" href="assets/images/brand/favicon.jpg" type="image/jpeg" />
+    <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -22,44 +21,52 @@
     </script>
   </head>
   <body>
-    <!-- PART 1: Site header with nav + Sign Up / Log In (injected by assets/js/components/site-layout.js) -->
     <div id="header-slot"></div>
-    <main>
+    <main id="main-content">
       <section class="page-hero">
         <h1>Contact Us</h1>
         <p>Visit, call or send us a message. We are happy to help.</p>
       </section>
+
       <section class="contact-wrap">
         <div class="contact-info">
-          <h2>Clinic information</h2>
+          <div class="contact-head">
+            <h2>Clinic information</h2>
+            <span class="status-pill status-pill--no_show" id="clinicOpenStatus" aria-live="polite">Checking hours…</span>
+          </div>
+
           <dl>
-            <dt>Address</dt>
-            <dd>Golden Country Homes, Alangilan, Batangas City, Philippines 4200</dd>
+            <dt>Address <span class="sample-badge">Sample details</span></dt>
+            <dd id="clinicAddress">Batangas, Philippines</dd>
+
             <dt>Contact number</dt>
-            <dd>0910 879 1234</dd>
+            <dd id="clinicPhone">+63 900 000 0000</dd>
+
             <dt>Email</dt>
-            <dd>dentacareclinic@gmail.com</dd>
-            <dt>Clinic hours</dt>
-            <dd>
-              Monday to Saturday, 9:00 AM to 4:00 PM (last appointment)<br />Closed
-              on Sundays
+            <dd id="clinicEmail">hello@dentacare.example</dd>
+
+            <dt>Clinic hours <span class="sample-badge">Sample clinic hours</span></dt>
+            <dd id="clinicHoursList">
+              <div>Mon-Sat: 9:00 AM - 5:00 PM</div>
+              <div>Sun: Closed</div>
             </dd>
           </dl>
-          <a class="btn btn-solid" href="pages/appointment.html"
-            >Book an appointment</a
-          >
+
+          <a class="btn btn-solid" href="pages/appointment.html">Book an appointment</a>
         </div>
+
         <div class="map">
-          <!-- Replace "Philippines" in the link below with your clinic address (use + for spaces) -->
           <iframe
             title="Clinic location map"
-            src="https://www.google.com/maps?q=Philippines&amp;output=embed"
+            src="https://www.google.com/maps?q=Batangas+Philippines&amp;output=embed"
             loading="lazy"
           ></iframe>
         </div>
       </section>
+
       <section class="inquiry">
         <h2>Send us an inquiry</h2>
+
         <form id="inquiryForm" novalidate>
           <label>Name <input type="text" id="inqName" autocomplete="name" /></label>
           <label>Email address <input type="email" id="inqEmail" autocomplete="email" /></label>
@@ -67,11 +74,26 @@
           <p class="form-msg" id="inqMsg" role="alert"></p>
           <button class="btn btn-solid" type="submit">Send inquiry</button>
         </form>
+
+        <article class="inquiry-receipt" id="inquiryReceipt" hidden aria-live="polite">
+          <span class="status-pill status-pill--completed">Message received</span>
+          <h3 tabindex="-1">Thank you — we’ve logged your inquiry</h3>
+          <p class="note">Our front desk team will reply to your email shortly.</p>
+          <dl>
+            <dt>Reference number</dt>
+            <dd id="receiptRef"></dd>
+            <dt>From</dt>
+            <dd id="receiptFrom"></dd>
+            <dt>Your message</dt>
+            <dd id="receiptCopy"></dd>
+          </dl>
+          <button type="button" class="btn btn-ghost" id="sendAnotherBtn">Send another message</button>
+        </article>
       </section>
     </main>
-    <!-- PART 2: Site footer (injected by assets/js/components/site-layout.js) -->
+
     <div id="footer-slot"></div>
-    <!-- PART 3: Scripts (layout first, then header sign-in state, then this page) -->
+
     <script type="module" src="assets/js/components/site-layout.js"></script>
     <script type="module" src="assets/js/components/header-auth.js"></script>
     <script type="module" src="assets/js/pages/contact.js"></script>

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Page Not Found - DentaCare Clinic</title>
+    <meta name="description" content="The page you requested could not be found on DentaCare Clinic." />
+
+    <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" />
+
+    <link rel="stylesheet" href="assets/css/base.css" />
+    <link rel="stylesheet" href="assets/css/layout.css" />
+    <link rel="stylesheet" href="assets/css/components.css" />
+
+    <script type="importmap">
+      { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
+    </script>
+  </head>
+  <body class="app-page">
+    <div id="header-slot"></div>
+    <main id="main-content" class="gate">
+      <p class="badge">Error 404</p>
+      <h1 style="margin-top: 0.75rem; font-size: clamp(2rem, 4vw, 2.75rem); color: var(--ink);">
+        We couldn’t find that page
+      </h1>
+      <p>
+        The link may be outdated or the page may have moved. You can head back to the home page
+        or book an appointment directly.
+      </p>
+      <div class="row">
+        <a class="btn btn-solid" href="index.html">Back to Home</a>
+        <a class="btn btn-ghost" href="pages/appointment.html">Book an appointment</a>
+        <a class="btn btn-ghost" href="pages/contact.html">Contact us</a>
+      </div>
+    </main>
+    <div id="footer-slot"></div>
+
+    <script type="module" src="assets/js/components/site-layout.js"></script>
+    <script type="module" src="assets/js/components/header-auth.js"></script>
+  </body>
+</html>
