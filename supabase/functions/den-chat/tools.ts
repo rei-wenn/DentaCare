@@ -1,0 +1,362 @@
+import type { CallerContext } from '../_shared/auth.ts';
+import { AppError } from '../_shared/errors.ts';
+import type { LlmToolSpec } from '../_shared/llm.ts';
+import { getEnv } from '../_shared/supabase.ts';
+
+export const PUBLIC_TOOLS = [
+  'list_services',
+  'list_dentists',
+  'get_clinic_info',
+  'check_available_slots',
+] as const;
+
+export const PATIENT_TOOLS = [
+  'get_my_appointments',
+  'get_my_bills',
+  'book_appointment',
+  'reschedule_my_appointment',
+  'cancel_my_appointment',
+] as const;
+
+export const MUTATING_PATIENT_TOOLS = [
+  'book_appointment',
+  'reschedule_my_appointment',
+  'cancel_my_appointment',
+] as const;
+
+export const DEN_TOOL_SPECS: LlmToolSpec[] = [
+  {
+    name: 'list_services',
+    description: 'List active dental services with descriptions, durations, and fees.',
+    parameters: { type: 'object', properties: {} },
+  },
+  {
+    name: 'list_dentists',
+    description: 'List active clinic dentists and their specializations.',
+    parameters: { type: 'object', properties: {} },
+  },
+  {
+    name: 'get_clinic_info',
+    description: 'Get clinic hours, address, phone number, and email.',
+    parameters: { type: 'object', properties: {} },
+  },
+  {
+    name: 'check_available_slots',
+    description: 'Check open appointment slots for a dentist, YYYY-MM-DD date, and serviceId.',
+    parameters: {
+      type: 'object',
+      properties: {
+        dentistId: { type: 'string' },
+        date: { type: 'string' },
+        serviceId: { type: 'string' },
+      },
+      required: ['dentistId', 'date', 'serviceId'],
+    },
+  },
+  {
+    name: 'get_my_appointments',
+    description: 'List the signed-in patient’s appointments.',
+    parameters: { type: 'object', properties: {} },
+  },
+  {
+    name: 'get_my_bills',
+    description: 'List the signed-in patient’s dental bills and balances.',
+    parameters: { type: 'object', properties: {} },
+  },
+  {
+    name: 'book_appointment',
+    description: 'Create a pending dental appointment after explicit confirmation.',
+    parameters: {
+      type: 'object',
+      properties: {
+        dentistId: { type: 'string' },
+        serviceId: { type: 'string' },
+        startsAt: { type: 'string' },
+        notes: { type: 'string' },
+      },
+      required: ['dentistId', 'serviceId', 'startsAt'],
+    },
+  },
+  {
+    name: 'reschedule_my_appointment',
+    description: 'Move the signed-in patient’s existing appointment after explicit confirmation.',
+    parameters: {
+      type: 'object',
+      properties: {
+        appointmentId: { type: 'string' },
+        dentistId: { type: 'string' },
+        startsAt: { type: 'string' },
+        notes: { type: 'string' },
+      },
+      required: ['appointmentId', 'dentistId', 'startsAt'],
+    },
+  },
+  {
+    name: 'cancel_my_appointment',
+    description: 'Cancel the signed-in patient’s appointment after explicit confirmation.',
+    parameters: {
+      type: 'object',
+      properties: {
+        appointmentId: { type: 'string' },
+      },
+      required: ['appointmentId'],
+    },
+  },
+];
+
+function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => stableStringify(item)).join(',')}]`;
+  }
+  const obj = value as Record<string, unknown>;
+  const keys = Object.keys(obj)
+    .filter((k) => obj[k] !== undefined)
+    .sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(obj[k])}`).join(',')}}`;
+}
+
+async function signPayload(payload: string, secret?: string): Promise<string> {
+  const keyText =
+    secret ??
+    getEnv('INTERNAL_WEBHOOK_SECRET') ??
+    getEnv('SUPABASE_ANON_KEY') ??
+    'dentacare-den-confirm-secret';
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(keyText),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(payload));
+  return Array.from(new Uint8Array(sig))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+export async function createConfirmationToken({
+  userId,
+  toolName,
+  args,
+  secret,
+}: {
+  userId: string;
+  toolName: string;
+  args: Record<string, unknown>;
+  secret?: string;
+}): Promise<string> {
+  const canonical = `${userId}:${toolName}:${stableStringify(args)}`;
+  return signPayload(canonical, secret);
+}
+
+export async function verifyConfirmationToken({
+  token,
+  userId,
+  toolName,
+  args,
+  secret,
+}: {
+  token: string;
+  userId: string;
+  toolName: string;
+  args: Record<string, unknown>;
+  secret?: string;
+}): Promise<boolean> {
+  if (!token || typeof token !== 'string') return false;
+  const expected = await createConfirmationToken({ userId, toolName, args, secret });
+  if (token.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < token.length; i++) {
+    diff |= token.charCodeAt(i) ^ expected.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function isPublicTool(name: string): boolean {
+  return (PUBLIC_TOOLS as readonly string[]).includes(name);
+}
+
+function isPatientTool(name: string): boolean {
+  return (PATIENT_TOOLS as readonly string[]).includes(name);
+}
+
+function isMutatingPatientTool(name: string): boolean {
+  return (MUTATING_PATIENT_TOOLS as readonly string[]).includes(name);
+}
+
+export async function executeDenTool({
+  toolName,
+  args = {},
+  userClient,
+  caller,
+  confirmationToken,
+  secret,
+}: {
+  toolName: string;
+  args?: Record<string, unknown>;
+  userClient: any;
+  caller: CallerContext;
+  confirmationToken?: string | null;
+  secret?: string;
+}): Promise<Record<string, unknown>> {
+  if (!isPublicTool(toolName) && !isPatientTool(toolName)) {
+    throw new AppError('UNKNOWN_TOOL', `Tool "${toolName}" is not supported by Den.`, 400);
+  }
+
+  if (!isPublicTool(toolName) && !caller.user) {
+    throw new AppError(
+      'FORBIDDEN',
+      'Please sign in to access personal appointment or billing tools.',
+      403
+    );
+  }
+
+  // Enforce explicit patient confirmation token before any database mutation
+  if (isMutatingPatientTool(toolName)) {
+    const userId = caller.user!.id;
+    if (!confirmationToken) {
+      const issuedToken = await createConfirmationToken({
+        userId,
+        toolName,
+        args,
+        secret,
+      });
+      return {
+        requiresConfirmation: true,
+        toolName,
+        preview: args,
+        confirmationToken: issuedToken,
+      };
+    }
+
+    const valid = await verifyConfirmationToken({
+      token: confirmationToken,
+      userId,
+      toolName,
+      args,
+      secret,
+    });
+    if (!valid) {
+      throw new AppError(
+        'INVALID_CONFIRMATION_TOKEN',
+        'Confirmation token is invalid or does not match the requested action.',
+        403
+      );
+    }
+  }
+
+  switch (toolName) {
+    case 'list_services': {
+      const { data, error } = await userClient
+        .from('services')
+        .select('id, name, description, duration_minutes, price, is_featured')
+        .eq('is_active', true)
+        .order('name');
+      if (error) throw new AppError('TOOL_EXECUTION_FAILED', error.message, 500);
+      return { ok: true, services: data ?? [] };
+    }
+
+    case 'list_dentists': {
+      const { data, error } = await userClient
+        .from('dentists')
+        .select('id, full_name, specialization, bio')
+        .eq('is_active', true)
+        .order('full_name');
+      if (error) throw new AppError('TOOL_EXECUTION_FAILED', error.message, 500);
+      return { ok: true, dentists: data ?? [] };
+    }
+
+    case 'get_clinic_info': {
+      const { data, error } = await userClient
+        .from('clinic_info')
+        .select('*')
+        .eq('id', 1)
+        .single();
+      if (error) throw new AppError('TOOL_EXECUTION_FAILED', error.message, 500);
+      return { ok: true, clinicInfo: data };
+    }
+
+    case 'check_available_slots': {
+      if (!args.dentistId || !args.date || !args.serviceId) {
+        throw new AppError('VALIDATION_ERROR', 'dentistId, date, and serviceId are required.', 400);
+      }
+      const { data, error } = await userClient.rpc('get_available_slots', {
+        p_dentist_id: args.dentistId,
+        p_date: args.date,
+        p_service_id: args.serviceId,
+      });
+      if (error) throw new AppError('TOOL_EXECUTION_FAILED', error.message, 400);
+      return { ok: true, slots: data ?? [] };
+    }
+
+    case 'get_my_appointments': {
+      const { data, error } = await userClient
+        .from('appointments')
+        .select('id, starts_at, ends_at, status, notes, dentist:dentists(full_name), service:services(name, duration_minutes)')
+        .order('starts_at', { ascending: false })
+        .limit(25);
+      if (error) throw new AppError('TOOL_EXECUTION_FAILED', error.message, 500);
+      return { ok: true, appointments: data ?? [] };
+    }
+
+    case 'get_my_bills': {
+      const { data, error } = await userClient
+        .from('billing')
+        .select('id, description, total_amount, amount_paid, balance, status, created_at')
+        .order('created_at', { ascending: false })
+        .limit(25);
+      if (error) throw new AppError('TOOL_EXECUTION_FAILED', error.message, 500);
+      return { ok: true, bills: data ?? [] };
+    }
+
+    case 'book_appointment': {
+      if (!args.dentistId || !args.serviceId || !args.startsAt) {
+        throw new AppError('VALIDATION_ERROR', 'dentistId, serviceId, and startsAt are required.', 400);
+      }
+      const { data, error } = await userClient.rpc('book_appointment', {
+        p_dentist_id: args.dentistId,
+        p_service_id: args.serviceId,
+        p_starts_at: args.startsAt,
+        p_notes: args.notes ?? null,
+        p_referred_from_dentist_id: args.referredFromDentistId ?? null,
+      });
+      if (error) throw new AppError('BOOKING_FAILED', error.message, 400);
+      return { ok: true, executed: true, appointment: data };
+    }
+
+    case 'reschedule_my_appointment': {
+      if (!args.appointmentId || !args.dentistId || !args.startsAt) {
+        throw new AppError(
+          'VALIDATION_ERROR',
+          'appointmentId, dentistId, and startsAt are required.',
+          400
+        );
+      }
+      const { data, error } = await userClient.rpc('patient_reschedule_appointment', {
+        p_appointment_id: args.appointmentId,
+        p_dentist_id: args.dentistId,
+        p_starts_at: args.startsAt,
+        p_notes: args.notes ?? null,
+      });
+      if (error) throw new AppError('RESCHEDULE_FAILED', error.message, 400);
+      return { ok: true, executed: true, appointment: data };
+    }
+
+    case 'cancel_my_appointment': {
+      if (!args.appointmentId) {
+        throw new AppError('VALIDATION_ERROR', 'appointmentId is required.', 400);
+      }
+      const { data, error } = await userClient.rpc('cancel_appointment', {
+        p_appointment_id: args.appointmentId,
+      });
+      if (error) throw new AppError('CANCEL_FAILED', error.message, 400);
+      return { ok: true, executed: true, appointment: data };
+    }
+  }
+
+  throw new AppError('UNKNOWN_TOOL', `Unsupported tool "${toolName}".`, 400);
+}

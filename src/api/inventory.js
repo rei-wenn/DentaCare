@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { supabase } from './supabaseClient.js';
 
 // Medicine and Supplies (public.inventory + public.inventory_logs).
 // Board table columns: Item, Category, Current stock, Minimum stock,
@@ -6,12 +6,14 @@ import { supabase } from './supabaseClient';
 // Unit, Current quantity, Minimum stock level, Supplier, Expiration date.
 // Reads: any signed-in user. Writes/logs: admin only (enforced by RLS).
 
-// Columns added by the flow-alignment migration. If it has not been applied
-// yet, inserts/updates retry with just the base columns.
 const FLOW_COLUMNS = ['category', 'description', 'supplier', 'min_stock_level'];
 
 function isMissingColumn(error) {
   return !!error && /column .* does not exist|schema cache|PGRST204/i.test(`${error.message} ${error.code}`);
+}
+
+function isMissingRpc(error) {
+  return !!error && /schema cache|does not exist|Could not find the function|PGRST202/i.test(`${error.message || ''} ${error.code || ''}`);
 }
 
 function stripFlowColumns(payload) {
@@ -31,6 +33,7 @@ export async function listInventory() {
 }
 
 export async function getInventoryItem(id) {
+  if (!id) throw new Error('itemId is required.');
   const { data, error } = await supabase
     .from('inventory')
     .select('*')
@@ -45,13 +48,24 @@ export async function createInventoryItem({
   itemName, category, description, quantity = 0, unit,
   minStockLevel = 0, supplier, expiryDate,
 }) {
+  const cleanName = String(itemName ?? '').trim();
+  if (!cleanName) throw new Error('Item name is required.');
+  const qtyNum = Number(quantity);
+  if (!Number.isFinite(qtyNum) || qtyNum < 0) {
+    throw new Error('quantity must be a non-negative number.');
+  }
+  const minNum = Number(minStockLevel);
+  if (!Number.isFinite(minNum) || minNum < 0) {
+    throw new Error('minStockLevel must be a non-negative number.');
+  }
+
   const payload = {
-    item_name: itemName,
+    item_name: cleanName,
     category: category ?? null,
     description: description ?? null,
-    quantity,
+    quantity: qtyNum,
     unit: unit ?? null,
-    min_stock_level: minStockLevel,
+    min_stock_level: minNum,
     supplier: supplier ?? null,
     expiry_date: expiryDate ?? null,
   };
@@ -66,12 +80,21 @@ export async function createInventoryItem({
 export async function updateInventoryItem(id, {
   itemName, category, description, unit, minStockLevel, supplier, expiryDate,
 }) {
+  if (!id) throw new Error('itemId is required.');
   const patch = {};
-  if (itemName !== undefined) patch.item_name = itemName;
+  if (itemName !== undefined) {
+    const clean = String(itemName).trim();
+    if (!clean) throw new Error('Item name cannot be empty.');
+    patch.item_name = clean;
+  }
   if (category !== undefined) patch.category = category;
   if (description !== undefined) patch.description = description;
   if (unit !== undefined) patch.unit = unit;
-  if (minStockLevel !== undefined) patch.min_stock_level = minStockLevel;
+  if (minStockLevel !== undefined) {
+    const minNum = Number(minStockLevel);
+    if (!Number.isFinite(minNum) || minNum < 0) throw new Error('minStockLevel must be non-negative.');
+    patch.min_stock_level = minNum;
+  }
   if (supplier !== undefined) patch.supplier = supplier;
   if (expiryDate !== undefined) patch.expiry_date = expiryDate;
   let { data, error } = await supabase.from('inventory').update(patch).eq('id', id).select().single();
@@ -83,6 +106,7 @@ export async function updateInventoryItem(id, {
 }
 
 export async function deleteInventoryItem(id) {
+  if (!id) throw new Error('itemId is required.');
   const { error } = await supabase.from('inventory').delete().eq('id', id);
   if (error) throw error;
 }
@@ -101,13 +125,28 @@ async function writeLog({ itemId, quantityChanged, action, notes }) {
   if (error) throw error;
 }
 
-// Stock in (board: Item, Quantity added, Date received, Supplier, Expiration Date).
-// Date received = log created_at; supplier/expiry update the item itself.
-// ---------- PART 3: Stock in / out / adjust (admin, writes a log row) ----------
+// ---------- PART 3: Stock in / out / adjust (admin, atomic RPC + log) ----------
 export async function stockIn({ itemId, quantityAdded, supplier, expiryDate, notes }) {
+  if (!itemId) throw new Error('itemId is required.');
   if (!Number.isFinite(quantityAdded) || quantityAdded <= 0) {
-    throw new Error('quantityAdded must be a positive number');
+    throw new Error('quantityAdded must be a positive number.');
   }
+
+  const rpcRes = await supabase.rpc('admin_adjust_inventory', {
+    p_item_id: itemId,
+    p_delta: quantityAdded,
+    p_action: 'stock_in',
+    p_notes: notes ?? null,
+  });
+
+  if (!rpcRes.error) {
+    if (supplier !== undefined || expiryDate !== undefined) {
+      return updateInventoryItem(itemId, { supplier, expiryDate });
+    }
+    return rpcRes.data;
+  }
+  if (!isMissingRpc(rpcRes.error)) throw rpcRes.error;
+
   const item = await getInventoryItem(itemId);
   const patch = { quantity: item.quantity + quantityAdded };
   if (supplier !== undefined) patch.supplier = supplier;
@@ -124,9 +163,22 @@ export async function stockIn({ itemId, quantityAdded, supplier, expiryDate, not
 
 // Stock out (board: Item, Quantity used, Date, Reason). Reason -> notes.
 export async function stockOut({ itemId, quantityUsed, reason, notes }) {
+  if (!itemId) throw new Error('itemId is required.');
   if (!Number.isFinite(quantityUsed) || quantityUsed <= 0) {
-    throw new Error('quantityUsed must be a positive number');
+    throw new Error('quantityUsed must be a positive number.');
   }
+
+  const finalNotes = reason ?? notes ?? null;
+  const rpcRes = await supabase.rpc('admin_adjust_inventory', {
+    p_item_id: itemId,
+    p_delta: -quantityUsed,
+    p_action: 'stock_out',
+    p_notes: finalNotes,
+  });
+
+  if (!rpcRes.error) return rpcRes.data;
+  if (!isMissingRpc(rpcRes.error)) throw rpcRes.error;
+
   const item = await getInventoryItem(itemId);
   if (item.quantity < quantityUsed) {
     throw new Error(`Insufficient stock: only ${item.quantity} available`);
@@ -138,13 +190,30 @@ export async function stockOut({ itemId, quantityUsed, reason, notes }) {
     .select()
     .single();
   if (error) throw error;
-  await writeLog({ itemId, quantityChanged: -quantityUsed, action: 'stock_out', notes: reason ?? notes ?? null });
+  await writeLog({ itemId, quantityChanged: -quantityUsed, action: 'stock_out', notes: finalNotes });
   return data;
 }
 
 /** Admin: set absolute quantity + write an audit log row. */
 export async function setInventoryQuantity({ itemId, quantity, action = 'adjustment', notes }) {
+  if (!itemId) throw new Error('itemId is required.');
+  if (!Number.isFinite(quantity) || quantity < 0) {
+    throw new Error('quantity must be a non-negative number.');
+  }
+
   const item = await getInventoryItem(itemId);
+  const delta = quantity - item.quantity;
+  if (delta !== 0) {
+    const rpcRes = await supabase.rpc('admin_adjust_inventory', {
+      p_item_id: itemId,
+      p_delta: delta,
+      p_action: action,
+      p_notes: notes ?? null,
+    });
+    if (!rpcRes.error) return rpcRes.data;
+    if (!isMissingRpc(rpcRes.error)) throw rpcRes.error;
+  }
+
   const { data, error } = await supabase
     .from('inventory')
     .update({ quantity })
@@ -170,21 +239,23 @@ export async function listInventoryLogs({ itemId } = {}) {
 }
 
 // Stock alerts (board: In stock / Low stock / Out of stock /
-// Near expiration / Expired). Computed client-side so it works with or
-// without the flow-alignment columns.
+// Near expiration / Expired).
 const NEAR_EXPIRY_DAYS = 30;
 
 // ---------- PART 5: Stock alerts (in / low / out / near expiry / expired) ----------
 export function getItemAlert(item, today = new Date()) {
+  if (!item) return 'out_of_stock';
   const day = new Date(today).toISOString().slice(0, 10);
-  if (item.expiry_date && item.expiry_date < day) return 'expired';
-  if (item.quantity <= 0) return 'out_of_stock';
+  if (item.expiry_date && item.expiry_date <= day) return 'expired';
+  const qty = Number(item.quantity) || 0;
+  if (qty <= 0) return 'out_of_stock';
   if (item.expiry_date) {
     const limit = new Date(today);
     limit.setDate(limit.getDate() + NEAR_EXPIRY_DAYS);
     if (item.expiry_date <= limit.toISOString().slice(0, 10)) return 'near_expiration';
   }
-  if ((item.min_stock_level ?? 0) > 0 && item.quantity <= item.min_stock_level) return 'low_stock';
+  const minStock = Number(item.min_stock_level) || 0;
+  if (minStock > 0 && qty <= minStock) return 'low_stock';
   return 'in_stock';
 }
 

@@ -1,6 +1,5 @@
-// Verifies the backend (.env) actually reaches your live Supabase DB,
-// that every table from your schema is reachable, and that the flowchart
-// pieces (columns + RPCs from 20261014000000_flow_alignment.sql) exist.
+// Verifies the backend (.env) reaches your live Supabase DB,
+// every schema table/column/RPC is reachable, and Edge Functions enforce CORS & auth.
 //
 // Run:  npm run verify   (or: node backend/scripts/verify-connection.mjs)
 // Reads VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY (plus NEXT_PUBLIC_/
@@ -26,7 +25,7 @@ async function loadDotEnv() {
       const eq = t.indexOf('=');
       if (eq === -1) continue;
       const k = t.slice(0, eq).trim();
-      let v = t.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
+      const v = t.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
       if (k && !(k in process.env)) process.env[k] = v;
     }
   } catch {
@@ -56,25 +55,31 @@ const supabase = createClient(url, key);
 
 let failures = 0;
 let pendingMigration = 0;
+let pendingFunctions = 0;
 
-async function checkTable(table, { adminOnly = false } = {}) {
+async function checkTable(table, { adminOnly = false, optionalPending = false } = {}) {
   const { data, error } = await supabase.from(table).select('*').limit(1);
   if (error) {
-    // RLS denials on anon (e.g. profiles/appointments) still prove connectivity
     const rls = /row-level|policy|permission|JWT|auth/i.test(error.message);
-    console.log(`${rls ? 'OK  ' : 'FAIL'}  ${table}: ${error.message}${adminOnly ? ' (admin-only table, expected without login)' : ''}`);
-    if (!rls) failures++;
+    const missing = /schema cache|Could not find the table|does not exist/i.test(error.message);
+    if (rls) {
+      console.log(`OK    ${table}: ${error.message}${adminOnly ? ' (admin-only table, expected without login)' : ''}`);
+    } else if (optionalPending && missing) {
+      console.log(`WARN  ${table}: missing live — run "npm run db:push" once Plan 04 migrations are added`);
+      pendingMigration++;
+    } else {
+      console.log(`FAIL  ${table}: ${error.message}`);
+      failures++;
+    }
   } else {
     console.log(`OK    ${table}: reachable (${data.length} row(s) sampled)`);
   }
 }
 
-// Flowchart columns: report EXISTS vs MISSING (migration not applied yet).
+// Flowchart / Plan 04 columns: report EXISTS vs MISSING (migration not applied yet).
 async function checkColumn(table, column) {
   const { error } = await supabase.from(table).select(column).limit(1);
   if (error) {
-    // Permission/RLS denial means the column exists but anon may not probe it.
-    // Only a missing column in the schema cache means the migration is pending.
     if (/permission|row-level|policy/i.test(error.message)) {
       console.log(`OK    ${table}.${column}: exists (RLS-protected)`);
     } else {
@@ -103,6 +108,55 @@ async function checkRpc(fn, args, { needsAuth = false } = {}) {
   }
 }
 
+async function checkEdgeFunction(name, { expectRejectUnauthorized = false } = {}) {
+  const fnBase = `${url.replace(/\/+$/, '')}/functions/v1/${name}`;
+  const origin = 'http://localhost:8080';
+
+  try {
+    const preflight = await fetch(`${fnBase}/health`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: origin,
+        'Access-Control-Request-Method': 'POST',
+      },
+    });
+
+    if (preflight.status === 404) {
+      console.log(`WARN  fn ${name}: not deployed yet — run "npm run fn:deploy"`);
+      pendingFunctions++;
+      return;
+    }
+
+    const acao = preflight.headers.get('access-control-allow-origin');
+    const corsOk = acao === origin;
+    console.log(
+      `${corsOk ? 'OK  ' : 'WARN'}  fn ${name}: OPTIONS=${preflight.status}, ACAO=${acao ?? 'missing'}`
+    );
+
+    if (expectRejectUnauthorized) {
+      const unauthRes = await fetch(fnBase, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: key,
+          Origin: origin,
+        },
+        body: JSON.stringify({ goal: 'health security check' }),
+      });
+
+      if (unauthRes.status === 401 || unauthRes.status === 403) {
+        console.log(`OK    fn ${name}: rejected unauthenticated call with HTTP ${unauthRes.status}`);
+      } else {
+        console.log(`FAIL  fn ${name}: expected 401/403 without auth, got HTTP ${unauthRes.status}`);
+        failures++;
+      }
+    }
+  } catch (err) {
+    console.log(`WARN  fn ${name}: probe failed (${err instanceof Error ? err.message : String(err)})`);
+    pendingFunctions++;
+  }
+}
+
 // Tables visible to anon/linked key (public reads)
 await checkTable('clinic_info');
 await checkTable('services');
@@ -119,44 +173,100 @@ await checkTable('payments');
 await checkTable('medical_records');
 
 console.log('\n-- flowchart columns --');
-// Booking flow (broken live until the migration adds these)
 await checkColumn('services', 'duration_minutes');
 await checkColumn('services', 'is_featured');
-// Medicine and Supplies: Add item form
 await checkColumn('inventory', 'category');
 await checkColumn('inventory', 'description');
 await checkColumn('inventory', 'supplier');
 await checkColumn('inventory', 'min_stock_level');
-// Walk-in registration
 await checkColumn('appointments', 'walk_in_name');
 await checkColumn('appointments', 'walk_in_contact');
 await checkColumn('appointments', 'priority');
 await checkColumn('appointments', 'type');
-// Diagnostic & Documents
 await checkColumn('medical_records', 'document_url');
 await checkColumn('dentists', 'profile_id');
-// Patient accounts (20261017000000_accounts_usernames.sql)
 await checkColumn('profiles', 'username');
 
-console.log('\n-- flowchart RPCs --');
+console.log('\n-- Plan 04 schema & columns --');
+await checkTable('appointment_events', { optionalPending: true });
+await checkTable('email_outbox', { optionalPending: true });
+await checkTable('den_conversations', { optionalPending: true });
+await checkTable('den_messages', { optionalPending: true });
+await checkTable('ai_rate_limits', { adminOnly: true, optionalPending: true });
+await checkTable('agent_runs', { adminOnly: true, optionalPending: true });
+await checkTable('agent_steps', { adminOnly: true, optionalPending: true });
+await checkTable('admin_audit_logs', { adminOnly: true, optionalPending: true });
+await checkColumn('profiles', 'email_notifications');
+await checkColumn('profiles', 'reminder_notifications');
+await checkColumn('appointments', 'status_reason');
+await checkColumn('appointments', 'reminder_sent_at');
+
+console.log('\n-- flowchart & operational RPCs --');
+const zeroId = '00000000-0000-0000-0000-000000000000';
 await checkRpc('is_dentist_available', {
-  p_dentist_id: '00000000-0000-0000-0000-000000000000',
+  p_dentist_id: zeroId,
   p_starts_at: new Date().toISOString(),
   p_ends_at: new Date().toISOString(),
 });
 await checkRpc('admin_dashboard_stats', {}, { needsAuth: true });
 await checkRpc('admin_reports', { p_days: 7 }, { needsAuth: true });
 await checkRpc('admin_today_schedule', {}, { needsAuth: true });
-await checkRpc('get_patient_details', { p_patient_id: '00000000-0000-0000-0000-000000000000' }, { needsAuth: true });
+await checkRpc('get_patient_details', { p_patient_id: zeroId }, { needsAuth: true });
 await checkRpc('admin_set_appointment_status', {
-  p_appointment_id: '00000000-0000-0000-0000-000000000000',
+  p_appointment_id: zeroId,
   p_status: 'confirmed',
+}, { needsAuth: true });
+await checkRpc('complete_patient_profile', {
+  p_username: 'verify_check',
+  p_full_name: 'Verify User',
+}, { needsAuth: true });
+await checkRpc('patient_reschedule_appointment', {
+  p_appointment_id: zeroId,
+  p_dentist_id: zeroId,
+  p_starts_at: new Date().toISOString(),
+}, { needsAuth: true });
+await checkRpc('admin_reschedule_appointment', {
+  p_appointment_id: zeroId,
+  p_dentist_id: zeroId,
+  p_starts_at: new Date().toISOString(),
+}, { needsAuth: true });
+await checkRpc('admin_create_walk_in', {
+  p_walk_in_name: 'Verify',
+  p_walk_in_contact: null,
+  p_dentist_id: zeroId,
+  p_service_id: zeroId,
+  p_starts_at: new Date().toISOString(),
+}, { needsAuth: true });
+await checkRpc('admin_create_bill', {
+  p_patient_id: null,
+  p_appointment_id: null,
+  p_description: 'Verify',
+  p_total_amount: 100,
+}, { needsAuth: true });
+await checkRpc('admin_record_payment', {
+  p_billing_id: zeroId,
+  p_amount: 100,
+  p_payment_method: 'Cash',
+}, { needsAuth: true });
+await checkRpc('admin_adjust_inventory', {
+  p_item_id: zeroId,
+  p_delta: 1,
+  p_action: 'adjustment',
+}, { needsAuth: true });
+await checkRpc('admin_bulk_confirm_appointments', {
+  p_appointment_ids: [],
 }, { needsAuth: true });
 
 console.log('\n-- account RPCs (sign-up / login messages) --');
 await checkRpc('username_available', { p_username: 'verify_check' });
 await checkRpc('check_email_status', { p_email: 'nobody@example.com' });
 await checkRpc('set_my_username', { p_username: 'verify_check' }, { needsAuth: true });
+
+console.log('\n-- edge functions & CORS probes --');
+await checkEdgeFunction('den-chat');
+await checkEdgeFunction('dr-quack-agent', { expectRejectUnauthorized: true });
+await checkEdgeFunction('send-appointment-email', { expectRejectUnauthorized: true });
+await checkEdgeFunction('appointment-reminders', { expectRejectUnauthorized: true });
 
 // Real end-to-end availability check with live service + dentist rows.
 console.log('\n-- live availability check --');
@@ -173,12 +283,14 @@ if (svc.data && den.data) {
   console.log('INFO  skipped (no service/dentist rows to test with)');
 }
 
-if (failures === 0 && pendingMigration === 0) {
-  console.log('\nPASS: backend is connected and fully aligned with the flowchart.');
+if (failures === 0 && pendingMigration === 0 && pendingFunctions === 0) {
+  console.log('\nPASS: backend, schema, and Edge Functions are connected and verified.');
 } else if (failures === 0) {
-  console.log(`\nPASS (with notes): connected, but ${pendingMigration} flowchart item(s) are missing live.`);
-  console.log('Run `npm run db:push` (or paste the newest backend/supabase/migrations/ files in Dashboard > SQL Editor), then re-run.');
+  console.log(
+    `\nPASS (with notes): connected, ${pendingMigration} schema item(s) and ${pendingFunctions} Edge Function probe(s) pending deployment.`
+  );
+  console.log('Run `npm run db:push` and `npm run fn:deploy`, then re-run `npm run verify`.');
 } else {
-  console.log(`\nFAIL: ${failures} table(s) unreachable for non-RLS reasons — check URL/key.`);
+  console.log(`\nFAIL: ${failures} critical check(s) failed.`);
   process.exit(1);
 }

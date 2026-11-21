@@ -1,4 +1,5 @@
-import { supabase } from './supabaseClient';
+import { supabase } from './supabaseClient.js';
+import { ROUTES } from '../../frontend/assets/js/core/routes.js';
 
 // "Sign Up (New Account)" -> Create email and password
 // ---------- PART 1: Sign up with email ----------
@@ -22,10 +23,12 @@ export async function signInWithEmail({ email, password }) {
 
 // "Continue with Google" (used by both Sign Up and Login)
 // ---------- PART 3: Continue with Google ----------
-export async function continueWithGoogle(redirectPath = '/book') {
+export async function continueWithGoogle(redirectPath = ROUTES.book) {
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const cleanPath = String(redirectPath || ROUTES.book).replace(/^\/+/, '');
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo: `${window.location.origin}${redirectPath}` },
+    options: { redirectTo: origin ? `${origin}/${cleanPath}` : cleanPath },
   });
   if (error) throw error;
   return data;
@@ -53,15 +56,21 @@ export async function getMyProfile() {
   return data;
 }
 
-// After login: admins go to the Admin dashboard, patients go to Book an appointment
+// After login: incomplete profile -> choose username; admins -> staff dashboard; patients -> booking
+export function resolvePostLoginRoute(profile) {
+  if (!profile?.username) return ROUTES.completeProfile;
+  return profile.role === 'admin' ? ROUTES.admin : ROUTES.book;
+}
+
 export async function getPostLoginPath() {
   const profile = await getMyProfile();
-  return profile?.role === 'admin' ? '/admin' : '/book';
+  return resolvePostLoginRoute(profile);
 }
 
 // ---------- PART 6: Update my profile (name, phone) ----------
 export async function updateMyProfile({ fullName, phone }) {
   const session = await getSession();
+  if (!session?.user?.id) throw new Error('Not authenticated');
   const { error } = await supabase
     .from('profiles')
     .update({ full_name: fullName, phone })

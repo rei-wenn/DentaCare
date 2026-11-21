@@ -8,7 +8,8 @@ Browser ── HTML pages (frontend/)
              ▼
         Supabase ── Auth (email + Google)
                  ── Postgres: tables, row-level security, functions
-                    (backend/supabase/migrations/)
+                    (supabase/migrations/)
+                 ── Edge Functions (supabase/functions/)
 ```
 
 The website talks to Supabase directly with the publishable key. Security is
@@ -96,7 +97,7 @@ Booking           signed out -> "You need an account to book"
 After login: no username -> choose username; admin -> staff dashboard;
 patient -> the page they were going to (default: booking).
 
-## Database (`backend/supabase/`)
+## Database (`supabase/`)
 
 | Migration | Adds |
 |---|---|
@@ -109,7 +110,7 @@ patient -> the page they were going to (default: booking).
 | `20261017000000_accounts_usernames.sql` | Usernames, sign-up/login checks, booking requires a username |
 
 Migrations are history: never edit or delete one that has been applied.
-Every change is a new, later-dated file (`npx supabase migration new name --workdir backend`).
+Every change is a new, later-dated file (`npx supabase migration new name`).
 
 Functions the website calls:
 

@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { supabase } from './supabaseClient.js';
 
 // Home / About / Contact pages
 // ---------- PART 1: Clinic info (Home / About / Contact pages) ----------

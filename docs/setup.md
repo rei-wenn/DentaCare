@@ -21,10 +21,10 @@ an HTML file: JavaScript modules and Google sign-in do not work from `file://`.
 ```powershell
 npx supabase login
 npm run db:link        # asks for the database password
-npm run db:push        # applies backend/supabase/migrations/ in order
+npm run db:push        # applies supabase/migrations/ in order
 ```
 
-Then run `backend/supabase/seed.sql` once in Dashboard -> SQL Editor to add
+Then run `supabase/seed.sql` once in Dashboard -> SQL Editor to add
 the clinic info, services, dentists and opening hours.
 
 ## 3. Configure sign-in (Supabase Dashboard)
@@ -72,7 +72,7 @@ Redirect URLs (step 3).
 | Sign-up says "This feature isn't ready yet" | The account migration isn't applied: `npm run db:push`, then `npm run verify` |
 | "This confirmation link didn't work" | The link expired or was used. Log in and choose "Resend confirmation email" |
 | Google sign-in skips the username step | Add `http://localhost:8080/**` to Redirect URLs (step 3) |
-| `db:push` says a migration would be "inserted before the last migration" | `npx supabase db push --workdir backend --include-all` (all migrations are safe to re-run) |
+| `db:push` says a migration would be "inserted before the last migration" | `npx supabase db push --include-all` (all migrations are safe to re-run) |
 | Booking fails with `invalid input value for enum appointment_status` | See below |
 
 The `appointment_status` type must contain pending, confirmed, cancelled,

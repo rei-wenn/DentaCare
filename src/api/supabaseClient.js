@@ -1,7 +1,11 @@
 import { createClient } from '@supabase/supabase-js';
+import {
+  SUPABASE_URL as DEFAULT_SUPABASE_URL,
+  SUPABASE_ANON_KEY as DEFAULT_SUPABASE_ANON_KEY,
+} from '../../frontend/assets/js/core/config.js';
 
-// Works in both Vite (import.meta.env) and Node/backend (process.env).
-// Accepts VITE_ / NEXT_PUBLIC_ / EXPO_PUBLIC_ prefixes plus plain SUPABASE_*.
+// Works in both Vite (import.meta.env) and Node/backend (process.env),
+// falling back to frontend/assets/js/core/config.js publishable credentials.
 // ---------- PART 1: Find credentials (Vite, Node, and framework prefixes) ----------
 function pickEnv(...names) {
   for (const n of names) {
@@ -21,28 +25,18 @@ function pickEnv(...names) {
   return undefined;
 }
 
-const supabaseUrl = pickEnv(
-  'VITE_SUPABASE_URL',
-  'NEXT_PUBLIC_SUPABASE_URL',
-  'EXPO_PUBLIC_SUPABASE_URL',
-  'SUPABASE_URL'
-);
+const supabaseUrl =
+  pickEnv('VITE_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_URL', 'SUPABASE_URL') ||
+  DEFAULT_SUPABASE_URL;
 
-const supabaseAnonKey = pickEnv(
-  'VITE_SUPABASE_ANON_KEY',
-  'NEXT_PUBLIC_SUPABASE_ANON_KEY',
-  'EXPO_PUBLIC_SUPABASE_ANON_KEY',
-  'SUPABASE_ANON_KEY',
-  'SUPABASE_PUBLISHABLE_KEY'
-);
-
-if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error(
-    'Missing Supabase credentials. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY ' +
-      '(or NEXT_PUBLIC_/EXPO_PUBLIC_/SUPABASE_ equivalents) in your .env. ' +
-      'Find them in Supabase Dashboard -> Project Settings -> API.'
-  );
-}
+const supabaseAnonKey =
+  pickEnv(
+    'VITE_SUPABASE_ANON_KEY',
+    'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+    'EXPO_PUBLIC_SUPABASE_ANON_KEY',
+    'SUPABASE_ANON_KEY',
+    'SUPABASE_PUBLISHABLE_KEY'
+  ) || DEFAULT_SUPABASE_ANON_KEY;
 
 // ---------- PART 2: Shared client (import this everywhere) ----------
 // Only the ANON/publishable key goes in frontend code. Never put the service_role key here.

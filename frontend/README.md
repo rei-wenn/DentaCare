@@ -89,7 +89,7 @@ first, then the page script, at the bottom of `<body>`:
 ## Backend connection
 
 One place: `assets/js/core/supabase.js`. The key is the publishable key, safe
-in frontend code; row-level security in `backend/supabase/migrations/` enforces
+in frontend code; row-level security in `supabase/migrations/` enforces
 access. Sign-up and Google sign-in redirect URLs must be allowlisted in
 Supabase (see the root README, Backend setup step 5).
 

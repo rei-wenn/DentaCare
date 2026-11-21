@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { supabase } from './supabaseClient.js';
 
 // ---------- PART 1: Read records (mine / one patient's) ----------
 // Medical records (public.medical_records)

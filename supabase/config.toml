@@ -1,7 +1,7 @@
 # DentaCare - Supabase CLI configuration
 #
 # Used by the Supabase CLI (`npm run db:push`, `npm run db:status`) and by a
-# local Supabase stack (`npx supabase start --workdir backend`). Only the
+# local Supabase stack (`npx supabase start`). Only the
 # settings DentaCare relies on are listed; everything else uses Supabase
 # defaults. Reference: https://supabase.com/docs/guides/local-development/cli/config
 #
@@ -41,3 +41,15 @@ enable_signup = true
 # Patients must click the link in the confirmation email before logging in.
 enable_confirmations = true
 double_confirm_changes = true
+
+[functions.den-chat]
+verify_jwt = false
+
+[functions.dr-quack-agent]
+verify_jwt = false
+
+[functions.send-appointment-email]
+verify_jwt = false
+
+[functions.appointment-reminders]
+verify_jwt = false

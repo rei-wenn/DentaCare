@@ -1,10 +1,13 @@
-import { supabase } from './supabaseClient';
+import { supabase } from './supabaseClient.js';
+
+function isMissingRpc(error) {
+  return !!error && /schema cache|does not exist|Could not find the function|PGRST202/i.test(`${error.message || ''} ${error.code || ''}`);
+}
 
 // Bills & Payments (public.billing + public.payments).
 // Board: Billing table; Bill status Unpaid / Partially Paid / Paid /
-// Cancelled; Payment history; Payment methods for a prototype:
+// Cancelled; Payment history; Payment methods:
 // Cash, GCash, Debit/Credit Card, Other.
-// Patients: read own bills/payments. Admin: full access (enforced by RLS).
 
 // ---------- PART 1: Status labels, payment methods, status input ----------
 export const PAYMENT_METHODS = ['Cash', 'GCash', 'Debit/Credit Card', 'Other'];
@@ -41,6 +44,7 @@ export async function getMyBills() {
 }
 
 export async function getBill(id) {
+  if (!id) throw new Error('Bill id is required.');
   const { data, error } = await supabase
     .from('billing')
     .select('*, payments(*)')
@@ -79,15 +83,32 @@ export async function getOutstandingBills() {
 
 // ---------- PART 4: Create bill + record payment (admin) ----------
 export async function createBill({ patientId, appointmentId, description, totalAmount }) {
+  const cleanDesc = String(description ?? '').trim();
+  if (!cleanDesc) throw new Error('description is required.');
+  const amountNum = Number(totalAmount);
+  if (!Number.isFinite(amountNum) || amountNum <= 0) {
+    throw new Error('totalAmount must be a positive number.');
+  }
+
+  const rpcRes = await supabase.rpc('admin_create_bill', {
+    p_patient_id: patientId ?? null,
+    p_appointment_id: appointmentId ?? null,
+    p_description: cleanDesc,
+    p_total_amount: amountNum,
+  });
+
+  if (!rpcRes.error) return rpcRes.data;
+  if (!isMissingRpc(rpcRes.error)) throw rpcRes.error;
+
   const { data, error } = await supabase
     .from('billing')
     .insert({
       patient_id: patientId ?? null,
       appointment_id: appointmentId ?? null,
-      description,
-      total_amount: totalAmount,
+      description: cleanDesc,
+      total_amount: amountNum,
       amount_paid: 0,
-      balance: totalAmount,
+      balance: amountNum,
       status: 'unpaid',
     })
     .select()
@@ -96,11 +117,27 @@ export async function createBill({ patientId, appointmentId, description, totalA
   return data;
 }
 
-/** Admin: record a payment; keeps amount_paid / balance / status in sync. */
+/** Admin: record a payment atomically via admin_record_payment RPC (with fallback). */
 export async function recordPayment({ billingId, amount, paymentMethod, referenceNumber }) {
+  if (!billingId) throw new Error('billingId is required.');
+  const amountNum = Number(amount);
+  if (!Number.isFinite(amountNum) || amountNum <= 0) {
+    throw new Error('amount must be a positive number.');
+  }
   if (paymentMethod && !PAYMENT_METHODS.includes(paymentMethod)) {
     throw new Error(`Invalid payment method "${paymentMethod}". Use: ${PAYMENT_METHODS.join(', ')}`);
   }
+
+  const rpcRes = await supabase.rpc('admin_record_payment', {
+    p_billing_id: billingId,
+    p_amount: amountNum,
+    p_payment_method: paymentMethod ?? 'Cash',
+    p_reference_number: referenceNumber ?? null,
+  });
+
+  if (!rpcRes.error) return rpcRes.data;
+  if (!isMissingRpc(rpcRes.error)) throw rpcRes.error;
+
   const { data: bill, error: billError } = await supabase
     .from('billing')
     .select('*')
@@ -108,11 +145,19 @@ export async function recordPayment({ billingId, amount, paymentMethod, referenc
     .single();
   if (billError) throw billError;
 
+  if (bill.status === 'cancelled') {
+    throw new Error('Cannot record payment against a cancelled bill.');
+  }
+  const currentBalance = Number(bill.balance ?? 0);
+  if (amountNum > currentBalance) {
+    throw new Error(`Payment amount (${amountNum}) exceeds remaining balance (${currentBalance}).`);
+  }
+
   const { data: payment, error: payError } = await supabase
     .from('payments')
     .insert({
       billing_id: billingId,
-      amount,
+      amount: amountNum,
       payment_method: paymentMethod ?? null,
       reference_number: referenceNumber ?? null,
     })
@@ -120,13 +165,13 @@ export async function recordPayment({ billingId, amount, paymentMethod, referenc
     .single();
   if (payError) throw payError;
 
-  const paid = Number(bill.amount_paid ?? 0) + Number(amount);
+  const paid = Number(bill.amount_paid ?? 0) + amountNum;
   const total = Number(bill.total_amount ?? 0);
   const status = paid >= total ? 'paid' : paid > 0 ? 'partial' : 'unpaid';
 
   const { data: updated, error: updError } = await supabase
     .from('billing')
-    .update({ amount_paid: paid, balance: total - paid, status })
+    .update({ amount_paid: paid, balance: Math.max(0, total - paid), status })
     .eq('id', billingId)
     .select()
     .single();
