@@ -987,6 +987,17 @@ table.grid tbody tr:hover td {
   color: #b3261e;
   font-weight: 600;
 }
+button.email-status--failed {
+  padding: 0.25rem 0.55rem;
+  min-height: 36px;
+  border: 1px solid #f5c2be;
+  border-radius: 6px;
+  background: #fef2f2;
+  cursor: pointer;
+}
+button.email-status--failed:hover {
+  background: #fee2e2;
+}
 .pagination-row {
   display: flex;
   flex-wrap: wrap;

@@ -39,3 +39,16 @@ background: var(--sky); color: var(--muted); text-align: left;
 .notice-box strong { display: block; margin-bottom: 0.25rem; color: var(--ink); }
 .welcome-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: center; }
 .welcome-actions .btn { flex: 1 1 12rem; padding: 0.8rem 1.25rem; }
+.google-preview {
+  display: flex; align-items: center; gap: 0.75rem;
+  padding: 0.65rem 0.85rem; margin-bottom: 1.1rem;
+  border-radius: 10px; background: var(--sky); border: 1px solid var(--border-subtle);
+}
+.google-avatar {
+  width: 2.5rem; height: 2.5rem; border-radius: 50%;
+  object-fit: cover; border: 2px solid var(--teal); flex-shrink: 0;
+}
+.google-meta { min-width: 0; font-size: 0.9rem; color: var(--muted); }
+.google-meta strong { display: block; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.field-row { display: grid; grid-template-columns: 1fr 7.5rem; gap: 0.75rem; }
+@media (max-width: 480px) { .field-row { grid-template-columns: 1fr; } }

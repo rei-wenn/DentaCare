@@ -468,7 +468,7 @@ async function initBooking() {
 
       $('doneHeading').textContent = rescheduleSource ? 'Appointment rescheduled' : 'Appointment requested';
       $('doneEmailNote').textContent = profile.email
-        ? `Email confirmation queued for ${profile.email}. Status stays Pending until clinic staff confirms.`
+        ? `We've sent a summary to ${profile.email}. Status stays Pending until clinic staff confirms.`
         : 'It is saved as Pending until the clinic confirms it.';
 
       const calPayload = {

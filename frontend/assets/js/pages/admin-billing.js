@@ -109,14 +109,26 @@ export function openCreateBillDrawer({ store, presetPatientId = '', onSaved }) {
     saveBtn.disabled = true;
     msg.textContent = '';
 
-    const { error } = await supabase.from('billing').insert({
-      patient_id: patientId,
-      description,
-      total_amount: total,
-      amount_paid: 0,
-      balance: total,
-      status: 'unpaid',
+    let error = null;
+    const rpcRes = await supabase.rpc('admin_create_bill', {
+      p_patient_id: patientId,
+      p_appointment_id: null,
+      p_description: description,
+      p_total_amount: total,
     });
+    error = rpcRes.error;
+
+    if (error && /schema cache|does not exist|Could not find the function|PGRST202/i.test(error.message || '')) {
+      const ins = await supabase.from('billing').insert({
+        patient_id: patientId,
+        description,
+        total_amount: total,
+        amount_paid: 0,
+        balance: total,
+        status: 'unpaid',
+      });
+      error = ins.error;
+    }
 
     saveBtn.disabled = false;
     if (error) {
@@ -191,27 +203,46 @@ export function openRecordPaymentDrawer({ bill, onSaved }) {
     submitBtn.disabled = true;
     msg.textContent = '';
 
-    const { error: payErr } = await supabase.from('payments').insert({
-      billing_id: bill.id,
-      amount: paid,
-      payment_method: methodSel.value,
-      reference_number: refInput.value.trim() || null,
+    const refNumber = refInput.value.trim() || null;
+    const rpcRes = await supabase.rpc('admin_record_payment', {
+      p_billing_id: bill.id,
+      p_amount: paid,
+      p_payment_method: methodSel.value,
+      p_reference_number: refNumber,
     });
 
-    if (payErr) {
-      submitBtn.disabled = false;
-      msg.textContent = payErr.message || 'Could not record payment.';
-      return;
+    if (rpcRes.error) {
+      const missing = /schema cache|does not exist|Could not find the function|PGRST202/i.test(
+        rpcRes.error.message || ''
+      );
+      if (!missing) {
+        submitBtn.disabled = false;
+        msg.textContent = rpcRes.error.message || 'Could not record payment.';
+        return;
+      }
+
+      const { error: payErr } = await supabase.from('payments').insert({
+        billing_id: bill.id,
+        amount: paid,
+        payment_method: methodSel.value,
+        reference_number: refNumber,
+      });
+
+      if (payErr) {
+        submitBtn.disabled = false;
+        msg.textContent = payErr.message || 'Could not record payment.';
+        return;
+      }
+
+      const newPaid = Number(bill.amount_paid ?? 0) + paid;
+      const newBalance = Math.max(0, Number(bill.total_amount ?? 0) - newPaid);
+      const newStatus = newBalance <= 0 ? 'paid' : 'partial';
+
+      await supabase
+        .from('billing')
+        .update({ amount_paid: newPaid, balance: newBalance, status: newStatus })
+        .eq('id', bill.id);
     }
-
-    const newPaid = Number(bill.amount_paid ?? 0) + paid;
-    const newBalance = Math.max(0, Number(bill.total_amount ?? 0) - newPaid);
-    const newStatus = newBalance <= 0 ? 'paid' : 'partial';
-
-    await supabase
-      .from('billing')
-      .update({ amount_paid: newPaid, balance: newBalance, status: newStatus })
-      .eq('id', bill.id);
 
     submitBtn.disabled = false;
     recordPaymentDrawer.close();

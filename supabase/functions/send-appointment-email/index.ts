@@ -200,7 +200,7 @@ export async function handler(
           now,
         });
         attachments.push({
-          filename: 'appointment.ics',
+          filename: 'invite.ics',
           content: icsText,
           contentType: 'text/calendar; charset=utf-8',
         });

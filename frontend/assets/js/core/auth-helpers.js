@@ -3,7 +3,7 @@
 import { ROUTES, route } from './routes.js';
 
 export async function waitForOAuthSession({
-  timeoutMs = 6000,
+  timeoutMs = 8000,
   client,
   search = typeof location !== 'undefined' ? location.search : '',
   hash = typeof location !== 'undefined' ? location.hash : '',
@@ -82,8 +82,11 @@ export const pageUrl = (page, base = typeof document !== 'undefined' ? document.
 
 export function safeNext(value, fallback) {
   if (!value || typeof value !== 'string') return fallback;
-  const clean = value.split('?')[0].split('#')[0];
-  return Object.values(ROUTES).includes(clean) ? value : fallback;
+  const trimmed = value.trim();
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|\\)/i.test(trimmed)) return fallback;
+  const normalized = trimmed.replace(/^\/+/, '');
+  const clean = normalized.split('?')[0].split('#')[0];
+  return Object.values(ROUTES).includes(clean) ? normalized : fallback;
 }
 
 export const nextParam = (search = typeof location !== 'undefined' ? location.search : '') =>

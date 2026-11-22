@@ -5,6 +5,7 @@
 //    Analytics, and Dr. Quack (dr-quack.js).
 //  - Uses accessible dialogs/toasts and strict DOM construction (textContent/createElement only).
 import { supabase } from '../core/supabase.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../core/config.js';
 import { getSession } from '../core/auth.js';
 import { fmtDate as formatDate, fmtTime, todayInManila, peso } from '../core/format.js';
 import { ROUTES, route } from '../core/routes.js';
@@ -138,6 +139,7 @@ async function fetchAdminStore() {
     dentistsRes,
     servicesRes,
     reportsRes,
+    outboxRes,
   ] = await Promise.all([
     supabase.rpc('admin_dashboard_stats').then((r) => r, (e) => ({ error: e })),
     supabase.rpc('admin_today_schedule').then((r) => r, (e) => ({ error: e })),
@@ -164,6 +166,12 @@ async function fetchAdminStore() {
     supabase.from('dentists').select('id, full_name, specialization').eq('is_active', true).order('full_name'),
     supabase.from('services').select('id, name, duration_minutes, price').eq('is_active', true).order('name'),
     supabase.rpc('admin_reports', { p_days: 365 }).then((r) => r, (e) => ({ error: e })),
+    supabase
+      .from('email_outbox')
+      .select('id, appointment_id, template_key, status, last_error, sent_at, scheduled_for, attempts, created_at')
+      .order('created_at', { ascending: false })
+      .limit(300)
+      .then((r) => r, (e) => ({ error: e })),
   ]);
 
   const anyFatal = apptsRes.error && patientsRes.error && billsRes.error;
@@ -181,6 +189,15 @@ async function fetchAdminStore() {
   adminStore.services = !servicesRes.error && servicesRes.data ? servicesRes.data : [];
   adminStore.reports = !reportsRes.error ? reportsRes.data : null;
 
+  const outboxByAppt = new Map();
+  if (!outboxRes.error && Array.isArray(outboxRes.data)) {
+    for (const row of outboxRes.data) {
+      if (row.appointment_id && !outboxByAppt.has(row.appointment_id)) {
+        outboxByAppt.set(row.appointment_id, row);
+      }
+    }
+  }
+
   adminStore.appts = (!apptsRes.error && apptsRes.data ? apptsRes.data : []).map((r) => {
     const start = r.starts_at ? new Date(r.starts_at) : null;
     return {
@@ -193,6 +210,7 @@ async function fetchAdminStore() {
       starts_at: r.starts_at,
       created_at: r.created_at,
       confirmed_at: r.confirmed_at,
+      email_outbox: outboxByAppt.get(r.id) ?? null,
       date: start ? start.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }) : '',
       time: start ? fmtTime(r.starts_at) : '',
       dentist: r.dentist?.full_name || '—',
@@ -445,18 +463,37 @@ function openRegisterWalkinDrawer(presetPatient = null) {
     msg.textContent = '';
 
     const nowIso = new Date().toISOString();
-    const { error } = await supabase.from('appointments').insert({
-      patient_id: presetPatient?.id || null,
-      dentist_id: dentistSel.value,
-      service_id: serviceSel.value,
-      starts_at: nowIso,
-      status: 'confirmed',
-      type: 'walk-in',
-      priority: prioritySel.value,
-      walk_in_name: walkInName,
-      walk_in_contact: contactIn.value.trim() || null,
-      notes: notesIn.value.trim() || null,
+    const walkInContact = contactIn.value.trim() || null;
+    const walkInNotes = notesIn.value.trim() || null;
+
+    let { error } = await supabase.rpc('admin_create_walk_in', {
+      p_walk_in_name: walkInName,
+      p_walk_in_contact: walkInContact,
+      p_dentist_id: dentistSel.value,
+      p_service_id: serviceSel.value,
+      p_starts_at: nowIso,
+      p_priority: prioritySel.value,
+      p_notes: walkInNotes,
+      p_patient_id: presetPatient?.id || null,
     });
+
+    if (error && /schema cache|does not exist|Could not find the function|PGRST202/i.test(error.message || '')) {
+      const svc = adminStore.services.find((s) => String(s.id) === String(serviceSel.value));
+      const endsIso = new Date(Date.now() + Math.max(15, Number(svc?.duration_minutes ?? 30)) * 60000).toISOString();
+      ({ error } = await supabase.from('appointments').insert({
+        patient_id: presetPatient?.id || null,
+        dentist_id: dentistSel.value,
+        service_id: serviceSel.value,
+        starts_at: nowIso,
+        ends_at: endsIso,
+        status: 'confirmed',
+        type: 'walk-in',
+        priority: prioritySel.value,
+        walk_in_name: walkInName,
+        walk_in_contact: walkInContact,
+        notes: walkInNotes,
+      }));
+    }
 
     save.disabled = false;
     if (error) {
@@ -472,12 +509,20 @@ function openRegisterWalkinDrawer(presetPatient = null) {
 }
 
 // ---------- Appointment Status Updates + 5s Undo Toast ----------
-async function commitAppointmentStatus(id, nextStatus, reason = '') {
-  const { error } = await supabase.rpc('admin_set_appointment_status', {
+async function commitAppointmentStatus(id, nextStatus, reason = '', undo = false) {
+  let { error } = await supabase.rpc('admin_set_appointment_status', {
     p_appointment_id: id,
     p_status: nextStatus,
+    p_reason: reason || null,
+    p_undo: Boolean(undo),
   });
-  if (error && /schema cache|does not exist/i.test(error.message)) {
+  if (error && /schema cache|does not exist|Could not find the function|PGRST202/i.test(error.message || '')) {
+    ({ error } = await supabase.rpc('admin_set_appointment_status', {
+      p_appointment_id: id,
+      p_status: nextStatus,
+    }));
+  }
+  if (error && /schema cache|does not exist|Could not find the function|PGRST202/i.test(error.message || '')) {
     const patch = { status: nextStatus };
     if (nextStatus === 'confirmed') patch.confirmed_at = new Date().toISOString();
     if (reason) patch.notes = reason;
@@ -678,16 +723,47 @@ function renderAppointments() {
       updateBulkBar();
     });
 
-    // Email delivery visibility cell
-    const emailCell = el('span', {
-      className: 'email-status',
-      title: a.confirmed_at
-        ? `Confirmation email sent ${fmtTime(a.confirmed_at)}`
-        : a.status === 'pending'
-        ? 'Confirmation email pending approval'
-        : 'Notification logged',
-      textContent: a.confirmed_at ? `Sent ${fmtTime(a.confirmed_at)}` : a.status === 'pending' ? 'Queued' : 'Logged',
-    });
+    // Email delivery visibility cell (outbox status + Retry action on failed rows)
+    const outbox = a.email_outbox;
+    let emailCell;
+    if (outbox?.status === 'failed') {
+      const reason = outbox.last_error || 'Delivery failed';
+      emailCell = el('button', {
+        type: 'button',
+        className: 'email-status email-status--failed',
+        title: `${reason} — Click to retry`,
+        textContent: 'Failed — Retry',
+        onclick: () => retryAppointmentEmail(outbox),
+      });
+    } else if (outbox?.status === 'sent') {
+      emailCell = el('span', {
+        className: 'email-status',
+        title: `Email sent ${fmtTime(outbox.sent_at)}`,
+        textContent: `Sent ${fmtTime(outbox.sent_at)}`,
+      });
+    } else if (outbox?.status === 'queued' || outbox?.status === 'sending') {
+      emailCell = el('span', {
+        className: 'email-status',
+        title: 'Notification queued for dispatch',
+        textContent: 'Queued',
+      });
+    } else if (outbox?.status === 'skipped') {
+      emailCell = el('span', {
+        className: 'email-status',
+        title: outbox.last_error || 'Skipped (no email or opted out)',
+        textContent: 'Skipped',
+      });
+    } else {
+      emailCell = el('span', {
+        className: 'email-status',
+        title: a.confirmed_at
+          ? `Confirmation email sent ${fmtTime(a.confirmed_at)}`
+          : a.status === 'pending'
+          ? 'Confirmation email pending approval'
+          : 'Notification logged',
+        textContent: a.confirmed_at ? `Sent ${fmtTime(a.confirmed_at)}` : a.status === 'pending' ? 'Queued' : 'Logged',
+      });
+    }
 
     // Contextual single 44px primary action + overflow menu (⋯)
     const actions = el('div', { className: 'row-actions' });
@@ -1197,8 +1273,18 @@ function wireControls() {
     if (!ids.length) return;
     selectedPendingIds.clear();
     updateBulkBar();
-    await Promise.allSettled(ids.map((id) => commitAppointmentStatus(id, 'confirmed')));
-    showToast({ message: `Confirmed ${ids.length} pending visit${ids.length === 1 ? '' : 's'}.`, tone: 'success' });
+    const bulkRes = await supabase.rpc('admin_bulk_confirm_appointments', { p_appointment_ids: ids });
+    let confirmedCount = ids.length;
+    if (bulkRes.error) {
+      const results = await Promise.allSettled(ids.map((id) => commitAppointmentStatus(id, 'confirmed')));
+      confirmedCount = results.filter((r) => r.status === 'fulfilled').length;
+    } else if (Array.isArray(bulkRes.data)) {
+      confirmedCount = bulkRes.data.filter((r) => r.success || r.outcome === 'confirmed').length;
+    }
+    showToast({
+      message: `Confirmed ${confirmedCount} pending visit${confirmedCount === 1 ? '' : 's'}.`,
+      tone: 'success',
+    });
     await refreshAll();
   });
 
@@ -1234,7 +1320,7 @@ function wireControls() {
     }
   });
 
-  quackApi = initDrQuack({ getStore: getAdminStore, onNavigate: showView });
+  quackApi = initDrQuack({ getStore: getAdminStore, onNavigate: showView, onRefresh: refreshAll });
 
   // Refresh walk-in wait timers every 60s
   setInterval(() => {
@@ -1277,7 +1363,43 @@ export const adminReady = (async () => {
     onAppointments: refreshAll,
     onInquiries: refreshAll,
     onInventory: refreshAll,
+    onEmailOutbox: refreshAll,
   });
 
   return true;
 })();
+
+async function retryAppointmentEmail(outboxRow) {
+  if (!outboxRow?.id) return;
+  const session = await getSession().catch(() => null);
+  let sentViaFn = false;
+  if (session?.access_token) {
+    try {
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/send-appointment-email`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ outboxId: outboxRow.id, forceImmediate: true }),
+      });
+      if (res.ok) sentViaFn = true;
+    } catch {
+      sentViaFn = false;
+    }
+  }
+  if (!sentViaFn) {
+    await supabase
+      .from('email_outbox')
+      .update({ status: 'queued', scheduled_for: new Date().toISOString() })
+      .eq('id', outboxRow.id);
+  }
+  showToast({
+    message: sentViaFn
+      ? 'Email dispatch retried immediately.'
+      : 'Email requeued for delivery.',
+    tone: 'info',
+  });
+  await refreshAll();
+}

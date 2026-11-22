@@ -5,7 +5,7 @@ export type RenderedEmailTemplate = {
   html: string;
   text: string;
   attachIcs: boolean;
-  icsMethod: 'PUBLISH' | 'CANCEL';
+  icsMethod: 'REQUEST' | 'PUBLISH' | 'CANCEL';
   icsStatus: 'CONFIRMED' | 'CANCELLED';
 };
 
@@ -61,7 +61,7 @@ type TemplateCopy = {
   heading: string;
   intro: string;
   attachIcs: boolean;
-  icsMethod: 'PUBLISH' | 'CANCEL';
+  icsMethod: 'REQUEST' | 'PUBLISH' | 'CANCEL';
   icsStatus: 'CONFIRMED' | 'CANCELLED';
 };
 
@@ -85,7 +85,7 @@ const TEMPLATE_META: Record<string, TemplateCopy> = {
     heading: 'Your dental visit is confirmed',
     intro: 'We look forward to seeing you! A calendar invite (.ics) is attached for your schedule.',
     attachIcs: true,
-    icsMethod: 'PUBLISH',
+    icsMethod: 'REQUEST',
     icsStatus: 'CONFIRMED',
   },
   appt_rescheduled: {
@@ -96,7 +96,7 @@ const TEMPLATE_META: Record<string, TemplateCopy> = {
     heading: 'Your appointment schedule was updated',
     intro: 'Your visit has been moved to the new date and time below. An updated calendar invite is attached.',
     attachIcs: true,
-    icsMethod: 'PUBLISH',
+    icsMethod: 'REQUEST',
     icsStatus: 'CONFIRMED',
   },
   appt_cancelled: {
@@ -145,11 +145,35 @@ const TEMPLATE_META: Record<string, TemplateCopy> = {
   },
 };
 
+function resolveTemplateKey(
+  templateKey: string,
+  payload: Record<string, unknown>
+): string {
+  if (TEMPLATE_META[templateKey]) return templateKey;
+
+  const status = String(payload.status ?? '').toLowerCase();
+  if (templateKey === 'appointment_created') {
+    return status === 'confirmed' ? 'appt_confirmed' : 'appt_pending';
+  }
+  if (templateKey === 'appointment_status_changed') {
+    if (status === 'confirmed' || status === 'approved') return 'appt_confirmed';
+    if (status === 'cancelled' || status === 'rejected') return 'appt_cancelled';
+    if (status === 'completed') return 'appt_completed';
+    if (status === 'no_show') return 'appt_no_show';
+    return 'appt_pending';
+  }
+  if (templateKey === 'appointment_rescheduled' || templateKey === 'appointment_updated') {
+    return status === 'cancelled' ? 'appt_cancelled' : 'appt_rescheduled';
+  }
+  return templateKey;
+}
+
 export function renderEmailTemplate(
   templateKey: string,
   payload: Record<string, unknown> = {}
 ): RenderedEmailTemplate {
-  const meta = TEMPLATE_META[templateKey] ?? {
+  const canonicalKey = resolveTemplateKey(templateKey, payload);
+  const meta = TEMPLATE_META[canonicalKey] ?? {
     subjectPrefix: 'DentaCare Appointment Update',
     badgeText: 'Update',
     badgeBg: '#e2e8f0',
@@ -168,6 +192,13 @@ export function renderEmailTemplate(
   const reason = payload.status_reason ? String(payload.status_reason) : '';
   const notes = payload.notes ? String(payload.notes) : '';
   const { dateLabel, timeLabel, fullLabel } = formatManilaDateTime(payload.starts_at);
+  const hasPreviousTime =
+    canonicalKey === 'appt_rescheduled' && Boolean(payload.old_starts_at);
+  const previousFormatted = hasPreviousTime
+    ? formatManilaDateTime(payload.old_starts_at)
+    : null;
+  const siteBaseUrl = String(payload.site_url ?? 'http://localhost:8080').replace(/\/+$/, '');
+  const preferencesUrl = `${siteBaseUrl}/account/portal.html#preferences`;
 
   const subject = `${meta.subjectPrefix}: ${serviceName} (${dateLabel})`;
 
@@ -179,12 +210,21 @@ export function renderEmailTemplate(
     '',
     `Service: ${serviceName}`,
     `Dentist: ${dentistName}`,
-    `When: ${fullLabel}`,
-    `Location: ${clinicLocation}`,
   ];
+  if (previousFormatted) {
+    textLines.push(`Schedule Change: Previous Time: ${previousFormatted.fullLabel} -> New Time: ${fullLabel}`);
+  } else {
+    textLines.push(`When: ${fullLabel}`);
+  }
+  textLines.push(`Location: ${clinicLocation}`);
   if (reason) textLines.push(`Reason / Staff Note: ${reason}`);
   if (notes) textLines.push(`Patient Notes: ${notes}`);
-  textLines.push('', 'Warm regards,', 'DentaCare Clinic');
+  textLines.push(
+    '',
+    'Warm regards,',
+    'DentaCare Clinic',
+    `Manage email preferences or unsubscribe: ${preferencesUrl}`
+  );
 
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -204,10 +244,15 @@ export function renderEmailTemplate(
         <h1 style="font-size:20px;margin:14px 0 8px;color:#0f172a;">${escapeHtml(meta.heading)}</h1>
         <p style="margin:0 0 18px;line-height:1.5;color:#475569;">Hi ${escapeHtml(patientName)}, ${escapeHtml(meta.intro)}</p>
         <table role="presentation" width="100%" cellspacing="0" cellpadding="8" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;">
-          <tr><td style="color:#64748b;width:110px;">Treatment</td><td style="font-weight:600;color:#0f172a;">${escapeHtml(serviceName)}</td></tr>
+          <tr><td style="color:#64748b;width:120px;">Treatment</td><td style="font-weight:600;color:#0f172a;">${escapeHtml(serviceName)}</td></tr>
           <tr><td style="color:#64748b;">Dentist</td><td style="font-weight:600;color:#0f172a;">${escapeHtml(dentistName)}</td></tr>
-          <tr><td style="color:#64748b;">Date</td><td style="color:#0f172a;">${escapeHtml(dateLabel)}</td></tr>
-          <tr><td style="color:#64748b;">Time</td><td style="color:#0f172a;">${escapeHtml(timeLabel)}</td></tr>
+          ${
+            previousFormatted
+              ? `<tr><td style="color:#64748b;">Previous Time</td><td style="color:#64748b;text-decoration:line-through;">${escapeHtml(previousFormatted.fullLabel)}</td></tr>
+                 <tr><td style="color:#64748b;">New Time</td><td style="font-weight:600;color:#0e7c82;">${escapeHtml(fullLabel)}</td></tr>`
+              : `<tr><td style="color:#64748b;">Date</td><td style="color:#0f172a;">${escapeHtml(dateLabel)}</td></tr>
+                 <tr><td style="color:#64748b;">Time</td><td style="color:#0f172a;">${escapeHtml(timeLabel)}</td></tr>`
+          }
           <tr><td style="color:#64748b;">Clinic</td><td style="color:#0f172a;">${escapeHtml(clinicLocation)}</td></tr>
           ${reason ? `<tr><td style="color:#64748b;">Note</td><td style="color:#0f172a;">${escapeHtml(reason)}</td></tr>` : ''}
           ${notes ? `<tr><td style="color:#64748b;">Details</td><td style="color:#0f172a;">${escapeHtml(notes)}</td></tr>` : ''}
@@ -216,7 +261,8 @@ export function renderEmailTemplate(
     </tr>
     <tr>
       <td style="padding:16px 24px;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;">
-        DentaCare Clinic · All appointment times are shown in Asia/Manila (UTC+8).
+        DentaCare Clinic · All appointment times are shown in Asia/Manila (UTC+8).<br />
+        <a href="${escapeHtml(preferencesUrl)}" style="color:#0e7c82;text-decoration:underline;">Manage notification preferences</a>
       </td>
     </tr>
   </table>

@@ -8,6 +8,7 @@ export const PUBLIC_TOOLS = [
   'list_dentists',
   'get_clinic_info',
   'check_available_slots',
+  'submit_clinic_inquiry',
 ] as const;
 
 export const PATIENT_TOOLS = [
@@ -16,13 +17,31 @@ export const PATIENT_TOOLS = [
   'book_appointment',
   'reschedule_my_appointment',
   'cancel_my_appointment',
+  'propose_booking',
+  'execute_booking',
+  'propose_cancellation',
+  'execute_cancellation',
 ] as const;
 
-export const MUTATING_PATIENT_TOOLS = [
+export const MUTATING_TOOLS = [
   'book_appointment',
   'reschedule_my_appointment',
   'cancel_my_appointment',
+  'submit_clinic_inquiry',
+  'propose_booking',
+  'execute_booking',
+  'propose_cancellation',
+  'execute_cancellation',
 ] as const;
+
+const TOOL_ALIASES: Record<string, string> = {
+  propose_booking: 'book_appointment',
+  execute_booking: 'book_appointment',
+  propose_cancellation: 'cancel_my_appointment',
+  execute_cancellation: 'cancel_my_appointment',
+};
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export const DEN_TOOL_SPECS: LlmToolSpec[] = [
   {
@@ -51,6 +70,19 @@ export const DEN_TOOL_SPECS: LlmToolSpec[] = [
         serviceId: { type: 'string' },
       },
       required: ['dentistId', 'date', 'serviceId'],
+    },
+  },
+  {
+    name: 'submit_clinic_inquiry',
+    description: 'Submit a contact message/inquiry to the clinic staff after explicit confirmation.',
+    parameters: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        email: { type: 'string' },
+        message: { type: 'string' },
+      },
+      required: ['name', 'email', 'message'],
     },
   },
   {
@@ -149,7 +181,8 @@ export async function createConfirmationToken({
   args: Record<string, unknown>;
   secret?: string;
 }): Promise<string> {
-  const canonical = `${userId}:${toolName}:${stableStringify(args)}`;
+  const canonicalTool = TOOL_ALIASES[toolName] ?? toolName;
+  const canonical = `${userId}:${canonicalTool}:${stableStringify(args)}`;
   return signPayload(canonical, secret);
 }
 
@@ -184,8 +217,8 @@ function isPatientTool(name: string): boolean {
   return (PATIENT_TOOLS as readonly string[]).includes(name);
 }
 
-function isMutatingPatientTool(name: string): boolean {
-  return (MUTATING_PATIENT_TOOLS as readonly string[]).includes(name);
+function isMutatingTool(name: string): boolean {
+  return (MUTATING_TOOLS as readonly string[]).includes(name);
 }
 
 export async function executeDenTool({
@@ -215,19 +248,21 @@ export async function executeDenTool({
     );
   }
 
-  // Enforce explicit patient confirmation token before any database mutation
-  if (isMutatingPatientTool(toolName)) {
-    const userId = caller.user!.id;
+  const canonicalTool = TOOL_ALIASES[toolName] ?? toolName;
+
+  // Enforce explicit confirmation token before any database mutation
+  if (isMutatingTool(toolName)) {
+    const actorKey = caller.user?.id ?? 'guest';
     if (!confirmationToken) {
       const issuedToken = await createConfirmationToken({
-        userId,
-        toolName,
+        userId: actorKey,
+        toolName: canonicalTool,
         args,
         secret,
       });
       return {
         requiresConfirmation: true,
-        toolName,
+        toolName: canonicalTool,
         preview: args,
         confirmationToken: issuedToken,
       };
@@ -235,8 +270,8 @@ export async function executeDenTool({
 
     const valid = await verifyConfirmationToken({
       token: confirmationToken,
-      userId,
-      toolName,
+      userId: actorKey,
+      toolName: canonicalTool,
       args,
       secret,
     });
@@ -249,7 +284,7 @@ export async function executeDenTool({
     }
   }
 
-  switch (toolName) {
+  switch (canonicalTool) {
     case 'list_services': {
       const { data, error } = await userClient
         .from('services')
@@ -291,6 +326,24 @@ export async function executeDenTool({
       });
       if (error) throw new AppError('TOOL_EXECUTION_FAILED', error.message, 400);
       return { ok: true, slots: data ?? [] };
+    }
+
+    case 'submit_clinic_inquiry': {
+      const name = String(args.name ?? caller.profile?.full_name ?? '').trim();
+      const email = String(args.email ?? caller.profile?.email ?? '').trim().toLowerCase();
+      const message = String(args.message ?? '').trim();
+      if (!name) throw new AppError('VALIDATION_ERROR', 'Name is required.', 400);
+      if (!EMAIL_RE.test(email)) throw new AppError('VALIDATION_ERROR', 'Valid email is required.', 400);
+      if (message.length < 10) {
+        throw new AppError('VALIDATION_ERROR', 'Message must be at least 10 characters.', 400);
+      }
+      const { data, error } = await userClient
+        .from('inquiries')
+        .insert({ name, email, message, status: 'new' })
+        .select('id, created_at')
+        .maybeSingle();
+      if (error) throw new AppError('TOOL_EXECUTION_FAILED', error.message, 400);
+      return { ok: true, executed: true, inquiry: data };
     }
 
     case 'get_my_appointments': {

@@ -38,7 +38,7 @@ export type GenerateIcsInput = {
   startsAt: string | Date;
   endsAt?: string | Date | null;
   durationMinutes?: number;
-  method?: 'PUBLISH' | 'CANCEL';
+  method?: 'REQUEST' | 'PUBLISH' | 'CANCEL';
   status?: 'CONFIRMED' | 'CANCELLED' | 'TENTATIVE';
   sequence?: number;
   now?: Date;
@@ -86,6 +86,14 @@ export function generateAppointmentIcs({
     'CALSCALE:GREGORIAN',
     `METHOD:${method}`,
     'X-WR-TIMEZONE:Asia/Manila',
+    'BEGIN:VTIMEZONE',
+    'TZID:Asia/Manila',
+    'BEGIN:STANDARD',
+    'DTSTART:19700101T000000',
+    'TZOFFSETFROM:+0800',
+    'TZOFFSETTO:+0800',
+    'END:STANDARD',
+    'END:VTIMEZONE',
     'BEGIN:VEVENT',
     `UID:${escapeIcsText(eventUid)}`,
     `DTSTAMP:${formatIcsDateUtc(now)}`,

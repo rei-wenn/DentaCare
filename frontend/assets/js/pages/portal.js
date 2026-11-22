@@ -38,10 +38,11 @@ function buildTracker(appt) {
   const ul = document.createElement('ul');
   ul.className = 'visit-tracker';
   const status = String(appt.status || 'pending').toLowerCase();
+  const isConfirmed = status === 'confirmed' || status === 'completed';
   const steps = [
     ['Requested', true],
-    ['Confirmed', status === 'confirmed' || status === 'completed'],
-    ['Reminder Sent', Boolean(appt.reminder_sent_at) || status === 'completed'],
+    [isConfirmed ? 'Confirmed · Email sent' : 'Confirmed', isConfirmed],
+    [appt.reminder_sent_at ? 'Reminder sent' : 'Reminder scheduled', Boolean(appt.reminder_sent_at) || status === 'completed'],
     ['Completed', status === 'completed'],
   ];
   steps.forEach(([label, done]) => {
@@ -88,6 +89,15 @@ if (!session || !profile) {
 }
 
 // ---------- Tabs ----------
+function resolveTabFromUrl() {
+  const hashKey = location.hash.replace(/^#/, '').toLowerCase();
+  if (hashKey === 'preferences' || hashKey === 'profile') return 'profile';
+  if (['appointments', 'records', 'bills'].includes(hashKey)) return hashKey;
+  const q = (new URLSearchParams(location.search).get('tab') || '').toLowerCase();
+  if (q === 'preferences') return 'profile';
+  return q || 'appointments';
+}
+
 function initTabs() {
   const tabs = [...document.querySelectorAll('.portal-tab')];
   const panels = [...document.querySelectorAll('.portal-panel')];
@@ -104,7 +114,8 @@ function initTabs() {
   }
 
   tabs.forEach((t) => t.addEventListener('click', () => activate(t.dataset.tab)));
-  activate(new URLSearchParams(location.search).get('tab') || 'appointments');
+  window.addEventListener('hashchange', () => activate(resolveTabFromUrl()));
+  activate(resolveTabFromUrl());
 }
 
 // ---------- Cancel Dialog ----------
@@ -141,13 +152,23 @@ async function loadAppointments() {
   sk.className = 'skeleton skeleton--card';
   upcomingBox.append(sk);
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('appointments')
     .select(
-      'id, starts_at, status, notes, dentist_id, service_id, dentist:dentists(full_name), service:services(name, duration_minutes)'
+      'id, starts_at, status, notes, reminder_sent_at, status_reason, dentist_id, service_id, dentist:dentists(full_name), service:services(name, duration_minutes)'
     )
     .eq('patient_id', profile.id)
     .order('starts_at', { ascending: false });
+
+  if (error && (error.code === '42703' || /reminder_sent_at|status_reason/i.test(error.message || ''))) {
+    ({ data, error } = await supabase
+      .from('appointments')
+      .select(
+        'id, starts_at, status, notes, dentist_id, service_id, dentist:dentists(full_name), service:services(name, duration_minutes)'
+      )
+      .eq('patient_id', profile.id)
+      .order('starts_at', { ascending: false }));
+  }
 
   upcomingBox.textContent = '';
   pastBox.textContent = '';
@@ -276,7 +297,7 @@ async function loadRecords() {
 
   const { data, error } = await supabase
     .from('medical_records')
-    .select('id, record_date, diagnosis, treatment, notes, attachment_url, dentist:dentists(full_name)')
+    .select('id, record_date, diagnosis, treatment, notes, document_url, dentist:dentists(full_name)')
     .eq('patient_id', profile.id)
     .order('record_date', { ascending: false });
 
@@ -316,11 +337,12 @@ async function loadRecords() {
       notes.textContent = `Clinical notes: ${r.notes}`;
       card.append(notes);
     }
-    if (r.attachment_url) {
+    const docUrl = r.document_url || r.attachment_url;
+    if (docUrl) {
       const link = document.createElement('a');
       link.className = 'btn btn-ghost btn-sm';
       link.style.marginTop = '0.65rem';
-      link.href = r.attachment_url;
+      link.href = docUrl;
       link.target = '_blank';
       link.rel = 'noopener';
       link.textContent = 'Download attachment';
@@ -341,7 +363,7 @@ async function loadBills() {
 
   const { data, error } = await supabase
     .from('billing')
-    .select('id, created_at, description, total_amount, amount_paid, balance, status, payments(amount, payment_method, paid_at)')
+    .select('id, created_at, description, total_amount, amount_paid, balance, status, payments(amount, payment_method, created_at)')
     .eq('patient_id', profile.id)
     .order('created_at', { ascending: false });
 
@@ -421,7 +443,21 @@ function initProfileTab(activeSession, me) {
 
   const syncAvatar = () => {
     const name = fullNameEl?.value.trim() || displayName(me);
-    if (avatarEl) avatarEl.textContent = initialsFor(name);
+    if (avatarEl) {
+      if (me.avatar_url) {
+        avatarEl.textContent = '';
+        const img = document.createElement('img');
+        img.src = me.avatar_url;
+        img.alt = name;
+        img.style.width = '100%';
+        img.style.height = '100%';
+        img.style.objectFit = 'cover';
+        img.style.borderRadius = 'inherit';
+        avatarEl.append(img);
+      } else {
+        avatarEl.textContent = initialsFor(name);
+      }
+    }
     if (displayEl) displayEl.textContent = name;
   };
   syncAvatar();
@@ -438,11 +474,25 @@ function initProfileTab(activeSession, me) {
     });
   }
 
-  // Load saved email notification preferences
+  // Load notification preferences (DB profile columns take precedence over local fallback)
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS_STORAGE_KEY) || '{}');
-    if (typeof saved.statusUpdates === 'boolean' && statusChk) statusChk.checked = saved.statusUpdates;
-    if (typeof saved.reminders24h === 'boolean' && reminderChk) reminderChk.checked = saved.reminders24h;
+    if (statusChk) {
+      statusChk.checked =
+        typeof me.email_notifications === 'boolean'
+          ? me.email_notifications
+          : typeof saved.statusUpdates === 'boolean'
+          ? saved.statusUpdates
+          : true;
+    }
+    if (reminderChk) {
+      reminderChk.checked =
+        typeof me.reminder_notifications === 'boolean'
+          ? me.reminder_notifications
+          : typeof saved.reminders24h === 'boolean'
+          ? saved.reminders24h
+          : true;
+    }
   } catch {
     // ignore
   }
@@ -465,22 +515,38 @@ function initProfileTab(activeSession, me) {
       return;
     }
 
+    const emailNotifications = Boolean(statusChk?.checked);
+    const reminderNotifications = Boolean(reminderChk?.checked);
+
     try {
       localStorage.setItem(
         PREFS_STORAGE_KEY,
         JSON.stringify({
-          statusUpdates: Boolean(statusChk?.checked),
-          reminders24h: Boolean(reminderChk?.checked),
+          statusUpdates: emailNotifications,
+          reminders24h: reminderNotifications,
         })
       );
     } catch {
       // ignore
     }
 
-    const { error } = await supabase
+    let { error } = await supabase
       .from('profiles')
-      .update({ full_name: fullName || me.username, phone, age: ageVal })
+      .update({
+        full_name: fullName || me.username,
+        phone,
+        age: ageVal,
+        email_notifications: emailNotifications,
+        reminder_notifications: reminderNotifications,
+      })
       .eq('id', me.id);
+
+    if (error && (error.code === '42703' || /email_notifications|reminder_notifications|PGRST204/i.test(error.message || ''))) {
+      ({ error } = await supabase
+        .from('profiles')
+        .update({ full_name: fullName || me.username, phone, age: ageVal })
+        .eq('id', me.id));
+    }
 
     setBusy(btn, false);
     if (error) {

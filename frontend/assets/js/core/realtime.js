@@ -104,6 +104,15 @@ export function subscribeAdminWorkspace(handlers = {}) {
       })
     );
   }
+  if (typeof handlers.onEmailOutbox === 'function') {
+    unsubs.push(
+      subscribeTable({
+        channelName: 'admin-email-outbox',
+        table: 'email_outbox',
+        onChange: handlers.onEmailOutbox,
+      })
+    );
+  }
   return () => unsubs.forEach((fn) => fn());
 }
 

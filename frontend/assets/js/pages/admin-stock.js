@@ -37,7 +37,7 @@ function ensureStockDrawers() {
 }
 
 export function itemAlertState(item, todayStr) {
-  if (item.expiry_date && item.expiry_date < todayStr) return 'expired';
+  if (item.expiry_date && item.expiry_date <= todayStr) return 'expired';
   if (item.qty <= 0) return 'out of stock';
   if (item.expiry_date) {
     const limit = new Date();
@@ -161,23 +161,41 @@ export function openStockAdjustDrawer({ item, onSaved }) {
 
   apply.addEventListener('click', async () => {
     const qtyVal = Math.max(0, Number(deltaIn.value) || 0);
-    if (qtyVal <= 0) return (msg.textContent = 'Enter a quantity greater than 0.');
+    if (qtyVal <= 0 && actionSel.value !== 'adjustment') {
+      msg.textContent = 'Enter a quantity greater than 0.';
+      return;
+    }
     const action = actionSel.value;
     const change = action === 'stock_out' || action === 'waste' ? -qtyVal : qtyVal;
     const nextQty = action === 'adjustment' ? qtyVal : Math.max(0, item.qty + change);
+    const effectiveDelta = action === 'adjustment' ? nextQty - item.qty : change;
+    if (effectiveDelta === 0) {
+      msg.textContent = 'New quantity matches the current stock.';
+      return;
+    }
 
+    const notes = reasonIn.value.trim() || null;
     apply.disabled = true;
     msg.textContent = '';
 
-    // Try atomic RPC first, fall back cleanly to inventory update + inventory_logs insert.
-    const rpcRes = await supabase.rpc('adjust_inventory_stock', {
-      p_inventory_id: item.id,
+    // Call atomic admin_adjust_inventory RPC first; fall back cleanly on pre-migration schema cache miss.
+    const rpcRes = await supabase.rpc('admin_adjust_inventory', {
+      p_item_id: item.id,
+      p_delta: effectiveDelta,
       p_action: action,
-      p_quantity_change: change,
-      p_reason: reasonIn.value.trim() || null,
+      p_notes: notes,
     });
 
     if (rpcRes.error) {
+      const missing = /schema cache|does not exist|Could not find the function|PGRST202/i.test(
+        rpcRes.error.message || ''
+      );
+      if (!missing) {
+        apply.disabled = false;
+        msg.textContent = rpcRes.error.message || 'Could not adjust stock.';
+        return;
+      }
+
       const { error: updErr } = await supabase.from('inventory').update({ quantity: nextQty }).eq('id', item.id);
       if (updErr) {
         apply.disabled = false;
@@ -185,10 +203,12 @@ export function openStockAdjustDrawer({ item, onSaved }) {
         return;
       }
       await supabase.from('inventory_logs').insert({
-        inventory_id: item.id,
+        item_id: item.id,
         action,
-        quantity_change: change,
-        notes: reasonIn.value.trim() || null,
+        change_amount: effectiveDelta,
+        old_quantity: item.qty,
+        new_quantity: nextQty,
+        notes,
       });
     }
 
@@ -218,8 +238,8 @@ async function toggleMovementLogRow(item, anchorRow) {
 
   const { data, error } = await supabase
     .from('inventory_logs')
-    .select('created_at, action, quantity_change, notes')
-    .eq('inventory_id', item.id)
+    .select('created_at, action, change_amount, notes')
+    .eq('item_id', item.id)
     .order('created_at', { ascending: false })
     .limit(10);
 
@@ -231,7 +251,8 @@ async function toggleMovementLogRow(item, anchorRow) {
 
   const ul = el('ul', { className: 'movement-log-list' });
   data.forEach((entry) => {
-    const sign = Number(entry.quantity_change) > 0 ? `+${entry.quantity_change}` : String(entry.quantity_change ?? 0);
+    const rawChange = entry.change_amount ?? entry.quantity_changed ?? entry.quantity_change ?? 0;
+    const sign = Number(rawChange) > 0 ? `+${rawChange}` : String(rawChange);
     ul.append(
       el('li', {
         textContent: `${fmtDate(entry.created_at, 'short')} · ${entry.action} (${sign})${entry.notes ? ` — ${entry.notes}` : ''}`,

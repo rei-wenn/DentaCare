@@ -112,9 +112,26 @@ test('Templates: renders all 7 templates in Asia/Manila time with XSS escaping',
     assert.doesNotMatch(rendered.html, /<script>/);
     assert.match(rendered.html, /&lt;script&gt;alert\(1\)&lt;\/script&gt; Maria/);
     assert.match(rendered.text, /10:30 AM/);
+    assert.match(rendered.html, /account\/portal\.html#preferences/);
+    assert.match(rendered.text, /account\/portal\.html#preferences/);
   }
 
+  const rescheduled = renderEmailTemplate('appt_rescheduled', {
+    patient_name: 'Maria',
+    service_name: 'Teeth Cleaning',
+    dentist_name: 'Dr. Santos',
+    old_starts_at: '2026-12-01T01:00:00Z', // 9:00 AM Manila
+    starts_at: '2026-12-01T03:00:00Z',     // 11:00 AM Manila
+    site_url: 'https://dentacare.clinic',
+  });
+  assert.match(rescheduled.html, /Previous Time/);
+  assert.match(rescheduled.html, /9:00 AM.*Asia\/Manila/);
+  assert.match(rescheduled.html, /11:00 AM.*Asia\/Manila/);
+  assert.match(rescheduled.text, /Previous Time:.*New Time:/);
+  assert.match(rescheduled.html, /https:\/\/dentacare\.clinic\/account\/portal\.html#preferences/);
+
   assert.equal(renderEmailTemplate('appt_confirmed', {}).attachIcs, true);
+  assert.equal(renderEmailTemplate('appt_confirmed', {}).icsMethod, 'REQUEST');
   assert.equal(renderEmailTemplate('appt_cancelled', {}).icsMethod, 'CANCEL');
   assert.equal(renderEmailTemplate('appt_pending', {}).attachIcs, false);
 });
@@ -132,6 +149,7 @@ test('ICS: generates valid RFC 5545 calendar payload for confirmed and cancelled
   });
 
   assert.ok(ics.includes('\r\nBEGIN:VEVENT\r\n'));
+  assert.ok(ics.includes('TZID:Asia/Manila'));
   assert.ok(ics.includes('METHOD:CANCEL'));
   assert.ok(ics.includes('STATUS:CANCELLED'));
   assert.ok(ics.includes('DTSTART:20261201T013000Z'));

@@ -320,13 +320,8 @@ export async function handler(
       }
     }
 
-    const dbClientForChat = caller.user ? userClient : serviceClient ?? (() => {
-      try {
-        return createServiceClient();
-      } catch {
-        return null;
-      }
-    })();
+    const dbClientForChat =
+      serviceClient ?? (caller.user ? userClient : null);
 
     const savedConvId = await persistTurn({
       dbClient: dbClientForChat,

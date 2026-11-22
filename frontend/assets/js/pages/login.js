@@ -7,7 +7,7 @@
 // After login: no username -> complete-profile, admin -> dashboard,
 // patient -> ?next= page (default: booking).
 import { supabase } from '../core/supabase.js';
-import { getProfile, pageUrl, pathAfterLogin, nextParam } from '../core/auth.js';
+import { getProfile, pageUrl, pathAfterLogin, nextParam, safeNext } from '../core/auth.js';
 import { MSG, friendlyError, errorCode, isSetupError } from '../core/errors.js';
 import { checkEmail } from '../core/validate.js';
 import { $, setFieldError, showFieldErrors, setStatus, setBusy, wirePasswordToggles } from '../core/form.js';
@@ -135,13 +135,26 @@ for (const input of [email, password]) {
 $('googleBtn').addEventListener('click', async () => {
   setStatus(status, '');
   setBusy($('googleBtn'), true, 'Opening Google…');
-  const target = route(ROUTES.completeProfile, { next });
-  const { error } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: { redirectTo: pageUrl(target) },
-  });
-  if (error) {
+  const safeRedirect = safeNext(next, '');
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      if (safeRedirect) sessionStorage.setItem('dentacare:oauth-next', safeRedirect);
+      else sessionStorage.removeItem('dentacare:oauth-next');
+    }
+    const target = route(ROUTES.completeProfile, safeRedirect ? { next: safeRedirect } : {});
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: pageUrl(target),
+        queryParams: { prompt: 'select_account' },
+      },
+    });
+    if (error) {
+      setBusy($('googleBtn'), false);
+      setStatus(status, friendlyError(error, MSG.GOOGLE_FAILED));
+    }
+  } catch (err) {
     setBusy($('googleBtn'), false);
-    setStatus(status, friendlyError(error, MSG.GOOGLE_FAILED));
+    setStatus(status, friendlyError(err, MSG.GOOGLE_FAILED));
   }
 });

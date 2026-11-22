@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { ROUTES, route } from '../frontend/assets/js/core/routes.js';
 import {
   safeNext,
@@ -16,8 +18,17 @@ test('ROUTES includes portal and resetPassword and safeNext blocks external URLs
   assert.equal(route(ROUTES.portal, { tab: 'bills' }), 'account/portal.html?tab=bills');
 
   assert.equal(safeNext('account/portal.html?tab=records', ROUTES.home), 'account/portal.html?tab=records');
+  assert.equal(
+    safeNext('/pages/appointment.html?dentist=Montalbo&service=Check-up', ROUTES.home),
+    'pages/appointment.html?dentist=Montalbo&service=Check-up'
+  );
   assert.equal(safeNext('https://evil.example/phish', ROUTES.home), ROUTES.home);
+  assert.equal(safeNext('javascript:alert(1)', ROUTES.home), ROUTES.home);
   assert.equal(safeNext('//evil.example', ROUTES.book), ROUTES.book);
+
+  const configToml = fs.readFileSync(path.resolve('supabase/config.toml'), 'utf8');
+  assert.match(configToml, /\[auth\.external\.google\]/);
+  assert.match(configToml, /http:\/\/localhost:8080\/\*\*/);
 });
 
 test('pathAfterLogin routes incomplete users, admins, and patients accurately', () => {

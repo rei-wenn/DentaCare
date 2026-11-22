@@ -1,8 +1,7 @@
 // Welcome page (account/welcome.html)
 // Reached after confirming the sign-up email, or after a Google user
-// picks a username. Shows the welcome message + booking notice, with
-// buttons to book or continue to the home page.
-import { getProfile, displayName } from '../core/auth.js';
+// completes their profile. Restores any pending ?next= destination on the CTA.
+import { getProfile, displayName, nextParam, safeNext } from '../core/auth.js';
 import { MSG, friendlyError } from '../core/errors.js';
 import { $, setStatus } from '../core/form.js';
 import { ROUTES } from '../core/routes.js';
@@ -12,11 +11,18 @@ function showProblem(title, text, actions) {
   setStatus($('waitStatus'), text, 'error', actions);
 }
 
-// Supabase puts errors from the email link in the URL (e.g. link expired).
 const query = new URLSearchParams(location.search);
 const hash = new URLSearchParams(location.hash.slice(1));
 const linkError = query.get('error_description') || hash.get('error_description');
 const linkCode = query.get('error_code') || hash.get('error_code');
+
+let storedNext = '';
+try {
+  storedNext = sessionStorage.getItem('dentacare:oauth-next') || '';
+} catch {
+  storedNext = '';
+}
+const next = safeNext(nextParam() || storedNext, '');
 
 try {
   const profile = await getProfile();
@@ -38,6 +44,17 @@ try {
     location.replace(ROUTES.completeProfile);
   } else {
     $('welcomeName').textContent = displayName(profile);
+    const primaryCta = document.querySelector('#welcomeCard .welcome-actions a.btn-solid');
+    if (primaryCta && next) {
+      primaryCta.setAttribute('href', next);
+      if (next !== ROUTES.book) primaryCta.textContent = 'Continue where you left off';
+    }
+    try {
+      sessionStorage.removeItem('dentacare:oauth-next');
+    } catch {
+      // ignore
+    }
+
     $('waitCard').hidden = true;
     $('welcomeCard').hidden = false;
     // Remove the one-time tokens from the address bar.

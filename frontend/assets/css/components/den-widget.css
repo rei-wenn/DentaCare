@@ -131,6 +131,25 @@
   font-weight: 700;
   text-decoration: none;
 }
+.den-confirm-box {
+  margin-top: 0.65rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 10px;
+  background: var(--bg-tinted);
+  border: 1px solid var(--border-strong);
+  font-size: 0.82rem;
+}
+.den-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.55rem;
+}
+.den-confirm-actions .btn {
+  min-height: 36px;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.8rem;
+}
 .den-chips {
   display: flex;
   flex-wrap: wrap;

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- Pages in sub-folders resolve every link and file from the site root -->
     <base href="../" />
-    <title>Choose a Username - DentaCare Clinic</title>
+    <title>Complete Your Profile - DentaCare Clinic</title>
     <meta name="description" content="DentaCare Clinic: gentle, organized dental care with easy appointment scheduling." />
 
     <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml" />
@@ -24,13 +24,20 @@
   <body>
     <!-- PART 1: Site header (injected by assets/js/components/site-layout.js) -->
     <div id="header-slot"></div>
-    <main class="auth-page">
+    <main class="auth-page" id="main-content">
       <section class="auth-card" id="profileCard" hidden>
-        <h1>Choose a username</h1>
+        <h1>Complete your profile</h1>
         <p class="auth-sub">
-          One last step. You signed in with Google as <strong id="googleEmail"></strong>.
-          Pick the name the clinic will see on your appointments.
+          One quick step so our dental team knows who is booking.
         </p>
+
+        <div class="google-preview">
+          <img id="googleAvatar" class="google-avatar" src="" alt="Google profile photo" hidden />
+          <div class="google-meta">
+            <span>Signed in with Google</span>
+            <strong id="googleEmail"></strong>
+          </div>
+        </div>
 
         <form id="profileForm" novalidate>
           <div class="field">
@@ -38,6 +45,22 @@
             <input type="text" id="username" autocomplete="username" maxlength="20" spellcheck="false" />
             <p class="field-hint">3–20 letters, numbers or underscores.</p>
             <p class="field-msg" id="username-msg" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label for="fullName">Full name</label>
+            <input type="text" id="fullName" autocomplete="name" maxlength="80" placeholder="Maria Santos" />
+            <p class="field-msg" id="fullName-msg" aria-live="polite"></p>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="phone">Phone (optional)</label>
+              <input type="tel" id="phone" autocomplete="tel" maxlength="24" placeholder="+63 9XX XXX XXXX" />
+            </div>
+            <div class="field">
+              <label for="age">Age (optional)</label>
+              <input type="number" id="age" min="0" max="120" placeholder="28" />
+              <p class="field-msg" id="age-msg" aria-live="polite"></p>
+            </div>
           </div>
           <div class="form-status" id="status" role="alert"></div>
           <button class="btn btn-solid btn-block" type="submit" id="submitBtn">Save and continue</button>

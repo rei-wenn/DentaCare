@@ -1,6 +1,9 @@
 // Den — Patient AI Assistant floating panel (auto-mounted on all non-admin pages).
-// Uses strict DOM construction (textContent and createElement only) and answers
-// patient questions using live clinic-data.js context.
+// Uses strict DOM construction (textContent and createElement only).
+// Connects to Supabase Edge Function `den-chat` when deployed, with confirmation
+// tokens for mutations, and falls back gracefully to live clinic-data.js answers.
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../core/config.js';
+import { getSession } from '../core/auth.js';
 import { getClinicData } from '../core/clinic-data.js';
 import { peso } from '../core/format.js';
 import { ROUTES, route } from '../core/routes.js';
@@ -16,23 +19,37 @@ function ensureStylesheet() {
   document.head.append(link);
 }
 
+function getGuestSessionToken() {
+  const key = 'dentacare:den-guest-token';
+  try {
+    let tok = sessionStorage.getItem(key);
+    if (!tok) {
+      tok = crypto.randomUUID?.() ?? `guest-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      sessionStorage.setItem(key, tok);
+    }
+    return tok;
+  } catch {
+    return 'guest-ephemeral';
+  }
+}
+
 async function generateDenReply(question) {
   const q = String(question || '').toLowerCase();
   const data = await getClinicData();
 
-  // Check if user mentioned a specific service
-  const matchedService = data.services.find((s) =>
-    q.includes(s.name.toLowerCase().split(' ')[0]) || q.includes(s.name.toLowerCase())
+  const matchedService = data.services.find(
+    (s) => q.includes(s.name.toLowerCase().split(' ')[0]) || q.includes(s.name.toLowerCase())
   );
 
   if (matchedService) {
     return {
-      text:
+      reply:
         `${matchedService.name} typically takes ~${matchedService.duration_minutes ?? 30} minutes` +
         `${matchedService.price != null ? ` (sample fee: ${peso(matchedService.price)})` : ''}. ` +
         `${matchedService.description || ''} Your dentist will confirm exact treatment steps and pricing before starting.`,
-      ctaLabel: `Book ${matchedService.name}`,
-      ctaHref: route(ROUTES.book, { service: matchedService.id }),
+      richCards: [
+        { type: 'cta', label: `Book ${matchedService.name}`, href: route(ROUTES.book, { service: matchedService.id }) },
+      ],
     };
   }
 
@@ -41,9 +58,8 @@ async function generateDenReply(question) {
       .map((h) => `${h.days}: ${h.hours}`)
       .join(' · ');
     return {
-      text: `Sample clinic hours (Asia/Manila): ${hours || 'Mon–Sat 9:00 AM – 5:00 PM; Closed Sundays'}. You can view live dentist slots right on the booking page.`,
-      ctaLabel: 'See open times',
-      ctaHref: ROUTES.book,
+      reply: `Sample clinic hours (Asia/Manila): ${hours || 'Mon–Sat 9:00 AM – 5:00 PM; Closed Sundays'}. You can view live dentist slots right on the booking page.`,
+      richCards: [{ type: 'cta', label: 'See open times', href: ROUTES.book }],
     };
   }
 
@@ -53,9 +69,8 @@ async function generateDenReply(question) {
       .map((s) => `• ${s.name}: ${peso(s.price)} (sample)`)
       .join('\n');
     return {
-      text: `Here are sample starting fees (final costs are confirmed by your dentist at your visit):\n${preview}`,
-      ctaLabel: 'Compare all services',
-      ctaHref: ROUTES.services,
+      reply: `Here are sample starting fees (final costs are confirmed by your dentist at your visit):\n${preview}`,
+      richCards: [{ type: 'cta', label: 'Compare all services', href: ROUTES.services }],
     };
   }
 
@@ -64,33 +79,56 @@ async function generateDenReply(question) {
       .map((d) => `• ${d.full_name} — ${d.specialization || 'Dentist'}`)
       .join('\n');
     return {
-      text: `Our clinic team:\n${team}`,
-      ctaLabel: 'Meet our dentists',
-      ctaHref: ROUTES.about,
+      reply: `Our clinic team:\n${team}`,
+      richCards: [{ type: 'cta', label: 'Meet our dentists', href: ROUTES.about }],
     };
   }
 
   if (/resched|cancel|portal|bill|receipt|record/.test(q)) {
     return {
-      text: 'You can reschedule or cancel upcoming visits, review treatment records, and check bills anytime inside your Patient Portal.',
-      ctaLabel: 'Open My Portal',
-      ctaHref: ROUTES.portal,
+      reply: 'You can reschedule or cancel upcoming visits, review treatment records, and check bills anytime inside your Patient Portal.',
+      richCards: [{ type: 'cta', label: 'Open My Portal', href: ROUTES.portal }],
     };
   }
 
   if (/pain|ache|hurt|emergency|swollen|bleed/.test(q)) {
     return {
-      text: 'I am sorry you are in discomfort. For urgent toothache or swelling, please book the earliest Check-up or Extraction slot—or contact our front desk directly so staff can prioritize a walk-in.',
-      ctaLabel: 'Contact clinic',
-      ctaHref: ROUTES.contact,
+      reply: 'I am sorry you are in discomfort. For urgent toothache or swelling, please book the earliest Check-up or Extraction slot—or contact our front desk directly so staff can prioritize a walk-in.',
+      richCards: [{ type: 'cta', label: 'Contact clinic', href: ROUTES.contact }],
     };
   }
 
   return {
-    text: 'I can help you compare treatments and sample fees, check clinic hours, pick a dentist, or prepare for your visit. What would you like to know?',
-    ctaLabel: 'Book an appointment',
-    ctaHref: ROUTES.book,
+    reply: 'I can help you compare treatments and sample fees, check clinic hours, pick a dentist, or prepare for your visit. What would you like to know?',
+    richCards: [{ type: 'cta', label: 'Book an appointment', href: ROUTES.book }],
   };
+}
+
+async function callDenEdgeFunction(payload) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5500);
+  try {
+    const session = await getSession().catch(() => null);
+    const token = session?.access_token || SUPABASE_ANON_KEY;
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/den-chat`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${token}`,
+        'x-session-token': getGuestSessionToken(),
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const json = await res.json().catch(() => null);
+    return json?.ok ? json : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function mountDenWidget() {
@@ -170,18 +208,71 @@ export function mountDenWidget() {
   panel.append(head, messages, chips, form);
   document.body.append(fab, panel);
 
-  function addMessage(role, text, cta) {
+  let activeConversationId = null;
+
+  function addMessage(role, text, cards = [], confirmation = null) {
     const bubble = document.createElement('div');
     bubble.className = `den-bubble den-bubble--${role}`;
     bubble.textContent = text;
-    if (cta?.ctaLabel && cta?.ctaHref) {
-      const br = document.createElement('br');
-      const a = document.createElement('a');
-      a.className = 'den-card-cta';
-      a.href = cta.ctaHref;
-      a.textContent = `${cta.ctaLabel} →`;
-      bubble.append(br, a);
+
+    (cards || []).forEach((c) => {
+      if (c?.label && c?.href) {
+        const br = document.createElement('br');
+        const a = document.createElement('a');
+        a.className = 'den-card-cta';
+        a.href = c.href;
+        a.textContent = `${c.label} →`;
+        bubble.append(br, a);
+      }
+    });
+
+    if (confirmation?.confirmationToken && confirmation?.toolResult?.toolName) {
+      const box = document.createElement('div');
+      box.className = 'den-confirm-box';
+      const title = document.createElement('strong');
+      title.textContent = `Confirm: ${confirmation.toolResult.toolName.replace(/_/g, ' ')}`;
+      const actions = document.createElement('div');
+      actions.className = 'den-confirm-actions';
+
+      const okBtn = document.createElement('button');
+      okBtn.type = 'button';
+      okBtn.className = 'btn btn-solid';
+      okBtn.textContent = 'Confirm action';
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'btn btn-ghost';
+      cancelBtn.textContent = 'Cancel';
+
+      okBtn.addEventListener('click', async () => {
+        okBtn.disabled = true;
+        cancelBtn.disabled = true;
+        const confirmed = await callDenEdgeFunction({
+          conversationId: activeConversationId,
+          toolCall: {
+            name: confirmation.toolResult.toolName,
+            args: confirmation.toolResult.preview ?? {},
+            confirmationToken: confirmation.confirmationToken,
+          },
+        });
+        box.remove();
+        addMessage(
+          'bot',
+          confirmed?.reply || 'Done — your confirmed request has been processed.',
+          confirmed?.richCards || []
+        );
+      });
+
+      cancelBtn.addEventListener('click', () => {
+        box.remove();
+        addMessage('bot', 'Okay, I cancelled that action — nothing was changed.');
+      });
+
+      actions.append(okBtn, cancelBtn);
+      box.append(title, actions);
+      bubble.append(box);
     }
+
     messages.append(bubble);
     messages.scrollTop = messages.scrollHeight;
   }
@@ -195,8 +286,25 @@ export function mountDenWidget() {
     const clean = String(text || '').trim();
     if (!clean) return;
     addMessage('user', clean);
-    const reply = await generateDenReply(clean);
-    addMessage('bot', reply.text, reply);
+
+    const serverRes = await callDenEdgeFunction({
+      message: clean,
+      conversationId: activeConversationId,
+    });
+
+    if (serverRes) {
+      if (serverRes.conversationId) activeConversationId = serverRes.conversationId;
+      addMessage(
+        'bot',
+        serverRes.reply,
+        serverRes.richCards,
+        serverRes.requiresConfirmation ? serverRes : null
+      );
+      return;
+    }
+
+    const fallback = await generateDenReply(clean);
+    addMessage('bot', fallback.reply, fallback.richCards);
   }
 
   function setOpen(open) {
@@ -207,6 +315,12 @@ export function mountDenWidget() {
 
   fab.addEventListener('click', () => setOpen(panel.hidden));
   closeBtn.addEventListener('click', () => setOpen(false));
+  panel.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      setOpen(false);
+      fab.focus();
+    }
+  });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const val = input.value;
@@ -214,7 +328,6 @@ export function mountDenWidget() {
     handleUserPrompt(val);
   });
 
-  // Listen for contextual deep links from Services page / Service Modal
   window.addEventListener('dentacare:open-den', (event) => {
     setOpen(true);
     const prompt = event.detail?.prompt;
