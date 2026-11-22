@@ -73,7 +73,7 @@
 }
 .den-head-sub {
   font-size: 0.78rem;
-  color: #cfe4e4;
+  color: var(--mint);
 }
 .den-close {
   display: inline-flex;

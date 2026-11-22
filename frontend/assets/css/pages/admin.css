@@ -21,7 +21,7 @@
 .side-label {
   margin: 0 0 1rem;
   padding: 0 0.65rem;
-  color: #587377;
+  color: var(--muted);
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.1em;
@@ -44,7 +44,7 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: #35575b;
+  color: var(--ink);
   font: inherit;
   font-size: 0.875rem;
   font-weight: 500;
@@ -58,12 +58,12 @@
   flex: none;
 }
 .side-link:hover {
-  background: #dfeeeb;
+  background: var(--bg-tinted);
   color: var(--ink);
 }
 .side-link[aria-current="page"] {
   background: var(--mint);
-  color: var(--teal-dark);
+  color: var(--ink);
   font-weight: 600;
 }
 .side-badge {
@@ -217,8 +217,8 @@ table.grid tbody tr:hover td {
   gap: 0.7rem;
 }
 .kpi {
-  --accent: #74b7ab;
-  --value: var(--teal);
+  --accent: var(--mint);
+  --value: var(--ink);
   padding: 0.8rem 0.9rem 0.85rem;
   border: 1px solid var(--border-subtle);
   border-left: 3px solid var(--accent);
@@ -227,8 +227,8 @@ table.grid tbody tr:hover td {
   box-shadow: var(--shadow-sm);
 }
 .kpi--green {
-  --accent: #7cc79b;
-  --value: #18794e;
+  --accent: #BDDBD1;
+  --value: #1B6338;
 }
 .kpi--amber {
   --accent: #f0b776;
@@ -356,7 +356,7 @@ table.grid tbody tr:hover td {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   background: var(--bg-card);
-  color: #35585c;
+  color: var(--ink);
   font: inherit;
   font-size: 0.8rem;
   font-weight: 600;
@@ -426,7 +426,7 @@ table.grid tbody tr:hover td {
   gap: 0.65rem;
   align-items: center;
   margin: 0 1rem 0.55rem;
-  color: #35575b;
+  color: var(--ink);
   font-size: 0.8rem;
   line-height: 1.4;
 }
@@ -434,7 +434,7 @@ table.grid tbody tr:hover td {
   margin-bottom: 0;
 }
 .hrow b {
-  color: #35575b;
+  color: var(--ink);
   font-size: 0.78rem;
   font-weight: 600;
   white-space: nowrap;
@@ -546,11 +546,11 @@ table.grid tbody tr:hover td {
   background: #fdf1f0;
 }
 .row-action--muted {
-  border-color: #d7e2e3;
-  color: #61757a;
+  border-color: var(--border-subtle);
+  color: var(--muted);
 }
 .row-action--muted:hover {
-  background: #f4f7f7;
+  background: var(--bg-canvas);
 }
 .row-action:disabled {
   opacity: 0.5;
@@ -925,7 +925,7 @@ table.grid tbody tr:hover td {
 
 /* ---------- Phase 5 operational enhancements ---------- */
 .row-now td {
-  background: #e6f6f6 !important;
+  background: var(--bg-tinted) !important;
   font-weight: 600;
 }
 .next-up-badge {

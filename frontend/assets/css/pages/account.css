@@ -1,6 +1,6 @@
 /* DentaCare - Account pages (account/*.html) */
 .auth-page { display: grid; place-items: center; padding: 4rem 5vw; background: var(--sky); min-height: calc(100vh - var(--header-h)); }
-.auth-card { width: min(100%, 26rem); padding: 2.25rem; border-radius: 16px; background: var(--white); box-shadow: 0 12px 40px rgba(12, 59, 68, 0.12); }
+.auth-card { width: min(100%, 26rem); padding: 2.25rem; border-radius: 16px; background: var(--bg-card); border: 1px solid var(--border-subtle); box-shadow: 0 12px 40px rgba(47, 62, 60, 0.08); }
 .auth-card h1 { font-size: 2rem; color: var(--ink); }
 .auth-sub { margin: 0.4rem 0 1.5rem; color: var(--muted); }
 .or { margin: 1.1rem 0; text-align: center; color: var(--muted); }
@@ -21,7 +21,7 @@ font: 600 0.85rem "Figtree", sans-serif; color: var(--teal); cursor: pointer;
 .pw-toggle:hover { background: var(--mint); }
 .pw-toggle:focus-visible { outline: 3px solid #f0a23b; outline-offset: 2px; }
 .auth-card .or { display: flex; align-items: center; gap: 0.75rem; }
-.auth-card .or::before, .auth-card .or::after { content: ""; flex: 1; height: 1px; background: #d7e3e4; }
+.auth-card .or::before, .auth-card .or::after { content: ""; flex: 1; height: 1px; background: var(--border-subtle); }
 .auth-badge {
 display: grid; place-items: center; width: 3.25rem; height: 3.25rem; margin-bottom: 1rem;
 border-radius: 50%; background: var(--sky); color: var(--teal);

@@ -183,7 +183,7 @@
   bottom: 0.75rem;
   padding: 0.25rem 0.75rem;
   border-radius: 999px;
-  background: rgba(11, 42, 91, 0.92);
+  background: rgba(47, 62, 60, 0.92);
   color: var(--white);
   font-size: 0.8rem;
   font-weight: 600;
@@ -230,7 +230,7 @@
 }
 .modal::backdrop,
 .confirm-dialog::backdrop {
-  background: rgba(10, 51, 60, 0.62);
+  background: rgba(47, 62, 60, 0.62);
   backdrop-filter: blur(4px);
 }
 .modal[open],
@@ -392,12 +392,12 @@ body:has(.confirm-dialog[open]) {
   background: var(--teal);
   border-color: var(--teal);
   color: var(--white);
-  box-shadow: 0 4px 12px rgba(14, 124, 130, 0.28);
+  box-shadow: 0 4px 12px rgba(47, 62, 60, 0.25);
   animation: slot-ripple 340ms var(--ease-out-expo);
 }
 @keyframes slot-ripple {
-  0% { box-shadow: 0 0 0 0 rgba(14, 124, 130, 0.45); transform: scale(0.97); }
-  100% { box-shadow: 0 0 0 10px rgba(14, 124, 130, 0); transform: scale(1); }
+  0% { box-shadow: 0 0 0 0 rgba(47, 62, 60, 0.35); transform: scale(0.97); }
+  100% { box-shadow: 0 0 0 10px rgba(47, 62, 60, 0); transform: scale(1); }
 }
 
 /* ---------- Animated Stepper Progress Bar ---------- */
@@ -700,7 +700,7 @@ body:has(.confirm-dialog[open]) {
 }
 .form-status.error { background: #fdeceb; color: #8c1d18; border: 1px solid #f5c6c2; }
 .form-status.info { background: var(--sky); color: var(--ink); border: 1px solid var(--mint); }
-.form-status.success { background: var(--mint); color: var(--teal-dark); border: 1px solid #bfe3dc; }
+.form-status.success { background: var(--mint); color: var(--ink); border: 1px solid var(--border-subtle); }
 .form-status a,
 .form-status .link-btn { font-weight: 600; color: inherit; }
 

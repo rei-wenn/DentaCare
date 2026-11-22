@@ -1,58 +1,79 @@
 /* DentaCare - Design tokens, reset, typography, buttons and form controls (every page) */
 :root {
-  /* Brand palette: Calm Clinical Precision */
-  --ink: #0a333c;
-  --navy: #0b2a5b;
-  --blue: #0b2a5b;
-  --teal: #0e7c82;
-  --teal-dark: #095d62;
-  --mint: #d9f0ed;
-  --surface: #f7fbfb;
-  --sky: #f2f9f9;
-  --text: #1d3a40;
-  --muted: #4f6a70;
-  --white: #ffffff;
+  /* =====================================================================
+     Dental Clinic Palette: Clean & Fresh Colors
+     Reference Palette:
+       - Deep Slate / Dark Spruce:  #2F3E3C (Heading text, dark ink, primary buttons)
+       - Soft Sage / Clinical Mint: #BDDBD1 (Badges, accents, highlights, soft pills)
+       - Light Neutral Stone Gray:  #E7E9E3 (Dividers, borders, subtle outlines)
+       - Warm Canvas Soft Cream:    #FBF9F1 (Page background, warm clean canvas)
+       - Pale Ice Blue Tint:        #E8F0F1 (Secondary surfaces, table strips, tints)
+       - Soft Pastel Sky Cyan:      #C7E7EC (Pill accents, calendar chips, highlights)
+       - Clinic Chair Cyan:         #5BA3B7 (Vibrant dental cyan accent)
+     ===================================================================== */
+  --palette-slate: #2F3E3C;
+  --palette-sage: #BDDBD1;
+  --palette-stone: #E7E9E3;
+  --palette-cream: #FBF9F1;
+  --palette-ice: #E8F0F1;
+  --palette-cyan: #C7E7EC;
+  --palette-chair: #5BA3B7;
+
+  /* Core brand tokens */
+  --ink: #2F3E3C;
+  --navy: #233533;
+  --blue: #233533;
+  --teal: #2F3E3C;
+  --teal-dark: #1E2B2A;
+  --teal-light: #5BA3B7;
+  --mint: #BDDBD1;
+  --surface: #FBF9F1;
+  --sky: #E8F0F1;
+  --cyan-pastel: #C7E7EC;
+  --text: #2F3E3C;
+  --muted: #566C69;
+  --white: #FFFFFF;
 
   /* 4-tier semantic surface hierarchy */
-  --bg-canvas: #f7fbfb;
-  --bg-card: #ffffff;
-  --bg-elevated: #ffffff;
-  --bg-tinted: #edf7f6;
+  --bg-canvas: #FBF9F1;
+  --bg-card: #FFFFFF;
+  --bg-elevated: #FFFFFF;
+  --bg-tinted: #E8F0F1;
 
   /* Borders, glass & elevation */
-  --border-subtle: rgba(14, 124, 130, 0.14);
-  --border-strong: rgba(14, 124, 130, 0.28);
-  --glass-bg: rgba(255, 255, 255, 0.86);
+  --border-subtle: #E7E9E3;
+  --border-strong: rgba(47, 62, 60, 0.22);
+  --glass-bg: rgba(251, 249, 241, 0.90);
   --glass-blur: 12px;
-  --shadow-sm: 0 1px 2px rgba(10, 51, 60, 0.05), 0 1px 3px rgba(10, 51, 60, 0.04);
-  --shadow-md: 0 6px 20px rgba(10, 51, 60, 0.08), 0 2px 6px rgba(10, 51, 60, 0.04);
-  --shadow-lg: 0 18px 48px rgba(10, 51, 60, 0.16), 0 4px 12px rgba(10, 51, 60, 0.08);
+  --shadow-sm: 0 1px 2px rgba(47, 62, 60, 0.05), 0 1px 3px rgba(47, 62, 60, 0.04);
+  --shadow-md: 0 6px 20px rgba(47, 62, 60, 0.08), 0 2px 6px rgba(47, 62, 60, 0.04);
+  --shadow-lg: 0 18px 48px rgba(47, 62, 60, 0.14), 0 4px 12px rgba(47, 62, 60, 0.07);
 
   /* Semantic status colors */
-  --status-pending-bg: #fdf3e2;
-  --status-pending-border: #f3ddb6;
-  --status-pending-fg: #90560f;
-  --status-pending-dot: #d97706;
+  --status-pending-bg: #FDF5E6;
+  --status-pending-border: #F3DEB8;
+  --status-pending-fg: #8C530C;
+  --status-pending-dot: #D97706;
 
-  --status-confirmed-bg: #e6f6f6;
-  --status-confirmed-border: #b8e3e2;
-  --status-confirmed-fg: #095d62;
-  --status-confirmed-dot: #0e7c82;
+  --status-confirmed-bg: #E8F0F1;
+  --status-confirmed-border: #C7E7EC;
+  --status-confirmed-fg: #1E4D4B;
+  --status-confirmed-dot: #2F3E3C;
 
-  --status-completed-bg: #e8f6ec;
-  --status-completed-border: #cfe9d7;
-  --status-completed-fg: #1d7a45;
-  --status-completed-dot: #16a34a;
+  --status-completed-bg: #EAF4EE;
+  --status-completed-border: #BDDBD1;
+  --status-completed-fg: #1B6338;
+  --status-completed-dot: #16A34A;
 
-  --status-cancelled-bg: #fdeceb;
-  --status-cancelled-border: #f5d3cf;
-  --status-cancelled-fg: #b3261e;
-  --status-cancelled-dot: #dc2626;
+  --status-cancelled-bg: #FDECEB;
+  --status-cancelled-border: #F5D3CF;
+  --status-cancelled-fg: #B3261E;
+  --status-cancelled-dot: #DC2626;
 
-  --status-noshow-bg: #f1f5f9;
-  --status-noshow-border: #cbd5e1;
-  --status-noshow-fg: #475569;
-  --status-noshow-dot: #64748b;
+  --status-noshow-bg: #F0F3F3;
+  --status-noshow-border: #E7E9E3;
+  --status-noshow-fg: #566C69;
+  --status-noshow-dot: #7A8E8B;
 
   /* Motion tokens */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -85,7 +106,7 @@ body {
   font-size: 1.0625rem;
   line-height: 1.6;
   color: var(--text);
-  background: var(--bg-card);
+  background: var(--bg-canvas);
 }
 
 h1,
@@ -172,7 +193,7 @@ button:focus-visible,
   display: block;
   overflow: hidden;
   border-radius: var(--radius-sm);
-  background: linear-gradient(90deg, #e7f2f1 25%, #f4fbfa 50%, #e7f2f1 75%);
+  background: linear-gradient(90deg, #E8F0F1 25%, #FBF9F1 50%, #E8F0F1 75%);
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.4s ease-in-out infinite;
 }
@@ -248,12 +269,15 @@ button:focus-visible,
 }
 
 .btn-ghost {
-  color: var(--teal);
+  color: var(--ink);
   background: transparent;
+  border-color: var(--border-strong);
 }
 
 .btn-ghost:hover {
   background: var(--mint);
+  border-color: var(--teal);
+  color: var(--ink);
 }
 
 .btn-solid {
@@ -321,7 +345,7 @@ button:focus-visible,
   width: 100%;
   color: var(--ink);
   background: var(--white);
-  border-color: #c9d6d8;
+  border-color: var(--border-subtle);
 }
 
 .btn-google:hover {
@@ -345,7 +369,7 @@ textarea {
   font: inherit;
   color: var(--text);
   background: var(--bg-card);
-  border: 1.5px solid #c9d6d8;
+  border: 1.5px solid var(--border-subtle);
   border-radius: 8px;
   transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
 }
@@ -433,6 +457,6 @@ textarea[aria-invalid="true"] {
 
   .skeleton {
     animation: none;
-    background: #e7f2f1;
+    background: #E8F0F1;
   }
 }

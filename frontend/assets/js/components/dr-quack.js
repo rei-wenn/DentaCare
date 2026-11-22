@@ -16,7 +16,7 @@ export function createDuckSvg(size = 22) {
   const body = document.createElementNS(SVG_NS, 'path');
   body.setAttribute('d', 'M7 21c0-4 3-6 7-6h6c3 0 5 2 5 5 0 4-3.5 7-9 7S7 25 7 21z');
   body.setAttribute('fill', '#ffffff');
-  body.setAttribute('stroke', '#0a333c');
+  body.setAttribute('stroke', '#2F3E3C');
   body.setAttribute('stroke-width', '1.6');
 
   const head = document.createElementNS(SVG_NS, 'circle');
@@ -24,7 +24,7 @@ export function createDuckSvg(size = 22) {
   head.setAttribute('cy', '11.5');
   head.setAttribute('r', '5.5');
   head.setAttribute('fill', '#ffffff');
-  head.setAttribute('stroke', '#0a333c');
+  head.setAttribute('stroke', '#2F3E3C');
   head.setAttribute('stroke-width', '1.6');
 
   const beak = document.createElementNS(SVG_NS, 'path');
@@ -37,11 +37,11 @@ export function createDuckSvg(size = 22) {
   eye.setAttribute('cx', '12.2');
   eye.setAttribute('cy', '10.6');
   eye.setAttribute('r', '1');
-  eye.setAttribute('fill', '#0a333c');
+  eye.setAttribute('fill', '#2F3E3C');
 
   const cross = document.createElementNS(SVG_NS, 'path');
   cross.setAttribute('d', 'M18 19.5h4M20 17.5v4');
-  cross.setAttribute('stroke', '#0e7c82');
+  cross.setAttribute('stroke', '#2F3E3C');
   cross.setAttribute('stroke-width', '1.8');
   cross.setAttribute('stroke-linecap', 'round');
 

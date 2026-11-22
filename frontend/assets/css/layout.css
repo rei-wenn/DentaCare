@@ -18,7 +18,7 @@
 }
 
 .site-header.is-scrolled {
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(251, 249, 241, 0.95);
   border-bottom-color: var(--border-strong);
   box-shadow: var(--shadow-md);
 }
@@ -36,7 +36,7 @@
 }
 
 .brand .care {
-  color: var(--teal);
+  color: var(--teal-light);
 }
 
 .brand-light {
@@ -81,7 +81,7 @@
 /* ---------- Inner pages (About, Services) ---------- */
 .page-hero {
   padding: 5rem 5vw 3.5rem;
-  background: var(--mint);
+  background: linear-gradient(180deg, var(--mint) 0%, var(--bg-canvas) 100%);
   text-align: center;
 }
 
@@ -112,7 +112,7 @@
 
 .cta-band p {
   margin: 0.75rem 0 2rem;
-  color: #d5e8e8;
+  color: #BDDBD1;
 }
 
 /* ---------- Footer ---------- */
@@ -122,7 +122,7 @@
   gap: 1.25rem 3rem;
   padding: 2rem 5vw 1rem;
   background: var(--ink);
-  color: #d5e8e8;
+  color: #BDDBD1;
   font-size: 0.9rem;
   line-height: 1.45;
 }
@@ -269,7 +269,7 @@ body.app-page .site-footer {
   z-index: 90;
   display: flex;
   justify-content: flex-end;
-  background: rgba(10, 51, 60, 0.45);
+  background: rgba(47, 62, 60, 0.48);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
   opacity: 0;

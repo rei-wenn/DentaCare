@@ -2,7 +2,7 @@
 
 .booking-hero {
   padding: 2.6rem 5vw 2.4rem;
-  background: var(--mint);
+  background: linear-gradient(180deg, var(--mint) 0%, var(--bg-canvas) 100%);
   text-align: center;
 }
 .booking-hero h1 {
@@ -58,13 +58,13 @@
 
 .booking-card label {
   margin-bottom: 0.9rem;
-  color: #315257;
+  color: var(--ink);
   font-size: 0.85rem;
   font-weight: 600;
 }
 .field-label {
   display: block;
-  color: #315257;
+  color: var(--ink);
   font-size: 0.85rem;
   font-weight: 600;
 }
@@ -151,11 +151,11 @@
   color: var(--white);
 }
 .date-chip.is-today:not(.is-selected) {
-  border-color: var(--teal);
+  border-color: #5BA3B7;
 }
 .date-chip:disabled {
   opacity: 0.5;
-  background: #f1f5f6;
+  background: var(--bg-tinted);
   cursor: not-allowed;
 }
 .date-chip-day {
