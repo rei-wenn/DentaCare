@@ -469,6 +469,7 @@ export async function handler(
           toolName: step.tool_name,
           args: step.tool_args,
           userClient,
+          serviceClient,
         });
 
         step.status = 'executed';

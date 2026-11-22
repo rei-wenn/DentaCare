@@ -367,10 +367,12 @@ export async function executeQuackTool({
   toolName,
   args = {},
   userClient,
+  serviceClient = null,
 }: {
   toolName: string;
   args?: Record<string, unknown>;
   userClient: any;
+  serviceClient?: any;
 }): Promise<Record<string, unknown>> {
   const canonical = resolveCanonicalToolName(toolName);
   getToolDefinition(canonical);
@@ -563,6 +565,7 @@ export async function executeQuackTool({
     }
 
     case 'add_medical_record': {
+      const manilaToday = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
       const { data, error } = await userClient
         .from('medical_records')
         .insert({
@@ -571,7 +574,7 @@ export async function executeQuackTool({
           diagnosis: normalizedArgs.diagnosis,
           treatment: normalizedArgs.treatment,
           notes: normalizedArgs.notes ?? null,
-          record_date: new Date().toISOString().slice(0, 10),
+          record_date: manilaToday,
         })
         .select()
         .single();
@@ -625,7 +628,12 @@ export async function executeQuackTool({
     case 'retry_failed_email': {
       const { data, error } = await userClient
         .from('email_outbox')
-        .update({ status: 'queued', scheduled_for: new Date().toISOString() })
+        .update({
+          status: 'queued',
+          attempts: 0,
+          last_error: null,
+          scheduled_for: new Date().toISOString(),
+        })
         .eq('id', normalizedArgs.outboxId)
         .select()
         .single();
@@ -652,14 +660,15 @@ export async function executeQuackTool({
       const recipientName = String(normalizedArgs.recipientName ?? data?.name ?? '').trim();
       let emailQueued = false;
 
-      if (recipientEmail && typeof userClient.from === 'function') {
+      const outboxClient = serviceClient ?? userClient;
+      if (recipientEmail && typeof outboxClient?.from === 'function') {
         try {
-          const outRes = await userClient.from('email_outbox').insert({
+          const outRes = await outboxClient.from('email_outbox').insert({
             recipient_email: recipientEmail,
             recipient_name: recipientName || 'Patient',
             template_key: 'inquiry_reply',
-            event_version: 1,
-            payload: { inquiryId, replyBody },
+            event_version: `inquiry_reply:${inquiryId}`,
+            payload: { inquiryId, replyBody, recipient_name: recipientName || 'Patient' },
             status: 'queued',
             scheduled_for: new Date().toISOString(),
           });

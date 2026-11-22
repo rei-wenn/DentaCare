@@ -173,6 +173,62 @@ export function renderEmailTemplate(
   payload: Record<string, unknown> = {}
 ): RenderedEmailTemplate {
   const canonicalKey = resolveTemplateKey(templateKey, payload);
+
+  if (canonicalKey === 'inquiry_reply') {
+    const patientName = String(payload.patient_name ?? payload.recipient_name ?? 'Valued Patient');
+    const replyBody = String(
+      payload.replyBody ?? payload.reply_body ?? 'Thank you for contacting DentaCare Clinic.'
+    ).trim();
+    const siteBaseUrl = String(payload.site_url ?? 'http://localhost:8080').replace(/\/+$/, '');
+    const bookUrl = `${siteBaseUrl}/pages/appointment.html`;
+    const escapedReplyHtml = escapeHtml(replyBody).replace(/\r?\n/g, '<br />');
+
+    return {
+      subject: 'Reply to Your Inquiry — DentaCare Clinic',
+      text: [
+        `Hi ${patientName},`,
+        '',
+        replyBody,
+        '',
+        `Book an appointment online: ${bookUrl}`,
+        '',
+        'Warm regards,',
+        'DentaCare Clinic Front Desk',
+      ].join('\n'),
+      html: `<!DOCTYPE html>
+<html lang="en">
+<body style="margin:0;padding:24px;background:#f8fafc;font-family:Arial,Helvetica,sans-serif;color:#1e293b;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+    <tr>
+      <td style="background:#0e7c82;padding:20px 24px;color:#ffffff;">
+        <div style="font-size:18px;font-weight:700;letter-spacing:-0.01em;">DentaCare Clinic</div>
+        <div style="font-size:13px;opacity:0.9;margin-top:4px;">Front Desk Response</div>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:24px;">
+        <span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#ccfbf1;color:#0f766e;">
+          Clinic Inquiry Reply
+        </span>
+        <h1 style="font-size:20px;margin:14px 0 12px;color:#0f172a;">Hi ${escapeHtml(patientName)},</h1>
+        <p style="margin:0 0 18px;line-height:1.6;color:#334155;">${escapedReplyHtml}</p>
+        <p style="margin:0;"><a href="${escapeHtml(bookUrl)}" style="display:inline-block;padding:10px 16px;background:#0e7c82;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;font-size:14px;">Book an Appointment</a></p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:16px 24px;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;">
+        DentaCare Clinic · Batangas, Philippines
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`,
+      attachIcs: false,
+      icsMethod: 'PUBLISH',
+      icsStatus: 'CONFIRMED',
+    };
+  }
+
   const meta = TEMPLATE_META[canonicalKey] ?? {
     subjectPrefix: 'DentaCare Appointment Update',
     badgeText: 'Update',

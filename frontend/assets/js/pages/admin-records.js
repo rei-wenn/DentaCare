@@ -2,7 +2,7 @@
 // Powers admin/patient.html with 3 tabs: Overview & Visits, Clinical Notes / Medical Records,
 // and real Patient Billing Ledger (using billing + payments tables), plus "Book / Add Walk-in".
 import { supabase } from '../core/supabase.js';
-import { fmtDate, peso } from '../core/format.js';
+import { fmtDate, peso, todayInManila } from '../core/format.js';
 import { ROUTES, route } from '../core/routes.js';
 import { showToast } from '../components/toast.js';
 import { renderPatientBillingLedger } from './admin-billing.js';
@@ -64,7 +64,7 @@ async function renderMedicalRecordsTab({ host, patient, store, onRefresh }) {
       diagnosis: diagnosis || 'Clinical note',
       treatment: treatment || 'Consultation',
       notes: notesIn.value.trim() || null,
-      record_date: new Date().toISOString().slice(0, 10),
+      record_date: todayInManila(),
     });
 
     addBtn.disabled = false;

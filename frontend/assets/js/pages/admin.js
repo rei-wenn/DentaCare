@@ -1322,10 +1322,11 @@ function wireControls() {
 
   quackApi = initDrQuack({ getStore: getAdminStore, onNavigate: showView, onRefresh: refreshAll });
 
-  // Refresh walk-in wait timers every 60s
-  setInterval(() => {
+  // Refresh walk-in wait timers every 60s and tear down on pagehide
+  const walkinTimer = setInterval(() => {
     if (!$('view-overview')?.hidden) renderOverview();
   }, 60000);
+  window.addEventListener('pagehide', () => clearInterval(walkinTimer), { once: true });
 }
 
 // ---------- Staff Gate & Boot ----------
@@ -1384,7 +1385,10 @@ async function retryAppointmentEmail(outboxRow) {
         },
         body: JSON.stringify({ outboxId: outboxRow.id, forceImmediate: true }),
       });
-      if (res.ok) sentViaFn = true;
+      if (res.ok) {
+        const body = await res.json().catch(() => null);
+        sentViaFn = Boolean(body?.ok && Number(body.processedCount ?? 0) > 0);
+      }
     } catch {
       sentViaFn = false;
     }
@@ -1392,7 +1396,12 @@ async function retryAppointmentEmail(outboxRow) {
   if (!sentViaFn) {
     await supabase
       .from('email_outbox')
-      .update({ status: 'queued', scheduled_for: new Date().toISOString() })
+      .update({
+        status: 'queued',
+        attempts: 0,
+        last_error: null,
+        scheduled_for: new Date().toISOString(),
+      })
       .eq('id', outboxRow.id);
   }
   showToast({

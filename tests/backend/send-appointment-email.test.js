@@ -267,3 +267,82 @@ test('send-appointment-email handler: skips walk-ins without email, delivers wit
   assert.equal(db.events[0].event_type, 'email_sent');
   assert.equal(db.events[1].event_type, 'email_failed');
 });
+
+test('Templates & manual retry: renders inquiry_reply cleanly and allows admin forceImmediate retry past 3 attempts', async () => {
+  const inquiryEmail = renderEmailTemplate('inquiry_reply', {
+    recipient_name: 'Ana Cruz',
+    replyBody: 'Hi Ana,\nWe have <10:00 AM> open on Saturday!',
+    site_url: 'https://dentacare.clinic',
+  });
+  assert.match(inquiryEmail.subject, /Reply to Your Inquiry/);
+  assert.equal(inquiryEmail.attachIcs, false);
+  assert.match(inquiryEmail.html, /&lt;10:00 AM&gt;/);
+  assert.doesNotMatch(inquiryEmail.html, /Scheduled date TBD/);
+
+  const db = createMockOutboxClient([
+    {
+      id: 'out-exhausted',
+      appointment_id: null,
+      recipient_email: 'ana@example.com',
+      recipient_name: 'Ana Cruz',
+      template_key: 'inquiry_reply',
+      status: 'failed',
+      attempts: 3,
+      last_error: 'Temporary outage',
+      scheduled_for: '2026-11-22T07:00:00Z',
+      payload: {
+        recipient_name: 'Ana Cruz',
+        replyBody: 'See you Saturday at 10:00 AM!',
+      },
+    },
+  ]);
+
+  const adminUserClient = {
+    auth: {
+      async getUser() {
+        return { data: { user: { id: 'admin-1', email: 'admin@dentacare.ph' } }, error: null };
+      },
+    },
+    from() {
+      return {
+        select() { return this; },
+        eq() { return this; },
+        async single() {
+          return {
+            data: { id: 'admin-1', role: 'admin', username: 'admin', full_name: 'Staff', email: 'admin@dentacare.ph' },
+            error: null,
+          };
+        },
+      };
+    },
+  };
+
+  const sent = [];
+  const res = await handler(
+    new Request('https://fn.local/send-appointment-email', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer admin-jwt',
+      },
+      body: JSON.stringify({ outboxId: 'out-exhausted', forceImmediate: true }),
+    }),
+    {
+      userClient: adminUserClient,
+      serviceClient: db,
+      now: new Date('2026-11-22T08:00:00Z'),
+      async sendEmail(payload) {
+        sent.push(payload);
+        return { id: 'msg-retry-ok' };
+      },
+    }
+  );
+
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.processedCount, 1);
+  assert.equal(sent.length, 1);
+  assert.equal(db.outbox[0].status, 'sent');
+  assert.equal(db.outbox[0].attempts, 1);
+  assert.equal(db.outbox[0].last_error, null);
+});

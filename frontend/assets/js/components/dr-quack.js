@@ -9,7 +9,7 @@ import { getSession } from '../core/auth.js';
 import { supabase } from '../core/supabase.js';
 import { createDrawer } from './drawer.js';
 import { showToast } from './toast.js';
-import { peso } from '../core/format.js';
+import { peso, todayInManila } from '../core/format.js';
 import { DR_QUACK_MOODS, createDuckSvg } from './dr-quack-avatar.js';
 
 export { DR_QUACK_MOODS, createDuckSvg };
@@ -108,8 +108,9 @@ function answerFromStore(prompt, store) {
   const q = String(prompt || '').toLowerCase();
   const pending = store.appts.filter((a) => a.status === 'pending');
   const lowStock = store.stock.filter((i) => i.qty <= i.min);
+  const todayIso = todayInManila();
   const expired = store.stock.filter(
-    (i) => i.expiry_date && i.expiry_date <= new Date().toISOString().slice(0, 10)
+    (i) => i.expiry_date && i.expiry_date <= todayIso
   );
   const unpaidBills = store.bills.filter((b) => b.status === 'unpaid' || b.status === 'partial');
   const outstanding = unpaidBills.reduce((s, b) => s + Number(b.balance ?? 0), 0);

@@ -23,18 +23,22 @@ caller first.
 | Page | File | Script | Page styles |
 |---|---|---|---|
 | Home | `index.html` | `pages/home.js`, `components/service-modal.js` | `pages/home.css` |
-| About | `pages/about.html` | — | `pages/about.css` |
-| Services | `pages/services.html` | `components/service-modal.js` | `pages/services.css` |
-| Contact | `pages/contact.html` | — | `pages/contact.css` |
+| About | `pages/about.html` | `pages/about.js` | `pages/about.css` |
+| Services | `pages/services.html` | `pages/services.js`, `components/service-modal.js` | `pages/services.css` |
+| Contact | `pages/contact.html` | `pages/contact.js` | `pages/contact.css` |
 | Book an appointment | `pages/appointment.html` | `pages/booking.js` | `pages/booking.css` |
 | Log in | `account/login.html` | `pages/login.js` | `pages/account.css` |
 | Sign up | `account/signup.html` | `pages/signup.js` | `pages/account.css` |
 | Choose a username | `account/complete-profile.html` | `pages/complete-profile.js` | `pages/account.css` |
 | Welcome | `account/welcome.html` | `pages/welcome.js` | `pages/account.css` |
-| Staff dashboard | `admin/index.html` | `pages/admin.js` | `pages/admin.css` |
-| Patient profile (staff) | `admin/patient.html` | `pages/admin.js` | `pages/admin.css` |
+| Reset password | `account/reset-password.html` | `pages/reset-password.js` | `pages/account.css` |
+| Patient portal | `account/portal.html` | `pages/portal.js` | `pages/portal.css` |
+| Staff dashboard | `admin/index.html` | `pages/admin.js`, `pages/admin-billing.js`, `pages/admin-stock.js`, `pages/admin-records.js`, `components/dr-quack.js` | `pages/admin.css`, `components/dr-quack.css` |
+| Patient profile (staff) | `admin/patient.html` | `pages/admin.js`, `pages/admin-records.js`, `pages/admin-billing.js` | `pages/admin.css` |
+| Not found | `404.html` | `components/site-layout.js`, `components/header-auth.js` | — |
 
 Script and style paths are under `frontend/assets/js/` and `frontend/assets/css/`.
+Every non-admin page automatically mounts the **Den** patient assistant (`components/den-bot.js` + `components/den-widget.css`) via `components/site-layout.js`.
 
 Every page also loads:
 
@@ -108,9 +112,30 @@ patient -> the page they were going to (default: booking).
 | `20261013000001_new_tables_rls.sql` | Row-level security for those tables |
 | `20261014000000_flow_alignment.sql` | Reports, walk-in queue, stock alerts, appointment status actions |
 | `20261017000000_accounts_usernames.sql` | Usernames, sign-up/login checks, booking requires a username |
+| `20261017000001_appointments_reconcile.sql` | Appointment status enum & booking reconciliation |
+| `20261103000000_fix_booking_appointment_date.sql` | Manila date handling in booking RPC |
+| `20261114000000_inquiries_and_age.sql` | Contact inquiries table & patient age profile column |
+| `20261114000001_restore_rls_and_integrity.sql` | RLS hardening and referential integrity constraints |
+| `20261116000000_profiles_age_grant.sql` | Profile age column grants |
+| `20261122000000_hardening.sql` | Anti-double-booking exclusion index, status transition trigger, search_path hardening |
+| `20261122000001_recreate_inventory_logs.sql` | Inventory audit log columns (`change_amount`, `old_quantity`, `new_quantity`) |
+| `20261123000000_operational_rpcs.sql` | Atomic RPCs (`admin_create_bill`, `admin_record_payment`, `admin_adjust_inventory`, `admin_bulk_confirm_appointments`, `admin_create_walk_in`, reschedule RPCs) |
+| `20261124000000_notifications.sql` | `appointment_events`, `email_outbox`, notification preference flags, outbox trigger |
+| `20261125000000_den_ai.sql` | `den_conversations`, `den_messages`, `ai_rate_limits` |
+| `20261126000000_dr_quack.sql` | `agent_runs`, `agent_steps`, `admin_audit_logs` |
+| `20261127000000_cross_plan_alignment.sql` | Cross-plan alignment: `is_dentist_available` 4-arg fix, `email_outbox` & realtime reconciliation, Google OAuth avatar sync |
 
 Migrations are history: never edit or delete one that has been applied.
 Every change is a new, later-dated file (`npx supabase migration new name`).
+
+## Edge Functions (`supabase/functions/`)
+
+| Function | Auth | Purpose |
+|---|---|---|
+| `den-chat` | Public / Patient JWT (RLS) | Patient AI assistant ("Den") with prompt-injection guardrails, sliding-window rate limits, and HMAC confirmation tokens for mutations |
+| `dr-quack-agent` | Admin JWT (`is_admin()`) | Multi-step staff copilot ("Dr. Quack") with Plan → Inspect → Approve workflow, idempotent step execution, and `admin_audit_logs` |
+| `send-appointment-email` | Webhook secret or Admin JWT | Processes `email_outbox` via Resend with Asia/Manila templates, RFC 5545 `.ics` attachments, retry caps, and explicit admin manual retries |
+| `appointment-reminders` | Webhook secret (`pg_cron`) | Scans upcoming confirmed visits in the 23h–25h window and enqueues 24-hour reminder emails |
 
 Functions the website calls:
 
@@ -119,11 +144,12 @@ Functions the website calls:
 | `get_available_slots` | anyone | Open times for a dentist, day and service |
 | `suggest_alternative_dentists` | anyone | Other dentists free at the same time |
 | `book_appointment` | patients | Creates a pending appointment |
+| `patient_reschedule_appointment` | patients | Moves caller's own upcoming appointment atomically |
 | `cancel_appointment` | patients | Cancels the caller's own appointment |
 | `username_available` | anyone | Sign-up username check |
 | `check_email_status` | anyone | Sign-up / login messages (exists, Google-only, confirmed) |
 | `set_my_username` | signed in | Google users choose a username |
-| `admin_dashboard_stats`, `admin_reports`, `admin_today_schedule`, `admin_set_appointment_status`, `get_patient_details` | admins | Staff dashboard |
+| `admin_dashboard_stats`, `admin_reports`, `admin_today_schedule`, `admin_set_appointment_status`, `admin_bulk_confirm_appointments`, `admin_reschedule_appointment`, `admin_create_walk_in`, `admin_adjust_inventory`, `admin_create_bill`, `admin_record_payment`, `get_patient_details` | admins | Staff dashboard & Dr. Quack operational RPCs |
 
 ### Privacy note
 

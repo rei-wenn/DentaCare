@@ -47,12 +47,29 @@ Sign up once on the website, then in SQL Editor:
 update public.profiles set role = 'admin' where email = 'YOUR_EMAIL';
 ```
 
-## 5. Check everything
+## 5. Deploy Edge Functions & secrets (optional for AI & email automation)
+
+Configure secrets in Supabase (`supabase secrets set ...` or Dashboard -> Edge Functions -> Secrets):
+
+- `RESEND_API_KEY` & `EMAIL_FROM` (for `send-appointment-email`)
+- `INTERNAL_WEBHOOK_SECRET` (for `send-appointment-email` and `appointment-reminders` cron triggers)
+- `LLM_API_KEY` (optional; Den & Dr. Quack fall back deterministically when unset)
+- `ALLOWED_ORIGINS` (comma-separated origins, e.g. `http://localhost:8080,https://YOUR-DOMAIN`)
+
+Then deploy or run locally:
+
+```powershell
+npm run fn:serve       # run supabase/functions/ locally
+npm run fn:deploy      # deploy all Edge Functions to Supabase
+```
+
+## 6. Check everything
 
 Copy `.env.example` to `.env`, paste your project URL and publishable key
 (Dashboard -> Project Settings -> API), then:
 
 ```powershell
+npm test
 npm run verify
 ```
 

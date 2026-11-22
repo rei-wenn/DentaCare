@@ -115,6 +115,7 @@ export async function handler(
     const body = await req.json().catch(() => ({}));
     const outboxId = body?.outboxId ? String(body.outboxId) : null;
     const forceImmediate = caller.mode === 'admin' && Boolean(body?.forceImmediate ?? outboxId);
+    const allowAdminManualRetry = Boolean(caller.mode === 'admin' && outboxId && forceImmediate);
     const limit = Math.min(25, Math.max(1, Number(body?.limit ?? 10)));
     const now = deps.now ?? new Date();
     const nowIso = now.toISOString();
@@ -126,9 +127,12 @@ export async function handler(
       .from('email_outbox')
       .select('*')
       .in('status', ['queued', 'failed'])
-      .lt('attempts', MAX_RETRY_ATTEMPTS)
       .order('scheduled_for', { ascending: true })
       .limit(limit);
+
+    if (!allowAdminManualRetry) {
+      query = query.lt('attempts', MAX_RETRY_ATTEMPTS);
+    }
 
     if (outboxId) {
       query = query.eq('id', outboxId);
@@ -144,15 +148,24 @@ export async function handler(
     const processed: Array<{ id: string; outcome: string; error?: string }> = [];
 
     for (const row of candidates ?? []) {
-      const nextAttempt = Number(row.attempts ?? 0) + 1;
+      const priorAttempts = Number(row.attempts ?? 0);
+      const nextAttempt =
+        allowAdminManualRetry && priorAttempts >= MAX_RETRY_ATTEMPTS
+          ? 1
+          : priorAttempts + 1;
 
       // Atomically claim the row so concurrent webhook/cron executions do not double-send.
-      const { data: claimed, error: claimErr } = await serviceClient
+      let claimQuery = serviceClient
         .from('email_outbox')
         .update({ status: 'sending', attempts: nextAttempt })
         .eq('id', row.id)
-        .in('status', ['queued', 'failed'])
-        .lt('attempts', MAX_RETRY_ATTEMPTS)
+        .in('status', ['queued', 'failed']);
+
+      if (!allowAdminManualRetry) {
+        claimQuery = claimQuery.lt('attempts', MAX_RETRY_ATTEMPTS);
+      }
+
+      const { data: claimed, error: claimErr } = await claimQuery
         .select('*')
         .maybeSingle();
 
