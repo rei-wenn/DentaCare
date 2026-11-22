@@ -36,27 +36,27 @@ export function createDuckSvg(size = 24, mood = 'idle', doc = globalThis.documen
     el(doc, 'path', {
       d: 'M7 23.5c0-4.8 3.2-7.5 7.5-7.5h7c3.6 0 6.5 2.4 6.5 6 0 4.8-4 8.5-10.5 8.5S7 28 7 23.5z',
       fill: '#ffffff',
-      stroke: '#2f3e3c',
+      stroke: '#1F3B3D',
       'stroke-width': '1.6',
     }),
     el(doc, 'path', {
       d: 'M10.5 20.5c1.6-2 4.2-3 7.5-3s5.8 1 7.2 3.2c.5 1.8.3 3.8-.5 5.4-1.8 2.4-4.7 3.7-8.2 3.7-3.4 0-6-1.2-7.2-3.5-.3-2 .1-4 1.2-5.8z',
       fill: '#0e7c82',
-      stroke: '#2f3e3c',
+      stroke: '#1F3B3D',
       'stroke-width': '1.2',
     }),
     // Coat lapels & miniature clinical stethoscope loop
     el(doc, 'path', {
       d: 'M15.2 17.5L18 22.8l2.8-5.3',
       fill: '#ffffff',
-      stroke: '#2f3e3c',
+      stroke: '#1F3B3D',
       'stroke-width': '1.1',
       'stroke-linejoin': 'round',
     }),
     el(doc, 'path', {
       d: 'M13.5 18.2c0 3.2 2 5 4.5 5s4.5-1.8 4.5-5',
       fill: 'none',
-      stroke: '#c7e7ec',
+      stroke: '#CBEAF0',
       'stroke-width': '1.2',
       'stroke-linecap': 'round',
     }),
@@ -66,20 +66,20 @@ export function createDuckSvg(size = 24, mood = 'idle', doc = globalThis.documen
       cy: '11.5',
       r: '6',
       fill: '#ffffff',
-      stroke: '#2f3e3c',
+      stroke: '#1F3B3D',
       'stroke-width': '1.6',
     }),
     el(doc, 'path', {
       d: 'M11.2 9.2c3-1.2 7.5-1.2 10.6 0',
       fill: 'none',
-      stroke: '#2f3e3c',
+      stroke: '#1F3B3D',
       'stroke-width': '1.2',
     }),
     el(doc, 'circle', {
       cx: '16.5',
       cy: '6.8',
       r: '2.1',
-      fill: '#c7e7ec',
+      fill: '#CBEAF0',
       stroke: '#0e7c82',
       'stroke-width': '1.1',
     }),
@@ -98,7 +98,7 @@ export function createDuckSvg(size = 24, mood = 'idle', doc = globalThis.documen
       el(doc, 'path', {
         d: 'M13.2 11c.6-1 1.8-1 2.4 0',
         fill: 'none',
-        stroke: '#2f3e3c',
+        stroke: '#1F3B3D',
         'stroke-width': '1.5',
         'stroke-linecap': 'round',
       })
@@ -109,7 +109,7 @@ export function createDuckSvg(size = 24, mood = 'idle', doc = globalThis.documen
         cx: '14.4',
         cy: '10.6',
         r: '1.1',
-        fill: '#2f3e3c',
+        fill: '#1F3B3D',
       })
     );
   }
@@ -120,12 +120,12 @@ export function createDuckSvg(size = 24, mood = 'idle', doc = globalThis.documen
       el(doc, 'path', {
         d: 'M20 21c2.2-2.6 2.8-5.2 1.2-6.5-1.1-.8-2.4.5-2.8 2.2',
         fill: '#ffffff',
-        stroke: '#2f3e3c',
+        stroke: '#1F3B3D',
         'stroke-width': '1.3',
         'stroke-linecap': 'round',
       }),
-      el(doc, 'circle', { cx: '27.5', cy: '8.5', r: '1.2', fill: '#5ba3b7' }),
-      el(doc, 'circle', { cx: '30.8', cy: '5.5', r: '1.8', fill: '#c7e7ec', stroke: '#0e7c82', 'stroke-width': '0.9' })
+      el(doc, 'circle', { cx: '27.5', cy: '8.5', r: '1.2', fill: '#4FB3BE' }),
+      el(doc, 'circle', { cx: '30.8', cy: '5.5', r: '1.8', fill: '#CBEAF0', stroke: '#0e7c82', 'stroke-width': '0.9' })
     );
   } else if (safeMood === 'working' || safeMood === 'awaiting_approval') {
     svg.append(
@@ -135,7 +135,7 @@ export function createDuckSvg(size = 24, mood = 'idle', doc = globalThis.documen
         width: '7.5',
         height: '9.5',
         rx: '1.5',
-        fill: '#fbf9f1',
+        fill: '#F6FAF9',
         stroke: '#0e7c82',
         'stroke-width': '1.2',
       }),
@@ -154,7 +154,7 @@ export function createDuckSvg(size = 24, mood = 'idle', doc = globalThis.documen
       el(doc, 'path', {
         d: 'M22 20c3-2.5 5-6 3.5-7.5-1.2-1.1-3.2 1-4.5 3.5',
         fill: '#ffffff',
-        stroke: '#2f3e3c',
+        stroke: '#1F3B3D',
         'stroke-width': '1.3',
       }),
       el(doc, 'path', {
@@ -166,7 +166,7 @@ export function createDuckSvg(size = 24, mood = 'idle', doc = globalThis.documen
     svg.append(
       el(doc, 'path', {
         d: 'M12.6 8.5l3.2 1',
-        stroke: '#2f3e3c',
+        stroke: '#1F3B3D',
         'stroke-width': '1.3',
         'stroke-linecap': 'round',
       }),
@@ -176,7 +176,7 @@ export function createDuckSvg(size = 24, mood = 'idle', doc = globalThis.documen
         stroke: '#92400e',
         'stroke-width': '1',
       }),
-      el(doc, 'circle', { cx: '28.5', cy: '10.9', r: '0.8', fill: '#2f3e3c' })
+      el(doc, 'circle', { cx: '28.5', cy: '10.9', r: '0.8', fill: '#1F3B3D' })
     );
   } else {
     // idle subtle stethoscope chest-piece / clinic cross on coat

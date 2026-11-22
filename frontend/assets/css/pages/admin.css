@@ -221,13 +221,20 @@ table.grid tbody tr:hover td {
   --value: var(--ink);
   padding: 0.8rem 0.9rem 0.85rem;
   border: 1px solid var(--border-subtle);
-  border-left: 3px solid var(--accent);
+  border-left: 1px solid var(--accent);
   border-radius: var(--radius-sm);
   background: var(--bg-card);
   box-shadow: var(--shadow-sm);
+  transition: transform var(--dur-fast) var(--ease-out-expo), box-shadow var(--dur-fast) var(--ease-out-expo), border-color var(--dur-fast) var(--ease-out-expo);
+}
+
+.kpi:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--border-strong);
 }
 .kpi--green {
-  --accent: #BDDBD1;
+  --accent: #B7E0D9;
   --value: #1B6338;
 }
 .kpi--amber {
@@ -918,8 +925,12 @@ table.grid tbody tr:hover td {
 @media (prefers-reduced-motion: reduce) {
   .side-link,
   .range-tabs button,
-  .row-action {
+  .row-action,
+  .kpi {
     transition: none;
+  }
+  .kpi:hover {
+    transform: none;
   }
 }
 

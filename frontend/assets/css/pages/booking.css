@@ -151,7 +151,7 @@
   color: var(--white);
 }
 .date-chip.is-today:not(.is-selected) {
-  border-color: #5BA3B7;
+  border-color: #4FB3BE;
 }
 .date-chip:disabled {
   opacity: 0.5;

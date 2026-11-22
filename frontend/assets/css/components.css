@@ -56,6 +56,18 @@
   color: var(--muted);
   font-size: 1rem;
 }
+
+.service {
+  transition: transform var(--dur-fast) var(--ease-out-expo);
+}
+
+.service:hover {
+  transform: translateY(-2px);
+}
+
+.service:hover h3 {
+  color: var(--teal-dark);
+}
 .service-meta {
   display: flex;
   flex-wrap: wrap;
@@ -183,7 +195,7 @@
   bottom: 0.75rem;
   padding: 0.25rem 0.75rem;
   border-radius: 999px;
-  background: rgba(47, 62, 60, 0.92);
+  background: rgba(31, 59, 61, 0.92);
   color: var(--white);
   font-size: 0.8rem;
   font-weight: 600;
@@ -230,7 +242,7 @@
 }
 .modal::backdrop,
 .confirm-dialog::backdrop {
-  background: rgba(47, 62, 60, 0.62);
+  background: rgba(31, 59, 61, 0.62);
   backdrop-filter: blur(4px);
 }
 .modal[open],
@@ -276,6 +288,13 @@ body:has(.confirm-dialog[open]) {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--bg-tinted);
+  transition: transform var(--dur-fast) var(--ease-out-expo), box-shadow var(--dur-fast) var(--ease-out-expo), border-color var(--dur-fast) var(--ease-out-expo);
+}
+
+.panel:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--border-strong);
 }
 .panel h2 { font-size: 1.5rem; color: var(--ink); margin-bottom: 1rem; }
 .panel > p { margin-bottom: 1rem; color: var(--muted); }
@@ -392,12 +411,12 @@ body:has(.confirm-dialog[open]) {
   background: var(--teal);
   border-color: var(--teal);
   color: var(--white);
-  box-shadow: 0 4px 12px rgba(47, 62, 60, 0.25);
+  box-shadow: 0 4px 12px rgba(31, 59, 61, 0.25);
   animation: slot-ripple 340ms var(--ease-out-expo);
 }
 @keyframes slot-ripple {
-  0% { box-shadow: 0 0 0 0 rgba(47, 62, 60, 0.35); transform: scale(0.97); }
-  100% { box-shadow: 0 0 0 10px rgba(47, 62, 60, 0); transform: scale(1); }
+  0% { box-shadow: 0 0 0 0 rgba(31, 59, 61, 0.35); transform: scale(0.97); }
+  100% { box-shadow: 0 0 0 10px rgba(31, 59, 61, 0); transform: scale(1); }
 }
 
 /* ---------- Animated Stepper Progress Bar ---------- */
@@ -556,7 +575,7 @@ body:has(.confirm-dialog[open]) {
   gap: 0.75rem;
   padding: 0.85rem 1rem;
   border: 1px solid var(--border-subtle);
-  border-left: 4px solid var(--teal);
+  border-left: 1px solid var(--teal);
   border-radius: var(--radius-md);
   background: var(--glass-bg);
   backdrop-filter: blur(var(--glass-blur));
@@ -710,7 +729,9 @@ body:has(.confirm-dialog[open]) {
   .slot-pill,
   .stepper-fill,
   .stepper-num,
-  .overflow-trigger {
+  .overflow-trigger,
+  .service,
+  .panel {
     transition: none;
   }
   .modal[open],

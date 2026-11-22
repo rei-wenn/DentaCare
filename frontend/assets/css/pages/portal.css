@@ -90,10 +90,26 @@
 .record-card {
   padding: 1.15rem 1.3rem;
   border: 1px solid var(--border-subtle);
-  border-left: 4px solid var(--teal);
+  border-left: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--bg-card);
   box-shadow: var(--shadow-sm);
+  transition: transform var(--dur-fast) var(--ease-out-expo), box-shadow var(--dur-fast) var(--ease-out-expo), border-color var(--dur-fast) var(--ease-out-expo);
+}
+
+.record-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--border-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .record-card {
+    transition: none;
+  }
+  .record-card:hover {
+    transform: none;
+  }
 }
 .record-date {
   font-size: 0.8rem;

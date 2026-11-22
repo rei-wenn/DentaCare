@@ -3,51 +3,51 @@
   /* =====================================================================
      Dental Clinic Palette: Clean & Fresh Colors
      Reference Palette:
-       - Deep Slate / Dark Spruce:  #2F3E3C (Heading text, dark ink, primary buttons)
-       - Soft Sage / Clinical Mint: #BDDBD1 (Badges, accents, highlights, soft pills)
-       - Light Neutral Stone Gray:  #E7E9E3 (Dividers, borders, subtle outlines)
-       - Warm Canvas Soft Cream:    #FBF9F1 (Page background, warm clean canvas)
-       - Pale Ice Blue Tint:        #E8F0F1 (Secondary surfaces, table strips, tints)
-       - Soft Pastel Sky Cyan:      #C7E7EC (Pill accents, calendar chips, highlights)
-       - Clinic Chair Cyan:         #5BA3B7 (Vibrant dental cyan accent)
+       - Deep Slate / Dark Spruce:  #1F3B3D (Heading text, dark ink, primary buttons)
+       - Soft Sage / Clinical Mint: #B7E0D9 (Badges, accents, highlights, soft pills)
+       - Light Neutral Stone Gray:  #DCE8E6 (Dividers, borders, subtle outlines)
+       - Warm Canvas Soft Cream:    #F6FAF9 (Page background, warm clean canvas)
+       - Pale Ice Blue Tint:        #E6F1F0 (Secondary surfaces, table strips, tints)
+       - Soft Pastel Sky Cyan:      #CBEAF0 (Pill accents, calendar chips, highlights)
+       - Clinic Chair Cyan:         #4FB3BE (Vibrant dental cyan accent)
      ===================================================================== */
-  --palette-slate: #2F3E3C;
-  --palette-sage: #BDDBD1;
-  --palette-stone: #E7E9E3;
-  --palette-cream: #FBF9F1;
-  --palette-ice: #E8F0F1;
-  --palette-cyan: #C7E7EC;
-  --palette-chair: #5BA3B7;
+  --palette-slate: #1F3B3D;
+  --palette-sage: #B7E0D9;
+  --palette-stone: #DCE8E6;
+  --palette-cream: #F6FAF9;
+  --palette-ice: #E6F1F0;
+  --palette-cyan: #CBEAF0;
+  --palette-chair: #4FB3BE;
 
   /* Core brand tokens */
-  --ink: #2F3E3C;
-  --navy: #233533;
-  --blue: #233533;
-  --teal: #2F3E3C;
-  --teal-dark: #1E2B2A;
-  --teal-light: #5BA3B7;
-  --mint: #BDDBD1;
-  --surface: #FBF9F1;
-  --sky: #E8F0F1;
-  --cyan-pastel: #C7E7EC;
-  --text: #2F3E3C;
-  --muted: #566C69;
+  --ink: #1F3B3D;
+  --navy: #173033;
+  --blue: #173033;
+  --teal: #2C7A80;
+  --teal-dark: #1F5E63;
+  --teal-light: #4FB3BE;
+  --mint: #B7E0D9;
+  --surface: #F6FAF9;
+  --sky: #E6F1F0;
+  --cyan-pastel: #CBEAF0;
+  --text: #1F3B3D;
+  --muted: #4F6B68;
   --white: #FFFFFF;
 
   /* 4-tier semantic surface hierarchy */
-  --bg-canvas: #FBF9F1;
+  --bg-canvas: #F6FAF9;
   --bg-card: #FFFFFF;
   --bg-elevated: #FFFFFF;
-  --bg-tinted: #E8F0F1;
+  --bg-tinted: #E6F1F0;
 
   /* Borders, glass & elevation */
-  --border-subtle: #E7E9E3;
-  --border-strong: rgba(47, 62, 60, 0.22);
+  --border-subtle: #DCE8E6;
+  --border-strong: rgba(31, 59, 61, 0.22);
   --glass-bg: rgba(251, 249, 241, 0.90);
   --glass-blur: 12px;
-  --shadow-sm: 0 1px 2px rgba(47, 62, 60, 0.05), 0 1px 3px rgba(47, 62, 60, 0.04);
-  --shadow-md: 0 6px 20px rgba(47, 62, 60, 0.08), 0 2px 6px rgba(47, 62, 60, 0.04);
-  --shadow-lg: 0 18px 48px rgba(47, 62, 60, 0.14), 0 4px 12px rgba(47, 62, 60, 0.07);
+  --shadow-sm: 0 1px 2px rgba(31, 59, 61, 0.05), 0 1px 3px rgba(31, 59, 61, 0.04);
+  --shadow-md: 0 6px 20px rgba(31, 59, 61, 0.08), 0 2px 6px rgba(31, 59, 61, 0.04);
+  --shadow-lg: 0 18px 48px rgba(31, 59, 61, 0.14), 0 4px 12px rgba(31, 59, 61, 0.07);
 
   /* Semantic status colors */
   --status-pending-bg: #FDF5E6;
@@ -55,13 +55,13 @@
   --status-pending-fg: #8C530C;
   --status-pending-dot: #D97706;
 
-  --status-confirmed-bg: #E8F0F1;
-  --status-confirmed-border: #C7E7EC;
+  --status-confirmed-bg: #E6F1F0;
+  --status-confirmed-border: #CBEAF0;
   --status-confirmed-fg: #1E4D4B;
-  --status-confirmed-dot: #2F3E3C;
+  --status-confirmed-dot: #1F3B3D;
 
   --status-completed-bg: #EAF4EE;
-  --status-completed-border: #BDDBD1;
+  --status-completed-border: #B7E0D9;
   --status-completed-fg: #1B6338;
   --status-completed-dot: #16A34A;
 
@@ -71,8 +71,8 @@
   --status-cancelled-dot: #DC2626;
 
   --status-noshow-bg: #F0F3F3;
-  --status-noshow-border: #E7E9E3;
-  --status-noshow-fg: #566C69;
+  --status-noshow-border: #DCE8E6;
+  --status-noshow-fg: #4F6B68;
   --status-noshow-dot: #7A8E8B;
 
   /* Motion tokens */
@@ -193,7 +193,7 @@ button:focus-visible,
   display: block;
   overflow: hidden;
   border-radius: var(--radius-sm);
-  background: linear-gradient(90deg, #E8F0F1 25%, #FBF9F1 50%, #E8F0F1 75%);
+  background: linear-gradient(90deg, #E6F1F0 25%, #F6FAF9 50%, #E6F1F0 75%);
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.4s ease-in-out infinite;
 }
@@ -264,6 +264,11 @@ button:focus-visible,
     box-shadow var(--dur-fast) var(--ease-out-expo);
 }
 
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
 .btn:active:not(:disabled) {
   transform: scale(0.98);
 }
@@ -328,6 +333,22 @@ button:focus-visible,
 
   .btn {
     padding: 0.55rem 1rem;
+  }
+}
+
+/* ---------- Responsive safety ---------- */
+img,
+picture,
+video,
+svg {
+  max-width: 100%;
+  height: auto;
+}
+
+@media (max-width: 640px) {
+  html,
+  body {
+    overflow-x: hidden;
   }
 }
 
@@ -457,6 +478,6 @@ textarea[aria-invalid="true"] {
 
   .skeleton {
     animation: none;
-    background: #E8F0F1;
+    background: #E6F1F0;
   }
 }

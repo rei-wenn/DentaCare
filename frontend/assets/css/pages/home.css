@@ -18,7 +18,7 @@
   position: relative;
   z-index: 2;
   max-width: 36rem;
-  text-shadow: 0 1px 18px rgba(47, 62, 60, 0.35);
+  text-shadow: 0 1px 18px rgba(31, 59, 61, 0.35);
 }
 
 .hero h1 {
@@ -142,8 +142,8 @@
 }
 .hero-scrim {
   background:
-    linear-gradient(90deg, rgba(47, 62, 60, 0.88) 0%, rgba(47, 62, 60, 0.72) 55%, rgba(91, 163, 183, 0.38) 100%),
-    linear-gradient(0deg, rgba(47, 62, 60, 0.5), transparent 100%);
+    linear-gradient(90deg, rgba(31, 59, 61, 0.88) 0%, rgba(31, 59, 61, 0.72) 55%, rgba(79, 179, 190, 0.38) 100%),
+    linear-gradient(0deg, rgba(31, 59, 61, 0.5), transparent 100%);
 }
 
 /* ---------- Services ---------- */
@@ -232,7 +232,12 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--dur-fast) ease, background var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+  transition: border-color var(--dur-fast) var(--ease-out-expo), background var(--dur-fast) var(--ease-out-expo), box-shadow var(--dur-fast) var(--ease-out-expo), transform var(--dur-fast) var(--ease-out-expo);
+}
+
+.timeline-step-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
 }
 .timeline-step-btn:hover {
   border-color: var(--teal);
@@ -326,7 +331,7 @@
     padding: 3rem 6vw;
   }
   .hero-scrim {
-    background: linear-gradient(180deg, rgba(47, 62, 60, 0.82), rgba(47, 62, 60, 0.92));
+    background: linear-gradient(180deg, rgba(31, 59, 61, 0.82), rgba(31, 59, 61, 0.92));
   }
   .hero-ctas .btn {
     flex: 1 1 100%;
