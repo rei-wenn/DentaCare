@@ -38,6 +38,7 @@ test('Security: zero native alert() or confirm() calls in frontend JS', () => {
 test('Security: zero .innerHTML = in admin, AI, booking, portal, toast, and drawer modules', () => {
   const strictFiles = [
     'frontend/assets/js/pages/admin.js',
+    'frontend/assets/js/pages/admin-analytics.js',
     'frontend/assets/js/pages/admin-billing.js',
     'frontend/assets/js/pages/admin-stock.js',
     'frontend/assets/js/pages/admin-records.js',

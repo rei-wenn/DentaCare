@@ -54,15 +54,12 @@ function formatToolSummary(toolName: string, result: Record<string, unknown>): {
   if (toolName === 'list_services' && Array.isArray(result.services)) {
     const lines = result.services
       .slice(0, 8)
-      .map(
-        (s: any) =>
-          `• ${s.name}: ₱${Number(s.price ?? 0).toLocaleString('en-PH')} (~${s.duration_minutes ?? 30} min)`
-      );
+      .map((s: any) => `• ${s.name} (~${s.duration_minutes ?? 30} min)`);
     return {
       reply: lines.length
-        ? `Here are our dental services (Asia/Manila):\n${lines.join('\n')}`
+        ? `Here are our dental services (Asia/Manila):\n${lines.join('\n')}\nYour dentist confirms the plan and cost after examining your teeth.`
         : 'No active services found.',
-      richCards: [{ type: 'cta', label: 'Compare all services', href: 'pages/services.html' }],
+      richCards: [{ type: 'cta', label: 'View all services', href: 'pages/services.html' }],
     };
   }
 
@@ -358,7 +355,7 @@ export async function handler(
           ({ reply: replyText, richCards } = formatToolSummary('get_my_appointments', toolResult));
         } else {
           replyText =
-            'I can help you check dental services, sample fees in Philippine Peso (₱), clinic hours in Asia/Manila, dentists, or book a visit.';
+            'I can help you check dental services, clinic hours in Asia/Manila, dentists, or book a visit.';
           richCards = [{ type: 'cta', label: 'Book an appointment', href: 'pages/appointment.html' }];
         }
       }

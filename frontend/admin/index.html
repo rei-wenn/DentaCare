@@ -10,7 +10,7 @@
     <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="assets/css/base.css" />
     <link rel="stylesheet" href="assets/css/layout.css" />
     <link rel="stylesheet" href="assets/css/components.css" />
@@ -45,6 +45,10 @@
             <button type="button" class="side-link" data-view="analytics" aria-controls="view-analytics">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10" /><path d="M10 20V4" /><path d="M16 20v-7" /><path d="M22 20H2" /></svg>
               Analytics
+            </button>
+            <button type="button" class="side-link" data-view="revenue" aria-controls="view-revenue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 17 9 11 13 15 21 7" /><polyline points="14 7 21 7 21 14" /></svg>
+              Revenue &amp; sales
             </button>
             <button type="button" class="side-link" data-view="appointments" aria-controls="view-appointments">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4M16 3v4M3 10h18" /></svg>
@@ -193,6 +197,10 @@
             <div class="view-head view-head--split">
               <h2 id="analyticsTitle">Analytics</h2>
               <div class="row">
+                <div class="range-tabs" id="analyticsChartMode" role="group" aria-label="Chart display mode">
+                  <button type="button" data-mode="area" aria-pressed="true">Area</button>
+                  <button type="button" data-mode="bars" aria-pressed="false">Bars</button>
+                </div>
                 <div class="range-tabs" id="unitSeg" role="group" aria-label="Time filter">
                   <button type="button" data-unit="day">Days</button>
                   <button type="button" data-unit="week">Weeks</button>
@@ -208,20 +216,142 @@
 
             <div class="chart-grid">
               <section class="card chart-card">
-                <h3>Patients</h3>
-                <div class="plot" id="chPatients" role="img" aria-label="Patients over time"></div>
+                <div class="chart-card-head">
+                  <h3>Patients &amp; appointments</h3>
+                  <span class="note">Interactive volume</span>
+                </div>
+                <div class="ichart-host" id="chPatients"></div>
               </section>
               <section class="card chart-card">
-                <h3>Revenue (real billing &amp; payments)</h3>
-                <div class="plot" id="chSales" role="img" aria-label="Revenue over time"></div>
+                <div class="chart-card-head">
+                  <h3>Revenue vs billed sales</h3>
+                  <span class="note">Real payments</span>
+                </div>
+                <div class="ichart-host" id="chSales"></div>
               </section>
               <section class="card chart-card">
-                <h3>Most common treatments</h3>
+                <div class="chart-card-head">
+                  <h3>Appointment status mix</h3>
+                  <span class="note">Hover slice to inspect</span>
+                </div>
+                <div class="ichart-host" id="chStatusDonut"></div>
+              </section>
+              <section class="card chart-card">
+                <div class="chart-card-head">
+                  <h3>Peak clinic hours</h3>
+                  <span class="note">Manila hours (8 AM – 6 PM)</span>
+                </div>
+                <div class="ichart-host" id="chPeakHours"></div>
+              </section>
+              <section class="card chart-card">
+                <div class="chart-card-head">
+                  <h3>Most common treatments</h3>
+                  <span class="note">Top requested</span>
+                </div>
                 <div id="chTreat"></div>
               </section>
               <section class="card chart-card">
-                <h3>Stock levels</h3>
+                <div class="chart-card-head">
+                  <h3>Stock levels</h3>
+                  <span class="note">Supply health</span>
+                </div>
                 <div id="chStock"></div>
+              </section>
+            </div>
+          </section>
+
+          <!-- Revenue & Sales -->
+          <section class="admin-view" id="view-revenue" aria-labelledby="revenueTitle" hidden>
+            <div class="view-head view-head--split">
+              <h2 id="revenueTitle">Revenue &amp; sales</h2>
+              <div class="row">
+                <div class="range-tabs" id="revChartMode" role="group" aria-label="Revenue chart display mode">
+                  <button type="button" data-mode="area" aria-pressed="true">Area</button>
+                  <button type="button" data-mode="bars" aria-pressed="false">Bars</button>
+                </div>
+                <div class="range-tabs" id="revUnitSeg" role="group" aria-label="Revenue time filter">
+                  <button type="button" data-unit="day">Days</button>
+                  <button type="button" data-unit="week">Weeks</button>
+                  <button type="button" data-unit="month" aria-pressed="true">Months</button>
+                  <button type="button" data-unit="year">Years</button>
+                </div>
+                <button type="button" class="btn btn-solid" id="revCreateBillBtn">+ Create Bill</button>
+                <button type="button" class="btn btn-ghost" id="exportRevenueCsv">Export Sales CSV</button>
+              </div>
+            </div>
+            <p class="view-note" id="revNote"></p>
+
+            <div class="kpi-grid kpi-grid--4" id="revKpis"></div>
+
+            <div class="chart-grid">
+              <section class="card chart-card chart-card--wide">
+                <div class="chart-card-head">
+                  <h3>Cashflow: collected revenue vs gross billed</h3>
+                  <span class="note">Toggle series or hover points</span>
+                </div>
+                <div class="ichart-host" id="revTrendChart"></div>
+              </section>
+              <section class="card chart-card">
+                <div class="chart-card-head">
+                  <h3>Payment methods</h3>
+                  <span class="note">Share of collected total</span>
+                </div>
+                <div class="ichart-host" id="revMethodsChart"></div>
+              </section>
+              <section class="card chart-card">
+                <div class="chart-card-head">
+                  <h3>Top services by estimated value</h3>
+                  <span class="note">Revenue (visit count)</span>
+                </div>
+                <div id="revServicesList"></div>
+              </section>
+            </div>
+
+            <div class="rev-lower-grid">
+              <section class="card chart-card">
+                <div class="chart-card-head">
+                  <h3>Dentist performance</h3>
+                  <span class="note">Estimated value (visits)</span>
+                </div>
+                <div id="revDentistsList"></div>
+              </section>
+
+              <section class="card table-card">
+                <div class="view-head view-head--split rev-ledger-head">
+                  <h3 class="card-title" style="padding: 0;">Recent sales ledger</h3>
+                  <div class="row">
+                    <input type="search" id="revSearch" placeholder="Filter patient, description, method" aria-label="Filter sales ledger" />
+                    <label class="filter">
+                      <span>Status</span>
+                      <select id="revStatusFilter">
+                        <option value="">All</option>
+                        <option value="paid">Paid</option>
+                        <option value="partial">Partial</option>
+                        <option value="unpaid">Unpaid</option>
+                        <option value="cancelled">Cancelled</option>
+                      </select>
+                    </label>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table class="grid">
+                    <caption class="sr-only">Revenue and sales ledger</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Date</th>
+                        <th scope="col">Patient</th>
+                        <th scope="col">Description</th>
+                        <th scope="col">Method</th>
+                        <th scope="col">Paid / Total</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody id="revLedgerBody">
+                      <tr><td colspan="7"><span class="skeleton skeleton--row"></span></td></tr>
+                    </tbody>
+                  </table>
+                </div>
               </section>
             </div>
           </section>

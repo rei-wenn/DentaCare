@@ -18,6 +18,15 @@
   border-radius: var(--radius-md);
   background: var(--bg-card);
   box-shadow: var(--shadow-sm);
+  transition:
+    transform var(--dur-slow) var(--ease-base),
+    box-shadow var(--dur-hover) var(--ease-base),
+    border-color var(--dur-hover) var(--ease-base);
+}
+.portal-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--border-strong);
 }
 .visit-card-head {
   display: flex;
@@ -94,7 +103,10 @@
   border-radius: var(--radius-md);
   background: var(--bg-card);
   box-shadow: var(--shadow-sm);
-  transition: transform var(--dur-fast) var(--ease-out-expo), box-shadow var(--dur-fast) var(--ease-out-expo), border-color var(--dur-fast) var(--ease-out-expo);
+  transition:
+    transform var(--dur-slow) var(--ease-base),
+    box-shadow var(--dur-hover) var(--ease-base),
+    border-color var(--dur-hover) var(--ease-base);
 }
 
 .record-card:hover {
@@ -104,10 +116,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .record-card {
+  .portal-card,
+  .record-card,
+  .bill-kpi {
     transition: none;
   }
-  .record-card:hover {
+  .portal-card:hover,
+  .record-card:hover,
+  .bill-kpi:hover {
     transform: none;
   }
 }
@@ -140,6 +156,15 @@
   border-radius: var(--radius-md);
   background: var(--bg-card);
   box-shadow: var(--shadow-sm);
+  transition:
+    transform var(--dur-slow) var(--ease-base),
+    box-shadow var(--dur-hover) var(--ease-base),
+    border-color var(--dur-hover) var(--ease-base);
+}
+.bill-kpi:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--border-strong);
 }
 .bill-kpi strong {
   display: block;
@@ -192,7 +217,7 @@
   border-radius: 50%;
   background: var(--teal);
   color: var(--white);
-  font-family: "Bricolage Grotesque", sans-serif;
+  font-family: "Manrope", system-ui, sans-serif;
   font-size: 1.4rem;
   font-weight: 700;
 }

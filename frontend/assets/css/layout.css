@@ -1,73 +1,117 @@
 /* DentaCare - Site header, footer, shared sections, slide-over drawer & portal shells */
 /* ---------- Header ---------- */
+/* The slot wrapper must not trap the sticky header inside its own height. */
+#header-slot {
+  display: contents;
+}
+
 .site-header {
   position: sticky;
   top: 0;
   z-index: 30;
+  isolation: isolate;
   min-height: var(--header-h);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1.5rem;
-  padding: 0.65rem 5vw;
-  background: var(--glass-bg);
+  gap: var(--space-300);
+  padding: var(--space-100) 5vw;
+  border-bottom: 1px solid var(--border-subtle);
+  transition: box-shadow var(--dur-hover) var(--ease-base), border-color var(--dur-hover) var(--ease-base);
+}
+
+/* Translucent surface lives on a pseudo element so the mobile menu panel
+   (position: fixed) is not trapped by a backdrop-filter containing block. */
+.site-header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: rgba(246, 250, 249, 0.78);
   backdrop-filter: blur(var(--glass-blur));
   -webkit-backdrop-filter: blur(var(--glass-blur));
-  border-bottom: 1px solid var(--border-subtle);
-  transition: box-shadow var(--dur-med) var(--ease-out-expo), border-color var(--dur-med) var(--ease-out-expo), background var(--dur-med) var(--ease-out-expo);
 }
 
 .site-header.is-scrolled {
-  background: rgba(251, 249, 241, 0.95);
   border-bottom-color: var(--border-strong);
   box-shadow: var(--shadow-md);
 }
 
+/* Floating, content sized bar on every public page (app shells stay flush). */
+body:not(.app-page) .site-header {
+  top: var(--space-200);
+  width: fit-content;
+  max-width: calc(100% - var(--space-400));
+  min-height: 0;
+  margin: var(--space-200) auto 0;
+  padding: var(--space-75) var(--space-75) var(--space-75) var(--space-300);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rounded-full);
+  box-shadow: var(--shadow-sm);
+}
+
+body:not(.app-page) .site-header.is-scrolled {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
+}
+
 .brand {
+  position: relative;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-75);
   min-height: var(--touch-min);
-  font-family: "Bricolage Grotesque", sans-serif;
+  font-family: "Manrope", system-ui, sans-serif;
   font-weight: 700;
-  font-size: 1.35rem;
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  letter-spacing: -0.01em;
   color: var(--navy);
   text-decoration: none;
 }
 
 .brand .care {
-  color: var(--teal-light);
+  color: var(--teal);
 }
 
 .brand-light {
   color: var(--white);
 }
 
-/* Menu: the page you are on gets a navy pill with white text */
+.nav-panel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-300);
+}
+
 .site-header nav {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
-  margin-left: auto;
+  gap: var(--space-50);
 }
 
 .site-header nav a {
   display: inline-flex;
   align-items: center;
   min-height: var(--touch-min);
-  text-decoration: none;
+  padding: var(--space-75) var(--space-200);
+  border-radius: var(--rounded-full);
+  color: var(--ink);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   font-weight: 500;
-  padding: 0.5rem 1rem;
-  border-radius: var(--radius-sm);
-  transition: background var(--dur-fast) var(--ease-out-expo), color var(--dur-fast) var(--ease-out-expo);
+  text-decoration: none;
+  transition: background-color var(--dur-hover) var(--ease-base), color var(--dur-hover) var(--ease-base);
 }
 
 .site-header nav a:hover {
-  background: var(--mint);
+  background: var(--bg-tinted);
 }
 
 .site-header nav a[aria-current="page"] {
-  background: var(--blue);
+  background: var(--ink);
   color: var(--white);
 }
 
@@ -75,7 +119,63 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.55rem;
+  gap: var(--space-75);
+}
+
+.site-header .auth .btn {
+  padding: var(--space-75) var(--space-200);
+  border-width: 1px;
+  border-radius: var(--rounded-full);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+/* Menu toggle: two bars that rotate into a cross */
+.nav-toggle {
+  position: relative;
+  z-index: 2;
+  display: none;
+  flex: none;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rounded-full);
+  background: var(--bg-card);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.nav-toggle-bar {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 2px;
+  margin: -1px 0 0 -9px;
+  border-radius: var(--rounded-sm);
+  background: currentColor;
+  transition: transform var(--dur-slow) var(--ease-base);
+}
+
+.nav-toggle-bar:nth-child(1) {
+  transform: translateY(-4px);
+}
+
+.nav-toggle-bar:nth-child(2) {
+  transform: translateY(4px);
+}
+
+.site-header.is-open .nav-toggle-bar:nth-child(1) {
+  transform: rotate(45deg);
+}
+
+.site-header.is-open .nav-toggle-bar:nth-child(2) {
+  transform: rotate(-45deg);
+}
+
+body.has-nav-open {
+  overflow: hidden;
 }
 
 /* ---------- Inner pages (About, Services) ---------- */
@@ -166,10 +266,33 @@
 
 .copyright {
   grid-column: 1 / -1;
-  padding-top: 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-100) var(--space-300);
+  padding-top: var(--space-200);
   margin-top: 0;
   border-top: 1px solid rgba(255, 255, 255, 0.18);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-300);
+}
+
+.footer-legal a {
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: color var(--dur-hover) var(--ease-base), border-color var(--dur-hover) var(--ease-base);
+}
+
+.footer-legal a:hover {
+  color: var(--white);
+  border-bottom-color: var(--white);
 }
 
 /* ---------- App page header & gate ---------- */
@@ -309,7 +432,7 @@ body.app-page .site-footer {
 }
 
 .drawer-title {
-  font-family: "Bricolage Grotesque", "Figtree", sans-serif;
+  font-family: "Manrope", system-ui, sans-serif;
   font-size: 1.25rem;
   font-weight: 700;
   color: var(--ink);
@@ -437,24 +560,89 @@ body.has-drawer-open {
 /* ---------- Small screens ---------- */
 @media (max-width: 760px) {
   .site-header {
-    flex-wrap: wrap;
-    row-gap: 0.5rem;
+    gap: var(--space-100);
+    padding: var(--space-75) var(--space-200);
   }
 
-  .site-header nav {
-    order: 3;
+  body:not(.app-page) .site-header {
+    top: var(--space-100);
+    width: calc(100% - var(--space-300));
+    max-width: none;
+    margin-top: var(--space-100);
+    padding: var(--space-50) var(--space-50) var(--space-50) var(--space-200);
+    border-radius: var(--rounded-2xl);
+  }
+
+  .nav-toggle {
+    display: inline-block;
+  }
+
+  /* Full height menu panel */
+  .nav-panel {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: var(--space-400);
+    padding: calc(var(--header-h) + var(--space-400)) var(--space-300) var(--space-400);
+    overflow-y: auto;
+    background: rgba(246, 250, 249, 0.94);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity var(--dur-slow) var(--ease-base), visibility 0s var(--ease-base) var(--dur-slow);
+  }
+
+  .site-header.is-open .nav-panel {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity var(--dur-slow) var(--ease-base);
+  }
+
+  .nav-panel nav {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-50);
+  }
+
+  .nav-panel nav a {
+    padding: var(--space-100) var(--space-200);
+    border-radius: var(--rounded-xl);
+    font-size: 1.5rem;
+    line-height: 2rem;
+    font-weight: 600;
+  }
+
+  .nav-panel .auth {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .nav-panel .auth .btn {
     width: 100%;
-    margin: 0;
-    justify-content: space-between;
-    gap: 0.25rem;
+    min-height: var(--space-600);
+    font-size: 1rem;
+    line-height: 1.5rem;
   }
 
-  .site-header nav a {
-    padding: 0.45rem 0.7rem;
+  /* Links arrive one after another in reading order (60ms step, 400ms cap) */
+  .nav-panel nav a,
+  .nav-panel .auth > * {
+    opacity: 0;
+    transform: translateY(var(--space-300));
+    transition: opacity var(--dur-slow) var(--ease-base), transform var(--dur-slow) var(--ease-base);
   }
 
-  .brand {
-    font-size: 1.2rem;
+  .site-header.is-open .nav-panel nav a,
+  .site-header.is-open .nav-panel .auth > * {
+    opacity: 1;
+    transform: none;
+    transition-delay: min(calc(var(--i, 0) * 60ms), 400ms);
   }
 
   .site-footer {
@@ -466,10 +654,19 @@ body.has-drawer-open {
 @media (prefers-reduced-motion: reduce) {
   .site-header,
   .site-header nav a,
+  .nav-toggle-bar,
+  .nav-panel,
+  .nav-panel nav a,
+  .nav-panel .auth > *,
   .drawer-backdrop,
   .drawer,
   .drawer-close,
   .portal-tab {
-    transition: none;
+    transition: none !important;
+  }
+
+  .nav-panel nav a,
+  .nav-panel .auth > * {
+    transform: none !important;
   }
 }

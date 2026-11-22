@@ -46,19 +46,20 @@ function renderLayout() {
       `<a class="skip-link" href="${skipHref}">Skip to main content</a>` +
       '<header class="site-header">' +
       `<a class="brand" href="${ROUTES.home}" aria-label="DentaCare home">${TOOTH_TEAL}<span>Denta<span class="care">Care</span></span></a>` +
+      '<div class="nav-panel" id="siteNavPanel">' +
       `<nav aria-label="Main">${links}</nav>` +
       '<div class="auth">' +
       `<a class="btn btn-ghost" href="${ROUTES.signup}">Sign Up</a>` +
       `<a class="btn btn-solid" href="${ROUTES.login}">Log In</a>` +
-      '</div></header>';
+      '</div></div>' +
+      '<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="siteNavPanel" aria-label="Open menu">' +
+      '<span class="nav-toggle-bar" aria-hidden="true"></span><span class="nav-toggle-bar" aria-hidden="true"></span>' +
+      '</button></header>';
 
     const header = headerSlot.querySelector('.site-header');
     if (header) {
-      const updateElevation = () => {
-        header.classList.toggle('is-scrolled', window.scrollY > 12);
-      };
-      updateElevation();
-      window.addEventListener('scroll', updateElevation, { passive: true });
+      wireHeaderElevation(header);
+      wireMobileMenu(header);
     }
   }
 
@@ -73,9 +74,10 @@ function renderLayout() {
       '<div class="footer-info"><h3>Information</h3>' +
       '<p><strong>Location</strong><br>Batangas, Philippines</p>' +
       '<p><strong>Contact number</strong><br>+63 900 000 0000</p></div>' +
-      `<nav class="footer-menu" aria-label="Footer"><h3>Menu</h3>${menu}</nav>` +
-      '<p class="copyright">&copy; 2026 DentaCare Clinic. All rights reserved.</p>' +
-      '</footer>';
+      `<nav class="footer-menu" aria-label="Footer"><h3>Menu</h3>${menu}<a href="${ROUTES.privacy}">Privacy Policy</a><a href="${ROUTES.terms}">Terms of Care</a></nav>` +
+      '<div class="copyright"><p>&copy; 2026 DentaCare Clinic. All rights reserved.</p>' +
+      `<div class="footer-legal"><a href="${ROUTES.privacy}">Privacy Policy</a><a href="${ROUTES.terms}">Terms of Care</a></div>` +
+      '</div></footer>';
   }
 
   if (!document.getElementById('siteLiveRegion')) {
@@ -88,6 +90,58 @@ function renderLayout() {
   }
 
   wireScrollReveal();
+}
+
+function wireHeaderElevation(header) {
+  // Scroll work is throttled to one update per animation frame.
+  let queued = false;
+  const update = () => {
+    queued = false;
+    header.classList.toggle('is-scrolled', window.scrollY > 12);
+  };
+  update();
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(update);
+    },
+    { passive: true }
+  );
+}
+
+function wireMobileMenu(header) {
+  const toggle = header.querySelector('.nav-toggle');
+  const panel = header.querySelector('.nav-panel');
+  if (!toggle || !panel) return;
+  const mobile = window.matchMedia?.('(max-width: 760px)');
+
+  const setOpen = (open) => {
+    header.classList.toggle('is-open', open);
+    document.body.classList.toggle('has-nav-open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    if (open) {
+      // Stagger order is computed at open time so items injected later
+      // (header-auth.js swaps the auth buttons) still animate in sequence.
+      panel.querySelectorAll('nav a, .auth > *').forEach((el, i) => el.style.setProperty('--i', String(i)));
+    }
+  };
+
+  toggle.addEventListener('click', () => setOpen(!header.classList.contains('is-open')));
+  panel.addEventListener('click', (event) => {
+    if (event.target.closest('a')) setOpen(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && header.classList.contains('is-open')) {
+      setOpen(false);
+      toggle.focus();
+    }
+  });
+  mobile?.addEventListener?.('change', (event) => {
+    if (!event.matches) setOpen(false);
+  });
 }
 
 function wireScrollReveal() {

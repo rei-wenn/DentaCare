@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="../" />
+    <title>Terms of Care | DentaCare Clinic</title>
+    <meta name="description" content="Appointment booking, rescheduling, cancellation, and clinic care terms for DentaCare Clinic patients." />
+
+    <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+    <link rel="stylesheet" href="assets/css/base.css" />
+    <link rel="stylesheet" href="assets/css/layout.css" />
+    <link rel="stylesheet" href="assets/css/components.css" />
+
+    <script type="importmap">
+      { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
+    </script>
+  </head>
+
+  <body>
+    <div id="header-slot"></div>
+
+    <main id="main-content">
+      <section class="page-hero">
+        <h1 class="heading-2">Terms of Care</h1>
+        <p class="body-3">Clear guidelines for booking, rescheduling, and visiting DentaCare Clinic.</p>
+      </section>
+
+      <section class="page-content" style="max-width: 720px; margin: 0 auto; padding-bottom: 64px;">
+        <article class="panel" style="display: grid; gap: 24px;">
+          <div>
+            <h2 class="heading-5">Appointments and arrival</h2>
+            <p class="body-3" style="margin-top: 8px; color: var(--muted);">
+              Online bookings reserve a real slot on your selected dentist schedule. Please arrive 10 minutes before your scheduled visit so reception can complete check in smoothly.
+            </p>
+          </div>
+          <div>
+            <h2 class="heading-5">Changes and cancellations</h2>
+            <p class="body-3" style="margin-top: 8px; color: var(--muted);">
+              If your plans change, you can reschedule or cancel your appointment directly from your Patient Portal or the booking page at no charge so another patient can take the open time.
+            </p>
+          </div>
+          <div>
+            <h2 class="heading-5">Treatment plans and payment</h2>
+            <p class="body-3" style="margin-top: 8px; color: var(--muted);">
+              Your dentist confirms the treatment plan and cost after examining your teeth and before any procedure begins. Payments and balances are recorded in your Patient Portal after your visit.
+            </p>
+          </div>
+          <div>
+            <a class="btn btn-solid button-md" href="index.html">Back to home</a>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <div id="footer-slot"></div>
+
+    <script type="module" src="assets/js/components/site-layout.js"></script>
+    <script type="module" src="assets/js/components/header-auth.js"></script>
+  </body>
+</html>

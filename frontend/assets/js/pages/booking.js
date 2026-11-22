@@ -131,7 +131,7 @@ async function initBooking() {
   // Load dentists + services live
   const [{ data: dentists, error: dErr }, { data: services, error: sErr }] = await Promise.all([
     supabase.from('dentists').select('id, full_name, specialization').eq('is_active', true).order('full_name'),
-    supabase.from('services').select('id, name, duration_minutes, price').eq('is_active', true).order('name'),
+    supabase.from('services').select('id, name, duration_minutes').eq('is_active', true).order('name'),
   ]);
 
   if (dErr || sErr || !dentists?.length || !services?.length) {

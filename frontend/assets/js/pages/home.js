@@ -1,12 +1,10 @@
 // Home page (index.html):
 // 1. Keeps the hero background video playing on a loop (respecting reduced motion).
-// 2. Powers the interactive "Quick Availability Peek" widget inside the hero.
+// 2. Wires the interactive "Before Your First Visit" timeline tabs.
 // 3. Hydrates featured services from clinic-data.js (with static HTML fallback).
-// 4. Wires the interactive "Before Your First Visit" timeline tabs.
-import { supabase } from '../core/supabase.js';
+// 4. Drives one authored scroll sequence (tagline wipe), a booking-step progress
+//    cue, the hero handoff, and layered parallax depth through a single rAF loop.
 import { getClinicData } from '../core/clinic-data.js';
-import { fmtDate, fmtTime, todayInManila, dayOfWeek, peso } from '../core/format.js';
-import { ROUTES, route } from '../core/routes.js';
 
 // ---------- PART 1: Hero background video ----------
 const video = document.querySelector('.hero-video');
@@ -60,7 +58,7 @@ timelineButtons.forEach((btn, idx) => {
   });
 });
 
-// ---------- PART 3: Hydrate featured services & Quick Availability Peek ----------
+// ---------- PART 3: Hydrate featured services ----------
 const PHOTO_MAP = {
   'check-up and cleaning': 'checkup',
   'fillings and restoration': 'fillings',
@@ -76,22 +74,48 @@ function photoKeyFor(name) {
   return PHOTO_MAP[String(name || '').toLowerCase()] || 'checkup';
 }
 
-function nextBookableDates(limit = 5) {
-  const start = new Date(`${todayInManila()}T12:00:00+08:00`);
-  const list = [];
-  for (let i = 0; i < 14 && list.length < limit; i++) {
-    const d = new Date(start);
-    d.setDate(start.getDate() + i);
-    const iso = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
-    if (dayOfWeek(iso) !== 0) list.push(iso);
-  }
-  return list;
-}
-
 async function initHomeData() {
   const data = await getClinicData();
   hydrateFeaturedServices(data.services);
-  await wireQuickPeek(data.services, data.dentists);
+}
+
+function createArrowIcon() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('width', '14');
+  svg.setAttribute('height', '14');
+  svg.setAttribute('viewBox', '0 0 256 256');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '22');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+
+  const line = document.createElementNS(ns, 'line');
+  line.setAttribute('x1', '40');
+  line.setAttribute('y1', '128');
+  line.setAttribute('x2', '216');
+  line.setAttribute('y2', '128');
+
+  const poly = document.createElementNS(ns, 'polyline');
+  poly.setAttribute('points', '144 56 216 128 144 200');
+
+  svg.append(line, poly);
+  return svg;
+}
+
+function wireServiceCardClicks() {
+  const grid = document.getElementById('homeServiceGrid');
+  if (!grid || grid.dataset.cardClicksWired) return;
+  grid.dataset.cardClicksWired = 'true';
+
+  grid.addEventListener('click', (event) => {
+    if (event.target.closest?.('button.media, a')) return;
+    if (window.getSelection?.()?.toString()) return;
+    const card = event.target.closest?.('.service');
+    if (!card) return;
+    card.querySelector('button.media[data-title]')?.click();
+  });
 }
 
 function hydrateFeaturedServices(services) {
@@ -113,7 +137,6 @@ function hydrateFeaturedServices(services) {
     btn.dataset.title = svc.name;
     btn.dataset.desc = svc.description || '';
     btn.dataset.duration = String(svc.duration_minutes ?? 30);
-    btn.dataset.price = String(svc.price ?? '');
     btn.dataset.serviceId = String(svc.id ?? '');
     btn.setAttribute('aria-label', `View details: ${svc.name}`);
 
@@ -136,90 +159,222 @@ function hydrateFeaturedServices(services) {
     picture.append(srcWebp, img);
     btn.append(picture);
 
+    const body = document.createElement('div');
+    body.className = 'service-body';
+
     const h3 = document.createElement('h3');
+    h3.className = 'heading-6';
     h3.textContent = svc.name;
 
     const p = document.createElement('p');
+    p.className = 'body-6';
     p.textContent = svc.description || '';
 
     const meta = document.createElement('div');
     meta.className = 'service-meta';
-    const dur = document.createElement('span');
-    dur.textContent = `${svc.duration_minutes ?? 30} mins`;
-    meta.append(dur);
-    if (svc.price != null) {
-      const fee = document.createElement('span');
-      fee.className = 'sample-badge';
-      fee.textContent = `Sample fee: ${peso(svc.price)}`;
-      meta.append(fee);
-    }
 
-    article.append(btn, h3, p, meta);
+    const dur = document.createElement('span');
+    dur.className = 'service-duration caption-3';
+    dur.textContent = `${svc.duration_minutes ?? 30} mins`;
+
+    const more = document.createElement('span');
+    more.className = 'service-more caption-3';
+    more.setAttribute('aria-hidden', 'true');
+    const moreLabel = document.createElement('span');
+    moreLabel.textContent = 'View details';
+    more.append(moreLabel, createArrowIcon());
+
+    meta.append(dur, more);
+    body.append(h3, p, meta);
+    article.append(btn, body);
     grid.append(article);
   });
 }
 
-async function wireQuickPeek(services, dentists) {
-  const select = document.getElementById('peekService');
-  const result = document.getElementById('peekResult');
-  const bookLink = document.getElementById('peekBookLink');
-  if (!select || !result || !bookLink) return;
+// ---------- PART 4: One scroll loop for home motion ----------
+const reduceMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+const compactMotion = () => Boolean(window.matchMedia?.('(max-width: 760px)').matches);
+const clamp01 = (value) => Math.max(0, Math.min(1, value));
 
-  select.textContent = '';
-  services.forEach((s) => {
-    const opt = document.createElement('option');
-    opt.value = s.id;
-    opt.textContent = `${s.name} (${s.duration_minutes ?? 30}m)`;
-    select.append(opt);
+const scrollTasks = [];
+let scrollQueued = false;
+
+function scheduleScrollUpdate() {
+  if (scrollQueued) return;
+  scrollQueued = true;
+  requestAnimationFrame(() => {
+    scrollQueued = false;
+    for (const task of scrollTasks) task();
+  });
+}
+
+window.addEventListener('scroll', scheduleScrollUpdate, { passive: true });
+window.addEventListener('resize', scheduleScrollUpdate, { passive: true });
+window.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('change', scheduleScrollUpdate);
+
+// ---------- Focal moment: three-line tagline wipe ----------
+function initTaglineReveal() {
+  const el = document.getElementById('taglineRevealText');
+  if (!el) return;
+
+  // Rebuild the original <br> separated copy as three wipeable lines.
+  const perLine = [[]];
+  [...el.childNodes].forEach((node) => {
+    if (node.nodeName === 'BR') {
+      perLine.push([]);
+      return;
+    }
+    String(node.textContent || '')
+      .split(/(\s+)/)
+      .forEach((part) => {
+        if (part) perLine[perLine.length - 1].push(part);
+      });
   });
 
-  async function lookupNext() {
-    const svc = services.find((s) => String(s.id) === select.value) || services[0];
-    if (!svc) return;
+  el.textContent = '';
+  const lines = [];
+  const words = [];
 
-    result.textContent = '';
-    const sk = document.createElement('span');
-    sk.className = 'skeleton skeleton--text';
-    result.append(sk);
+  perLine.forEach((tokens) => {
+    if (!tokens.length) return;
+    const line = document.createElement('span');
+    line.className = 'reveal-line';
+    tokens.forEach((part) => {
+      if (/^\s+$/.test(part)) {
+        line.append(document.createTextNode(' '));
+        return;
+      }
+      const word = document.createElement('span');
+      word.className = 'reveal-word';
+      word.textContent = part;
+      line.append(word);
+      words.push(word);
+    });
+    el.append(line);
+    lines.push(line);
+  });
 
-    bookLink.href = route(ROUTES.book, { service: svc.id });
+  if (!lines.length) return;
+  if (reduceMotion()) {
+    words.forEach((word) => word.classList.add('is-lit'));
+    return;
+  }
 
-    const liveDentists = dentists.filter((d) => !String(d.id).startsWith('sample-'));
-    if (String(svc.id).startsWith('sample-') || !liveDentists.length) {
-      result.textContent = 'Mon–Sat · Open times shown live when you book';
+  // Script arms the wipe, so a failed script never hides the sentence.
+  el.classList.add('is-armed');
+  scrollTasks.push(() => {
+    const rect = el.getBoundingClientRect();
+    const vh = window.innerHeight || 800;
+    const start = vh * 0.85;
+    const distance = rect.height + vh * 0.42;
+    const progress = distance > 0 ? clamp01((start - rect.top) / distance) : 1;
+
+    lines.forEach((line, index) => {
+      const local = clamp01((progress - index / lines.length) * lines.length);
+      line.style.setProperty('--line-wipe', local.toFixed(3));
+    });
+
+    const litCount = Math.round(progress * words.length);
+    words.forEach((word, index) => word.classList.toggle('is-lit', index < litCount));
+  });
+}
+
+// ---------- Continuity: the hero hands off to the content ----------
+function initHeroHandoff() {
+  const hero = document.querySelector('.hero');
+  if (!hero) return;
+
+  scrollTasks.push(() => {
+    if (reduceMotion() || compactMotion()) {
+      hero.style.setProperty('--hero-out', '0');
+      return;
+    }
+    const rect = hero.getBoundingClientRect();
+    const progress = rect.height > 0 ? clamp01(-rect.top / rect.height) : 0;
+    hero.style.setProperty('--hero-out', progress.toFixed(3));
+  });
+}
+
+// ---------- Continuity: the three booking steps draw as they pass ----------
+function initStepperProgress() {
+  const steps = document.querySelector('#howItWorks .how-steps');
+  if (!steps) return;
+  const badges = [...steps.querySelectorAll('.how-step-num')];
+  if (!badges.length) return;
+
+  scrollTasks.push(() => {
+    if (reduceMotion()) {
+      steps.style.setProperty('--step-progress', '1');
+      badges.forEach((badge) => badge.classList.add('is-passed'));
       return;
     }
 
-    const dates = nextBookableDates(5);
-    for (const day of dates) {
-      const checks = await Promise.all(
-        liveDentists.map((d) =>
-          supabase
-            .rpc('get_available_slots', {
-              p_dentist_id: d.id,
-              p_date: day,
-              p_service_id: svc.id,
-            })
-            .then((res) => ({ dentist: d, day, first: res.error ? null : res.data?.[0] ?? null }))
-            .catch(() => ({ dentist: d, day, first: null }))
-        )
-      );
-      const hit = checks.find((c) => c.first);
-      if (hit) {
-        result.textContent = `Next open: ${fmtDate(hit.day, 'short')} at ${fmtTime(hit.first.slot_start)} with ${hit.dentist.full_name}`;
-        bookLink.href = route(ROUTES.book, {
-          service: svc.id,
-          dentist: hit.dentist.id,
-          date: hit.day,
-        });
-        return;
-      }
-    }
-    result.textContent = 'Check the full calendar for upcoming open dates.';
-  }
+    // The badges sit in a horizontal row, so drive the connecting hairline
+    // from the row's scroll position rather than badge X/Y differences.
+    const rect = steps.getBoundingClientRect();
+    const vh = window.innerHeight || 900;
+    const distance = rect.height + vh * 0.42;
+    const progress = distance > 0 ? clamp01((vh * 0.85 - rect.top) / distance) : 1;
 
-  select.addEventListener('change', lookupNext);
-  await lookupNext();
+    steps.style.setProperty('--step-progress', progress.toFixed(3));
+    badges.forEach((badge, index) => {
+      const threshold = badges.length > 1 ? index / (badges.length - 1) : 0;
+      badge.classList.toggle('is-passed', progress >= threshold);
+    });
+  });
 }
 
+// ---------- Layered depth parallax (bounded, viewport-gated) ----------
+function initLayeredParallax() {
+  const nodes = [...document.querySelectorAll('[data-parallax]')];
+  if (!nodes.length) return;
+
+  const active = new Set();
+  const clearAll = () => {
+    nodes.forEach((n) => {
+      n.style.transform = '';
+    });
+  };
+
+  if (typeof IntersectionObserver !== 'undefined') {
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) active.add(entry.target);
+          else active.delete(entry.target);
+        }
+        scheduleScrollUpdate();
+      },
+      { rootMargin: '120px 0px' }
+    );
+    nodes.forEach((n) => io.observe(n));
+  } else {
+    nodes.forEach((n) => active.add(n));
+  }
+
+  scrollTasks.push(() => {
+    if (reduceMotion() || compactMotion()) {
+      clearAll();
+      return;
+    }
+    const vh = window.innerHeight || 900;
+    const centerY = vh / 2;
+    const targets = active.size ? active : nodes;
+    for (const el of targets) {
+      const speed = Number.parseFloat(el.dataset.parallax || '0');
+      if (!Number.isFinite(speed) || speed === 0) continue;
+      const rect = el.getBoundingClientRect();
+      const offset = (rect.top + rect.height / 2 - centerY) * speed;
+      const clamped = Math.max(-28, Math.min(28, offset));
+      el.style.transform = `translate3d(0, ${clamped.toFixed(1)}px, 0)`;
+    }
+  });
+}
+
+wireServiceCardClicks();
+initTaglineReveal();
+initHeroHandoff();
+initStepperProgress();
+initLayeredParallax();
 initHomeData();
+scheduleScrollUpdate();

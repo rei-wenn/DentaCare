@@ -5,7 +5,7 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../core/config.js';
 import { getProfile, getSession } from '../core/auth.js';
 import { getClinicData } from '../core/clinic-data.js';
-import { fmtTime, peso, todayInManila } from '../core/format.js';
+import { fmtTime, todayInManila } from '../core/format.js';
 import { ROUTES, route } from '../core/routes.js';
 import { supabase } from '../core/supabase.js';
 
@@ -131,9 +131,8 @@ async function generateDenReply(question) {
   if (matchedService) {
     return {
       reply:
-        `${matchedService.name} typically takes ~${matchedService.duration_minutes ?? 30} minutes` +
-        `${matchedService.price != null ? ` (sample fee: ${peso(matchedService.price)})` : ''}. ` +
-        `Your dentist will confirm final treatment steps and pricing before starting.`,
+        `${matchedService.name} typically takes ~${matchedService.duration_minutes ?? 30} minutes. ` +
+        `Your dentist will confirm the final treatment steps and cost before starting.`,
       richCards: [
         {
           type: 'service',
@@ -186,13 +185,13 @@ async function generateDenReply(question) {
     };
   }
 
-  if (/price|cost|fee|compare|how much|peso|rate/.test(q)) {
-    const preview = data.services.slice(0, 3);
+  if (/price|cost|fee|compare|how much|peso|rate|estimate/.test(q)) {
     return {
-      reply: 'Here are our sample treatments and starting fees (final fees are confirmed by your dentist before care):',
+      reply:
+        'Treatment costs depend on what your dentist finds during the exam. You will receive a clear plan and cost before any treatment begins.',
       richCards: [
-        ...preview.map((svc) => ({ type: 'service', service: svc })),
-        { type: 'cta', label: 'Compare all services', href: ROUTES.services },
+        { type: 'cta', label: 'Browse services', href: ROUTES.services },
+        { type: 'cta', label: 'Book an appointment', href: ROUTES.book },
       ],
     };
   }
@@ -215,7 +214,7 @@ async function generateDenReply(question) {
   }
 
   return {
-    reply: 'I can help you compare treatments and sample fees, check open Asia/Manila slots, meet our dentists, or prepare for your visit. What would you like to check?',
+    reply: 'I can help you choose a treatment, check open Asia/Manila slots, meet our dentists, or prepare for your visit. What would you like to check?',
     richCards: [{ type: 'cta', label: 'Book an appointment', href: ROUTES.book }],
   };
 }
@@ -297,13 +296,13 @@ function getContextualPrompts({ signedIn, path }) {
   }
   if (path.includes('services') || path.includes('index') || path === '/') {
     return [
-      'Compare services & fees',
+      'Browse treatments',
       'Check open slots this week',
       'What happens during a check-up?',
     ];
   }
   return [
-    'Compare services & fees',
+    'Browse treatments',
     'Check open slots this week',
     'Clinic hours & location',
   ];
@@ -398,7 +397,7 @@ export function mountDenWidget() {
   const input = document.createElement('input');
   input.type = 'text';
   input.maxLength = MAX_MESSAGE_CHARS;
-  input.placeholder = 'Ask about services, open slots, fees…';
+  input.placeholder = 'Ask about services, open slots, or your visit…';
   input.setAttribute('aria-label', 'Message Den');
   const send = document.createElement('button');
   send.type = 'submit';
@@ -494,12 +493,12 @@ export function mountDenWidget() {
       title.textContent = svc.name;
       const meta = document.createElement('span');
       meta.className = 'den-rich-card-meta';
-      meta.textContent = `~${svc.duration_minutes ?? 30} min · ${svc.price != null ? peso(svc.price) : 'Consultation'}`;
+      meta.textContent = `~${svc.duration_minutes ?? 30} min`;
       headRow.append(title, meta);
 
       const desc = document.createElement('p');
       desc.className = 'den-rich-card-desc';
-      desc.textContent = svc.description || 'Gentle, step-by-step care with clear fee confirmation.';
+      desc.textContent = svc.description || 'Gentle, step-by-step care with a clear plan before treatment.';
 
       const cta = document.createElement('a');
       cta.className = 'den-card-cta';
@@ -538,7 +537,7 @@ export function mountDenWidget() {
           const session = await getSession().catch(() => null);
           const profile = session?.user ? await getProfile().catch(() => null) : null;
           const summaryDetail =
-            `Service: ${card.service?.name || 'Appointment'} (${peso(card.service?.price ?? 0)} sample)\n` +
+            `Service: ${card.service?.name || 'Appointment'}\n` +
             `Dentist: ${card.dentist?.full_name || 'Assigned Dentist'}\n` +
             `When (Asia/Manila): ${card.date} at ${fmtTime(startsAt)}`;
 
@@ -710,7 +709,7 @@ export function mountDenWidget() {
   function addGreeting() {
     addMessage(
       'bot',
-      'Hi! I’m Den, your DentaCare virtual front-desk guide. Ask me about dental treatments, sample fees, live Asia/Manila slots, or preparing for your visit.'
+      'Hi! I’m Den, your DentaCare virtual front-desk guide. Ask me about dental treatments, live Asia/Manila slots, or preparing for your visit.'
     );
   }
 

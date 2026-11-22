@@ -97,7 +97,8 @@ test('den-chat: guest can read public tools but is forbidden (403) from personal
   const svcBody = await servicesRes.json();
   assert.equal(svcBody.ok, true);
   assert.match(svcBody.reply, /Teeth Cleaning/);
-  assert.match(svcBody.reply, /₱800/);
+  assert.match(svcBody.reply, /~30 min/);
+  assert.doesNotMatch(svcBody.reply, /₱/);
 
   const forbiddenRes = await handler(
     new Request('https://fn.local/den-chat', {

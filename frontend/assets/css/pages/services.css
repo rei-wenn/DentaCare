@@ -56,52 +56,6 @@
   padding-top: 0.9rem;
 }
 
-.compare-toggle[aria-pressed="true"] {
-  background: var(--mint);
-  border-color: var(--teal-dark);
-  color: var(--teal-dark);
-}
-
-.compare-cards {
-  display: grid;
-  gap: 0.9rem;
-  margin-bottom: 1.25rem;
-}
-
-.compare-card {
-  padding: 1rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--bg-canvas);
-}
-
-.compare-card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.4rem;
-}
-
-.compare-card h3 {
-  font-size: 1.05rem;
-  color: var(--ink);
-}
-
-.compare-card .btn {
-  margin-top: 0.75rem;
-}
-
-.compare-totals {
-  padding: 1rem 1.15rem;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  background: var(--bg-tinted);
-  color: var(--ink);
-}
-
-.compare-totals p {
-  margin-top: 0.25rem;
-  color: var(--teal-dark);
-  font-weight: 600;
+.services-subbar .note {
+  margin: 0;
 }

@@ -8,6 +8,9 @@
   padding: 6rem 5vw;
   background: var(--sky);
 }
+.about > * {
+  min-width: 0;
+}
 .about h2 {
   font-size: clamp(2rem, 4vw, 2.75rem);
   color: var(--ink);
@@ -46,25 +49,28 @@
 .service {
   display: flex;
   flex-direction: column;
+  transition:
+    transform var(--dur-slow) var(--ease-base),
+    border-color var(--dur-hover) var(--ease-base),
+    box-shadow var(--dur-hover) var(--ease-base);
 }
+.service h2,
 .service h3 {
   font-size: 1.25rem;
   color: var(--ink);
   margin-bottom: 0.4rem;
+  transition: color var(--dur-hover) var(--ease-base);
 }
 .service p {
   color: var(--muted);
   font-size: 1rem;
 }
 
-.service {
-  transition: transform var(--dur-fast) var(--ease-out-expo);
-}
-
 .service:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
 }
 
+.service:hover h2,
 .service:hover h3 {
   color: var(--teal-dark);
 }
@@ -72,9 +78,10 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.45rem;
-  margin-top: 0.65rem;
-  font-size: 0.85rem;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   color: var(--ink);
   font-weight: 600;
 }
@@ -97,11 +104,11 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.45s var(--ease-out-expo);
+  transition: transform var(--dur-slow) var(--ease-base);
 }
 .media:hover img,
 .media:focus-visible img {
-  transform: scale(1.06);
+  transform: scale(1.04);
 }
 .modal-photo {
   width: 100%;
@@ -288,7 +295,10 @@ body:has(.confirm-dialog[open]) {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--bg-tinted);
-  transition: transform var(--dur-fast) var(--ease-out-expo), box-shadow var(--dur-fast) var(--ease-out-expo), border-color var(--dur-fast) var(--ease-out-expo);
+  transition:
+    transform var(--dur-slow) var(--ease-base),
+    box-shadow var(--dur-hover) var(--ease-base),
+    border-color var(--dur-hover) var(--ease-base);
 }
 
 .panel:hover {
@@ -396,15 +406,17 @@ body:has(.confirm-dialog[open]) {
   font-weight: 600;
   cursor: pointer;
   transition:
-    background var(--dur-fast) var(--ease-out-expo),
-    color var(--dur-fast) var(--ease-out-expo),
-    border-color var(--dur-fast) var(--ease-out-expo),
-    transform var(--dur-fast) var(--ease-out-expo),
-    box-shadow var(--dur-fast) var(--ease-out-expo);
+    background var(--dur-hover) var(--ease-base),
+    color var(--dur-hover) var(--ease-base),
+    border-color var(--dur-hover) var(--ease-base),
+    transform var(--dur-slow) var(--ease-base),
+    box-shadow var(--dur-hover) var(--ease-base);
 }
 .slot-pill:hover {
   background: var(--bg-tinted);
   border-color: var(--teal);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
 }
 .slot-pill.is-selected,
 .slot-pill[aria-pressed="true"] {

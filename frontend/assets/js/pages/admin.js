@@ -13,9 +13,15 @@ import { subscribeAdminWorkspace } from '../core/realtime.js';
 import { showToast, createRetryBanner } from '../components/toast.js';
 import { createDrawer } from '../components/drawer.js';
 import { initDrQuack } from '../components/dr-quack.js';
-import { renderBillsView, openCreateBillDrawer } from './admin-billing.js';
+import { renderBillsView, openCreateBillDrawer, openRecordPaymentDrawer } from './admin-billing.js';
 import { renderStockView, openStockItemDrawer, itemAlertState } from './admin-stock.js';
 import { renderPatientProfilePage } from './admin-records.js';
+import {
+  renderAnalyticsView,
+  renderRevenueView,
+  buildAnalyticsCsv,
+  buildRevenueCsv,
+} from './admin-analytics.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -26,7 +32,6 @@ const el = (tag, props = {}, ...kids) => {
 };
 const cell = (...kids) => el('td', {}, ...kids);
 const fmtDate = (v) => (v ? formatDate(v, 'short') : '—');
-const compact = (n) => (n >= 1000 ? '₱' + +(n / 1000).toFixed(1) + 'k' : '₱' + n);
 
 const STATUS_LABEL = {
   pending: 'Pending',
@@ -56,6 +61,7 @@ export const adminStore = {
   appts: [],
   patients: [],
   bills: [],
+  payments: [],
   stock: [],
   inquiries: [],
   dentists: [],
@@ -68,11 +74,14 @@ export function getAdminStore() {
   return adminStore;
 }
 
-// View state: sorting, pagination, bulk selection, analytics range
+// View state: sorting, pagination, bulk selection, analytics & revenue filters
 let apptSort = { key: 'starts_at', dir: 'desc' };
 let apptLimit = 25;
 let patLimit = 25;
 let analyticsUnit = 'month';
+let analyticsChartMode = 'area';
+let revUnit = 'month';
+let revChartMode = 'area';
 const selectedPendingIds = new Set();
 let quackApi = null;
 let walkinDrawer = null;
@@ -134,6 +143,7 @@ async function fetchAdminStore() {
     apptsRes,
     patientsRes,
     billsRes,
+    paymentsRes,
     stockRes,
     inqRes,
     dentistsRes,
@@ -158,6 +168,12 @@ async function fetchAdminStore() {
       .from('billing')
       .select('id, patient_id, description, total_amount, amount_paid, balance, status, created_at, patient:profiles(full_name)')
       .order('created_at', { ascending: false }),
+    supabase
+      .from('payments')
+      .select('id, billing_id, amount, payment_method, reference_number, created_at')
+      .order('created_at', { ascending: false })
+      .limit(500)
+      .then((r) => r, (e) => ({ error: e })),
     supabase
       .from('inventory')
       .select('id, item_name, category, supplier, unit, quantity, min_stock_level, expiry_date')
@@ -188,6 +204,7 @@ async function fetchAdminStore() {
   adminStore.dentists = !dentistsRes.error && dentistsRes.data ? dentistsRes.data : [];
   adminStore.services = !servicesRes.error && servicesRes.data ? servicesRes.data : [];
   adminStore.reports = !reportsRes.error ? reportsRes.data : null;
+  adminStore.payments = !paymentsRes.error && Array.isArray(paymentsRes.data) ? paymentsRes.data : [];
 
   const outboxByAppt = new Map();
   if (!outboxRes.error && Array.isArray(outboxRes.data)) {
@@ -986,156 +1003,61 @@ function renderInquiries() {
   });
 }
 
-// ---------- Analytics (Real Billing/Payments Aggregates + CSV Export) ----------
-function buckets(u) {
-  const n = { day: 14, week: 12, month: 12, year: 5 }[u] || 12;
-  const t = new Date();
-  t.setHours(0, 0, 0, 0);
-  const out = [];
-  for (let i = n - 1; i >= 0; i--) {
-    let s, e, l;
-    const short = (d) => d.toLocaleDateString('en', { month: 'short', day: 'numeric' });
-    if (u === 'day') {
-      s = new Date(t); s.setDate(t.getDate() - i);
-      e = new Date(s); e.setDate(s.getDate() + 1);
-      l = short(s);
-    } else if (u === 'week') {
-      s = new Date(t); s.setDate(t.getDate() - i * 7 - 6);
-      e = new Date(s); e.setDate(s.getDate() + 7);
-      l = short(s);
-    } else if (u === 'month') {
-      s = new Date(t.getFullYear(), t.getMonth() - i, 1);
-      e = new Date(t.getFullYear(), t.getMonth() - i + 1, 1);
-      l = s.toLocaleDateString('en', { month: 'short' });
-    } else {
-      s = new Date(t.getFullYear() - i, 0, 1);
-      e = new Date(t.getFullYear() - i + 1, 0, 1);
-      l = String(s.getFullYear());
-    }
-    out.push({ s, e, l });
-  }
-  return out;
-}
-
-function bars(host, labels, vals, fmt = String) {
-  if (!host) return;
-  host.textContent = '';
-  const max = Math.max(...vals, 1);
-  labels.forEach((l, i) => {
-    const bar = el('div', { className: 'bar' });
-    bar.style.height = (vals[i] / max) * 78 + '%';
-    host.append(
-      el(
-        'div',
-        { className: 'col', title: `${l}: ${fmt(vals[i])}` },
-        el('span', { className: 'val', textContent: fmt(vals[i]) }),
-        bar,
-        el('span', { className: 'lab', textContent: l })
-      )
-    );
-  });
-}
-
-function hbars(host, rows) {
-  if (!host) return;
-  host.textContent = '';
-  if (!rows.length) {
-    host.append(el('p', { className: 'x-empty', textContent: 'No data yet.' }));
-    return;
-  }
-  rows.forEach(([name, text, ratio, state]) => {
-    const fill = el('i');
-    fill.style.width = state === 'out' ? '0%' : Math.max(ratio * 100, 2) + '%';
-    const metric = el('div', { className: 'metric' });
-    if (state) metric.append(el('span', { className: 'hdot hdot--' + state }));
-    metric.append(el('div', { className: 'track' }, fill));
-    host.append(
-      el('div', { className: 'hrow' + (state ? ' hrow--' + state : '') }, el('span', { textContent: name }), metric, el('b', { textContent: text }))
-    );
-  });
-}
-
+// ---------- Analytics & Revenue (Delegated to admin-analytics.js) ----------
 let lastAnalyticsRows = [];
+let lastRevenueRows = [];
 
 function renderAnalytics() {
-  if (!$('xNote')) return;
-  const bs = buckets(analyticsUnit);
-  const from = bs[0].s;
-  const to = bs[bs.length - 1].e;
-  const liveAppts = adminStore.appts.filter((a) => a.status !== 'cancelled' && a.date);
-  const within = (dateStr, b) => {
-    const d = new Date(`${String(dateStr).slice(0, 10)}T00:00`);
-    return d >= b.s && d < b.e;
-  };
-
-  const inRange = liveAppts.filter((a) => within(a.date, { s: from, e: to }));
-  const perAppts = bs.map((b) => liveAppts.filter((a) => within(a.date, b)));
-  const pts = perAppts.map((l) => new Set(l.map((a) => a.patient || a.name)).size);
-
-  // Use real billing/payment amounts instead of estimated FALLBACK_PRICES
-  const paidBills = adminStore.bills.filter((b) => b.status !== 'cancelled' && b.created_at);
-  const rev = bs.map((b) =>
-    paidBills.filter((bill) => within(bill.created_at, b)).reduce((s, bill) => s + Number(bill.amount_paid ?? 0), 0)
-  );
-  const totalRev = adminStore.reports?.revenue_total ?? rev.reduce((x, y) => x + y, 0);
-  const low = adminStore.stock.filter((i) => i.qty <= i.min).length;
-
-  lastAnalyticsRows = bs.map((b, i) => ({
-    period: b.l,
-    patients: pts[i],
-    appointments: perAppts[i].length,
-    revenue_php: rev[i],
-  }));
-
-  $('xNote').textContent = `Showing ${fmtDate(from.toISOString())} to ${fmtDate(new Date(to.getTime() - 1).toISOString())} (real recorded payments).`;
-
-  const kpi = (l, v) => el('div', { className: 'stat' }, el('div', { className: 'num', textContent: String(v) }), el('div', { className: 'lbl', textContent: l }));
-  $('xKpis').textContent = '';
-  $('xKpis').append(
-    kpi('Unique patients', new Set(inRange.map((a) => a.patient || a.name)).size),
-    kpi('Appointments', inRange.length),
-    kpi('Recorded revenue', peso(totalRev)),
-    kpi('Low or out of stock', low)
-  );
-
-  bars($('chPatients'), bs.map((b) => b.l), pts);
-  bars($('chSales'), bs.map((b) => b.l), rev, compact);
-
-  const count = {};
-  inRange.forEach((a) => (count[a.service] = (count[a.service] || 0) + 1));
-  const top = Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 8);
-  hbars($('chTreat'), top.length ? top.map(([n, v]) => [n, String(v), v / top[0][1]]) : []);
-
-  hbars(
-    $('chStock'),
-    adminStore.stock
-      .slice()
-      .sort((a, b) => a.qty / (a.min || 1) - b.qty / (b.min || 1))
-      .slice(0, 8)
-      .map((i) => [
-        i.name,
-        `${i.qty} ${i.unit}`,
-        Math.min(1, i.qty / ((i.min || 1) * 2)),
-        i.qty === 0 ? 'out' : i.qty <= i.min ? 'low' : '',
-      ])
-  );
+  lastAnalyticsRows = renderAnalyticsView({
+    store: adminStore,
+    unit: analyticsUnit,
+    chartType: analyticsChartMode,
+  });
 }
 
-function exportAnalyticsCsv() {
-  const header = 'Period,Unique Patients,Appointments,Recorded Revenue (PHP)';
-  const lines = lastAnalyticsRows.map((r) => `${r.period},${r.patients},${r.appointments},${r.revenue_php}`);
-  const blob = new Blob([[header, ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+function renderRevenue() {
+  lastRevenueRows = renderRevenueView({
+    store: adminStore,
+    unit: revUnit,
+    chartType: revChartMode,
+    search: $('revSearch')?.value || '',
+    statusFilter: $('revStatusFilter')?.value || '',
+    onRecordPayment: (billId) => {
+      const bill = adminStore.bills.find((b) => String(b.id) === String(billId));
+      if (bill) openRecordPaymentDrawer({ bill, onSaved: refreshAll });
+    },
+  });
+}
+
+function downloadCsvFile(csvText, filename, toastMsg) {
+  const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
-  const a = el('a', { href: url, download: `dentacare-analytics-${todayInManila()}.csv` });
+  const a = el('a', { href: url, download: filename });
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  showToast({ message: 'Analytics CSV exported.', tone: 'success' });
+  showToast({ message: toastMsg, tone: 'success' });
+}
+
+function exportAnalyticsCsv() {
+  downloadCsvFile(
+    buildAnalyticsCsv(lastAnalyticsRows),
+    `dentacare-analytics-${todayInManila()}.csv`,
+    'Analytics CSV exported.'
+  );
+}
+
+function exportRevenueCsv() {
+  downloadCsvFile(
+    buildRevenueCsv(lastRevenueRows),
+    `dentacare-sales-${todayInManila()}.csv`,
+    'Revenue and sales CSV exported.'
+  );
 }
 
 // ---------- Sidebar Badges & View Switching ----------
-const VIEWS = ['overview', 'analytics', 'appointments', 'patients', 'bills', 'stock', 'inquiries', 'dr-quack'];
+const VIEWS = ['overview', 'analytics', 'revenue', 'appointments', 'patients', 'bills', 'stock', 'inquiries', 'dr-quack'];
 
 function setSideBadge(id, count) {
   const node = $(id);
@@ -1167,6 +1089,7 @@ function showView(name) {
 function renderAll() {
   renderOverview();
   renderAnalytics();
+  renderRevenue();
   renderAppointments();
   renderPatients();
   renderBillsView({ store: adminStore, onRefresh: refreshAll });
@@ -1295,6 +1218,37 @@ function wireControls() {
       renderAnalytics();
     })
   );
+
+  document.querySelectorAll('#analyticsChartMode button').forEach((b) =>
+    b.addEventListener('click', () => {
+      analyticsChartMode = b.dataset.mode || 'area';
+      document.querySelectorAll('#analyticsChartMode button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      renderAnalytics();
+    })
+  );
+
+  document.querySelectorAll('#revUnitSeg button').forEach((b) =>
+    b.addEventListener('click', () => {
+      revUnit = b.dataset.unit;
+      document.querySelectorAll('#revUnitSeg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      renderRevenue();
+    })
+  );
+
+  document.querySelectorAll('#revChartMode button').forEach((b) =>
+    b.addEventListener('click', () => {
+      revChartMode = b.dataset.mode || 'area';
+      document.querySelectorAll('#revChartMode button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      renderRevenue();
+    })
+  );
+
+  $('revSearch')?.addEventListener('input', renderRevenue);
+  $('revStatusFilter')?.addEventListener('change', renderRevenue);
+  $('revCreateBillBtn')?.addEventListener('click', () =>
+    openCreateBillDrawer({ store: adminStore, onSaved: refreshAll })
+  );
+  $('exportRevenueCsv')?.addEventListener('click', exportRevenueCsv);
 
   // Power-user keyboard shortcuts: / to search, R to refresh, Q to toggle Dr. Quack
   document.addEventListener('keydown', (event) => {

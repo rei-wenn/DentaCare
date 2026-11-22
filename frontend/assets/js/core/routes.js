@@ -17,6 +17,8 @@ export const ROUTES = {
   portal: 'account/portal.html',
   admin: 'admin/index.html',
   adminPatient: 'admin/patient.html',
+  privacy: 'pages/privacy.html',
+  terms: 'pages/terms.html',
 };
 
 // A page path plus optional query values: route(ROUTES.login, { next: ROUTES.book })

@@ -1,9 +1,9 @@
 // Enriched Service details modal (index.html, pages/services.html).
-// Shows semantic photo, typical steps, duration, sample fee badge, live next 3
-// open slots across active dentists via get_available_slots, and an "Ask Den" CTA.
+// Shows semantic photo, typical steps, duration, live next 3 open slots across
+// active dentists via get_available_slots, and an "Ask Den" CTA.
 import { supabase } from '../core/supabase.js';
 import { getClinicData } from '../core/clinic-data.js';
-import { fmtDate, fmtTime, todayInManila, dayOfWeek, peso } from '../core/format.js';
+import { fmtDate, fmtTime, todayInManila, dayOfWeek } from '../core/format.js';
 import { ROUTES, route } from '../core/routes.js';
 
 const SERVICE_STEPS = {
@@ -122,7 +122,6 @@ if (modal) {
     const desc = btn.dataset.desc || '';
     const photoKey = (btn.dataset.photo || 'checkup').replace(/^s-/, '');
     const duration = btn.dataset.duration || '';
-    const price = btn.dataset.price || '';
     const serviceId = btn.dataset.serviceId || '';
 
     currentServiceTitle = title;
@@ -155,12 +154,6 @@ if (modal) {
         dBadge.className = 'badge';
         dBadge.textContent = `${duration} mins`;
         metaEl.append(dBadge);
-      }
-      if (price) {
-        const pBadge = document.createElement('span');
-        pBadge.className = 'sample-badge';
-        pBadge.textContent = `Sample fee: ${peso(Number(price))}`;
-        metaEl.append(pBadge);
       }
     }
 
