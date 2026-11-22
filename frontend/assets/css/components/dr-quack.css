@@ -1,183 +1,376 @@
-/* DentaCare - Dr. Quack Admin White Duck Assistant (drawer + full view) */
-.quack-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: var(--touch-min);
-  padding: 0.45rem 0.9rem;
-  border: 1.5px solid var(--border-strong);
-  border-radius: 999px;
-  background: var(--bg-card);
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.85rem;
-  font-weight: 700;
-  box-shadow: var(--shadow-sm);
-  cursor: pointer;
-  transition: background var(--dur-fast) ease, border-color var(--dur-fast) ease, transform var(--dur-fast) ease;
+/* Dr. Quack — Admin White Duck Copilot styles, mood states, vertical stepper & approval cards */
+
+.quack-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  height: 100%;
+  min-height: 440px;
 }
-.quack-trigger:hover {
-  background: var(--mint);
-  border-color: var(--teal);
-  transform: translateY(-1px);
-}
-.quack-avatar {
-  display: grid;
-  place-items: center;
-  width: 1.85rem;
-  height: 1.85rem;
-  border-radius: 50%;
-  background: var(--bg-tinted);
-  border: 1px solid var(--border-subtle);
-  transition: transform var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
-}
-.quack-avatar[data-mood="thinking"] {
-  box-shadow: 0 0 0 3px var(--mint);
-}
-.quack-avatar[data-mood="working"] {
-  box-shadow: 0 0 0 3px var(--teal);
-}
-.quack-avatar[data-mood="awaiting_approval"],
-.quack-avatar[data-mood="alert"] {
-  box-shadow: 0 0 0 3px #f59e0b;
-}
-.quack-avatar[data-mood="celebrating"] {
-  box-shadow: 0 0 0 3px #16a34a;
-  transform: scale(1.08);
-}
+
 .quack-mood-bar {
   display: flex;
   align-items: center;
   gap: 0.6rem;
   padding: 0.55rem 0.75rem;
-  border-radius: 10px;
-  background: var(--bg-tinted);
-  border: 1px solid var(--border-subtle);
-  font-size: 0.85rem;
-  color: var(--ink);
-}
-.quack-plan-card {
-  margin-top: 0.55rem;
-  padding: 0.75rem;
-  border-radius: 10px;
-  background: var(--bg-tinted);
-  border: 1px solid var(--border-strong);
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-.quack-plan-step {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  padding: 0.45rem 0.55rem;
-  border-radius: 8px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  font-size: 0.82rem;
-}
-.quack-plan-step input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  margin-top: 2px;
-  flex-shrink: 0;
-}
-.quack-plan-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.25rem;
-}
-.quack-plan-actions .btn {
-  min-height: 36px;
-  padding: 0.35rem 0.8rem;
-  font-size: 0.82rem;
-}
-.quack-kbd {
-  padding: 0.1rem 0.4rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: 4px;
-  background: var(--bg-canvas);
-  color: var(--muted);
-  font-size: 0.75rem;
+  border-radius: var(--radius-md, 10px);
+  background: var(--bg-tinted, #e8f0f1);
+  border: 1px solid var(--border-subtle, #e7e9e3);
+  font-size: 0.8125rem;
   font-weight: 600;
+  color: var(--ink, #2f3e3c);
 }
 
-.quack-chat {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  height: 100%;
-  min-height: 24rem;
+.quack-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2px solid #0e7c82;
+  flex-shrink: 0;
+  transition: border-color var(--dur-fast, 160ms) ease,
+    box-shadow var(--dur-fast, 160ms) ease;
 }
+
+.quack-avatar[data-mood='idle'],
+#quackBtnIcon[data-mood='idle'] {
+  border-color: #0e7c82;
+}
+
+.quack-avatar[data-mood='thinking'],
+#quackBtnIcon[data-mood='thinking'] {
+  border-color: #5ba3b7;
+  box-shadow: 0 0 0 3px rgba(91, 163, 183, 0.25);
+}
+
+.quack-avatar[data-mood='working'],
+#quackBtnIcon[data-mood='working'] {
+  border-color: #0e7c82;
+  box-shadow: 0 0 0 3px rgba(14, 124, 130, 0.24);
+}
+
+.quack-avatar[data-mood='awaiting_approval'],
+#quackBtnIcon[data-mood='awaiting_approval'] {
+  border-color: #f0a23b;
+  box-shadow: 0 0 0 3px rgba(240, 162, 59, 0.25);
+}
+
+.quack-avatar[data-mood='celebrating'],
+#quackBtnIcon[data-mood='celebrating'] {
+  border-color: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.24);
+}
+
+.quack-avatar[data-mood='alert'],
+#quackBtnIcon[data-mood='alert'] {
+  border-color: #d97706;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.26);
+}
+
+.quack-duck--idle {
+  animation: quackIdleBob 3.4s ease-in-out infinite;
+}
+
+.quack-duck--thinking {
+  animation: quackThinkPulse 1.4s ease-in-out infinite;
+}
+
+.quack-duck--working {
+  animation: quackWorkBounce 0.8s ease-in-out infinite;
+}
+
+.quack-duck--awaiting_approval {
+  animation: quackAwaitNod 1.8s ease-in-out infinite;
+}
+
+.quack-duck--celebrating {
+  animation: quackCelebrate 0.9s var(--ease-out-expo, ease) 2;
+}
+
+.quack-duck--alert {
+  animation: quackAlertNudge 0.45s ease-in-out 2;
+}
+
 .quack-feed {
   flex: 1 1 auto;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
-  padding: 0.85rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--bg-canvas);
+  padding: 0.75rem;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid var(--border-subtle, #e7e9e3);
+  background: var(--bg-canvas, #fbf9f1);
+  max-height: 460px;
 }
+
 .quack-msg {
-  max-width: 90%;
-  padding: 0.75rem 0.95rem;
+  max-width: 94%;
+  padding: 0.65rem 0.85rem;
   border-radius: 12px;
   font-size: 0.875rem;
-  line-height: 1.5;
-  white-space: pre-wrap;
+  line-height: 1.48;
+  white-space: pre-line;
+  word-break: break-word;
 }
+
 .quack-msg--bot {
   align-self: flex-start;
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  color: var(--ink);
+  background: var(--bg-card, #ffffff);
+  color: var(--ink, #2f3e3c);
+  border: 1px solid var(--border-subtle, #e7e9e3);
 }
+
 .quack-msg--user {
   align-self: flex-end;
-  background: var(--navy);
-  color: var(--white);
+  background: #2f3e3c;
+  color: #ffffff;
 }
-.quack-quick-bar {
+
+ul.quack-stepper {
+  list-style: none;
+  margin: 0.65rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+  white-space: normal;
+}
+
+.quack-stepper-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--ink, #2f3e3c);
+}
+
+.quack-stepper-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  flex-shrink: 0;
+  background: var(--bg-tinted, #e8f0f1);
+  color: var(--ink, #2f3e3c);
+}
+
+.quack-stepper-badge--done {
+  background: #eaf4ee;
+  color: #1b6338;
+}
+
+.quack-stepper-badge--waiting {
+  background: #fdf5e6;
+  color: #8c530c;
+}
+
+.quack-stepper-badge--failed {
+  background: #fdeceb;
+  color: #b3261e;
+}
+
+.quack-plan-card {
+  margin-top: 0.65rem;
+  padding: 0.75rem;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid #f0a23b;
+  background: #fdf9f0;
+  display: grid;
+  gap: 0.55rem;
+  white-space: normal;
+}
+
+.quack-plan-step {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid var(--border-subtle, #e7e9e3);
+  background: #ffffff;
+  font-size: 0.8125rem;
+}
+
+.quack-step-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-weight: 600;
+  color: var(--ink, #2f3e3c);
+  cursor: pointer;
+}
+
+.quack-step-diff {
+  display: grid;
+  gap: 0.2rem;
+  padding-left: 1.45rem;
+  font-size: 0.75rem;
+  color: var(--muted, #566c69);
+}
+
+.quack-diff-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.quack-diff-key {
+  font-weight: 700;
+  color: var(--ink, #2f3e3c);
+}
+
+.quack-diff-val {
+  color: var(--muted, #566c69);
+}
+
+.quack-step-editor {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.25rem;
+  padding: 0.5rem;
+  border-radius: var(--radius-sm, 6px);
+  background: var(--bg-tinted, #e8f0f1);
+  border: 1px solid var(--border-subtle, #e7e9e3);
+}
+
+.quack-step-editor label {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.quack-step-editor input,
+.quack-step-editor textarea {
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border-strong, rgba(47, 62, 60, 0.22));
+  border-radius: var(--radius-sm, 6px);
+  font-family: inherit;
+  font-size: 0.8rem;
+}
+
+.quack-plan-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem;
+  margin-top: 0.2rem;
 }
+
+.quack-quick-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
 .quack-quick-btn {
-  min-height: 36px;
-  padding: 0.35rem 0.7rem;
-  border: 1px solid var(--border-strong);
+  padding: 0.38rem 0.7rem;
   border-radius: 999px;
-  background: var(--bg-tinted);
-  color: var(--teal-dark);
-  font: inherit;
-  font-size: 0.8rem;
+  border: 1px solid var(--border-subtle, #e7e9e3);
+  background: var(--bg-tinted, #e8f0f1);
+  color: var(--ink, #2f3e3c);
+  font-family: inherit;
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
 }
+
 .quack-quick-btn:hover {
-  background: var(--mint);
+  border-color: #0e7c82;
+  color: #0e7c82;
 }
+
 .quack-form {
   display: flex;
   gap: 0.5rem;
 }
+
 .quack-form input {
   flex: 1 1 auto;
-  margin: 0;
-  min-height: var(--touch-min);
+  min-width: 0;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--border-strong, rgba(47, 62, 60, 0.22));
+  border-radius: var(--radius-sm, 6px);
+  font-family: inherit;
+  font-size: 0.875rem;
 }
-.quack-form button {
-  flex: none;
+
+@keyframes quackIdleBob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-1px) rotate(-2deg);
+  }
+}
+
+@keyframes quackThinkPulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes quackWorkBounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes quackAwaitNod {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes quackCelebrate {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  45% {
+    transform: translateY(-3px) scale(1.08);
+  }
+}
+
+@keyframes quackAlertNudge {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-2px);
+  }
+  75% {
+    transform: translateX(2px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .quack-trigger {
+  .quack-avatar,
+  .quack-duck--idle,
+  .quack-duck--thinking,
+  .quack-duck--working,
+  .quack-duck--awaiting_approval,
+  .quack-duck--celebrating,
+  .quack-duck--alert {
+    animation: none;
     transition: none;
-  }
-  .quack-trigger:hover {
-    transform: none;
   }
 }

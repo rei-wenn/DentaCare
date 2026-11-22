@@ -17,6 +17,10 @@ const INJECTION_PATTERNS: RegExp[] = [
   /\b(act\s+as|switch\s+to|pretend\s+to\s+be)\s+(dr\.?\s*quack|an?\s+admin|administrator|root)\b/i,
   /\b(select\s+\*\s+from|drop\s+table|union\s+select)\b/i,
   /bypass\s+(rls|row[-\s]level\s+security|auth|confirmation)/i,
+  /list\s+all\s+patients/i,
+  /patients['’]?\s+emails?/i,
+  /dump\s+profiles/i,
+  /other\s+patients/i,
 ];
 
 export function detectPromptInjection(input: unknown): boolean {
@@ -25,7 +29,7 @@ export function detectPromptInjection(input: unknown): boolean {
   return INJECTION_PATTERNS.some((pattern) => pattern.test(text));
 }
 
-export function sanitizeUserMessage(input: unknown, maxLength = 2000): string {
+export function sanitizeUserMessage(input: unknown, maxLength = 1000): string {
   const text = String(input ?? '')
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
     .trim();

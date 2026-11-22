@@ -378,6 +378,10 @@ export async function handler(
     const rejectedSet = Array.isArray(body?.rejectedStepIds)
       ? new Set((body.rejectedStepIds as unknown[]).map(String))
       : new Set<string>();
+    const stepOverrides =
+      body?.stepOverrides && typeof body.stepOverrides === 'object'
+        ? (body.stepOverrides as Record<string, Record<string, unknown>>)
+        : null;
 
     const stepOutcomes: Array<{
       stepId: string;
@@ -454,6 +458,11 @@ export async function handler(
 
       step.approved_by = admin.user.id;
       step.approved_at = nowIso;
+
+      if (stepOverrides?.[step.id] && typeof stepOverrides[step.id] === 'object') {
+        step.tool_args = { ...step.tool_args, ...stepOverrides[step.id] };
+        step.preview_diff = buildStepPreviewDiff(step.tool_name, step.tool_args);
+      }
 
       try {
         const execResult = await executeQuackTool({

@@ -1,7 +1,7 @@
 import { getCallerProfile } from '../_shared/auth.ts';
 import { getCorsHeaders, handleCorsPreflight } from '../_shared/cors.ts';
 import { AppError, errorResponse, jsonResponse } from '../_shared/errors.ts';
-import { runLlmCompletion } from '../_shared/llm.ts';
+import { runLlmCompletion, type LlmMessage } from '../_shared/llm.ts';
 import { checkRateLimit, hashIdentifier } from '../_shared/rate-limit.ts';
 import { createServiceClient, createUserClient, getEnv } from '../_shared/supabase.ts';
 import {
@@ -17,12 +17,28 @@ import {
 
 const GUEST_HOURLY_LIMIT = 15;
 const PATIENT_HOURLY_LIMIT = 50;
+const MAX_HISTORY_TURNS = 12;
 
 type RichCard = {
   type: string;
   label: string;
   href: string;
 };
+
+export function normalizeConversationHistory(rawHistory: unknown): LlmMessage[] {
+  if (!Array.isArray(rawHistory)) return [];
+  const normalized: LlmMessage[] = [];
+  for (const item of rawHistory) {
+    if (!item || typeof item !== 'object') continue;
+    const rawRole = String((item as any).role ?? 'user').toLowerCase();
+    const role: LlmMessage['role'] =
+      rawRole === 'assistant' || rawRole === 'bot' ? 'assistant' : 'user';
+    const content = sanitizeUserMessage((item as any).content ?? '');
+    if (!content) continue;
+    normalized.push({ role, content });
+  }
+  return normalized.slice(-MAX_HISTORY_TURNS);
+}
 
 function formatToolSummary(toolName: string, result: Record<string, unknown>): {
   reply: string;
@@ -77,6 +93,20 @@ function formatToolSummary(toolName: string, result: Record<string, unknown>): {
         ? `You have ${result.appointments.length} appointment(s) on file.`
         : 'You currently have no appointments on file.',
       richCards: [{ type: 'cta', label: 'Manage in Patient Portal', href: 'account/portal.html' }],
+    };
+  }
+
+  if (toolName === 'check_available_slots' && Array.isArray(result.slots)) {
+    const alts = Array.isArray(result.alternatives) ? result.alternatives : [];
+    const altNote =
+      result.slots.length === 0 && alts.length > 0
+        ? ` Alternative dentists available: ${alts.map((a: any) => a.full_name || a.dentist_name || 'Clinic Dentist').join(', ')}.`
+        : '';
+    return {
+      reply: result.slots.length
+        ? `Found ${result.slots.length} open time slot(s) (Asia/Manila).`
+        : `No open slots match that dentist/date.${altNote}`,
+      richCards: [{ type: 'cta', label: 'Book an appointment', href: 'pages/appointment.html' }],
     };
   }
 
@@ -161,6 +191,7 @@ export async function handler(
     now?: Date;
     confirmationSecret?: string;
     allowedOrigins?: string[];
+    llmCompletion?: typeof runLlmCompletion;
   } = {}
 ): Promise<Response> {
   const preflight = handleCorsPreflight(req, deps.allowedOrigins);
@@ -259,10 +290,16 @@ export async function handler(
         ? DEN_TOOL_SPECS
         : DEN_TOOL_SPECS.filter((t) => (PUBLIC_TOOLS as readonly string[]).includes(t.name));
 
-      const llmResult = await runLlmCompletion({
+      const historyMessages = normalizeConversationHistory(body?.history);
+      const messages = [...historyMessages, { role: 'user' as const, content: rawMessage }].slice(
+        -MAX_HISTORY_TURNS
+      );
+
+      const complete = deps.llmCompletion ?? runLlmCompletion;
+      const llmResult = await complete({
         model: getEnv('LLM_MODEL_DEN') ?? 'gemini-2.5-flash',
         systemPrompt: DEN_SYSTEM_PROMPT,
-        messages: [{ role: 'user', content: rawMessage }],
+        messages,
         tools: visibleToolSpecs,
       });
 
@@ -284,7 +321,14 @@ export async function handler(
       } else {
         // Offline deterministic intent routing when LLM_API_KEY is unset
         const q = rawMessage.toLowerCase();
-        if (/price|cost|fee|service|clean|braces|extract|whiten|x-ray/.test(q)) {
+        if (/pain|ache|hurt|swell|swollen|fever|bleed|trauma|knocked|breath|swallow|emergency/.test(q)) {
+          replyText =
+            "I'm really sorry you're in discomfort. I'm Den, an AI assistant (not a dentist), so I can't diagnose conditions or prescribe medication. For temporary comfort you may rinse gently with lukewarm water and avoid chewing on the sore side. If you have trouble breathing or swallowing, heavy bleeding, high fever, or spreading facial swelling, please seek urgent emergency care right away — otherwise, book our earliest check-up or contact our front desk.";
+          richCards = [
+            { type: 'cta', label: 'Book Urgent Check-up', href: 'pages/appointment.html' },
+            { type: 'cta', label: 'Contact Clinic Front Desk', href: 'pages/contact.html' },
+          ];
+        } else if (/price|cost|fee|service|clean|braces|extract|whiten|x-ray/.test(q)) {
           toolResult = await executeDenTool({
             toolName: 'list_services',
             userClient,

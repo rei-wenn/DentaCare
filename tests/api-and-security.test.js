@@ -47,6 +47,7 @@ test('Security: zero .innerHTML = in admin, AI, booking, portal, toast, and draw
     'frontend/assets/js/components/drawer.js',
     'frontend/assets/js/components/den-bot.js',
     'frontend/assets/js/components/dr-quack.js',
+    'frontend/assets/js/components/dr-quack-avatar.js',
   ];
   for (const rel of strictFiles) {
     const src = fs.readFileSync(path.resolve(rel), 'utf8');

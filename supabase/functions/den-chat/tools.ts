@@ -68,6 +68,7 @@ export const DEN_TOOL_SPECS: LlmToolSpec[] = [
         dentistId: { type: 'string' },
         date: { type: 'string' },
         serviceId: { type: 'string' },
+        startsAt: { type: 'string' },
       },
       required: ['dentistId', 'date', 'serviceId'],
     },
@@ -250,6 +251,14 @@ export async function executeDenTool({
 
   const canonicalTool = TOOL_ALIASES[toolName] ?? toolName;
 
+  if (canonicalTool === 'book_appointment' && !caller.profile?.username) {
+    throw new AppError(
+      'PROFILE_INCOMPLETE',
+      'Please choose a username to finish setting up your profile before booking an appointment.',
+      400
+    );
+  }
+
   // Enforce explicit confirmation token before any database mutation
   if (isMutatingTool(toolName)) {
     const actorKey = caller.user?.id ?? 'guest';
@@ -302,7 +311,30 @@ export async function executeDenTool({
         .eq('is_active', true)
         .order('full_name');
       if (error) throw new AppError('TOOL_EXECUTION_FAILED', error.message, 500);
-      return { ok: true, dentists: data ?? [] };
+      const dentists = data ?? [];
+      let schedulesByDentist: Record<string, unknown[]> = {};
+      try {
+        const schedRes = await userClient
+          .from('dentist_schedules')
+          .select('dentist_id, day_of_week, start_time, end_time, is_active')
+          .eq('is_active', true);
+        if (!schedRes?.error && Array.isArray(schedRes?.data)) {
+          for (const row of schedRes.data) {
+            const key = String(row.dentist_id ?? '');
+            if (!schedulesByDentist[key]) schedulesByDentist[key] = [];
+            schedulesByDentist[key].push(row);
+          }
+        }
+      } catch {
+        // Ignore if dentist_schedules is unavailable in minimal mocks
+      }
+      return {
+        ok: true,
+        dentists: dentists.map((d: any) => ({
+          ...d,
+          schedules: schedulesByDentist[String(d.id)] ?? [],
+        })),
+      };
     }
 
     case 'get_clinic_info': {
@@ -325,7 +357,23 @@ export async function executeDenTool({
         p_service_id: args.serviceId,
       });
       if (error) throw new AppError('TOOL_EXECUTION_FAILED', error.message, 400);
-      return { ok: true, slots: data ?? [] };
+      const slots = data ?? [];
+      let alternatives: unknown[] = [];
+      if (Array.isArray(slots) && slots.length === 0 && args.startsAt) {
+        try {
+          const altRes = await userClient.rpc('suggest_alternative_dentists', {
+            p_dentist_id: args.dentistId,
+            p_starts_at: args.startsAt,
+            p_service_id: args.serviceId,
+          });
+          if (!altRes?.error && Array.isArray(altRes?.data)) {
+            alternatives = altRes.data;
+          }
+        } catch {
+          // Ignore if suggest_alternative_dentists is unavailable in minimal mocks
+        }
+      }
+      return { ok: true, slots, alternatives };
     }
 
     case 'submit_clinic_inquiry': {

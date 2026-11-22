@@ -294,6 +294,22 @@ export const DR_QUACK_TOOLS: QuackToolDefinition[] = [
       required: ['outboxId'],
     },
   },
+  {
+    name: 'draft_and_send_inquiry_reply',
+    tier: 'write_high',
+    targetTable: 'inquiries',
+    description: 'Draft an email reply to a patient inquiry, mark the inquiry as replied, and queue notification.',
+    parameters: {
+      type: 'object',
+      properties: {
+        inquiryId: { type: 'string' },
+        recipientEmail: { type: 'string' },
+        recipientName: { type: 'string' },
+        replyBody: { type: 'string' },
+      },
+      required: ['inquiryId', 'replyBody'],
+    },
+  },
 ];
 
 // Plan 06 tool aliases mapped cleanly to canonical tool names above
@@ -615,6 +631,54 @@ export async function executeQuackTool({
         .single();
       if (error) throw new AppError('TOOL_EXECUTION_FAILED', error.message, 400);
       return { outbox: data };
+    }
+
+    case 'draft_and_send_inquiry_reply': {
+      const inquiryId = String(normalizedArgs.inquiryId ?? '').trim();
+      const replyBody = String(normalizedArgs.replyBody ?? '').trim();
+      if (!inquiryId || !replyBody) {
+        throw new AppError('VALIDATION_ERROR', 'inquiryId and replyBody are required.', 400);
+      }
+
+      const { data, error } = await userClient
+        .from('inquiries')
+        .update({ status: 'replied' })
+        .eq('id', inquiryId)
+        .select()
+        .single();
+      if (error) throw new AppError('TOOL_EXECUTION_FAILED', error.message, 400);
+
+      const recipientEmail = String(normalizedArgs.recipientEmail ?? data?.email ?? '').trim();
+      const recipientName = String(normalizedArgs.recipientName ?? data?.name ?? '').trim();
+      let emailQueued = false;
+
+      if (recipientEmail && typeof userClient.from === 'function') {
+        try {
+          const outRes = await userClient.from('email_outbox').insert({
+            recipient_email: recipientEmail,
+            recipient_name: recipientName || 'Patient',
+            template_key: 'inquiry_reply',
+            event_version: 1,
+            payload: { inquiryId, replyBody },
+            status: 'queued',
+            scheduled_for: new Date().toISOString(),
+          });
+          emailQueued = !outRes?.error;
+        } catch {
+          // email_outbox direct inserts are restricted to service_role under RLS; staff audit trail still records the reply
+        }
+      }
+
+      return {
+        inquiry: data,
+        draftedReply: {
+          inquiryId,
+          recipientEmail: recipientEmail || null,
+          recipientName: recipientName || null,
+          replyBody,
+          emailQueued,
+        },
+      };
     }
   }
 

@@ -1,96 +1,172 @@
-/* DentaCare - Den Patient AI Assistant floating widget */
+/* Den — Patient AI Assistant floating launcher & card/bottom-sheet widget */
+
 .den-fab {
   position: fixed;
   right: 1.25rem;
   bottom: 1.25rem;
-  z-index: 70;
+  z-index: 60;
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
-  min-height: 48px;
-  padding: 0.6rem 1.05rem;
-  border: 1.5px solid var(--teal-dark);
+  padding: 0.65rem 1.05rem;
+  min-height: var(--touch-min, 44px);
+  border: 1px solid rgba(47, 62, 60, 0.2);
   border-radius: 999px;
-  background: var(--teal);
-  color: var(--white);
-  font-family: "Figtree", system-ui, sans-serif;
+  background: linear-gradient(135deg, #0e7c82 0%, #2f3e3c 100%);
+  color: #ffffff;
+  font-family: inherit;
   font-size: 0.9rem;
   font-weight: 600;
-  box-shadow: var(--shadow-lg);
   cursor: pointer;
-  transition: transform var(--dur-fast) var(--ease-out-expo), background var(--dur-fast) ease;
+  box-shadow: var(--shadow-lg, 0 18px 48px rgba(47, 62, 60, 0.16));
+  transition: transform var(--dur-fast, 160ms) var(--ease-out-expo, ease),
+    box-shadow var(--dur-fast, 160ms) var(--ease-out-expo, ease);
 }
+
 .den-fab:hover {
-  background: var(--teal-dark);
   transform: translateY(-2px);
 }
+
+.den-fab:focus-visible {
+  outline: 3px solid #f0a23b;
+  outline-offset: 2px;
+}
+
 .den-fab-badge {
-  display: grid;
+  display: inline-grid;
   place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.2);
-  font-weight: 700;
-  font-size: 0.8rem;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  flex-shrink: 0;
+}
+
+.den-fab-label {
+  white-space: nowrap;
 }
 
 .den-panel {
   position: fixed;
   right: 1.25rem;
-  bottom: 4.75rem;
-  z-index: 75;
-  width: min(calc(100vw - 2rem), 24.5rem);
-  max-height: min(72vh, 34rem);
+  bottom: 5.25rem;
+  z-index: 60;
+  width: 380px;
+  max-width: calc(100vw - 2rem);
+  height: 560px;
+  max-height: min(560px, calc(100vh - 7rem));
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--border-strong);
-  border-radius: 16px;
-  background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
-  box-shadow: var(--shadow-lg);
+  background: var(--bg-card, #ffffff);
+  color: var(--ink, #2f3e3c);
+  border: 1px solid var(--border-subtle, #e7e9e3);
+  border-radius: var(--radius-lg, 14px);
+  box-shadow: var(--shadow-lg, 0 18px 48px rgba(47, 62, 60, 0.18));
   overflow: hidden;
-  animation: den-pop var(--dur-med) var(--ease-out-expo);
+  animation: denPanelIn var(--dur-med, 240ms) var(--ease-out-expo, ease) both;
 }
-@keyframes den-pop {
-  from { opacity: 0; transform: translateY(12px) scale(0.97); }
-  to { opacity: 1; transform: none; }
+
+.den-panel[hidden] {
+  display: none;
 }
+
 .den-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.65rem;
   padding: 0.85rem 1rem;
-  background: var(--ink);
-  color: var(--white);
+  background: linear-gradient(135deg, #0e7c82 0%, #233533 100%);
+  color: #ffffff;
 }
-.den-head-title {
-  font-family: "Bricolage Grotesque", sans-serif;
-  font-size: 1rem;
-  font-weight: 700;
-}
-.den-head-sub {
-  font-size: 0.78rem;
-  color: var(--mint);
-}
-.den-close {
-  display: inline-flex;
+
+.den-head-brand {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  width: var(--touch-min);
-  height: var(--touch-min);
-  border: 0;
-  border-radius: 50%;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.den-head-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  flex-shrink: 0;
+}
+
+.den-head-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.den-online-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #4ade80;
+  box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.28);
+  flex-shrink: 0;
+}
+
+.den-head-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.den-head-sub {
+  margin: 0.15rem 0 0;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.den-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.den-new-btn {
+  border: 1px solid rgba(255, 255, 255, 0.32);
   background: rgba(255, 255, 255, 0.12);
-  color: var(--white);
-  font-size: 1.35rem;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.3rem 0.55rem;
+  border-radius: var(--radius-sm, 6px);
   cursor: pointer;
 }
-.den-close:hover {
-  background: rgba(255, 255, 255, 0.24);
+
+.den-new-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
 }
+
+.den-close {
+  border: none;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+}
+
+.den-close:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
 .den-messages {
   flex: 1 1 auto;
   overflow-y: auto;
@@ -98,116 +174,264 @@
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
-  background: var(--bg-canvas);
+  background: var(--bg-canvas, #fbf9f1);
 }
+
 .den-bubble {
-  max-width: 88%;
-  padding: 0.7rem 0.9rem;
+  max-width: 90%;
+  padding: 0.65rem 0.85rem;
   border-radius: 12px;
   font-size: 0.875rem;
-  line-height: 1.45;
-  white-space: pre-wrap;
+  line-height: 1.48;
+  white-space: pre-line;
+  word-break: break-word;
 }
+
 .den-bubble--bot {
   align-self: flex-start;
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  color: var(--ink);
+  background: var(--bg-card, #ffffff);
+  color: var(--ink, #2f3e3c);
+  border: 1px solid var(--border-subtle, #e7e9e3);
+  border-bottom-left-radius: 4px;
 }
+
 .den-bubble--user {
   align-self: flex-end;
-  background: var(--teal);
-  color: var(--white);
+  background: #0e7c82;
+  color: #ffffff;
+  border-bottom-right-radius: 4px;
 }
-.den-card-cta {
+
+.den-typing {
+  align-self: flex-start;
   display: inline-flex;
   align-items: center;
-  margin-top: 0.5rem;
-  padding: 0.35rem 0.75rem;
-  border-radius: 999px;
-  background: var(--mint);
-  color: var(--teal-dark);
+  gap: 0.3rem;
+  padding: 0.6rem 0.85rem;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-subtle, #e7e9e3);
+  border-radius: 12px;
   font-size: 0.8rem;
-  font-weight: 700;
-  text-decoration: none;
+  color: var(--muted, #566c69);
 }
-.den-confirm-box {
-  margin-top: 0.65rem;
-  padding: 0.7rem 0.8rem;
-  border-radius: 10px;
-  background: var(--bg-tinted);
-  border: 1px solid var(--border-strong);
-  font-size: 0.82rem;
+
+.den-typing-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #0e7c82;
+  animation: denBounce 1.1s infinite ease-in-out;
 }
-.den-confirm-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
+
+.den-typing-dot:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.den-typing-dot:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+.den-rich-card {
   margin-top: 0.55rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid var(--border-subtle, #e7e9e3);
+  background: var(--bg-tinted, #e8f0f1);
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.8125rem;
+  white-space: normal;
 }
-.den-confirm-actions .btn {
-  min-height: 36px;
-  padding: 0.3rem 0.75rem;
+
+.den-rich-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.den-rich-card-title {
+  font-weight: 700;
+  color: var(--ink, #2f3e3c);
+}
+
+.den-rich-card-meta {
+  font-size: 0.75rem;
+  color: var(--muted, #566c69);
+}
+
+.den-rich-card-desc {
+  margin: 0;
   font-size: 0.8rem;
+  color: var(--ink, #2f3e3c);
 }
-.den-chips {
+
+.den-slot-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
-  padding: 0.55rem 0.85rem;
-  border-top: 1px solid var(--border-subtle);
-  background: var(--bg-card);
+  gap: 0.35rem;
+  margin-top: 0.25rem;
 }
-.den-chip {
-  min-height: 36px;
-  padding: 0.3rem 0.65rem;
-  border: 1px solid var(--border-strong);
+
+.den-slot-pill {
+  padding: 0.35rem 0.65rem;
   border-radius: 999px;
-  background: var(--bg-tinted);
-  color: var(--teal-dark);
-  font: inherit;
-  font-size: 0.78rem;
+  border: 1px solid #0e7c82;
+  background: #ffffff;
+  color: #0e7c82;
+  font-family: inherit;
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
 }
-.den-chip:hover {
-  background: var(--mint);
+
+.den-slot-pill:hover {
+  background: #0e7c82;
+  color: #ffffff;
 }
+
+.den-alt-dentist {
+  margin-top: 0.25rem;
+  padding-top: 0.35rem;
+  border-top: 1px dashed rgba(47, 62, 60, 0.2);
+  font-size: 0.75rem;
+  color: var(--muted, #566c69);
+}
+
+.den-card-cta {
+  display: inline-block;
+  margin-top: 0.4rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #0e7c82;
+  text-decoration: none;
+}
+
+.den-card-cta:hover {
+  text-decoration: underline;
+}
+
+.den-confirm-box {
+  margin-top: 0.55rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--status-confirmed-border, #c7e7ec);
+  background: var(--bg-tinted, #e8f0f1);
+  display: grid;
+  gap: 0.45rem;
+  font-size: 0.8125rem;
+  white-space: normal;
+}
+
+.den-confirm-detail {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ink, #2f3e3c);
+}
+
+.den-confirm-actions {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.den-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.55rem 0.8rem;
+  border-top: 1px solid var(--border-subtle, #e7e9e3);
+  background: var(--bg-card, #ffffff);
+}
+
+.den-chip {
+  padding: 0.32rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle, #e7e9e3);
+  background: var(--bg-tinted, #e8f0f1);
+  color: var(--ink, #2f3e3c);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.den-chip:hover {
+  border-color: #0e7c82;
+  color: #0e7c82;
+}
+
 .den-form {
   display: flex;
   gap: 0.45rem;
-  padding: 0.65rem 0.85rem;
-  border-top: 1px solid var(--border-subtle);
-  background: var(--bg-card);
-}
-.den-form input {
-  flex: 1 1 auto;
-  margin: 0;
-  min-height: var(--touch-min);
-  padding: 0.45rem 0.75rem;
-  font-size: 0.875rem;
-}
-.den-form button {
-  flex: none;
-  min-height: var(--touch-min);
-  padding: 0.45rem 0.9rem;
+  padding: 0.65rem 0.8rem;
+  border-top: 1px solid var(--border-subtle, #e7e9e3);
+  background: var(--bg-card, #ffffff);
 }
 
-@media (max-width: 560px) {
-  .den-fab {
-    right: 0.85rem;
-    bottom: 0.85rem;
+.den-form input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--border-strong, rgba(47, 62, 60, 0.22));
+  border-radius: var(--radius-sm, 6px);
+  font-family: inherit;
+  font-size: 0.875rem;
+}
+
+@keyframes denPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
   }
-  .den-panel {
-    right: 0.75rem;
-    left: 0.75rem;
-    width: auto;
-    bottom: 4.5rem;
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
+
+@keyframes denBounce {
+  0%,
+  80%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  40% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .den-fab {
+    right: 0.9rem;
+    bottom: 0.9rem;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .den-fab-label {
+    display: none;
+  }
+
+  .den-panel {
+    right: 0.5rem;
+    left: 0.5rem;
+    bottom: 0.5rem;
+    width: auto;
+    max-width: none;
+    height: min(82vh, 560px);
+    max-height: 82vh;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .den-fab,
-  .den-panel {
+  .den-panel,
+  .den-typing-dot {
     animation: none;
     transition: none;
   }
