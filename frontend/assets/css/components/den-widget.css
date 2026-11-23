@@ -1,225 +1,499 @@
-/* Den — Patient AI Assistant floating launcher & card/bottom-sheet widget */
+/* Den — patient front-desk assistant.
+   A porcelain card with a spruce counter header: it belongs to the clinic,
+   not to the generic chat-widget category. Launcher, panel, conversation,
+   appointment slips, confirmation and mobile sheet. */
 
+.den-fab,
+.den-panel {
+  --den-ink: var(--color-support-deep);
+  --den-surface: var(--color-calm-card);
+  --den-canvas: var(--color-calm-canvas);
+  --den-line: var(--color-support-border);
+  --den-muted: var(--color-support-muted);
+  --den-teal: var(--color-accent-primary);
+  --den-teal-deep: var(--color-accent-deep);
+  --den-wash: var(--color-accent-wash);
+  --den-amber: var(--color-accent-focus);
+  --den-live: var(--color-accent-bright);
+  --den-radius: var(--rounded-2xl);
+  --den-radius-inner: var(--rounded-xl);
+}
+
+/* ---------- Launcher ---------- */
 .den-fab {
   position: fixed;
-  right: 1.25rem;
-  bottom: 1.25rem;
-  z-index: 60;
+  right: var(--space-300);
+  bottom: var(--space-300);
+  z-index: 85;
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.65rem 1.05rem;
-  min-height: var(--touch-min, 44px);
-  border: 1px solid rgba(31, 59, 61, 0.2);
-  border-radius: 999px;
-  background: linear-gradient(135deg, #2C7A80 0%, #1F3B3D 100%);
-  color: #ffffff;
+  gap: var(--space-75);
+  min-height: 56px;
+  padding: 6px 18px 6px 6px;
+  border: 1px solid rgba(19, 46, 49, 0.14);
+  border-radius: var(--rounded-full);
+  background: var(--den-surface);
+  color: var(--den-ink);
   font-family: inherit;
-  font-size: 0.9rem;
-  font-weight: 600;
+  text-align: left;
   cursor: pointer;
-  box-shadow: var(--shadow-lg, 0 18px 48px rgba(31, 59, 61, 0.16));
-  transition: transform var(--dur-fast, 160ms) var(--ease-out-expo, ease),
-    box-shadow var(--dur-fast, 160ms) var(--ease-out-expo, ease);
+  box-shadow: var(--shadow-md);
+  transition:
+    transform var(--dur-hover) var(--ease-base),
+    box-shadow var(--dur-hover) var(--ease-base),
+    border-color var(--dur-hover) var(--ease-base);
 }
 
 .den-fab:hover {
   transform: translateY(-2px);
+  border-color: rgba(14, 124, 130, 0.4);
+  box-shadow: var(--shadow-lg);
 }
 
 .den-fab:focus-visible {
-  outline: 3px solid #f0a23b;
-  outline-offset: 2px;
+  outline: 3px solid var(--den-amber);
+  outline-offset: 3px;
 }
 
-.den-fab-badge {
+.den-fab-mark {
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: var(--rounded-full);
+  background: var(--den-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.den-fab-mark svg {
+  transition: transform var(--dur-slow) var(--ease-base);
+}
+
+.den-fab:hover .den-fab-mark svg {
+  transform: rotate(-6deg) scale(1.04);
+}
+
+.den-fab-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
 }
 
 .den-fab-label {
-  white-space: nowrap;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
 }
 
+.den-fab-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--den-muted);
+}
+
+.den-live-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: var(--rounded-full);
+  background: var(--den-live);
+  box-shadow: 0 0 0 2px rgba(34, 166, 179, 0.18);
+}
+
+/* ---------- Panel shell ---------- */
 .den-panel {
   position: fixed;
-  right: 1.25rem;
-  bottom: 5.25rem;
-  z-index: 60;
-  width: 380px;
-  max-width: calc(100vw - 2rem);
-  height: 560px;
-  max-height: min(560px, calc(100vh - 7rem));
+  right: var(--space-300);
+  bottom: calc(var(--space-300) + 56px + var(--space-200));
+  z-index: 85;
   display: flex;
   flex-direction: column;
-  background: var(--bg-card, #ffffff);
-  color: var(--ink, #1F3B3D);
-  border: 1px solid var(--border-subtle, #DCE8E6);
-  border-radius: var(--radius-lg, 14px);
-  box-shadow: var(--shadow-lg, 0 18px 48px rgba(31, 59, 61, 0.18));
+  width: min(400px, calc(100vw - 48px));
+  height: min(620px, calc(100dvh - 8rem));
   overflow: hidden;
-  animation: denPanelIn var(--dur-med, 240ms) var(--ease-out-expo, ease) both;
+  border: 1px solid var(--den-line);
+  border-radius: var(--den-radius);
+  background: var(--den-surface);
+  color: var(--den-ink);
+  box-shadow: var(--shadow-lg);
+  animation: denPanelIn var(--dur-med) var(--ease-base) both;
 }
 
 .den-panel[hidden] {
   display: none;
 }
 
+/* ---------- Counter header ---------- */
 .den-head {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.65rem;
-  padding: 0.85rem 1rem;
-  background: linear-gradient(135deg, #2C7A80 0%, #173033 100%);
+  gap: var(--space-100);
+  flex: none;
+  padding: 10px 12px 10px 14px;
+  background: var(--den-ink);
   color: #ffffff;
+}
+
+.den-head::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1px;
+  background: rgba(197, 238, 242, 0.35);
 }
 
 .den-head-brand {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--space-100);
   min-width: 0;
 }
 
 .den-head-avatar {
   display: inline-grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: var(--rounded-full);
+  background: #f7fbfa;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+}
+
+.den-head-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
 
 .den-head-title-row {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-}
-
-.den-online-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: #4ade80;
-  box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.28);
-  flex-shrink: 0;
+  gap: var(--space-75);
+  min-width: 0;
 }
 
 .den-head-title {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-weight: 700;
   line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.den-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid rgba(34, 166, 179, 0.34);
+  border-radius: var(--rounded-full);
+  background: rgba(34, 166, 179, 0.14);
+  color: #c5eef2;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.den-status .den-live-dot {
+  box-shadow: 0 0 0 2px rgba(34, 166, 179, 0.2);
 }
 
 .den-head-sub {
-  margin: 0.15rem 0 0;
+  margin: 0;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.74);
   font-size: 0.75rem;
-  color: rgba(255, 255, 255, 0.86);
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .den-head-actions {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
-  flex-shrink: 0;
+  gap: 6px;
+  flex: none;
 }
 
-.den-new-btn {
-  border: 1px solid rgba(255, 255, 255, 0.32);
-  background: rgba(255, 255, 255, 0.12);
+.den-new-chat,
+.den-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: #ffffff;
   font-family: inherit;
   font-size: 0.75rem;
   font-weight: 600;
-  padding: 0.3rem 0.55rem;
-  border-radius: var(--radius-sm, 6px);
   cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-base),
+    border-color var(--dur-fast) var(--ease-base);
 }
 
-.den-new-btn:hover {
-  background: rgba(255, 255, 255, 0.22);
+.den-new-chat {
+  gap: 6px;
+  padding: 0 10px;
 }
 
 .den-close {
-  border: none;
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
-  width: 32px;
-  height: 32px;
-  border-radius: 999px;
-  font-size: 1.15rem;
-  line-height: 1;
-  cursor: pointer;
-  display: inline-grid;
-  place-items: center;
+  width: 44px;
+  padding: 0;
 }
 
+.den-new-chat:hover,
 .den-close:hover {
-  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.12);
 }
 
+/* ---------- Conversation ---------- */
 .den-messages {
   flex: 1 1 auto;
-  overflow-y: auto;
-  padding: 0.9rem;
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
-  background: var(--bg-canvas, #F6FAF9);
+  gap: var(--space-200);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 16px 10px;
+  background: var(--den-canvas);
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-support-mid) transparent;
+}
+
+.den-messages::-webkit-scrollbar {
+  width: 10px;
+}
+
+.den-messages::-webkit-scrollbar-thumb {
+  border: 3px solid var(--den-canvas);
+  border-radius: var(--rounded-full);
+  background: var(--color-support-mid);
+}
+
+.den-messages::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ---------- Welcome / empty state ---------- */
+.den-welcome {
+  display: grid;
+  gap: var(--space-200);
+  padding: 6px 2px 0;
+  animation: denTurnIn var(--dur-med) var(--ease-base) both;
+}
+
+.den-welcome-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid rgba(14, 124, 130, 0.18);
+  border-radius: var(--den-radius-inner);
+  background: var(--den-wash);
+}
+
+.den-welcome-copy {
+  display: grid;
+  gap: 6px;
+}
+
+.den-welcome-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.den-welcome-text {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--den-muted);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.den-starters {
+  display: grid;
+  gap: 8px;
+}
+
+.den-starter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+  width: 100%;
+  min-height: 56px;
+  padding: 9px 12px;
+  border: 1px solid var(--den-line);
+  border-radius: var(--den-radius-inner);
+  background: var(--den-surface);
+  color: var(--den-ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform var(--dur-hover) var(--ease-base),
+    border-color var(--dur-hover) var(--ease-base),
+    box-shadow var(--dur-hover) var(--ease-base);
+}
+
+.den-starter:hover {
+  transform: translateY(-1px);
+  border-color: var(--den-teal);
+  box-shadow: var(--shadow-sm);
+}
+
+.den-starter-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: var(--rounded-lg);
+  background: var(--den-canvas);
+  color: var(--den-teal-deep);
+}
+
+.den-starter-text {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.den-starter-label {
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.den-starter-hint {
+  overflow: hidden;
+  color: var(--den-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.den-starter-go {
+  flex: none;
+  color: var(--den-muted);
+  transition:
+    transform var(--dur-hover) var(--ease-base),
+    color var(--dur-hover) var(--ease-base);
+}
+
+.den-starter:hover .den-starter-go {
+  color: var(--den-teal-deep);
+  transform: translateX(2px);
+}
+
+.den-welcome-note {
+  margin: 0;
+  color: var(--den-muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+/* ---------- Turns ---------- */
+.den-turn {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  animation: denTurnIn var(--dur-fast) var(--ease-base) both;
+}
+
+.den-turn--user {
+  justify-content: flex-end;
+}
+
+.den-turn-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  margin-top: 1px;
+  border: 1px solid rgba(14, 124, 130, 0.18);
+  border-radius: var(--rounded-full);
+  background: var(--den-wash);
+}
+
+.den-turn--grouped .den-turn-avatar {
+  visibility: hidden;
 }
 
 .den-bubble {
-  max-width: 90%;
-  padding: 0.65rem 0.85rem;
-  border-radius: 12px;
+  min-width: 0;
   font-size: 0.875rem;
-  line-height: 1.48;
+  line-height: 1.55;
   white-space: pre-line;
   word-break: break-word;
 }
 
 .den-bubble--bot {
-  align-self: flex-start;
-  background: var(--bg-card, #ffffff);
-  color: var(--ink, #1F3B3D);
-  border: 1px solid var(--border-subtle, #DCE8E6);
-  border-bottom-left-radius: 4px;
+  max-width: calc(100% - 38px);
+  padding-top: 2px;
+  color: var(--den-ink);
+}
+
+.den-bubble--bot > .den-slip,
+.den-bubble--bot > .den-link,
+.den-bubble--bot > .den-confirm {
+  white-space: normal;
 }
 
 .den-bubble--user {
-  align-self: flex-end;
-  background: #2C7A80;
+  max-width: 84%;
+  padding: 9px 14px;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--den-ink);
   color: #ffffff;
-  border-bottom-right-radius: 4px;
+  box-shadow: var(--shadow-sm);
+  white-space: pre-line;
 }
 
+/* ---------- Typing ---------- */
 .den-typing {
-  align-self: flex-start;
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.6rem 0.85rem;
-  background: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-subtle, #DCE8E6);
-  border-radius: 12px;
-  font-size: 0.8rem;
-  color: var(--muted, #4F6B68);
+  gap: 5px;
+  align-self: flex-start;
+  width: max-content;
+  margin-left: 38px;
+  padding: 9px 14px;
+  border: 1px solid var(--den-line);
+  border-radius: var(--rounded-full);
+  background: var(--den-surface);
 }
 
 .den-typing-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: #2C7A80;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--rounded-full);
+  background: var(--den-teal);
   animation: denBounce 1.1s infinite ease-in-out;
 }
 
@@ -231,162 +505,401 @@
   animation-delay: 0.32s;
 }
 
-.den-rich-card {
-  margin-top: 0.55rem;
-  padding: 0.65rem 0.75rem;
-  border-radius: var(--radius-md, 10px);
-  border: 1px solid var(--border-subtle, #DCE8E6);
-  background: var(--bg-tinted, #E6F1F0);
-  display: grid;
-  gap: 0.4rem;
-  font-size: 0.8125rem;
+/* ---------- Appointment slip (service + slots) ---------- */
+.den-slip {
+  margin-top: 10px;
+  overflow: hidden;
+  border: 1px solid var(--den-line);
+  border-radius: 14px;
+  background: var(--den-surface);
+  box-shadow: var(--shadow-sm);
   white-space: normal;
 }
 
-.den-rich-card-head {
+.den-slip-head {
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
-  align-items: baseline;
-  gap: 0.5rem;
+  gap: var(--space-100);
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--den-line);
 }
 
-.den-rich-card-title {
+.den-slip-title {
+  font-size: 0.9375rem;
   font-weight: 700;
-  color: var(--ink, #1F3B3D);
+  line-height: 1.35;
+  color: var(--den-ink);
 }
 
-.den-rich-card-meta {
-  font-size: 0.75rem;
-  color: var(--muted, #4F6B68);
-}
-
-.den-rich-card-desc {
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--ink, #1F3B3D);
-}
-
-.den-slot-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin-top: 0.25rem;
-}
-
-.den-slot-pill {
-  padding: 0.35rem 0.65rem;
-  border-radius: 999px;
-  border: 1px solid #2C7A80;
-  background: #ffffff;
-  color: #2C7A80;
-  font-family: inherit;
+.den-slip-meta {
+  flex: none;
+  padding: 3px 8px;
+  border: 1px solid rgba(14, 124, 130, 0.24);
+  border-radius: var(--rounded-full);
+  background: var(--den-wash);
+  color: var(--den-teal-deep);
   font-size: 0.75rem;
   font-weight: 600;
-  cursor: pointer;
+  line-height: 1.35;
+  white-space: nowrap;
 }
 
-.den-slot-pill:hover {
-  background: #2C7A80;
-  color: #ffffff;
+.den-slip-body {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
 }
 
-.den-alt-dentist {
-  margin-top: 0.25rem;
-  padding-top: 0.35rem;
-  border-top: 1px dashed rgba(31, 59, 61, 0.2);
+.den-slip-desc {
+  margin: 0;
+  color: var(--den-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.den-slip-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 14px;
+}
+
+.den-slip-field {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.den-slip-label {
+  color: var(--den-muted);
   font-size: 0.75rem;
-  color: var(--muted, #4F6B68);
+  font-weight: 600;
+  line-height: 1.3;
 }
 
-.den-card-cta {
-  display: inline-block;
-  margin-top: 0.4rem;
+.den-slip-value {
+  overflow: hidden;
+  color: var(--den-ink);
   font-size: 0.8125rem;
   font-weight: 700;
-  color: #2C7A80;
-  text-decoration: none;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
 }
 
-.den-card-cta:hover {
-  text-decoration: underline;
-}
-
-.den-confirm-box {
-  margin-top: 0.55rem;
-  padding: 0.65rem 0.75rem;
-  border-radius: 10px;
-  border: 1px solid var(--status-confirmed-border, #CBEAF0);
-  background: var(--bg-tinted, #E6F1F0);
+.den-times {
   display: grid;
-  gap: 0.45rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.den-time {
+  min-height: 44px;
+  padding: 0 6px;
+  border: 1px solid var(--den-line);
+  border-radius: var(--rounded-lg);
+  background: var(--den-surface);
+  color: var(--den-teal-deep);
+  font-family: inherit;
   font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-base),
+    border-color var(--dur-fast) var(--ease-base),
+    color var(--dur-fast) var(--ease-base);
+}
+
+.den-time:hover {
+  border-color: var(--den-teal);
+  background: var(--den-wash);
+}
+
+.den-time:focus-visible {
+  outline: 3px solid var(--den-amber);
+  outline-offset: 2px;
+}
+
+.den-slip-note {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(19, 46, 49, 0.18);
+  color: var(--den-muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.den-slip-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-75);
+  min-height: 46px;
+  padding: 0 14px;
+  border-top: 1px solid var(--den-line);
+  color: var(--den-teal-deep);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background var(--dur-fast) var(--ease-base);
+}
+
+.den-slip-cta:hover {
+  background: var(--den-canvas);
+}
+
+.den-slip-cta svg {
+  flex: none;
+  transition: transform var(--dur-hover) var(--ease-base);
+}
+
+.den-slip-cta:hover svg {
+  transform: translateX(2px);
+}
+
+/* ---------- Standalone CTA links ---------- */
+.den-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-75);
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--den-line);
+  border-radius: var(--den-radius-inner);
+  background: var(--den-surface);
+  color: var(--den-teal-deep);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-decoration: none;
+  white-space: normal;
+  transition:
+    border-color var(--dur-fast) var(--ease-base),
+    background var(--dur-fast) var(--ease-base);
+}
+
+.den-link:hover {
+  border-color: var(--den-teal);
+  background: var(--den-canvas);
+}
+
+.den-link svg {
+  flex: none;
+  transition: transform var(--dur-hover) var(--ease-base);
+}
+
+.den-link:hover svg {
+  transform: translateX(2px);
+}
+
+/* ---------- Confirmation ---------- */
+.den-confirm {
+  margin-top: 10px;
+  padding: 14px;
+  border: 1px solid rgba(14, 124, 130, 0.32);
+  border-radius: 14px;
+  background: var(--color-calm-mist);
   white-space: normal;
 }
 
-.den-confirm-detail {
+.den-confirm-title {
   margin: 0;
-  font-size: 0.8rem;
-  color: var(--ink, #1F3B3D);
+  color: var(--den-ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.den-confirm-sub {
+  margin: 2px 0 0;
+  color: var(--den-muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.den-confirm-list {
+  display: grid;
+  gap: 7px;
+  margin: 12px 0;
+  padding: 0;
+}
+
+.den-confirm-row {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.den-confirm-row dt {
+  color: var(--den-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.den-confirm-row dd {
+  margin: 0;
+  color: var(--den-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
 }
 
 .den-confirm-actions {
   display: flex;
-  gap: 0.45rem;
   flex-wrap: wrap;
+  gap: 8px;
 }
 
-.den-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  padding: 0.55rem 0.8rem;
-  border-top: 1px solid var(--border-subtle, #DCE8E6);
-  background: var(--bg-card, #ffffff);
+.den-confirm-actions .btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  font-size: 0.8125rem;
+  line-height: 1.3;
 }
 
-.den-chip {
-  padding: 0.32rem 0.65rem;
-  border-radius: 999px;
-  border: 1px solid var(--border-subtle, #DCE8E6);
-  background: var(--bg-tinted, #E6F1F0);
-  color: var(--ink, #1F3B3D);
-  font-family: inherit;
-  font-size: 0.75rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.den-chip:hover {
-  border-color: #2C7A80;
-  color: #2C7A80;
-}
-
+/* ---------- Composer ---------- */
 .den-form {
+  display: grid;
+  gap: 7px;
+  flex: none;
+  padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--den-line);
+  background: var(--den-surface);
+}
+
+.den-composer {
   display: flex;
-  gap: 0.45rem;
-  padding: 0.65rem 0.8rem;
-  border-top: 1px solid var(--border-subtle, #DCE8E6);
-  background: var(--bg-card, #ffffff);
+  align-items: center;
+  gap: 6px;
+  min-height: 52px;
+  padding: 4px 4px 4px 14px;
+  border: 1.5px solid var(--den-line);
+  border-radius: 14px;
+  background: var(--den-surface);
+  transition:
+    border-color var(--dur-fast) var(--ease-base),
+    box-shadow var(--dur-fast) var(--ease-base);
+}
+
+.den-composer:focus-within {
+  border-color: var(--den-teal);
+  box-shadow: 0 0 0 3px var(--color-accent-focus);
 }
 
 .den-form input {
   flex: 1 1 auto;
+  width: auto;
   min-width: 0;
-  padding: 0.5rem 0.7rem;
-  border: 1px solid var(--border-strong, rgba(31, 59, 61, 0.22));
-  border-radius: var(--radius-sm, 6px);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--den-ink);
+  caret-color: var(--den-teal);
   font-family: inherit;
   font-size: 0.875rem;
+  line-height: 1.4;
 }
 
+.den-form input:focus-visible {
+  outline: none;
+}
+
+.den-form input::placeholder {
+  color: #5a7370;
+  opacity: 1;
+}
+
+.den-send {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--rounded-lg);
+  background: var(--den-teal);
+  color: #ffffff;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-base),
+    transform var(--dur-fast) var(--ease-base),
+    opacity var(--dur-fast) var(--ease-base);
+}
+
+.den-send:hover:not(:disabled) {
+  background: var(--den-teal-deep);
+}
+
+.den-send:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.den-send:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.den-send:focus-visible {
+  outline: 3px solid var(--den-amber);
+  outline-offset: 2px;
+}
+
+.den-disclaimer {
+  margin: 0 2px;
+  color: var(--den-muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.den-disclaimer a {
+  color: var(--den-teal-deep);
+  font-weight: 600;
+  text-underline-offset: 2px;
+}
+
+/* ---------- Motion ---------- */
 @keyframes denPanelIn {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.98);
+    transform: translateY(12px) scale(0.985);
   }
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes denSheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes denTurnIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
@@ -395,7 +908,7 @@
   80%,
   100% {
     transform: translateY(0);
-    opacity: 0.45;
+    opacity: 0.4;
   }
   40% {
     transform: translateY(-4px);
@@ -403,36 +916,125 @@
   }
 }
 
+/* ---------- Keep toasts clear of the launcher ---------- */
+body:has(.den-fab) .toast-region {
+  bottom: calc(var(--space-300) + 56px + var(--space-200));
+}
+
+/* ---------- Small screens: bottom sheet ---------- */
 @media (max-width: 640px) {
   .den-fab {
-    right: 0.9rem;
-    bottom: 0.9rem;
-    width: 48px;
-    height: 48px;
+    right: 16px;
+    bottom: 16px;
+    width: 56px;
+    height: 56px;
     padding: 0;
     justify-content: center;
+    border-radius: var(--rounded-full);
   }
 
-  .den-fab-label {
+  .den-fab-text {
     display: none;
   }
 
+  .den-fab-mark {
+    width: 46px;
+    height: 46px;
+  }
+
   .den-panel {
-    right: 0.5rem;
-    left: 0.5rem;
-    bottom: 0.5rem;
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
     width: auto;
-    max-width: none;
-    height: min(82vh, 560px);
-    max-height: 82vh;
+    height: min(88dvh, 680px, calc(100dvh - 84px));
+    border-radius: 20px;
+    animation-name: denSheetIn;
+  }
+
+  .den-head {
+    padding: 12px 12px 10px 14px;
+  }
+
+  .den-messages {
+    padding: 16px 14px 8px;
+  }
+
+  .den-form {
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  }
+
+  .den-new-chat {
+    padding: 0;
+    width: 44px;
+  }
+
+  .den-new-chat span {
+    display: none;
+  }
+
+  body:has(.den-panel:not([hidden])) {
+    overflow: hidden;
+  }
+
+  body:has(.den-fab) .toast-region {
+    bottom: 5.25rem;
+  }
+}
+
+@media (max-width: 400px) {
+  .den-head-avatar {
+    width: 36px;
+    height: 36px;
+  }
+
+  .den-status {
+    padding: 1px 6px;
+  }
+
+  .den-slip-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .den-times {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .den-fab,
+  .den-fab-mark svg,
   .den-panel,
-  .den-typing-dot {
+  .den-welcome,
+  .den-turn,
+  .den-starter,
+  .den-starter-go,
+  .den-time,
+  .den-send,
+  .den-slip-cta svg,
+  .den-link svg,
+  .den-composer,
+  .den-new-chat,
+  .den-close {
     animation: none;
     transition: none;
+  }
+
+  .den-fab:hover,
+  .den-starter:hover,
+  .den-send:active:not(:disabled) {
+    transform: none;
+  }
+
+  .den-fab:hover .den-fab-mark svg,
+  .den-starter:hover .den-starter-go,
+  .den-slip-cta:hover svg,
+  .den-link:hover svg {
+    transform: none;
+  }
+
+  .den-typing-dot {
+    animation: none;
+    opacity: 0.55;
   }
 }

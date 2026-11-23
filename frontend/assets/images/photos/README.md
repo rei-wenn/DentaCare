@@ -19,3 +19,11 @@ spot keeps showing the placeholder, so the site never breaks.
 | `clinic1.jpg` – `clinic3.jpg` | Clinic gallery (about page), landscape 4:3 |
 
 Use JPG, about 1600 px on the long side and under 300 KB each.
+
+## Homepage film and plates (hosted locally)
+
+| Asset | Source | Licence |
+|---|---|---|
+| `assets/video/clinic-1080.mp4`, `assets/video/clinic-540.mp4` | Pexels video 6763242 (a dental treatment room), downloaded at 1920x1080 and 960x540 and served from this site | Pexels License (free to use, no attribution required). Stock footage, not DentaCare's own clinic: replace with the clinic's own film when available. |
+| `assets/video/clinic-poster.jpg` (video poster) | A frame of Pexels video 6763242, rendered from the local file and saved as JPEG | Pexels License, same as the film |
+| `treatmentRoom-*`, `receptionArea-*`, `sterilizationArea-*` | Existing project images used as homepage plates | As recorded for the site's photos |

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Den preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="assets/css/base.css" />
+<link rel="stylesheet" href="assets/css/pages/home.css" />
+<link rel="stylesheet" href="assets/css/components/den-widget.css" />
+<style>
+  html, body { height: 100%; }
+  body { margin: 0; overflow: hidden; background: #102122; }
+  iframe { position: fixed; inset: 0; width: 100vw; height: 100vh; border: 0; }
+  /* Capture-only: settle entrance motion so a screenshot cannot catch it mid-fade. */
+  .den-panel, .den-welcome, .den-turn { animation: none !important; opacity: 1 !important; transform: none !important; }
+</style>
+<script type="importmap">
+  { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
+</script>
+<script>
+  // Capture harness only: seed clinic data + stub network so every state is
+  // deterministic and instant. Never shipped.
+  sessionStorage.setItem('dentacare:clinic-data:v1', JSON.stringify({
+    ts: Date.now(),
+    payload: {
+      clinicInfo: { id: 1, name: 'DentaCare Clinic', tagline: 'Better Care for Healthier Smiles', address: 'Batangas, Philippines', phone: '+63 900 000 0000', email: 'hello@dentacare.example', clinic_hours: [{ days: 'Mon-Sat', hours: '9:00 AM - 5:00 PM' }, { days: 'Sun', hours: 'Closed' }] },
+      services: [
+        { id: 'sample-checkup', name: 'Check-up and Cleaning', description: 'Routine exams and professional cleaning to keep small problems from starting.', duration_minutes: 30, price: 800, is_featured: true },
+        { id: 'sample-fillings', name: 'Fillings and Restoration', description: 'Repair cavities and damaged teeth so you can chew and smile comfortably.', duration_minutes: 45, price: 1000, is_featured: true },
+        { id: 'sample-whitening', name: 'Teeth Whitening', description: 'Brighten your smile safely with treatment done by our dentists.', duration_minutes: 60, price: 3500, is_featured: true }
+      ],
+      dentists: [
+        { id: 'sample-d1', full_name: 'Dr. Rheywen M. De Guzman', specialization: 'General Dentist', bio: '', schedules: [] },
+        { id: 'sample-d2', full_name: 'Dr. Bianca A. Montalbo', specialization: 'Orthodontist', bio: '', schedules: [] }
+      ]
+    }
+  }));
+
+  const realFetch = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (url.includes('/functions/v1/den-chat')) {
+      return Promise.resolve(new Response('{"error":{"code":"STUB"}}', { status: 500, headers: { 'Content-Type': 'application/json' } }));
+    }
+    if (url.includes('get_available_slots')) {
+      return Promise.resolve(new Response(JSON.stringify([
+        { slot_start: '2030-01-07T09:00:00+08:00', is_available: true },
+        { slot_start: '2030-01-07T10:30:00+08:00', is_available: true },
+        { slot_start: '2030-01-07T13:00:00+08:00', is_available: true },
+        { slot_start: '2030-01-07T14:30:00+08:00', is_available: true },
+        { slot_start: '2030-01-07T16:00:00+08:00', is_available: true }
+      ]), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    }
+    return realFetch(input, init);
+  };
+</script>
+</head>
+<body>
+<iframe src="/index.html" title="DentaCare home"></iframe>
+<script type="module">
+  import { mountDenWidget } from './assets/js/components/den-bot.js';
+
+  mountDenWidget();
+
+  const state = new URLSearchParams(location.search).get('state') || 'welcome';
+  const prompts = {
+    welcome: '',
+    checkup: 'What happens during a check-up?',
+    hours: 'What are the clinic hours?',
+    emergency: 'My tooth hurts and my face is swollen',
+    slots: 'Check open slots this week',
+    confirm: 'Check open slots this week'
+  };
+
+  const fab = document.getElementById('denFab');
+  fab.click();
+
+  const prompt = prompts[state] ?? '';
+  if (prompt) {
+    const input = document.getElementById('denInput');
+    input.value = prompt;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector('.den-form').requestSubmit();
+    if (state === 'confirm') {
+      const pick = () => {
+        const btn = document.querySelector('.den-time');
+        if (!btn) return requestAnimationFrame(pick);
+        btn.click();
+      };
+      requestAnimationFrame(pick);
+    }
+  }
+</script>
+</body>
+</html>

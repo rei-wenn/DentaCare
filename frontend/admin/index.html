@@ -21,7 +21,7 @@
       { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
     </script>
   </head>
-  <body class="app-page">
+  <body class="app-page staff-app">
     <div id="header-slot"></div>
     <main id="main-content">
       <!-- Staff-only gate -->
@@ -36,11 +36,15 @@
       <!-- Dashboard shell -->
       <div class="admin-shell" id="dashboard" hidden>
         <aside class="admin-sidebar">
-          <p class="side-label">Staff dashboard</p>
+          <a class="side-brand" href="admin/index.html#overview">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M7.2 3C4.9 3 3.5 4.9 3.5 7.4c0 3.2 1.2 5.6 1.9 8.9.4 2 .9 4.7 2.3 4.7 1.6 0 1.7-3.6 2.3-5.4.3-.9.8-1.3 2-1.3s1.7.4 2 1.3c.6 1.8.7 5.4 2.3 5.4 1.4 0 1.9-2.7 2.3-4.7.7-3.3 1.9-5.7 1.9-8.9C20.5 4.9 19.1 3 16.8 3c-2.1 0-2.9 1.3-4.8 1.3S9.3 3 7.2 3Z" /></svg>
+            <span>DentaCare <small>Staff</small></span>
+          </a>
           <nav class="side-nav" aria-label="Dashboard sections">
             <button type="button" class="side-link" data-view="overview" aria-current="page" aria-controls="view-overview">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
-              Overview
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15.5 14" /></svg>
+              Today
+              <span class="side-badge" id="navTodayCount" hidden></span>
             </button>
             <button type="button" class="side-link" data-view="analytics" aria-controls="view-analytics">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10" /><path d="M10 20V4" /><path d="M16 20v-7" /><path d="M22 20H2" /></svg>
@@ -78,117 +82,105 @@
               Dr. Quack AI
             </button>
           </nav>
+          <div class="side-foot">
+            <p class="admin-hi" id="adminName">Hi, staff</p>
+            <a class="side-foot-link" href="index.html">View website</a>
+            <button type="button" class="side-foot-link" id="adminLogoutBtn">Log out</button>
+          </div>
         </aside>
 
         <div class="admin-main">
           <header class="admin-top">
-            <div>
-              <h1>Admin dashboard</h1>
-              <p class="admin-hi" id="adminName">Hi, staff</p>
-            </div>
+            <h1 class="sr-only">DentaCare staff dashboard</h1>
+            <p class="admin-date" id="adminDate">Manila Time</p>
             <div class="admin-top-tools">
+              <p class="admin-updated" id="adminUpdated" aria-live="polite"></p>
+              <button type="button" class="btn btn-ghost" id="adminRefreshBtn" title="Refresh data (shortcut R)">Refresh</button>
               <button type="button" class="quack-trigger" id="askDrQuackBtn" aria-label="Toggle Dr. Quack assistant (shortcut Q)">
                 <span class="quack-avatar" id="quackBtnIcon"></span>
                 <span>Ask Dr. Quack</span>
                 <kbd class="quack-kbd">Q</kbd>
               </button>
-              <button type="button" class="btn btn-ghost" id="adminRefreshBtn" title="Refresh data (shortcut R)">Refresh</button>
-              <p class="admin-date" id="adminDate">Manila Time</p>
             </div>
           </header>
           <p class="sr-only" id="adminLive" aria-live="polite"></p>
           <div id="adminErrorBanner"></div>
 
-          <!-- Overview -->
+          <!-- Today: what needs you, then the day's board -->
           <section class="admin-view" id="view-overview" aria-labelledby="overviewTitle">
             <div class="view-head view-head--split">
-              <h2 id="overviewTitle">Main overview</h2>
-              <button type="button" class="btn btn-solid" id="registerWalkinBtn">+ Register Walk-In</button>
+              <h2 id="overviewTitle">Today</h2>
+              <button type="button" class="btn btn-solid" id="registerWalkinBtn">Register walk-in</button>
             </div>
 
-            <div class="kpi-grid" id="stats">
-              <div class="kpi kpi--teal">
-                <div class="num kpi-value" id="stToday">—</div>
-                <div class="kpi-label">Today's appointments</div>
-              </div>
-              <div class="kpi kpi--green">
-                <div class="num kpi-value" id="stCompleted">—</div>
-                <div class="kpi-label">Completed today</div>
-              </div>
-              <div class="kpi kpi--green">
-                <div class="num kpi-value" id="stWalkins">—</div>
-                <div class="kpi-label">Walk-ins today</div>
-              </div>
-              <div class="kpi kpi--green">
-                <div class="num kpi-value" id="stRevenue">—</div>
-                <div class="kpi-label">Today's revenue</div>
-              </div>
-              <div class="kpi kpi--amber">
-                <div class="num kpi-value" id="stPending">—</div>
-                <div class="kpi-label">Pending</div>
-              </div>
-              <div class="kpi kpi--teal">
-                <div class="num kpi-value" id="stUpcoming">—</div>
-                <div class="kpi-label">Upcoming</div>
-              </div>
-              <div class="kpi kpi--teal">
-                <div class="num kpi-value" id="stPatients">—</div>
-                <div class="kpi-label">Registered patients</div>
-              </div>
-              <div class="kpi kpi--amber">
-                <div class="num kpi-value" id="stUnpaid">—</div>
-                <div class="kpi-label">Unpaid bills</div>
-              </div>
-              <div class="kpi kpi--green">
-                <div class="num kpi-value" id="stOutstanding">—</div>
-                <div class="kpi-label">Outstanding amount</div>
-              </div>
-              <div class="kpi kpi--amber">
-                <div class="num kpi-value" id="stLowStock">—</div>
-                <div class="kpi-label">Items below minimum stock</div>
-              </div>
+            <div class="needs" id="stats" aria-label="Needs your attention">
+              <button type="button" class="need" id="needConfirm" data-go="appointments" data-filter="pending">
+                <span class="need-num num" id="stPending">—</span>
+                <span class="need-label">bookings need confirming</span>
+              </button>
+              <button type="button" class="need" id="needWalkins" data-go="board">
+                <span class="need-num num" id="needWalkinsNum">—</span>
+                <span class="need-label">walk-ins waiting</span>
+              </button>
+              <button type="button" class="need" id="needBills" data-go="bills" data-filter="unpaid">
+                <span class="need-num num" id="stUnpaid">—</span>
+                <span class="need-label">unpaid bills · <span id="stOutstanding">—</span></span>
+              </button>
+              <button type="button" class="need" id="needStock" data-go="stock">
+                <span class="need-num num" id="stLowStock">—</span>
+                <span class="need-label">stock items need attention</span>
+              </button>
             </div>
             <p class="view-note" id="statsNote"></p>
 
-            <div class="overview-grid">
-              <section class="card schedule-card">
-                <h3 class="card-title">Today's schedule</h3>
-                <div class="table-wrap">
-                  <table class="grid">
-                    <caption class="sr-only">Today's schedule</caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">Time</th>
-                        <th scope="col">Patient</th>
-                        <th scope="col">Dentist</th>
-                        <th scope="col">Service</th>
-                        <th scope="col">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody id="todayBody">
-                      <tr>
-                        <td colspan="5"><span class="skeleton skeleton--row"></span></td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
+            <section class="card board" id="todayBoard" aria-labelledby="boardTitle">
+              <div class="board-head">
+                <h3 class="card-title" id="boardTitle">Today's board</h3>
+                <p class="board-legend"><span class="legend-chip legend-chip--needs"></span>Needs you <span class="legend-chip legend-chip--now"></span>In the chair now</p>
+                <button type="button" class="btn btn-ghost board-seen" id="boardSeenBtn" hidden>Mark all as seen</button>
+              </div>
+              <div class="table-wrap">
+                <table class="grid board-table">
+                  <caption class="sr-only">Today's appointments and walk-ins, in time order</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Time</th>
+                      <th scope="col">Patient</th>
+                      <th scope="col">Dentist</th>
+                      <th scope="col">Treatment</th>
+                      <th scope="col">Status</th>
+                      <th scope="col"><span class="sr-only">Action</span></th>
+                    </tr>
+                  </thead>
+                  <tbody id="todayBody">
+                    <tr><td colspan="6"><span class="skeleton skeleton--row"></span></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <div class="today-lower">
+              <section class="card" aria-labelledby="todayNumbersTitle">
+                <h3 class="card-title" id="todayNumbersTitle">Today in numbers</h3>
+                <dl class="day-numbers">
+                  <div><dt>Appointments today</dt><dd class="num" id="stToday">—</dd></div>
+                  <div><dt>Completed</dt><dd class="num" id="stCompleted">—</dd></div>
+                  <div><dt>Walk-ins</dt><dd class="num" id="stWalkins">—</dd></div>
+                  <div><dt>Collected today</dt><dd class="num" id="stRevenue">—</dd></div>
+                  <div><dt>Confirmed upcoming</dt><dd class="num" id="stUpcoming">—</dd></div>
+                  <div><dt>Registered patients</dt><dd class="num" id="stPatients">—</dd></div>
+                </dl>
               </section>
 
-              <aside class="overview-side">
-                <section class="card">
-                  <h3 class="card-title">Walk-in queue</h3>
-                  <ul class="stack-list" id="walkinList">
-                    <li><span class="skeleton skeleton--row"></span></li>
-                  </ul>
-                </section>
-
-                <section class="card">
-                  <h3 class="card-title">Stock alerts</h3>
-                  <ul class="stack-list" id="stockList">
-                    <li><span class="skeleton skeleton--row"></span></li>
-                  </ul>
-                </section>
-              </aside>
+              <section class="card" aria-labelledby="stockAlertsTitle">
+                <div class="board-head">
+                  <h3 class="card-title" id="stockAlertsTitle">Stock alerts</h3>
+                  <button type="button" class="link-btn" data-go="stock">Open stock</button>
+                </div>
+                <ul class="stack-list" id="stockList">
+                  <li><span class="skeleton skeleton--row"></span></li>
+                </ul>
+              </section>
             </div>
           </section>
 
@@ -275,8 +267,8 @@
                   <button type="button" data-unit="month" aria-pressed="true">Months</button>
                   <button type="button" data-unit="year">Years</button>
                 </div>
-                <button type="button" class="btn btn-solid" id="revCreateBillBtn">+ Create Bill</button>
-                <button type="button" class="btn btn-ghost" id="exportRevenueCsv">Export Sales CSV</button>
+                <button type="button" class="btn btn-solid" id="revCreateBillBtn">Create bill</button>
+                <button type="button" class="btn btn-ghost" id="exportRevenueCsv">Export sales CSV</button>
               </div>
             </div>
             <p class="view-note" id="revNote"></p>
@@ -378,7 +370,7 @@
 
             <div class="bulk-bar" id="bulkBar" hidden>
               <span id="bulkCount">0 selected</span>
-              <button type="button" class="btn btn-solid" id="bulkConfirmBtn">Confirm Selected</button>
+              <button type="button" class="btn btn-solid" id="bulkConfirmBtn">Confirm selected</button>
               <button type="button" class="btn btn-ghost" id="bulkClearBtn">Clear</button>
             </div>
 
@@ -460,7 +452,7 @@
                     <option value="cancelled">Cancelled</option>
                   </select>
                 </label>
-                <button type="button" class="btn btn-solid" id="createBillBtn">+ Create Bill</button>
+                <button type="button" class="btn btn-solid" id="createBillBtn">Create bill</button>
               </div>
             </div>
             <p class="view-note" id="billTotals"></p>
@@ -491,7 +483,7 @@
           <section class="admin-view" id="view-stock" aria-labelledby="stockTitle" hidden>
             <div class="view-head view-head--split">
               <h2 id="stockTitle">Stock</h2>
-              <button type="button" class="btn btn-solid" id="addStockItemBtn">+ Add Stock Item</button>
+              <button type="button" class="btn btn-solid" id="addStockItemBtn">Add stock item</button>
             </div>
 
             <section class="card table-card">
@@ -527,9 +519,10 @@
           <!-- Dr. Quack full view -->
           <section class="admin-view" id="view-dr-quack" aria-labelledby="drQuackTitle" hidden>
             <div class="view-head">
-              <h2 id="drQuackTitle">Dr. Quack · Clinical Operations Assistant</h2>
+              <h2 id="drQuackTitle">Dr. Quack</h2>
+              <p class="view-sub">Clinic operations assistant</p>
             </div>
-            <section class="card" style="padding: 1.15rem;">
+            <section class="card card--pad">
               <div id="drQuackFullHost"></div>
             </section>
           </section>

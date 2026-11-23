@@ -1,0 +1,615 @@
+---
+name: DentaCare Clinic
+description: One calm porcelain-and-spruce world for a dental clinic's public site, patient account and staff dashboard, with an apothecary-editorial homepage scoped to body.home-ap.
+colors:
+  calm-canvas: "#F2F8F7"
+  calm-card: "#FFFFFF"
+  calm-mist: "#E8F3F1"
+  support-surface: "#D4ECE7"
+  support-mid: "#B5DFD7"
+  support-border: "#BBD7D2"
+  support-muted: "#355453"
+  support-deep: "#132E31"
+  spruce-night: "#0F2629"
+  accent-primary: "#0E7C82"
+  accent-deep: "#095D62"
+  accent-bright: "#22A6B3"
+  accent-wash: "#C5EEF2"
+  accent-focus: "#F0A23B"
+  needs-bg: "#FFF4E2"
+  needs-ink: "#7A4A06"
+  danger: "#B3261E"
+  danger-deep: "#8C1D18"
+  status-pending-bg: "#FDF5E6"
+  status-pending-fg: "#8C530C"
+  status-confirmed-bg: "#E6F1F0"
+  status-confirmed-fg: "#1E4D4B"
+  status-completed-bg: "#EAF4EE"
+  status-completed-fg: "#1B6338"
+  status-cancelled-bg: "#FDECEB"
+  status-cancelled-fg: "#B3261E"
+  status-noshow-bg: "#F0F3F3"
+  status-noshow-fg: "#4F6B68"
+  ap-stone: "#EEF2F0"
+  ap-white: "#FFFFFF"
+  ap-mist: "#E1EAE6"
+  ap-rule: "#C6D3CE"
+  ap-ink: "#132E31"
+  ap-ink-2: "#3D5654"
+  ap-spruce: "#0F2629"
+  ap-on-dark: "#E9F1EE"
+  ap-on-dark-2: "#B5CBC6"
+  ap-teal: "#0E7C82"
+  ap-teal-deep: "#095D62"
+typography:
+  display:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "3.75rem"
+    fontWeight: 600
+    lineHeight: 1.1
+    letterSpacing: "-0.025em"
+  headline:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "2.25rem"
+    fontWeight: 600
+    lineHeight: 1.2
+    letterSpacing: "-0.015em"
+  view-title:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "1.875rem"
+    fontWeight: 700
+    lineHeight: 1.2
+    letterSpacing: "-0.015em"
+  title:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "1.25rem"
+    fontWeight: 600
+    lineHeight: 1.35
+  body:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 400
+    lineHeight: 1.5
+  body-sm:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 400
+    lineHeight: 1.45
+  button:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 600
+    lineHeight: 1.5
+  label:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "0.75rem"
+    fontWeight: 600
+    lineHeight: 1.35
+  board-time:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "1.5rem"
+    fontWeight: 700
+    lineHeight: 1.1
+    letterSpacing: "-0.02em"
+    fontFeature: "tnum"
+  table-head:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "0.75rem"
+    fontWeight: 700
+    lineHeight: 1.4
+    letterSpacing: "0.04em"
+  ap-display:
+    fontFamily: "Marcellus, Times New Roman, serif"
+    fontSize: "6rem"
+    fontWeight: 400
+    lineHeight: 1.02
+    letterSpacing: "-0.015em"
+  ap-close:
+    fontFamily: "Marcellus, Times New Roman, serif"
+    fontSize: "5.25rem"
+    fontWeight: 400
+    lineHeight: 1.04
+    letterSpacing: "-0.015em"
+  ap-statement:
+    fontFamily: "Marcellus, Times New Roman, serif"
+    fontSize: "4rem"
+    fontWeight: 400
+    lineHeight: 1.12
+    letterSpacing: "-0.01em"
+  ap-headline:
+    fontFamily: "Marcellus, Times New Roman, serif"
+    fontSize: "3.75rem"
+    fontWeight: 400
+    lineHeight: 1.04
+    letterSpacing: "-0.01em"
+  ap-numeral:
+    fontFamily: "Marcellus, Times New Roman, serif"
+    fontSize: "3.75rem"
+    fontWeight: 400
+    lineHeight: 1
+  ap-index-name:
+    fontFamily: "Marcellus, Times New Roman, serif"
+    fontSize: "2.25rem"
+    fontWeight: 400
+    lineHeight: 1.1
+  ap-title:
+    fontFamily: "Marcellus, Times New Roman, serif"
+    fontSize: "1.5rem"
+    fontWeight: 400
+    lineHeight: 1.2
+  ap-question:
+    fontFamily: "Marcellus, Times New Roman, serif"
+    fontSize: "1.3125rem"
+    fontWeight: 400
+    lineHeight: 1.3
+  ap-lead:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "1.125rem"
+    fontWeight: 400
+    lineHeight: 1.6
+  ap-body:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 400
+    lineHeight: 1.6
+  ap-button:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 600
+    lineHeight: 1
+  ap-caption:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "0.8125rem"
+    fontWeight: 400
+    lineHeight: 1.45
+    letterSpacing: "0.04em"
+rounded:
+  sm: "2px"
+  DEFAULT: "4px"
+  md: "6px"
+  lg: "8px"
+  xl: "12px"
+  2xl: "16px"
+  3xl: "24px"
+  full: "9999px"
+spacing:
+  "25": "2px"
+  "50": "4px"
+  "75": "8px"
+  "100": "12px"
+  "200": "16px"
+  "300": "24px"
+  "400": "32px"
+  "500": "40px"
+  "600": "48px"
+  "700": "64px"
+  "800": "80px"
+  "900": "96px"
+components:
+  button-solid:
+    backgroundColor: "{colors.accent-primary}"
+    textColor: "{colors.calm-card}"
+    typography: "{typography.button}"
+    rounded: "{rounded.md}"
+    padding: "8px 12px"
+    height: "44px"
+  button-solid-hover:
+    backgroundColor: "{colors.accent-deep}"
+    textColor: "{colors.calm-card}"
+  button-ghost:
+    backgroundColor: "transparent"
+    textColor: "{colors.support-deep}"
+    typography: "{typography.button}"
+    rounded: "{rounded.md}"
+    padding: "8px 12px"
+    height: "44px"
+  button-ghost-hover:
+    backgroundColor: "{colors.support-mid}"
+    textColor: "{colors.support-deep}"
+  button-cta:
+    backgroundColor: "{colors.calm-card}"
+    textColor: "{colors.support-deep}"
+    typography: "{typography.button}"
+    rounded: "{rounded.lg}"
+    padding: "8px 16px"
+  button-cta-hover:
+    backgroundColor: "{colors.support-mid}"
+  input:
+    backgroundColor: "{colors.calm-card}"
+    textColor: "{colors.support-deep}"
+    typography: "{typography.body}"
+    rounded: "{rounded.lg}"
+    padding: "10.4px 12.8px"
+  nav-link:
+    backgroundColor: "transparent"
+    textColor: "{colors.support-deep}"
+    typography: "{typography.body-sm}"
+    rounded: "{rounded.full}"
+    padding: "8px 16px"
+    height: "44px"
+  nav-link-active:
+    backgroundColor: "{colors.accent-primary}"
+    textColor: "{colors.calm-card}"
+  status-pill-pending:
+    backgroundColor: "{colors.status-pending-bg}"
+    textColor: "{colors.status-pending-fg}"
+    typography: "{typography.label}"
+    rounded: "{rounded.full}"
+    padding: "3.5px 10.4px"
+  status-pill-confirmed:
+    backgroundColor: "{colors.status-confirmed-bg}"
+    textColor: "{colors.status-confirmed-fg}"
+    rounded: "{rounded.full}"
+  status-pill-completed:
+    backgroundColor: "{colors.status-completed-bg}"
+    textColor: "{colors.status-completed-fg}"
+    rounded: "{rounded.full}"
+  status-pill-cancelled:
+    backgroundColor: "{colors.status-cancelled-bg}"
+    textColor: "{colors.status-cancelled-fg}"
+    rounded: "{rounded.full}"
+  card-public:
+    backgroundColor: "{colors.calm-card}"
+    rounded: "{rounded.2xl}"
+    padding: "24px"
+  card-staff:
+    backgroundColor: "{colors.calm-card}"
+    rounded: "{rounded.xl}"
+    padding: "20px"
+  staff-rail:
+    backgroundColor: "{colors.support-deep}"
+    textColor: "{colors.support-surface}"
+    width: "15rem"
+    padding: "20px 12px 16px"
+  staff-rail-link-active:
+    backgroundColor: "{colors.accent-primary}"
+    textColor: "{colors.calm-card}"
+    rounded: "{rounded.md}"
+    height: "44px"
+  staff-rail-count:
+    backgroundColor: "{colors.accent-focus}"
+    textColor: "#2B1A02"
+    rounded: "{rounded.full}"
+    height: "1.4rem"
+  needs-tile:
+    backgroundColor: "{colors.calm-card}"
+    textColor: "{colors.support-muted}"
+    rounded: "{rounded.xl}"
+    padding: "13.6px 16px"
+    height: "4.25rem"
+  needs-tile-on:
+    backgroundColor: "{colors.needs-bg}"
+    textColor: "{colors.needs-ink}"
+  board-row-needs:
+    backgroundColor: "{colors.needs-bg}"
+    textColor: "#5E3A07"
+  board-row-now:
+    backgroundColor: "{colors.accent-wash}"
+    textColor: "#10393D"
+  change-tag:
+    backgroundColor: "{colors.calm-card}"
+    textColor: "{colors.needs-ink}"
+    typography: "{typography.label}"
+    rounded: "{rounded.full}"
+    padding: "0 8.8px"
+    height: "1.5rem"
+  row-action-primary:
+    backgroundColor: "{colors.calm-card}"
+    textColor: "{colors.accent-deep}"
+    rounded: "{rounded.md}"
+    padding: "6.4px 12px"
+    height: "44px"
+  ap-button-primary:
+    backgroundColor: "{colors.ap-teal}"
+    textColor: "{colors.ap-white}"
+    typography: "{typography.ap-button}"
+    rounded: "{rounded.full}"
+    padding: "0 28px"
+    height: "52px"
+  ap-button-primary-hover:
+    backgroundColor: "{colors.ap-teal-deep}"
+    textColor: "{colors.ap-white}"
+  ap-link:
+    backgroundColor: "transparent"
+    textColor: "{colors.ap-ink}"
+    typography: "{typography.ap-button}"
+    height: "44px"
+  ap-link-hover:
+    textColor: "{colors.ap-teal-deep}"
+  ap-link-on-dark:
+    backgroundColor: "transparent"
+    textColor: "{colors.ap-on-dark}"
+    typography: "{typography.ap-button}"
+    height: "44px"
+  ap-hero-panel:
+    backgroundColor: "transparent"
+    textColor: "{colors.ap-on-dark}"
+    padding: "24px"
+    width: "20rem"
+  ap-film-toggle:
+    backgroundColor: "transparent"
+    textColor: "{colors.ap-on-dark}"
+    rounded: "{rounded.full}"
+    size: "44px"
+  ap-plate:
+    backgroundColor: "{colors.ap-mist}"
+    textColor: "{colors.ap-ink-2}"
+    typography: "{typography.ap-caption}"
+    rounded: "{rounded.sm}"
+  ap-index-row:
+    backgroundColor: "transparent"
+    textColor: "{colors.ap-ink}"
+    typography: "{typography.ap-index-name}"
+    padding: "24px 0"
+    height: "6.5rem"
+  ap-index-go-hover:
+    backgroundColor: "{colors.ap-teal}"
+    textColor: "{colors.ap-white}"
+    rounded: "{rounded.full}"
+    size: "2.5rem"
+  ap-faq-item:
+    backgroundColor: "transparent"
+    textColor: "{colors.ap-ink}"
+    typography: "{typography.ap-question}"
+    padding: "20px 0"
+    height: "4.5rem"
+  ap-section-mist:
+    backgroundColor: "{colors.ap-mist}"
+    textColor: "{colors.ap-ink}"
+  ap-close-band:
+    backgroundColor: "{colors.ap-spruce}"
+    textColor: "{colors.ap-on-dark}"
+---
+
+# Design System: DentaCare Clinic
+
+## Overview
+
+**Creative North Star: "The Calm Front Desk"**
+
+DentaCare is one visual world with two rooms. The public site is the waiting room: a porcelain ground (`calm-canvas`), white reading cards, sage and mint support bands, deep spruce anchors for the footer and call-to-action bands, and a clinical teal that only ever marks the thing to press. The staff dashboard is the desk behind the counter: the same porcelain, the same teal, the same Manrope, but framed by a fixed deep spruce side rail and lit by a single warm signal colour, amber, that means "this needs you".
+
+The palette is organised by proportion, and the code says so in its own comments: roughly 60% calm surfaces (porcelain, white, mist), 30% support surfaces and ink (sage, mint, hairline, slate, spruce), and a small accent tier (teal, deep teal, chair cyan, cyan wash, warm focus amber). Depth is mostly tonal and hairline-bordered; shadows are soft spruce-tinted and appear mainly on hover, on floating chrome (the pill header, popovers, toasts) and on dialogs. Motion is one decelerating curve used everywhere, at 200 to 700ms, and every animated surface has a reduced-motion fallback.
+
+The staff dashboard does not use the public header or footer: `body.staff-app` hides both, and the rail carries brand, sections with counts, the staff name and Log out. It is an operating tool, so it is denser (base size 15px), flatter (cards carry no shadow), and organised around one time-ordered board of today's visits rather than a wall of equal KPI cards.
+
+The homepage is the shop window and runs its own scoped world, **"The Apothecary Window"**, under `body.home-ap` (tokens prefixed `ap-`, defined in `home.css`). It presents the clinic like a premium apothecary or skincare house: a cool porcelain stone ground, deep spruce ink, sage-mist plates, hairline rules instead of cards, a carved-label serif (Marcellus) at large sizes, and the clinic's own rooms cropped as captioned editorial plates. It shares the site's spruce, teal and Manrope, so it reads as the same house, but it does not use the cards, shadows, amber focus ring or one-family rule of the site-wide system. Every other page, the patient account and the staff dashboard still use the site-wide system described in the rest of this file; homepage rules are marked as such in each section.
+
+**Key Characteristics:**
+- Porcelain ground, white working surfaces, 1px sage hairlines (`support-border`).
+- Clinical teal is the only action colour; deep teal is its hover and its accent text.
+- Deep spruce is the anchor plane: footer, CTA bands, the homepage film veil and close band, staff rail, primary ink.
+- Amber has two jobs only: the keyboard focus ring, and (in the staff app) "needs you" and "changed since you last looked".
+- Manrope throughout, semibold headings with slight negative tracking, tabular figures for every number staff compare.
+- Status is always pill + dot + label, never colour alone.
+- Homepage only: Marcellus display over Manrope text, hairline-ruled lists, captioned photographic plates, a full-bleed local film under a flat spruce veil.
+
+## Colors
+
+A cool, mineral palette of porcelain, sage and spruce, with clinical teal for action and a single warm amber held back for attention.
+
+### Primary
+- **Clinical Teal** (`accent-primary`): solid buttons, the active nav pill in the public header, the active item in the staff rail, selected booking slots, stepper progress, toast and info accents.
+- **Deep Teal** (`accent-deep`): hover and pressed state of every teal control; accent text on light surfaces (link buttons, ghost staff buttons, "View details" cues, primary row actions).
+
+### Secondary
+- **Chair Cyan** (`accent-bright`): live dots, the brand mark on the spruce rail, the top rule on CTA bands, dark-surface highlights.
+- **Cyan Wash** (`accent-wash`): icon badges, duration and sample badges, and in the staff board the tint of the visit in the chair now (`--now-bg`).
+
+### Tertiary
+- **Warm Focus Amber** (`accent-focus`): the focus ring on every link, button and field (3px, 3px offset on the public site; 2px, 2px offset in the staff rail and tiles). The homepage is the exception: its ring is 2px Action Teal at 3px offset, white on spruce for the primary button. In the staff app the same value is `--needs`: the border of lit "needs you" tiles, the rail count badges, and the outline of New/Changed tags.
+- **Amber Paper** (`needs-bg`) and **Amber Ink** (`needs-ink`): the background and text of anything that needs staff action. Rows that need action use darker body ink (#5E3A07) so secondary text is tinted from the amber, never grey.
+
+### Neutral
+- **Porcelain** (`calm-canvas`): page background everywhere, including the staff working area.
+- **White** (`calm-card`): cards, dialogs, form fields, staff working surfaces.
+- **Mist** (`calm-mist`): staff table header band and row dividers; quiet hover fills.
+- **Sage** (`support-surface`): tinted section bands, page heroes on inner pages, panels, the walk-in tag, rail text on spruce.
+- **Mint** (`support-mid`): ghost-button hover, selection highlight, image placeholders, stepper track.
+- **Hairline Sage** (`support-border`): the default 1px border and divider.
+- **Muted Slate** (`support-muted`): secondary copy; holds at least 6:1 on every light surface.
+- **Deep Spruce** (`support-deep`): primary ink, footer, CTA bands, final CTA card, staff rail.
+- **Spruce Night** (`spruce-night`): the wordmark and a few data marks (pressed range tabs, horizontal bar fills) in staff analytics. The same value is the homepage's `ap-spruce`.
+
+### Status
+Five fixed status families, each with background, border, foreground and dot (`--status-{pending|confirmed|completed|cancelled|noshow}-*` in base.css): pending is amber-brown, confirmed is spruce-teal, completed is green, cancelled is red (`danger`), no-show is grey-green. Destructive buttons use `danger` with `danger-deep` on hover.
+
+### Named Rules
+**The Teal Means Press Rule.** Clinical teal fills only things that act or show the current location (solid buttons, active nav, selected slot, progress). Decorative teal is not used.
+
+**The Amber Is Attention Rule.** Amber marks focus (everywhere but the homepage) and, in the staff app, things that need a person: lit tiles, rail counts, rows needing action, New/Changed tags. It is never a decorative or brand colour.
+
+**The Spruce Anchor Rule.** Dark spruce planes frame the experience (footer, CTA band, homepage film veil and close, staff rail); content itself sits on porcelain, stone and white.
+
+### Homepage (`body.home-ap`)
+A cooler, quieter version of the same mineral palette: stone instead of porcelain, mist plates instead of sage bands, and teal on one control.
+- **Porcelain Stone** (`ap-stone`): the homepage ground, never cream; also the scrollbar track.
+- **Plate Mist** (`ap-mist`): the tinted section band (treatments) and the colour behind plates while photos load.
+- **Hairline Sage-Grey** (`ap-rule`): 1px rules between rows of the index, promises, steps, timeline tabs and FAQ.
+- **Spruce Ink** (`ap-ink`): all homepage text and the heavier 1px rule that opens each ruled list; text selection is spruce with on-dark text.
+- **Quiet Ink** (`ap-ink-2`): lead copy, descriptions, captions (7.4:1 on stone).
+- **Band Spruce** (`ap-spruce`): the film poster ground, the hero veil (58%), the header glass over the film (42%), the close band and the homepage footer.
+- **On-Dark** (`ap-on-dark`) and **On-Dark Quiet** (`ap-on-dark-2`): text, rules and controls on spruce; the quiet tone holds 9:1 on spruce. Rules on spruce are `ap-on-dark` at 28 to 45% opacity.
+- **Action Teal** (`ap-teal`) and **Deep Action Teal** (`ap-teal-deep`): the fill of the primary booking button and its hover; also the 2px homepage focus ring and the hover fill of a treatment row's arrow. Deep teal is the hover colour of underline links on light ground.
+- **White** (`ap-white`): primary-button text and the headline colour on spruce.
+
+**The One Teal Rule (homepage).** On the homepage, teal fills exactly one kind of control, "Book an appointment". Links underline in their own text colour, not teal; section bands are mist or spruce, never teal.
+
+## Typography
+
+**Display Font:** Manrope (with system-ui, sans-serif)
+**Body Font:** Manrope (with system-ui, sans-serif)
+**Label/Mono Font:** Manrope; numbers use `font-variant-numeric: tabular-nums` where compared.
+
+**Character:** A single geometric-humanist sans in four weights (400, 500, 600, 700), loaded from Google Fonts on every page except the homepage, which self-hosts it. Headings are semibold with slight negative tracking and balanced wrapping; body copy uses `text-wrap: pretty`. Warm and plain rather than clinical.
+
+### Hierarchy
+The named styles live in base.css as `heading-1` to `heading-6`, `title-1` to `title-5`, `body-1` to `body-6`, `button-lg` to `button-xsm` and `caption-1` to `caption-5`, built on a Tailwind-sized scale (0.75 to 3.75rem).
+- **Display** (heading-1): the homepage hero title only; drops to 2.25rem under 760px.
+- **Headline** (heading-2 at 3rem and heading-3): section titles; heading-2 drops to 1.875rem and heading-3 to 1.5rem under 760px.
+- **View title** (staff): the "Today" heading and each dashboard view title; 1.5rem under 560px.
+- **Title** (heading-5/6, title-1 to title-3): card and modal titles, feature names.
+- **Body** (body-3; body-6 for small): reading copy. Inner-page intro copy caps at about 38rem.
+- **Label** (caption-3/4, badge and pill text): pills, tags, chips, meta lines.
+- **Board time** (staff): the departures-board times on the Today board, tabular; 1.25rem when the board stacks under 900px. Need-tile counts use 1.875rem/700 tabular.
+- **Table head** (staff): uppercase, 0.04em tracking, muted, on the mist band. This is the only uppercase label pattern in the staff app.
+
+### Named Rules
+**The Tabular Numbers Rule.** Every number a person compares (board times, need counts, day totals, table cells, chart axes, money) is set in tabular figures.
+
+**The One Family Rule.** Outside the homepage, Manrope is the only typeface; hierarchy comes from size and weight, not from a second family.
+
+### Homepage (`body.home-ap`)
+**Display Font:** Marcellus 400 (with Times New Roman, serif), self-hosted from `assets/fonts/marcellus-400-latin*.woff2`.
+**Body Font:** Manrope variable 200 to 800 (with system-ui, sans-serif), self-hosted from `assets/fonts/manrope-latin*.woff2`; the homepage loads no Google Fonts.
+
+**Character:** A carved-label classical capital face, used only at size, set against plain Manrope for everything that is read or pressed. Like the engraved name on an apothecary jar beside a printed instruction leaflet.
+
+- **Display** (`ap-display`): the two-line hero headline, fluid from 2.75rem to 6rem, max 15ch, white on the veil.
+- **Close** (`ap-close`): the closing band headline, fluid from 2.5rem to 5.25rem, max 14ch.
+- **Statement** (`ap-statement`): the word-by-word promise sentence, fluid from 2rem to 4rem.
+- **Headline** (`ap-headline`): section heads, fluid from 2.25rem to 3.75rem, max 16ch, balanced. A smaller Marcellus subhead runs 1.75 to 2.5rem.
+- **Numeral** (`ap-numeral`): the 1, 2, 3 of "How online booking works"; 2.75rem under 760px.
+- **Index name** (`ap-index-name`): treatment names in the index, fluid from 1.5rem to 2.25rem.
+- **Title** (`ap-title`): step and timeline-panel titles; promise titles at 1.375rem; timeline tab labels at 1.25rem; the next-open-time value at 1.375rem.
+- **Question** (`ap-question`): FAQ questions; 1.1875rem under 760px.
+- **Lead** (`ap-lead`) and **Body** (`ap-body`): Manrope in Quiet Ink, max 44 to 46ch for leads and 60ch for FAQ answers; FAQ and timeline copy runs 1.0625rem/1.65.
+- **Button** (`ap-button`): Manrope 600 for the primary pill and underline links.
+- **Caption** (`ap-caption`): plate captions and the hero facts line (0.875rem); the wide plate's caption is 0.9375rem.
+
+Figures are tabular across the homepage (`font-variant-numeric: tabular-nums` on the body).
+
+**The Carved Label Rule (homepage).** Marcellus is set only at 1.125rem and above, only in weight 400, and only for headings, names, numerals, questions, the next-open-time value and the close motto. Running text, links, buttons and captions are always Manrope.
+
+## Layout
+
+The spacing scale is fixed in base.css ("only these values"): 2, 4, 8, 12, 16, 24, 32, 40, 48, 64, 80, 96px (`--space-25` to `--space-900`). Touch targets are at least 44px (`--touch-min`), which every button, nav link, rail link, slot pill and row action honours.
+
+**Public pages.** Inner pages use 5vw side padding. The header is a floating, content-sized pill (16px from the top, full radius, translucent porcelain with 12px blur) that becomes dark glass over the full-bleed homepage film and gains a shadow when scrolled. Grids collapse 4 → 2 → 1 columns at 1000px and 760px. Breakpoints in use: 1100, 1024, 1000, 980, 900, 820, 760, 600, 560px.
+
+**Homepage (`body.home-ap`).** An editorial column of up to 1360px with a fluid gutter (`clamp(16px, 5vw, 72px)`); the promise sentence narrows to 1200px. Sections breathe in fluid padding rather than the fixed scale: `clamp(80px, 10vw, 160px)` for ordinary sections, `clamp(96px, 14vw, 200px)` for the promise and `clamp(96px, 13vw, 200px)` for the close. The order is: film hero (full viewport up to 62.5rem, pulled up under the header) with the headline and actions lower left, the next-open-time panel (20rem) lower right and a ruled facts line with the film control along the bottom edge; the promise sentence; a tall plate beside the ruled promises (split 1 : 1.05); the treatments index on a mist band; a full-bleed wide plate (`clamp(420px, 72vh, 820px)` tall); three ruled steps and the visit timeline (tabs | panel | plate); FAQ with a sticky head on the left; the spruce close. Section heads pair the headline with its lead on one baseline (1 : 0.8). It collapses at 1100px (index loses its description column, the timeline drops its plate), 900px (hero, splits, section heads and FAQ stack; the tall plate goes 4:3) and 760px (steps stack with rules between, hero facts show only the first fact, the film control leads the facts line, the wide plate is 56vh).
+
+**Staff dashboard.** A two-column grid: a sticky 15rem spruce rail and a fluid working area (padding 16px top, clamp(1rem, 2.6vw, 2.5rem) sides). The Today view stacks: top bar (date, last updated, Refresh, Ask Dr. Quack, Register walk-in) over a hairline; the view title; a strip of four "needs you" tiles (4 columns, 2 under 1100px, compact rows under 600px); the full-width board card; then a slim "today in numbers" line and stock alerts. Under 980px the rail becomes a sticky top strip whose section links scroll sideways behind an edge fade. Under 900px the board table restacks each visit into a three-column grid (time | details | status and action).
+
+## Elevation & Depth
+
+A hybrid: tonal layering and 1px hairlines carry structure; soft spruce-tinted shadows mark floating chrome and respond to hover. In the staff dashboard, working cards are flat (`box-shadow: none`) and depth comes from the rail's dark plane against porcelain and white.
+
+### Shadow Vocabulary
+- **Rest** (`0 2px 4px rgba(19,46,49,0.06), 0 1px 2px rgba(19,46,49,0.04)`): floating pill header at rest, slot-pill hover.
+- **Lift** (`0 8px 22px rgba(19,46,49,0.09), 0 2px 6px rgba(19,46,49,0.05)`): button and panel hover, scrolled header, popovers, toasts, tooltips.
+- **Dialog** (`0 20px 50px rgba(19,46,49,0.16), 0 4px 12px rgba(19,46,49,0.08)`): modals, confirm dialogs, the slide-over drawer.
+
+Dialog backdrops are spruce at 62% with a 4px blur; the drawer backdrop is spruce at 48%.
+
+### Named Rules
+**The Flat Desk Rule.** In the staff app, working surfaces (cards, need tiles, the board) carry no shadow; they separate by white on porcelain and a hairline border.
+
+Note on the shipped staff stylesheet: admin.css still carries older rules from before the Today-board redesign. The Analytics and Revenue stat cards and the inquiry cards keep the Rest shadow and a 2px hover lift; pressed range tabs and horizontal bar fills use Spruce Night rather than teal; stock low/out bars use one-off amber and red values (#D7962C, #C05247); and `.badge` and `.link-btn` are redefined there with slightly different fills from components.css and base.css. These are recorded as drift, not as rules to copy.
+
+**The Lift On Hover Rule.** On the public inner pages, shadows and a 2 to 3px rise appear as a response to hover, not at rest (buttons, panels, service cards).
+
+### Homepage (`body.home-ap`)
+Flat. The homepage has no shadows and no cards: depth comes from the film under its veil, from spruce and mist bands against stone, and from photographs. Structure is drawn with 1px rules. The hero veil is a flat `rgba(15, 38, 41, 0.58)` over the video (no gradient); the header over the film is spruce glass at 42% until scrolled. The service modal and shared header keep their site-wide treatment.
+
+**The Hairline Ledger Rule (homepage).** Lists are ledgers, not card grids: a 1px Spruce Ink rule opens the index, the steps, the timeline tabs and the FAQ, and 1px Hairline Sage-Grey rules separate their rows. On spruce, rules are on-dark at 28 to 35%.
+
+## Shapes
+
+Radii come from a Tailwind scale in base.css: 2, 4, 6, 8, 12, 16, 24px and full. In practice: buttons, inputs' staff variants, rail links and row actions use 6px (`radius-sm`); form fields use 8px; staff cards, need tiles, popovers, toasts and panels' inner items use 12px (`radius-md`); public cards, panels, the final CTA card and dialogs use 16px; pills, tags, badges, the public header and its nav links are fully round. Borders are 1px hairline by default, 1.5px on form fields and slot pills, 2px on public buttons. Photos are clipped to their card radius with an 8px inner crop inside 16px service cards.
+
+**Homepage.** Two shapes only: the full pill (the primary button) and the circle (the 44px film control and the 2.5rem treatment arrow). Everything else is square-edged: plates are cropped rectangles (the tall plate has a 2px corner, the wide and timeline plates none), rules are straight 1px lines, and the FAQ mark is a plus drawn from two 1.5px strokes.
+
+## Components
+
+### Buttons
+Confident and soft-cornered, with a small lift on hover.
+- **Shape:** gently rounded (6px), 2px border, 44px minimum height, 600 weight.
+- **Solid:** teal fill, white text, hover to deep teal.
+- **Ghost:** transparent with a 28% spruce border; hover fills mint with a teal border.
+- **CTA (on spruce):** white fill, spruce text, 8px radius; hover to mint.
+- **Danger:** `danger` fill, `danger-deep` on hover.
+- **Hover / Focus:** rise 2px with the Lift shadow, trailing icon nudges 3px right, press scales to 0.98; focus is a 3px amber outline at 3px offset. Disabled is 65% opacity with a progress cursor.
+- **Staff variant:** inside the dashboard buttons drop to 1.5px borders and 0.85rem text; ghost text is deep teal.
+
+### Chips and Pills
+- **Status pill:** fully round, 1px border in the status border colour, a 0.45rem dot before the label, 0.78rem/600 text.
+- **Slot pill (booking):** white, 1.5px border, 44px tall; selected fills teal with white text and a one-time ripple.
+- **Badge:** cyan wash or mint fill with deep-teal text. The Sample badge marks placeholder content.
+- **Walk-in tag (staff):** sage fill, spruce text, 700 weight.
+
+### Cards / Containers
+- **Corner Style:** 16px public; 12px staff.
+- **Background:** white on porcelain; panels use sage.
+- **Shadow Strategy:** see Elevation (lift on hover public, flat in staff).
+- **Border:** 1px hairline sage.
+- **Internal Padding:** 24px public cards, 32px panels (20px on phones), 20px staff cards with 16/20px title padding.
+
+### Inputs / Fields
+- **Style:** white, 1.5px hairline border, 8px radius, teal caret; staff search and filter fields use a 1px strong border, 6px radius and 44px height.
+- **Focus:** 3px amber outline, 1px offset.
+- **Error:** `danger` border on a #FFF8F7 field, with a reserved-height message line in `danger` so layout never jumps.
+
+### Navigation
+- **Public header:** floating translucent pill; links are 0.875rem/500 full-round pills, hover sage with deep-teal text, current page teal with white text. Under 760px it becomes a two-bar toggle that rotates into a cross.
+- **Staff rail:** deep spruce, 15rem; links are 0.875rem/500 sage text with a 9% sage hover; the current section fills teal with white 600 text; amber count badges sit right-aligned; staff name and Log out at the foot above a 14% hairline.
+
+### Today Board (signature, staff)
+A time-ordered table of today's visits and walk-ins inside a flat white card. Times are large tabular figures; patient names are 600 spruce. A row that needs staff is tinted amber paper with amber-tinted ink and carries its one primary action (teal-bordered row action) at the right. The visit in the chair now is tinted cyan wash; it keeps its cyan ink even if it also needs action. The next upcoming visit gets a small teal "Next" badge. Finished visits fold behind a "show finished" row and render muted.
+
+### Changed-Since-Seen Tag (signature, staff)
+A row that is new, or whose status changed, since the staff member last marked it seen carries a white, amber-outlined, full-round "New" or "Changed" tag next to the patient name, and the row flashes amber once (1.6s) when rendered. The tag is a button: pressing it marks the row seen (stored per Manila day in the browser) and removes it. The persistent signal is the tag; the row tint itself only stays amber if the visit also needs action.
+
+### Needs-You Tiles (staff)
+Four clickable count tiles above the board (bookings to confirm, walk-ins waiting, unpaid bills, stock needing attention). At rest they are white with muted text; when the count is non-zero they light up in amber paper with an amber border and amber ink. Hover borders teal (deeper amber when lit).
+
+### Toasts, Dialogs, Drawer
+Toasts are porcelain glass (90% with 12px blur) with a coloured left edge per type and a 3px teal countdown bar; undo actions sit inline. Dialogs are 16px white with the Dialog shadow and pop in from 95% scale. The slide-over drawer (walk-in registration) uses a sage head and porcelain foot.
+
+### Homepage components (`body.home-ap`)
+Unhurried and exact: one pill, underline links, ruled lists, captioned plates.
+- **Primary button:** full pill, 52px tall, 0 1.75rem padding, Action Teal fill, white Manrope 600, trailing arrow that slides 4px right on hover; hover to Deep Action Teal; press scales to 0.98. On spruce its focus outline turns white. It is the only filled button on the homepage and only ever says "Book an appointment".
+- **Underline link:** the secondary action ("Explore treatments", "See every open time", "Contact the clinic desk"). Manrope 600, 44px target, 1px underline in the text's own colour at a 6px offset that tightens to 3px on hover; on stone it hovers to Deep Action Teal, on spruce it uses on-dark text and hovers to white.
+- **Hero film:** full-bleed local video (`object-fit: cover`) over a spruce ground carrying the poster frame, under the flat 58% veil. It plays only while on screen and never plays under reduced motion or Save-Data (the poster stays). A 44px round outlined control at the right end of the facts line pauses and resumes it (`aria-pressed`, label swaps between Pause and Play).
+- **Next-open-time panel:** no fill and no glass; a 20rem block between two on-dark hairlines (35%), holding a small label, the live next open time in Marcellus 1.375rem (`aria-live`), and an underline link to every open time. The label is a data label for the live value, not a section eyebrow.
+- **Facts line:** three short facts in on-dark quiet Manrope 0.875rem along a 28% on-dark rule at the foot of the hero; only the first shows under 760px.
+- **Treatments index:** rows of name (Marcellus), description, duration (right-aligned, Manrope 600) and a 2.5rem circular arrow, 6.5rem minimum height. Each row is a button that opens the service modal; on hover or focus the name slides 0.5rem right and the arrow fills teal.
+- **Plates:** photographs as `figure` + caption. Tall (4:5, 2px corner, 4:3 under 900px), wide (full bleed, `clamp(420px, 72vh, 820px)`), and panel (4:5, beside the visit timeline, hidden under 1100px). Captions sit 0.85 to 1.25rem below in Quiet Ink caption type. No borders, no shadows.
+- **Promises:** a ruled two-column list (Marcellus title | Manrope text) beside the tall plate; one column under 900px.
+- **Steps:** three columns under a Spruce Ink rule, divided by vertical hairlines, each led by a large Marcellus numeral.
+- **Visit timeline:** ruled tab list in Marcellus 1.25rem; the active tab darkens to Spruce Ink and indents 1rem; panels fade in (500ms).
+- **FAQ:** native `details` rows under a Spruce Ink rule, Marcellus questions, 4.5rem minimum row, and a 14px plus mark whose vertical stroke rotates flat (400ms) when open.
+- **Close band:** full spruce, the largest Marcellus line after the hero, quiet lead, the primary button and an underline link, then the motto in Marcellus 1.125rem; the homepage footer continues the same spruce under a 14% on-dark rule.
+
+### Homepage motion
+One curve, `cubic-bezier(0.22, 1, 0.36, 1)` (`--ap-ease`), as site-wide. The only entrance is the hero: each headline line rises 0.35em and fades in over 1100ms (second line 140ms later), then sub copy, actions and panel fade in over 900ms after 420ms. The promise sentence reveals word by word as it scrolls through the viewport, each word moving from 24% to full ink over 600ms; the script arms this, so without script the sentence is fully visible. Hovers run 300 to 500ms. Under reduced motion every animation is removed, transitions drop to 1ms, every word is lit and the film does not play.
+
+### Homepage media
+Every photograph and the film are served from the site itself; nothing is hotlinked. The film is Pexels video 6763242 at 1080p (`clinic-1080.mp4`) and 540p (`clinic-540.mp4`, chosen under 760px) with a poster rendered from a frame of the same file (`clinic-poster.jpg`). The plates reuse the clinic photos (`treatmentRoom-*`, `receptionArea-*`, `sterilizationArea-*`) as WebP at 960 and 1440w. Provenance and licence for each lives in `frontend/assets/images/photos/README.md`; a new homepage asset gets its row there before it ships.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** set every page on porcelain (`calm-canvas`) with white working surfaces and 1px `support-border` hairlines.
+- **Do** keep clinical teal for actions and current location only, with deep teal on hover.
+- **Do** use the base.css spacing scale (2 to 96px) and keep touch targets at least 44px.
+- **Do** show status as pill + dot + label using the five status families.
+- **Do** use tabular figures for times, counts and money.
+- **Do** reserve amber for focus (outside the homepage) and, in the staff app, for "needs you" and New/Changed.
+- **Do** use the single motion curve `cubic-bezier(0.22, 1, 0.36, 1)` at the duration tokens, and provide a reduced-motion fallback for every transition and animation.
+- **Do** mark placeholder content with the Sample badge rather than presenting it as fact.
+- **Do** scope homepage styling to `body.home-ap` and its `--ap-*` tokens; other pages keep the site-wide system.
+- **Do** set homepage headings, names, numerals and questions in Marcellus 400 at 1.125rem and above, and everything read or pressed in Manrope.
+- **Do** give every homepage photograph a caption and record every homepage photo or video in `frontend/assets/images/photos/README.md`, served locally.
+- **Do** separate homepage rows with 1px hairlines, opening each list with a Spruce Ink rule.
+
+### Don't:
+- **Don't** use amber as decoration, a brand accent, or a generic warning tint outside its attention roles.
+- **Don't** add shadows to staff working cards; the dashboard is flat by rule.
+- **Don't** bring the public header or footer into the staff app; the spruce rail is its chrome.
+- **Don't** convey status by colour alone.
+- **Don't** introduce a second typeface outside the homepage, or browser-default easing anywhere.
+- **Don't** use Marcellus outside `body.home-ap`, or in bold, small sizes, body copy or controls.
+- **Don't** fill anything teal on the homepage except the "Book an appointment" pill (and the treatment arrow on hover).
+- **Don't** add cards, shadows, gradients or glass panels to the homepage; the veil is flat and the panel is ruled.
+- **Don't** hotlink homepage media or autoplay the film under reduced motion or Save-Data.

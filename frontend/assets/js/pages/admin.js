@@ -6,7 +6,7 @@
 //  - Uses accessible dialogs/toasts and strict DOM construction (textContent/createElement only).
 import { supabase } from '../core/supabase.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../core/config.js';
-import { getSession } from '../core/auth.js';
+import { getSession, signOut } from '../core/auth.js';
 import { fmtDate as formatDate, fmtTime, todayInManila, peso } from '../core/format.js';
 import { ROUTES, route } from '../core/routes.js';
 import { subscribeAdminWorkspace } from '../core/realtime.js';
@@ -294,111 +294,234 @@ async function fetchAdminStore() {
   adminStore.loadedAt = new Date();
 }
 
-// ---------- Overview KPIs, Today's Schedule ("Now" + Next Up), Walk-ins & Stock Alerts ----------
+// ---------- Today: "needs you" counts, the day's board, numbers & stock alerts ----------
+// The board is one time-ordered list of today's visits and walk-ins. Rows that need
+// staff (a booking to confirm, a walk-in waiting, a visit due to complete) carry their
+// single action. A row that changed since the board was last marked seen stays lit
+// with a "New" or "Changed" tag until someone marks it seen.
+let boardShowDone = false;
+const SEEN_KEY = () => `dentacare:board-seen:${todayInManila()}`;
+
+function readSeen() {
+  try {
+    const raw = localStorage.getItem(SEEN_KEY());
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSeen(map) {
+  try {
+    localStorage.setItem(SEEN_KEY(), JSON.stringify(map));
+  } catch {
+    /* storage unavailable: highlights simply reset on reload */
+  }
+}
+
+function todaysBoardRows() {
+  const todayIso = todayInManila();
+  const rows = adminStore.appts
+    .filter((a) => a.date === todayIso)
+    .sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)));
+  if (rows.length) return rows;
+  // Read-only fallback when only the schedule RPC answered
+  return adminStore.today.map((t, i) => ({
+    id: t.id || `today-${i}`,
+    readOnly: true,
+    starts_at: t.starts_at,
+    time: fmtTime(t.starts_at),
+    name: t.patient || '—',
+    dentist: t.dentist || '—',
+    service: t.service || '—',
+    status: String(t.status || 'pending').toLowerCase().replace(/[\s-]/g, '_'),
+    type: 'online',
+    priority: 'normal',
+  }));
+}
+
+function boardAction(a, nowMs) {
+  if (a.readOnly) return null;
+  if (a.status === 'pending') return { label: 'Confirm', next: 'confirmed' };
+  if (a.status === 'confirmed') {
+    const startMs = new Date(a.starts_at).getTime();
+    if (startMs <= nowMs) return { label: 'Complete', next: 'completed' };
+  }
+  return null;
+}
+
+function setNum(id, val) {
+  const node = $(id);
+  if (node) node.textContent = val ?? '—';
+}
+
 function renderOverview() {
   const s = adminStore.stats;
-  const set = (id, val) => {
-    const node = $(id);
-    if (node) node.textContent = val ?? '—';
-  };
+  const todayIso = todayInManila();
+  const nowMs = Date.now();
+  const rows = todaysBoardRows();
+
+  // Today in numbers
   if (s) {
-    set('stToday', s.today);
-    set('stPending', s.pending);
-    set('stUpcoming', s.upcoming ?? s.confirmed_upcoming);
-    set('stCompleted', s.completed_today ?? s.completed);
-    set('stWalkins', s.walk_ins_today);
-    set('stPatients', s.total_patients ?? s.registered_patients);
-    set('stUnpaid', s.unpaid_bills);
-    set('stOutstanding', peso(s.outstanding_amount));
-    set('stRevenue', peso(s.revenue_today));
-    set('stLowStock', s.low_stock_items);
+    setNum('stToday', s.today);
+    setNum('stUpcoming', s.upcoming ?? s.confirmed_upcoming);
+    setNum('stCompleted', s.completed_today ?? s.completed);
+    setNum('stWalkins', s.walk_ins_today);
+    setNum('stPatients', s.total_patients ?? s.registered_patients);
+    setNum('stRevenue', peso(s.revenue_today));
+  } else {
+    setNum('stToday', rows.length);
+    setNum('stCompleted', rows.filter((a) => a.status === 'completed').length);
+    setNum('stWalkins', rows.filter((a) => a.type === 'walk-in').length);
+    setNum('stPatients', adminStore.patients.length);
   }
 
-  // Today's Schedule with Manila "Now" highlight & "Next up" badge
+  // Needs you
+  const pendingCount = adminStore.appts.filter((a) => a.status === 'pending' && a.date >= todayIso).length;
+  const waitingWalkins = rows.filter((a) => a.type === 'walk-in' && (a.status === 'pending' || a.status === 'confirmed'));
+  const unpaid = adminStore.bills.filter((b) => b.status === 'unpaid' || b.status === 'partial');
+  const outstanding = unpaid.reduce((sum, b) => sum + Number(b.balance || 0), 0);
+  const flagged = adminStore.stock
+    .map((i) => ({ ...i, alert: itemAlertState(i, todayIso) }))
+    .filter((i) => i.alert);
+
+  setNum('stPending', s?.pending ?? pendingCount);
+  setNum('needWalkinsNum', waitingWalkins.length);
+  setNum('stUnpaid', s?.outstanding_bills ?? s?.unpaid_bills ?? unpaid.length);
+  setNum('stOutstanding', peso(s?.outstanding_amount ?? outstanding));
+  setNum('stLowStock', flagged.length);
+  const flag = (id, on) => $(id)?.classList.toggle('need--on', Boolean(on));
+  flag('needConfirm', Number(s?.pending ?? pendingCount) > 0);
+  flag('needWalkins', waitingWalkins.length > 0);
+  // Unpaid bills are a standing ledger, not today's queue: the tile stays neutral.
+  flag('needBills', false);
+  flag('needStock', flagged.length > 0);
+
+  // The board
   const todayBody = $('todayBody');
   if (todayBody) {
     todayBody.textContent = '';
-    if (!adminStore.today.length) {
-      todayBody.append(el('tr', {}, el('td', { colSpan: 5, className: 'empty-line', textContent: 'No appointments today.' })));
-    } else {
-      const nowMs = Date.now();
-      let nextUpMarked = false;
-      adminStore.today.forEach((a) => {
-        const tr = el('tr');
-        const startMs = new Date(a.starts_at).getTime();
-        const isNow = Math.abs(nowMs - startMs) <= 30 * 60 * 1000 && a.status !== 'completed' && a.status !== 'cancelled';
-        const isNextUp =
-          !nextUpMarked && startMs > nowMs && (a.status === 'confirmed' || a.status === 'pending');
-
-        if (isNow) tr.classList.add('row-now');
-        if (isNextUp) nextUpMarked = true;
-
-        const timeCell = el('td', {}, fmtTime(a.starts_at));
-        if (isNow) timeCell.append(el('span', { className: 'next-up-badge', textContent: 'Now' }));
-        else if (isNextUp) timeCell.append(el('span', { className: 'next-up-badge', textContent: 'Next up' }));
-
-        tr.append(
-          timeCell,
-          cell(a.patient ?? '—'),
-          cell(a.dentist ?? '—'),
-          cell(a.service ?? '—'),
-          cell(statusPill(a.status))
-        );
-        todayBody.append(tr);
-      });
+    let seen = readSeen();
+    const firstLook = !seen;
+    if (firstLook) {
+      seen = Object.fromEntries(rows.map((a) => [a.id, a.status]));
+      writeSeen(seen);
     }
-  }
 
-  // Walk-in queue with live wait-time counter
-  const walkinList = $('walkinList');
-  if (walkinList) {
-    walkinList.textContent = '';
-    const todayIso = todayInManila();
-    const walkins = adminStore.appts
-      .filter((a) => a.type === 'walk-in' && a.date === todayIso)
-      .sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)));
+    if (!rows.length) {
+      todayBody.append(
+        el('tr', {}, el('td', { colSpan: 6, className: 'empty-line', textContent: 'No appointments or walk-ins today yet. New bookings appear here as they come in.' }))
+      );
+    }
 
-    if (!walkins.length) {
-      walkinList.append(el('li', { className: 'empty-line', textContent: 'No walk-ins today.' }));
-    } else {
-      const nowMs = Date.now();
-      walkins.forEach((w) => {
-        const arrivedMs = new Date(w.created_at || w.starts_at).getTime();
+    let changedCount = 0;
+    let nextUpMarked = false;
+    const doneCount = rows.filter((a) => ['completed', 'cancelled', 'no_show'].includes(a.status)).length;
+    const hasOpenRows = doneCount < rows.length;
+    if (doneCount && hasOpenRows) {
+      const toggle = el('button', {
+        type: 'button',
+        className: 'link-btn',
+        textContent: boardShowDone
+          ? `Hide ${doneCount} finished ${doneCount === 1 ? 'visit' : 'visits'}`
+          : `Show ${doneCount} finished ${doneCount === 1 ? 'visit' : 'visits'}`,
+      });
+      toggle.setAttribute('aria-expanded', String(boardShowDone));
+      toggle.addEventListener('click', () => {
+        boardShowDone = !boardShowDone;
+        renderOverview();
+      });
+      todayBody.append(el('tr', { className: 'board-fold' }, el('td', { colSpan: 6 }, toggle)));
+    }
+    rows.forEach((a) => {
+      const tr = el('tr', { className: 'board-row' });
+      tr.dataset.id = a.id;
+      const startMs = new Date(a.starts_at).getTime();
+      const duration = Number(a.duration || 30) * 60000;
+      const inChair = a.status === 'confirmed' && startMs <= nowMs && nowMs < startMs + duration;
+      const isNextUp = !nextUpMarked && !inChair && startMs > nowMs && (a.status === 'confirmed' || a.status === 'pending');
+      if (isNextUp) nextUpMarked = true;
+      const action = boardAction(a, nowMs);
+      const isWalkinWaiting = a.type === 'walk-in' && (a.status === 'pending' || a.status === 'confirmed');
+      // Amber is reserved for what needs staff soon: waiting walk-ins, visits due to
+      // complete, and unconfirmed bookings starting within the next three hours.
+      const soon = startMs - nowMs <= 3 * 60 * 60000;
+      const needsYou = isWalkinWaiting || (Boolean(action) && (action.next === 'completed' || soon));
+      const isDone = ['completed', 'cancelled', 'no_show'].includes(a.status);
+
+      const change = !(a.id in seen) ? 'New' : seen[a.id] !== a.status ? 'Changed' : '';
+      if (change) changedCount += 1;
+
+      if (inChair) tr.classList.add('row-now');
+      if (needsYou) tr.classList.add('row-needs');
+      if (change) tr.classList.add('row-changed');
+      if (isDone) {
+        tr.classList.add('row-done');
+        // Finished visits fold away so the board opens on what is happening now.
+        if (!boardShowDone && !change && hasOpenRows) tr.hidden = true;
+      }
+
+      const timeCell = el('td', { className: 'board-time' }, el('span', { className: 'num', textContent: a.time || fmtTime(a.starts_at) }));
+      if (isNextUp) timeCell.append(el('span', { className: 'next-up-badge', textContent: 'Next' }));
+
+      const who = el('td', { className: 'board-who' }, el('span', { className: 'board-name', textContent: a.name }));
+      if (a.type === 'walk-in') {
+        const arrivedMs = new Date(a.created_at || a.starts_at).getTime();
         const waitMins = Math.max(0, Math.round((nowMs - arrivedMs) / 60000));
-        const copy = el('div');
-        copy.append(
-          el('p', {
-            className: 'queue-head',
-            textContent: `${w.time} · ${w.name}${w.walk_in_contact ? ` (${w.walk_in_contact})` : ''}`,
-          }),
-          el('p', { className: 'queue-sub', textContent: `${w.service} with ${w.dentist}` })
-        );
-        if (w.status === 'pending' || w.status === 'confirmed') {
-          copy.append(
-            el('span', {
-              className: 'wait-pill',
-              textContent: `${w.priority === 'urgent' ? 'URGENT · ' : ''}Waiting ${waitMins}m`,
-            })
-          );
-        }
-        walkinList.append(el('li', { className: 'queue-item' }, copy, statusPill(w.status)));
-      });
+        const tag = el('span', { className: 'walkin-tag', textContent: a.priority === 'urgent' ? 'Walk-in · urgent' : 'Walk-in' });
+        who.append(tag);
+        if (isWalkinWaiting) who.append(el('span', { className: 'wait-pill', textContent: `Waiting ${waitMins} min` }));
+      }
+      if (change) {
+        const ack = el('button', { type: 'button', className: 'change-tag', textContent: change });
+        ack.setAttribute('aria-label', `${change}: ${a.name}. Mark as seen`);
+        ack.addEventListener('click', () => {
+          const map = readSeen() || {};
+          map[a.id] = a.status;
+          writeSeen(map);
+          renderOverview();
+        });
+        who.append(ack);
+      }
+
+      const actCell = el('td', { className: 'board-act' });
+      if (action) {
+        const btn = el('button', { type: 'button', className: 'row-action row-action--primary', textContent: action.label });
+        btn.setAttribute('aria-label', `${action.label} ${a.name}'s ${a.time} visit`);
+        btn.addEventListener('click', () => {
+          const appt = adminStore.appts.find((x) => x.id === a.id);
+          if (!appt) return;
+          // Your own change is already seen; record it before the board re-renders.
+          const map = readSeen() || {};
+          map[a.id] = action.next;
+          writeSeen(map);
+          transitionWithUndo(appt, action.next);
+        });
+        actCell.append(btn);
+      }
+
+      tr.append(timeCell, who, cell(a.dentist ?? '—'), cell(a.service ?? '—'), cell(statusPill(a.status)), actCell);
+      todayBody.append(tr);
+    });
+
+    const seenBtn = $('boardSeenBtn');
+    if (seenBtn) {
+      seenBtn.hidden = changedCount === 0;
+      seenBtn.textContent = changedCount === 1 ? 'Mark 1 change as seen' : `Mark ${changedCount} changes as seen`;
     }
+    setSideBadge('navTodayCount', rows.filter((a) => boardAction(a, nowMs)).length + waitingWalkins.filter((a) => !boardAction(a, nowMs)).length);
   }
 
   // Stock alerts
   const stockList = $('stockList');
   if (stockList) {
     stockList.textContent = '';
-    const todayStr = todayInManila();
-    const flagged = adminStore.stock
-      .map((i) => ({ ...i, alert: itemAlertState(i, todayStr) }))
-      .filter((i) => i.alert);
     if (!flagged.length) {
-      stockList.append(el('li', { className: 'empty-line', textContent: 'All stocked — nothing needs attention.' }));
+      stockList.append(el('li', { className: 'empty-line', textContent: 'Nothing needs restocking right now.' }));
     } else {
-      flagged.slice(0, 8).forEach((i) => {
+      flagged.slice(0, 6).forEach((i) => {
         const tone = i.alert === 'expired' || i.alert === 'out of stock' ? 'cancelled' : 'pending';
+        const label = i.alert.charAt(0).toUpperCase() + i.alert.slice(1);
         stockList.append(
           el(
             'li',
@@ -407,14 +530,48 @@ function renderOverview() {
               'div',
               {},
               el('p', { className: 'alert-name', textContent: i.name }),
-              el('p', { className: 'alert-qty', textContent: `Quantity: ${i.qty} ${i.unit}` })
+              el('p', { className: 'alert-qty', textContent: `${i.qty} ${i.unit} left · minimum ${i.min}` })
             ),
-            el('span', { className: `status-pill status-pill--${tone}`, textContent: i.alert })
+            el('span', { className: `status-pill status-pill--${tone}`, textContent: label })
           )
         );
       });
     }
   }
+
+  // Freshness
+  const upd = $('adminUpdated');
+  if (upd && adminStore.loadedAt) {
+    upd.textContent = `Updated ${adminStore.loadedAt.toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' })}`;
+  }
+}
+
+function markBoardSeen() {
+  writeSeen(Object.fromEntries(todaysBoardRows().map((a) => [a.id, a.status])));
+  renderOverview();
+  announce('All board changes marked as seen.');
+}
+
+function goToView(name, filter) {
+  if (name === 'board') {
+    const first = document.querySelector('#todayBody .row-needs');
+    (first || $('todayBoard'))?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+  showView(name);
+  if (filter) {
+    const select = name === 'appointments' ? $('fltStatus') : name === 'bills' ? $('billFilterStatus') : null;
+    if (select) {
+      select.value = filter;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+  const heading = document.querySelector('#view-' + name + ' h2');
+  if (heading) {
+    heading.setAttribute('tabindex', '-1');
+    heading.focus({ preventScroll: true });
+  }
+  requestAnimationFrame(() => window.scrollTo({ top: 0 }));
 }
 
 // ---------- "+ Register Walk-In" Slide-Over Drawer ----------
@@ -651,9 +808,20 @@ async function openAdminRescheduleModal(appt) {
       p_starts_at: chosenSlot,
     });
     if (rpc.error) {
+      const missingRpc = /schema cache|does not exist|Could not find the function|PGRST202/i.test(
+        rpc.error.message || ''
+      );
+      if (!missingRpc) {
+        saveBtn.disabled = false;
+        msg.textContent = rpc.error.message || 'Could not reschedule.';
+        return;
+      }
+      const endsIso = new Date(
+        new Date(chosenSlot).getTime() + Math.max(15, Number(appt.duration || 30)) * 60000
+      ).toISOString();
       const upd = await supabase
         .from('appointments')
-        .update({ dentist_id: dSel.value, starts_at: chosenSlot })
+        .update({ dentist_id: dSel.value, starts_at: chosenSlot, ends_at: endsIso })
         .eq('id', appt.id);
       if (upd.error) {
         saveBtn.disabled = false;
@@ -1070,6 +1238,7 @@ function updateSideCounts() {
   setSideBadge('navApptCount', adminStore.appts.filter((a) => a.status === 'pending').length);
   setSideBadge('navStockCount', adminStore.stock.filter((i) => i.qty <= i.min).length);
   setSideBadge('navInqCount', adminStore.inquiries.filter((q) => q.status === 'new').length);
+  renderOverview();
 }
 
 function showView(name) {
@@ -1141,6 +1310,17 @@ function wireControls() {
   showView(location.hash.slice(1));
 
   $('registerWalkinBtn')?.addEventListener('click', () => openRegisterWalkinDrawer());
+  document.querySelectorAll('#view-overview [data-go]').forEach((button) =>
+    button.addEventListener('click', () => goToView(button.dataset.go, button.dataset.filter))
+  );
+  $('boardSeenBtn')?.addEventListener('click', markBoardSeen);
+  $('adminLogoutBtn')?.addEventListener('click', async () => {
+    try {
+      await signOut();
+    } finally {
+      location.href = ROUTES.home;
+    }
+  });
   $('createBillBtn')?.addEventListener('click', () =>
     openCreateBillDrawer({ store: adminStore, onSaved: refreshAll })
   );
@@ -1199,14 +1379,22 @@ function wireControls() {
     const bulkRes = await supabase.rpc('admin_bulk_confirm_appointments', { p_appointment_ids: ids });
     let confirmedCount = ids.length;
     if (bulkRes.error) {
+      const missingRpc = /schema cache|does not exist|Could not find the function|PGRST202/i.test(
+        bulkRes.error.message || ''
+      );
+      if (!missingRpc) {
+        showToast({ message: bulkRes.error.message || 'Could not confirm selected visits.', tone: 'error' });
+        await refreshAll();
+        return;
+      }
       const results = await Promise.allSettled(ids.map((id) => commitAppointmentStatus(id, 'confirmed')));
       confirmedCount = results.filter((r) => r.status === 'fulfilled').length;
     } else if (Array.isArray(bulkRes.data)) {
       confirmedCount = bulkRes.data.filter((r) => r.success || r.outcome === 'confirmed').length;
     }
     showToast({
-      message: `Confirmed ${confirmedCount} pending visit${confirmedCount === 1 ? '' : 's'}.`,
-      tone: 'success',
+      message: `Confirmed ${confirmedCount} of ${ids.length} pending visit${ids.length === 1 ? '' : 's'}.`,
+      tone: confirmedCount > 0 ? 'success' : 'warning',
     });
     await refreshAll();
   });

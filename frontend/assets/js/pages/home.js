@@ -9,23 +9,49 @@ import { getClinicData } from '../core/clinic-data.js';
 import { supabase } from '../core/supabase.js';
 import { fmtDate, fmtTime, todayInManila, dayOfWeek } from '../core/format.js';
 
-// ---------- PART 1: Hero background video ----------
+// ---------- PART 1: Hero film (local video) ----------
+// Plays muted only when motion is welcome, pauses when off screen or hidden,
+// and the visitor can pause it for good with the round control.
 const video = document.querySelector('.hero-video');
+const filmToggle = document.getElementById('filmToggle');
 if (video) {
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   video.muted = true;
-  if (reduced) {
-    video.pause();
-  } else {
-    const play = () => {
-      if (video.paused) video.play().catch(() => {});
-    };
-    play();
-    video.addEventListener('pause', play);
-    video.addEventListener('canplay', play);
+  let userPaused = false;
+  const sync = () => {
+    const paused = video.paused;
+    filmToggle?.setAttribute('aria-pressed', String(paused));
+    filmToggle?.setAttribute('aria-label', paused ? 'Play the background video' : 'Pause the background video');
+  };
+  const play = () => video.play().catch(() => {}).finally(sync);
+  video.addEventListener('play', sync);
+  video.addEventListener('pause', sync);
+  filmToggle?.addEventListener('click', () => {
+    if (video.paused) {
+      userPaused = false;
+      play();
+    } else {
+      userPaused = true;
+      video.pause();
+    }
+  });
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const saveData = Boolean(navigator.connection?.saveData);
+  if (reduced || saveData) {
+    sync();
+  } else if (typeof IntersectionObserver !== 'undefined') {
+    new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting && !userPaused && !document.hidden) play();
+        else if (!entry.isIntersecting && !video.paused) video.pause();
+      },
+      { threshold: 0.2 }
+    ).observe(video);
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) play();
+      if (document.hidden) video.pause();
+      else if (!userPaused) play();
     });
+  } else {
+    play();
   }
 }
 
@@ -114,7 +140,8 @@ async function showNextOpenTime(data) {
     if (next) {
       const when = day === todayInManila() ? 'Today' : fmtDate(day, 'short');
       const surname = next.dentist.full_name.split(' ').slice(-1)[0];
-      el.textContent = `${when} at ${fmtTime(next.startsAt)} with Dr. ${surname} (${service.name}).`;
+      el.textContent = `${when}, ${fmtTime(next.startsAt)} with Dr. ${surname}`;
+      el.title = service.name;
       return;
     }
   }
@@ -123,12 +150,12 @@ async function showNextOpenTime(data) {
 function createArrowIcon() {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('width', '14');
-  svg.setAttribute('height', '14');
+  svg.setAttribute('width', '20');
+  svg.setAttribute('height', '20');
   svg.setAttribute('viewBox', '0 0 256 256');
   svg.setAttribute('fill', 'none');
   svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '22');
+  svg.setAttribute('stroke-width', '16');
   svg.setAttribute('stroke-linecap', 'round');
   svg.setAttribute('stroke-linejoin', 'round');
 
@@ -160,16 +187,23 @@ function wireServiceCardClicks() {
 }
 
 function hydrateFeaturedServices(services) {
-  const grid = document.getElementById('homeServiceGrid');
-  if (!grid || !services?.length) return;
+  const list = document.getElementById('homeServiceGrid');
+  if (!list || !services?.length) return;
   const featured = services.filter((s) => s.is_featured).slice(0, 4);
   const items = featured.length ? featured : services.slice(0, 4);
 
-  grid.textContent = '';
+  const span = (className, text) => {
+    const node = document.createElement('span');
+    node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  };
+
+  list.textContent = '';
   items.forEach((svc) => {
     const key = svc.photo_key || photoKeyFor(svc.name);
-    const article = document.createElement('article');
-    article.className = 'service';
+    const li = document.createElement('li');
+    li.className = 'service index-row';
 
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -181,54 +215,18 @@ function hydrateFeaturedServices(services) {
     btn.dataset.serviceId = String(svc.id ?? '');
     btn.setAttribute('aria-label', `View details: ${svc.name}`);
 
-    const picture = document.createElement('picture');
-    const srcWebp = document.createElement('source');
-    srcWebp.type = 'image/webp';
-    srcWebp.srcset = `assets/images/photos/${key}-480.webp 480w, assets/images/photos/${key}-960.webp 960w`;
-    srcWebp.sizes = '(max-width: 760px) 90vw, 24vw';
+    const go = span('index-go');
+    go.setAttribute('aria-hidden', 'true');
+    go.append(createArrowIcon());
 
-    const img = document.createElement('img');
-    img.src = `assets/images/photos/${key}-480.jpg`;
-    img.srcset = `assets/images/photos/${key}-480.jpg 480w, assets/images/photos/${key}-960.jpg 960w`;
-    img.sizes = '(max-width: 760px) 90vw, 24vw';
-    img.alt = svc.name;
-    img.width = 480;
-    img.height = 360;
-    img.loading = 'lazy';
-    img.decoding = 'async';
-
-    picture.append(srcWebp, img);
-    btn.append(picture);
-
-    const body = document.createElement('div');
-    body.className = 'service-body';
-
-    const h3 = document.createElement('h3');
-    h3.className = 'heading-6';
-    h3.textContent = svc.name;
-
-    const p = document.createElement('p');
-    p.className = 'body-6';
-    p.textContent = svc.description || '';
-
-    const meta = document.createElement('div');
-    meta.className = 'service-meta';
-
-    const dur = document.createElement('span');
-    dur.className = 'service-duration caption-3';
-    dur.textContent = `${svc.duration_minutes ?? 30} min`;
-
-    const more = document.createElement('span');
-    more.className = 'service-more caption-3';
-    more.setAttribute('aria-hidden', 'true');
-    const moreLabel = document.createElement('span');
-    moreLabel.textContent = 'View details';
-    more.append(moreLabel, createArrowIcon());
-
-    meta.append(dur, more);
-    body.append(h3, p, meta);
-    article.append(btn, body);
-    grid.append(article);
+    btn.append(
+      span('index-name', svc.name),
+      span('index-desc', svc.description || ''),
+      span('index-time', `${svc.duration_minutes ?? 30} min`),
+      go
+    );
+    li.append(btn);
+    list.append(li);
   });
 }
 

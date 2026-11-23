@@ -21,6 +21,7 @@ test('Database migrations: all Plan 04 & alignment migrations exist in supabase/
     '20261125000000_den_ai.sql',
     '20261126000000_dr_quack.sql',
     '20261127000000_cross_plan_alignment.sql',
+    '20261128000000_dashboard_rpc_fixes.sql',
   ];
   for (const name of expected) {
     assert.ok(files.includes(name), `Missing migration ${name}`);
@@ -102,4 +103,14 @@ test('Cross-plan alignment: Frontend modules match database columns, PKCE, and a
   const completeProfileJs = fs.readFileSync(path.resolve('frontend/assets/js/pages/complete-profile.js'), 'utf8');
   assert.ok(completeProfileJs.includes('complete_patient_profile'), 'complete-profile.js must invoke complete_patient_profile');
   assert.ok(completeProfileJs.includes('username_available'), 'complete-profile.js must verify username availability');
+});
+
+test('Dashboard RPC fixes: admin_record_payment blocks cancelled/paid bills and admin_create_bill supports walk-ins', () => {
+  const fixSql = fs.readFileSync(
+    path.join(MIGRATIONS_DIR, '20261128000000_dashboard_rpc_fixes.sql'),
+    'utf8'
+  );
+  assert.match(fixSql, /v_billing\.status\s*=\s*'cancelled'/i);
+  assert.match(fixSql, /v_billing\.status\s*=\s*'paid'/i);
+  assert.match(fixSql, /a\.patient_id\s+IS\s+NOT\s+DISTINCT\s+FROM\s+p_patient_id/i);
 });
