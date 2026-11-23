@@ -49,10 +49,9 @@ client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
 redirect_uri = "https://czlqntzkjtwgysfbyogr.supabase.co/auth/v1/callback"
 
-[functions.den-chat]
-verify_jwt = false
-
-[functions.dr-quack-agent]
+# Dr. Quack: the one AI assistant. Verifies the JWT itself so guests can use
+# patient mode; the caller's role is resolved from profiles.role per request.
+[functions.dr-quack]
 verify_jwt = false
 
 [functions.send-appointment-email]

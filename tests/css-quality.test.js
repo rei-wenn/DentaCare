@@ -43,7 +43,6 @@ test('Reduced-motion media query present in animated stylesheets', () => {
     'frontend/assets/css/components.css',
     'frontend/assets/css/pages/home.css',
     'frontend/assets/css/pages/admin.css',
-    'frontend/assets/css/components/den-widget.css',
     'frontend/assets/css/components/dr-quack.css',
   ];
   for (const rel of animated) {

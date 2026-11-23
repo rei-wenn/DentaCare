@@ -1,0 +1,511 @@
+// Dr. Quack, patient mode: for website visitors and signed-in patients.
+// Capabilities: clinic services, hours, dentists, real open times, the
+// caller's own appointments and bills, and booking/rescheduling/cancelling
+// behind an explicit confirmation step (HMAC token issued by the server).
+// Falls back to live public clinic data when the assistant is unreachable.
+import { getProfile, getSession } from '../core/auth.js';
+import { getClinicData } from '../core/clinic-data.js';
+import { fmtDate, fmtTime, todayInManila } from '../core/format.js';
+import { ROUTES, route } from '../core/routes.js';
+import { supabase } from '../core/supabase.js';
+
+const MAX_MESSAGE_CHARS = 1000;
+
+function addDaysManila(isoDate, deltaDays) {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + deltaDays)).toISOString().slice(0, 10);
+}
+
+const formatSlotDate = (value) => fmtDate(value, 'short') || value || '';
+
+function humanizeToolName(name) {
+  const raw = String(name || '').toLowerCase();
+  if (raw.includes('book')) return 'Confirm this booking';
+  if (raw.includes('cancel')) return 'Confirm this cancellation';
+  if (raw.includes('resched')) return 'Confirm this change';
+  return 'Confirm this action';
+}
+
+async function fetchLiveSlotsForPreview(data, preferredService = null) {
+  const service = preferredService || data.services[0];
+  if (!service || !data.dentists?.length) return null;
+  const baseDate = todayInManila();
+  for (let offset = 0; offset <= 3; offset++) {
+    const checkDate = addDaysManila(baseDate, offset);
+    for (const dentist of data.dentists.slice(0, 2)) {
+      try {
+        const res = await supabase.rpc('get_available_slots', {
+          p_dentist_id: dentist.id,
+          p_date: checkDate,
+          p_service_id: service.id,
+        });
+        const available = (Array.isArray(res?.data) ? res.data : []).filter(
+          (s) => s && s.is_available !== false && (s.slot_start || s.starts_at)
+        );
+        if (available.length > 0) {
+          return { service, dentist, date: checkDate, slots: available.slice(0, 6) };
+        }
+      } catch {
+        // Ignore if unauthenticated / RPC unavailable
+      }
+    }
+  }
+  return null;
+}
+
+/** Offline answers from public clinic data, used when the server can't be reached. */
+async function generateFallbackReply(question) {
+  const q = String(question || '').toLowerCase();
+  const data = await getClinicData();
+
+  if (/pain|toothache|ache|hurt|swell|swollen|fever|bleed|trauma|emergency/.test(q)) {
+    return {
+      reply:
+        "I'm sorry you're uncomfortable. I'm Dr. Quack, an AI assistant (not a dentist), so I cannot diagnose conditions or prescribe medication. For severe facial swelling, high fever, heavy bleeding, or trouble breathing or swallowing, please seek urgent emergency care immediately. Otherwise, book an urgent check-up or contact our front desk.",
+      richCards: [
+        { type: 'cta', label: 'Book an urgent check-up', href: ROUTES.book },
+        { type: 'cta', label: 'Contact the front desk', href: ROUTES.contact },
+      ],
+    };
+  }
+
+  if (/^(thanks|thank you|ty)\b/.test(q)) {
+    return {
+      reply: "You're welcome. If you'd like, I can check this week's real open times or help you get ready for a visit.",
+      richCards: [{ type: 'cta', label: 'Find an open time', href: ROUTES.book }],
+    };
+  }
+
+  if (/^(hi|hello|hey|good (morning|afternoon|evening))\b/.test(q)) {
+    return {
+      reply:
+        "Hello! I'm Dr. Quack, the clinic's virtual front desk. I can check real open times, explain a treatment, or help you prepare for a visit. What would you like to do?",
+      richCards: [
+        { type: 'cta', label: 'Find an open time', href: ROUTES.book },
+        { type: 'cta', label: 'Browse treatments', href: ROUTES.services },
+      ],
+    };
+  }
+
+  const matchedService = data.services.find(
+    (s) => q.includes(s.name.toLowerCase().split(' ')[0]) || q.includes(s.name.toLowerCase())
+  );
+  if (matchedService) {
+    return {
+      reply:
+        `A ${matchedService.name} visit usually takes about ${matchedService.duration_minutes ?? 30} minutes. ` +
+        'Your dentist will confirm the final steps and cost before starting.',
+      richCards: [{ type: 'service', service: matchedService }],
+    };
+  }
+
+  if (/slot|open|book|available|schedule|appointment|week|tomorrow|today/.test(q)) {
+    const preview = await fetchLiveSlotsForPreview(data);
+    if (preview) {
+      return {
+        reply:
+          `Here are real open times for ${preview.service.name} with ${preview.dentist.full_name} on ` +
+          `${fmtDate(preview.date, 'short')}. Pick one to review the booking before it is confirmed.`,
+        richCards: [{ type: 'slots', ...preview }],
+      };
+    }
+    return {
+      reply: 'You can choose your treatment, dentist and time on the booking page, and only request a slot that is really open.',
+      richCards: [{ type: 'cta', label: 'Choose a date & time', href: ROUTES.book }],
+    };
+  }
+
+  if (/check-up|checkup|what happens|first visit|prepare/.test(q)) {
+    const checkup = data.services.find((s) => /check/i.test(s.name)) || data.services[0];
+    return {
+      reply:
+        'During a dental check-up, your dentist reviews your dental history, gently examines your teeth and gums, and takes photos or X-rays only if needed. They explain what they found and the options before any treatment begins.',
+      richCards: checkup
+        ? [{ type: 'service', service: checkup }]
+        : [{ type: 'cta', label: 'Book a check-up', href: ROUTES.book }],
+    };
+  }
+
+  if (/hour|open|close|sunday|when/.test(q)) {
+    return {
+      reply:
+        'The clinic sees patients Monday to Saturday and is closed on Sundays. Exact opening hours are not confirmed on this page, so please check with the front desk before you travel.',
+      richCards: [
+        { type: 'cta', label: 'See open times', href: ROUTES.book },
+        { type: 'cta', label: 'Contact the front desk', href: ROUTES.contact },
+      ],
+    };
+  }
+
+  if (/price|cost|fee|compare|how much|peso|rate|estimate/.test(q)) {
+    return {
+      reply: 'Treatment costs depend on what your dentist finds during the exam. You will receive a clear plan and cost before any treatment begins.',
+      richCards: [
+        { type: 'cta', label: 'Browse treatments', href: ROUTES.services },
+        { type: 'cta', label: 'Book an appointment', href: ROUTES.book },
+      ],
+    };
+  }
+
+  if (/dentist|doctor|ortho|team|who/.test(q)) {
+    const team = (data.dentists || [])
+      .map((d) => `• ${d.full_name} — ${d.specialization || 'General Dentistry'}`)
+      .join('\n');
+    return {
+      reply: team ? `Our clinic team:\n${team}` : 'You can meet the clinic team on the About page.',
+      richCards: [{ type: 'cta', label: 'Meet our dentists', href: ROUTES.about }],
+    };
+  }
+
+  if (/upcoming|my visit|resched|cancel|portal|bill|receipt|record/.test(q)) {
+    return {
+      reply: 'You can inspect upcoming visits, reschedule or cancel eligible appointments, and check billing balances anytime in your Patient Portal.',
+      richCards: [{ type: 'cta', label: 'Open your patient portal', href: ROUTES.portal }],
+    };
+  }
+
+  return {
+    reply: 'I can help you find a real open time, explain a treatment, or get you ready for a visit. What would you like to check?',
+    richCards: [{ type: 'cta', label: 'Book an appointment', href: ROUTES.book }],
+  };
+}
+
+function getStarters({ role, path }) {
+  if (role === 'patient') {
+    return [
+      { icon: 'calendar', label: 'My upcoming visits', hint: 'Check, reschedule or cancel', prompt: 'Show my upcoming visits' },
+      { icon: 'tooth', label: 'Book a visit', hint: 'Pick a treatment and a time', prompt: 'Book an appointment' },
+      { icon: 'shield', label: 'Bills and records', hint: 'Open your patient portal', prompt: 'Check my bills and records' },
+    ];
+  }
+  if (path.includes('services')) {
+    return [
+      {
+        icon: 'chat',
+        label: 'Not sure what you need?',
+        hint: 'Describe it and Dr. Quack will narrow it down',
+        prompt: 'I am not sure which dental treatment fits my needs. Can you help me choose?',
+      },
+      { icon: 'calendar', label: 'Find an open time', hint: 'See this week’s real slots', prompt: 'Check open slots this week' },
+      { icon: 'clock', label: 'Clinic hours', hint: 'When the clinic is open', prompt: 'What are the clinic hours?' },
+    ];
+  }
+  return [
+    { icon: 'calendar', label: 'Find an open time', hint: 'See this week’s real slots', prompt: 'Check open slots this week' },
+    { icon: 'tooth', label: 'Browse treatments', hint: 'What each visit involves', prompt: 'Browse treatments' },
+    { icon: 'chat', label: 'What happens at a check-up?', hint: 'How to prepare for a first visit', prompt: 'What happens during a check-up?' },
+  ];
+}
+
+export function createPatientMode(ui) {
+  let confirmationCount = 0;
+  const el = (tag, className, text) => {
+    const n = document.createElement(tag);
+    if (className) n.className = className;
+    if (text != null) n.textContent = text;
+    return n;
+  };
+
+  // ---------- Confirmation ----------
+  function renderConfirmation({
+    hostBubble,
+    titleText,
+    detailText = '',
+    details = null,
+    authRequiredHref = null,
+    authLabel = 'Log in to book',
+    confirmLabel = 'Confirm booking',
+    confirmFn = null,
+  }) {
+    const box = el('div', 'dq-confirm');
+    const title = el('p', 'dq-confirm-title', titleText);
+    title.id = `drQuackConfirmTitle-${++confirmationCount}`;
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-labelledby', title.id);
+    box.append(title);
+    if (detailText) box.append(el('p', 'dq-confirm-sub', detailText));
+
+    if (Array.isArray(details) && details.length > 0) {
+      const list = el('dl', 'dq-confirm-list');
+      details.forEach(({ label, value }) => {
+        const row = el('div', 'dq-confirm-row');
+        row.append(el('dt', '', label), el('dd', '', value));
+        list.append(row);
+      });
+      box.append(list);
+    }
+
+    const actions = el('div', 'dq-confirm-actions');
+    if (authRequiredHref) {
+      const loginLink = el('a', 'btn btn-solid', authLabel);
+      loginLink.href = authRequiredHref;
+      actions.append(loginLink);
+    } else if (typeof confirmFn === 'function') {
+      const okBtn = el('button', 'btn btn-solid', confirmLabel);
+      okBtn.type = 'button';
+      okBtn.addEventListener('click', async () => {
+        okBtn.disabled = true;
+        await confirmFn(box);
+      });
+      actions.append(okBtn);
+    }
+    const cancelBtn = el('button', 'btn btn-ghost', 'Not now');
+    cancelBtn.type = 'button';
+    cancelBtn.addEventListener('click', () => {
+      box.remove();
+      ui.addMessage('bot', 'Okay — nothing was changed.');
+    });
+    actions.append(cancelBtn);
+    box.append(actions);
+    hostBubble.append(box);
+
+    requestAnimationFrame(() => {
+      box.scrollIntoView({ block: 'nearest', behavior: ui.prefersReducedMotion() ? 'auto' : 'smooth' });
+      box.querySelector('.btn')?.focus({ preventScroll: true });
+    });
+  }
+
+  function addBotReply(text, cards = [], confirmation = null) {
+    ui.addMessage('bot', text, (bubble) => {
+      (cards || []).forEach((c) => renderRichCard(bubble, c));
+      if (confirmation?.confirmationToken && confirmation?.toolResult?.toolName) {
+        renderServerConfirmation(bubble, confirmation);
+      }
+    });
+  }
+
+  function renderServerConfirmation(bubble, confirmation) {
+    const preview = confirmation.toolResult.preview ?? {};
+    renderConfirmation({
+      hostBubble: bubble,
+      titleText: humanizeToolName(confirmation.toolResult.toolName),
+      detailText: 'Review the details above. Nothing changes until you confirm.',
+      details: Array.isArray(preview.details) ? preview.details : null,
+      confirmLabel: 'Confirm',
+      confirmFn: async (box) => {
+        const res = await ui.call({
+          toolCall: {
+            name: confirmation.toolResult.toolName,
+            args: preview,
+            confirmationToken: confirmation.confirmationToken,
+          },
+        });
+        box.remove();
+        if (res.roleChanged) return;
+        addBotReply(
+          res.ok ? res.data.reply : res.error?.message || 'That change could not be completed. Please try again.',
+          res.ok ? res.data.richCards : []
+        );
+      },
+    });
+  }
+
+  // ---------- Rich cards ----------
+  function renderServiceCard(bubble, svc) {
+    const slip = el('div', 'dq-slip');
+    const headRow = el('div', 'dq-slip-head');
+    headRow.append(el('span', 'dq-slip-title', svc.name), el('span', 'dq-slip-meta', `~${svc.duration_minutes ?? 30} min`));
+    const body = el('div', 'dq-slip-body');
+    body.append(el('p', 'dq-slip-desc', svc.description || 'Gentle, step-by-step care with a clear plan before treatment.'));
+    const cta = el('a', 'dq-slip-cta');
+    cta.href = route(ROUTES.book, { service: svc.id });
+    cta.append(document.createTextNode('Book this treatment'), ui.icon('arrow', 16));
+    slip.append(headRow, body, cta);
+    bubble.append(slip);
+  }
+
+  async function bookSlot(card, startsAt, bubble) {
+    const session = await getSession().catch(() => null);
+    const profile = session?.user ? await getProfile().catch(() => null) : null;
+    const details = [
+      { label: 'Treatment', value: card.service?.name || 'Appointment' },
+      { label: 'Dentist', value: card.dentist?.full_name || 'Assigned by the clinic' },
+      { label: 'When', value: `${formatSlotDate(card.date)} · ${fmtTime(startsAt)}` },
+    ];
+
+    if (!session?.user) {
+      renderConfirmation({
+        hostBubble: bubble,
+        titleText: 'Log in to hold this time',
+        detailText: 'Your patient account keeps the booking tied to your records.',
+        details,
+        authRequiredHref: route(ROUTES.login, { next: route(ROUTES.book, { service: card.service?.id }) }),
+      });
+      return;
+    }
+    if (!profile?.username) {
+      renderConfirmation({
+        hostBubble: bubble,
+        titleText: 'Add a username first',
+        detailText: 'A patient username is required before an appointment can be confirmed.',
+        authRequiredHref: route(ROUTES.completeProfile, { next: ROUTES.book }),
+        authLabel: 'Finish profile',
+      });
+      return;
+    }
+
+    const args = {
+      dentistId: card.dentist.id,
+      serviceId: card.service.id,
+      startsAt,
+      notes: 'Booked via Dr. Quack',
+    };
+    renderConfirmation({
+      hostBubble: bubble,
+      titleText: 'Confirm this booking',
+      detailText: 'Nothing changes until you confirm.',
+      details,
+      confirmFn: async (box) => {
+        // Step 1 asks the server for a confirmation token bound to these exact args.
+        const proposed = await ui.call({ toolCall: { name: 'propose_booking', args } });
+        if (proposed.roleChanged) return box.remove();
+        if (proposed.ok && proposed.data.confirmationToken) {
+          const executed = await ui.call({
+            toolCall: {
+              name: 'execute_booking',
+              args: proposed.data.toolResult?.preview ?? args,
+              confirmationToken: proposed.data.confirmationToken,
+            },
+          });
+          box.remove();
+          if (executed.roleChanged) return;
+          addBotReply(
+            executed.ok
+              ? executed.data.reply
+              : executed.error?.message || 'Could not confirm that time. Please try another one.',
+            executed.ok
+              ? executed.data.richCards
+              : [{ type: 'cta', label: 'Open your patient portal', href: ROUTES.portal }]
+          );
+          return;
+        }
+        if (proposed.status !== 0) {
+          box.remove();
+          addBotReply(proposed.error?.message || 'Could not confirm that time. Please try another one.');
+          return;
+        }
+
+        // Assistant unreachable: book directly; the RPC enforces the same rules.
+        const rpcRes = await supabase.rpc('book_appointment', {
+          p_dentist_id: args.dentistId,
+          p_service_id: args.serviceId,
+          p_starts_at: startsAt,
+          p_notes: args.notes,
+        });
+        box.remove();
+        if (rpcRes?.error) {
+          addBotReply(rpcRes.error.message || 'Could not confirm that time. Please try another one.');
+          return;
+        }
+        addBotReply(
+          `Booked — ${card.service.name} on ${formatSlotDate(card.date)} at ${fmtTime(startsAt)}. ` +
+            'Your visit is pending clinic confirmation and will appear in your portal.',
+          [{ type: 'cta', label: 'Open your patient portal', href: ROUTES.portal }]
+        );
+      },
+    });
+  }
+
+  function renderSlotsCard(bubble, card) {
+    const slip = el('div', 'dq-slip');
+    const headRow = el('div', 'dq-slip-head');
+    headRow.append(
+      el('span', 'dq-slip-title', card.dentist?.full_name || 'Clinic dentist'),
+      el('span', 'dq-slip-meta', card.service?.name || 'Dental visit')
+    );
+    const body = el('div', 'dq-slip-body');
+    const fields = el('div', 'dq-slip-fields');
+    [
+      ['Date', formatSlotDate(card.date)],
+      ['Times shown in', 'Philippine time'],
+    ].forEach(([label, value]) => {
+      const field = el('div', 'dq-slip-field');
+      field.append(el('span', 'dq-slip-label', label), el('span', 'dq-slip-value', value));
+      fields.append(field);
+    });
+
+    const times = el('div', 'dq-times');
+    card.slots.forEach((slot) => {
+      const startsAt = slot.slot_start || slot.starts_at;
+      const pill = el('button', 'dq-time', fmtTime(startsAt));
+      pill.type = 'button';
+      pill.setAttribute('aria-label', `Book ${fmtTime(startsAt)} on ${formatSlotDate(card.date)}`);
+      pill.addEventListener('click', () => bookSlot(card, startsAt, bubble));
+      times.append(pill);
+    });
+
+    body.append(fields, times, el('p', 'dq-slip-note', 'Pick a time to review the details before anything is confirmed.'));
+    slip.append(headRow, body);
+    if (Array.isArray(card.alternatives) && card.alternatives.length > 0) {
+      slip.append(
+        el('p', 'dq-slip-note', `Also open: ${card.alternatives.map((a) => a.full_name || 'another clinic dentist').join(', ')}`)
+      );
+    }
+    bubble.append(slip);
+  }
+
+  function renderRichCard(bubble, card) {
+    if (!card || typeof card !== 'object') return;
+    if (card.type === 'service' && card.service) return renderServiceCard(bubble, card.service);
+    if (card.type === 'slots' && Array.isArray(card.slots)) return renderSlotsCard(bubble, card);
+    if (card.label && card.href) {
+      const a = el('a', 'dq-link');
+      a.href = card.href;
+      a.append(document.createTextNode(card.label), ui.icon('arrow', 16));
+      bubble.append(a);
+    }
+  }
+
+  // ---------- Mode contract ----------
+  return {
+    key: 'patient',
+    copy: {
+      fabSub: 'Online · front desk',
+      subtitle: 'DentaCare front desk',
+      placeholder: 'Ask about a treatment or an open time…',
+      maxChars: MAX_MESSAGE_CHARS,
+      welcomeTitle: 'How can I help?',
+      welcomeText:
+        'I’m Dr. Quack, the clinic’s virtual front desk. I can check real open times, explain a treatment, or help you get ready for a visit.',
+      welcomeNote: 'General guidance only — your dentist confirms any treatment plan.',
+      disclaimer: [
+        'Dr. Quack is an AI assistant, not a dentist. For pain or swelling, ',
+        { href: ROUTES.contact, label: 'contact the clinic' },
+        '.',
+      ],
+    },
+    getStarters,
+    async respond(text, { history }) {
+      const res = await ui.call({ message: text, history });
+      if (res.roleChanged) return null;
+
+      if (res.ok) {
+        const d = res.data;
+        addBotReply(d.reply, d.richCards, d.requiresConfirmation ? d : null);
+        return d.reply;
+      }
+
+      const code = res.error?.code;
+      if (code === 'PROFILE_INCOMPLETE') {
+        addBotReply(res.error.message, [
+          { type: 'cta', label: 'Complete profile setup', href: ROUTES.completeProfile },
+        ]);
+        return res.error.message;
+      }
+      if (code === 'RATE_LIMITED') {
+        addBotReply('You’ve sent a lot of messages in a short time. Please wait a little before asking again.', [
+          { type: 'cta', label: 'Book an appointment', href: ROUTES.book },
+        ]);
+        return null;
+      }
+      if (res.status >= 400 && res.status < 500 && res.error?.message) {
+        addBotReply(res.error.message);
+        return null;
+      }
+
+      const fallback = await generateFallbackReply(text);
+      addBotReply(fallback.reply, fallback.richCards);
+      return fallback.reply;
+    },
+  };
+}

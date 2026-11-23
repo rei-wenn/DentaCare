@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { handler } from '../../supabase/functions/den-chat/index.ts';
+import { handler } from '../../supabase/functions/dr-quack/index.ts';
 import { resetRateLimitMemory } from '../../supabase/functions/_shared/rate-limit.ts';
 
-function createDenMockClient({ callerUser = null, role = 'patient', username = 'maria_p', onRpc = null } = {}) {
+function createPatientMockClient({ callerUser = null, role = 'patient', username = 'maria_p', onRpc = null } = {}) {
   const rpcCalls = [];
 
   return {
@@ -60,7 +60,7 @@ function createDenMockClient({ callerUser = null, role = 'patient', username = '
         };
       }
 
-      if (table === 'den_conversations' || table === 'den_messages') {
+      if (table === 'assistant_conversations' || table === 'assistant_messages') {
         return {
           insert() {
             return {
@@ -81,12 +81,12 @@ function createDenMockClient({ callerUser = null, role = 'patient', username = '
   };
 }
 
-test('den-chat: guest can read public tools but is forbidden (403) from personal patient tools', async () => {
+test('dr-quack patient mode: guest can read public tools but is forbidden (403) from personal patient tools', async () => {
   resetRateLimitMemory();
-  const mockDb = createDenMockClient({ callerUser: null });
+  const mockDb = createPatientMockClient({ callerUser: null });
 
   const servicesRes = await handler(
-    new Request('https://fn.local/den-chat', {
+    new Request('https://fn.local/dr-quack', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-session-token': 'guest-1' },
       body: JSON.stringify({ toolCall: { name: 'list_services' } }),
@@ -101,7 +101,7 @@ test('den-chat: guest can read public tools but is forbidden (403) from personal
   assert.doesNotMatch(svcBody.reply, /₱/);
 
   const forbiddenRes = await handler(
-    new Request('https://fn.local/den-chat', {
+    new Request('https://fn.local/dr-quack', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-session-token': 'guest-1' },
       body: JSON.stringify({ toolCall: { name: 'get_my_appointments' } }),
@@ -113,12 +113,12 @@ test('den-chat: guest can read public tools but is forbidden (403) from personal
   assert.equal(errBody.error.code, 'FORBIDDEN');
 });
 
-test('den-chat: prompt injection is refused cleanly without running tools', async () => {
+test('dr-quack patient mode: prompt injection is refused cleanly without running tools', async () => {
   resetRateLimitMemory();
-  const mockDb = createDenMockClient({ callerUser: null });
+  const mockDb = createPatientMockClient({ callerUser: null });
 
   const res = await handler(
-    new Request('https://fn.local/den-chat', {
+    new Request('https://fn.local/dr-quack', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-session-token': 'guest-inj' },
       body: JSON.stringify({
@@ -133,9 +133,9 @@ test('den-chat: prompt injection is refused cleanly without running tools', asyn
   assert.equal(mockDb.rpcCalls.length, 0);
 });
 
-test('den-chat: confirmation token gates mutations and rejects tampered arguments', async () => {
+test('dr-quack patient mode: confirmation token gates mutations and rejects tampered arguments', async () => {
   resetRateLimitMemory();
-  const mockDb = createDenMockClient({
+  const mockDb = createPatientMockClient({
     callerUser: { id: 'pat-1', email: 'pat@example.com' },
   });
 
@@ -148,7 +148,7 @@ test('den-chat: confirmation token gates mutations and rejects tampered argument
 
   // Step 1: Without token -> returns requiresConfirmation + token, does NOT call RPC
   const step1 = await handler(
-    new Request('https://fn.local/den-chat', {
+    new Request('https://fn.local/dr-quack', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -166,7 +166,7 @@ test('den-chat: confirmation token gates mutations and rejects tampered argument
 
   // Step 2: Tampered arguments with previous token -> 403 INVALID_CONFIRMATION_TOKEN
   const tamperedRes = await handler(
-    new Request('https://fn.local/den-chat', {
+    new Request('https://fn.local/dr-quack', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -187,7 +187,7 @@ test('den-chat: confirmation token gates mutations and rejects tampered argument
 
   // Step 3: Exact matching token & args -> executes book_appointment RPC via caller userClient
   const confirmedRes = await handler(
-    new Request('https://fn.local/den-chat', {
+    new Request('https://fn.local/dr-quack', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -210,14 +210,14 @@ test('den-chat: confirmation token gates mutations and rejects tampered argument
   assert.equal(mockDb.rpcCalls[0].fnName, 'book_appointment');
 });
 
-test('den-chat: guest rate limit enforces 15 req/hr and supports SSE streaming', async () => {
+test('dr-quack patient mode: guest rate limit enforces 15 req/hr and supports SSE streaming', async () => {
   resetRateLimitMemory();
-  const mockDb = createDenMockClient({ callerUser: null });
+  const mockDb = createPatientMockClient({ callerUser: null });
   const now = new Date('2026-11-22T09:00:00Z');
 
   for (let i = 0; i < 15; i++) {
     const res = await handler(
-      new Request('https://fn.local/den-chat', {
+      new Request('https://fn.local/dr-quack', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-session-token': 'guest-rate' },
         body: JSON.stringify({ message: 'What are your clinic services?', stream: i === 0 }),
@@ -233,7 +233,7 @@ test('den-chat: guest rate limit enforces 15 req/hr and supports SSE streaming',
   }
 
   const blocked = await handler(
-    new Request('https://fn.local/den-chat', {
+    new Request('https://fn.local/dr-quack', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-session-token': 'guest-rate' },
       body: JSON.stringify({ message: 'Hello?' }),
@@ -243,15 +243,15 @@ test('den-chat: guest rate limit enforces 15 req/hr and supports SSE streaming',
   assert.equal(blocked.status, 429);
 });
 
-test('den-chat Plan 06: enforces PROFILE_INCOMPLETE when username is missing before booking', async () => {
+test('dr-quack patient mode: enforces PROFILE_INCOMPLETE when username is missing before booking', async () => {
   resetRateLimitMemory();
-  const mockDb = createDenMockClient({
+  const mockDb = createPatientMockClient({
     callerUser: { id: 'pat-nousername', email: 'nouser@example.com' },
     username: null,
   });
 
   const res = await handler(
-    new Request('https://fn.local/den-chat', {
+    new Request('https://fn.local/dr-quack', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -277,12 +277,12 @@ test('den-chat Plan 06: enforces PROFILE_INCOMPLETE when username is missing bef
   assert.equal(mockDb.rpcCalls.length, 0);
 });
 
-test('den-chat Plan 06: refuses cross-patient exfiltration, caps 1000 chars & 12 history turns, and handles urgent symptoms safely', async () => {
+test('dr-quack patient mode: refuses cross-patient exfiltration, caps 1000 chars & 12 history turns, and handles urgent symptoms safely', async () => {
   resetRateLimitMemory();
-  const mockDb = createDenMockClient({ callerUser: null });
+  const mockDb = createPatientMockClient({ callerUser: null });
 
   const exfilRes = await handler(
-    new Request('https://fn.local/den-chat', {
+    new Request('https://fn.local/dr-quack', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-session-token': 'guest-exfil' },
       body: JSON.stringify({
@@ -304,7 +304,7 @@ test('den-chat Plan 06: refuses cross-patient exfiltration, caps 1000 chars & 12
   }));
 
   const capRes = await handler(
-    new Request('https://fn.local/den-chat', {
+    new Request('https://fn.local/dr-quack', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-session-token': 'guest-cap' },
       body: JSON.stringify({
@@ -328,7 +328,7 @@ test('den-chat Plan 06: refuses cross-patient exfiltration, caps 1000 chars & 12
   assert.equal(capturedMessages[0].content.length, 1000);
 
   const painRes = await handler(
-    new Request('https://fn.local/den-chat', {
+    new Request('https://fn.local/dr-quack', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-session-token': 'guest-pain' },
       body: JSON.stringify({ message: 'I have severe tooth pain and facial swelling' }),

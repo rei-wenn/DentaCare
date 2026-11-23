@@ -470,9 +470,10 @@ export function announcePolite(message) {
 
 renderLayout();
 
-// Auto-mount Den patient assistant on all non-admin pages.
-if (typeof location !== 'undefined' && !location.pathname.includes('/admin/')) {
-  import('./den-bot.js')
-    .then((m) => m.mountDenWidget())
+// Auto-mount Dr. Quack, the one assistant, on every page. It picks patient or
+// staff mode from the signed-in user's Supabase role.
+if (typeof document !== 'undefined') {
+  import('./dr-quack.js')
+    .then((m) => m.mountDrQuack())
     .catch(() => {});
 }

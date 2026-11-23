@@ -1,774 +1,553 @@
-// Dr. Quack — Admin White Duck operational assistant.
-// Mounts a 460px slide-over drawer (top bar) and #view-dr-quack full workspace.
-// Uses strict DOM construction (zero innerHTML, alert, or confirm).
-// Supports 6 data-mood states, 5 one-click staff playbooks, vertical plan stepper,
-// Target -> Change -> Side Effect checklist approvals, inline [Edit Parameters],
-// Edge Function /dr-quack-agent calls, admin_audit_logs recording, and live RPC fallback.
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../core/config.js';
-import { getSession } from '../core/auth.js';
+// Dr. Quack — DentaCare's one AI assistant (auto-mounted on every page).
+//
+// One chat shell for everyone. The signed-in user's role (from Supabase
+// profiles.role) picks the mode, and each mode brings its own copy, starters,
+// capabilities and conversation context:
+//   guest / patient -> patient mode (dr-quack-patient.js)
+//   admin           -> staff mode   (dr-quack-staff.js)
+// The browser's choice is only for rendering: the `dr-quack` Edge Function
+// re-resolves the role on every request and RLS guards every query.
+// When the role changes (sign in, sign out, another account) the conversation
+// is discarded and a fresh one starts, so contexts never cross roles.
+// Strict DOM construction: createElement/textContent only.
+import { getProfile, getSession } from '../core/auth.js';
 import { supabase } from '../core/supabase.js';
-import { createDrawer } from './drawer.js';
-import { showToast } from './toast.js';
-import { peso, todayInManila } from '../core/format.js';
+import { callDrQuack } from './dr-quack-client.js';
 import { DR_QUACK_MOODS, createDuckSvg } from './dr-quack-avatar.js';
+import { createPatientMode } from './dr-quack-patient.js';
+import { createStaffMode } from './dr-quack-staff.js';
 
 export { DR_QUACK_MOODS, createDuckSvg };
 
-async function callQuackEdge(path, payload) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5500);
-  try {
-    const session = await getSession().catch(() => null);
-    if (!session?.access_token) return null;
-    const res = await fetch(`${SUPABASE_URL}/functions/v1/dr-quack-agent${path}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${session.access_token}`,
-      },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
-    });
-    if (!res.ok) return null;
-    const json = await res.json().catch(() => null);
-    return json?.ok ? json : null;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const MAX_HISTORY_TURNS = 12;
+const NARROW_QUERY = '(max-width: 640px)';
 
-function getStepDetails(step) {
-  const tool = step.tool_name || step.toolName || 'action';
-  const args = step.tool_args || step.args || {};
-  const diff = step.preview_diff || {};
-
-  if (step.target || step.change || step.sideEffect) {
-    return {
-      target: step.target || diff.targetTable || 'Clinic Record',
-      change: step.change || tool.replace(/_/g, ' '),
-      sideEffect: step.sideEffect || 'Writes admin_audit_logs entry',
-    };
-  }
-
-  switch (tool) {
-    case 'bulk_confirm_appointments': {
-      const count = Array.isArray(args.appointmentIds) ? args.appointmentIds.length : 0;
-      return {
-        target: `${count} pending appointment${count === 1 ? '' : 's'}`,
-        change: 'Transition status to confirmed',
-        sideEffect: 'Queues confirmation emails in email_outbox & writes admin_audit_logs',
-      };
-    }
-    case 'adjust_inventory': {
-      const delta = Number(args.delta ?? 0);
-      return {
-        target: `Inventory item ${args.itemId || ''}`.trim(),
-        change: `Adjust quantity by ${delta >= 0 ? `+${delta}` : delta} (${args.action || 'adjustment'})`,
-        sideEffect: 'Writes inventory_logs & admin_audit_logs',
-      };
-    }
-    case 'draft_and_send_inquiry_reply':
-    case 'mark_inquiry_replied':
-      return {
-        target: `${args.recipientName || 'Patient'} (${args.recipientEmail || args.inquiryId || 'Inquiry'})`,
-        change: 'Mark inquiry replied with drafted response',
-        sideEffect: 'Prepares patient reply & records admin_audit_logs',
-      };
-    case 'reschedule_appointment':
-      return {
-        target: `Appointment ${args.appointmentId || ''}`.trim(),
-        change: `Move to ${args.startsAt || 'new slot'}`,
-        sideEffect: 'Sends updated reschedule email & writes admin_audit_logs',
-      };
-    case 'set_appointment_status':
-      return {
-        target: `Appointment ${args.appointmentId || ''}`.trim(),
-        change: `Set status -> ${args.status || 'updated'}`,
-        sideEffect: 'Triggers appointment status email & writes admin_audit_logs',
-      };
-    case 'retry_failed_email':
-      return {
-        target: `Outbox message ${args.outboxId || ''}`.trim(),
-        change: 'Requeue email for dispatch',
-        sideEffect: 'Dispatches email & logs admin_audit_logs',
-      };
-    default:
-      return {
-        target: diff.targetTable ? `Table: ${diff.targetTable}` : 'Clinic Record',
-        change: `${tool.replace(/_/g, ' ')} (${Object.keys(args).join(', ') || 'preset args'})`,
-        sideEffect: 'Executes atomically & writes admin_audit_logs',
-      };
-  }
-}
-
-function answerFromStore(prompt, store) {
-  const q = String(prompt || '').toLowerCase();
-  const pending = store.appts.filter((a) => a.status === 'pending');
-  const lowStock = store.stock.filter((i) => i.qty <= i.min);
-  const todayIso = todayInManila();
-  const expired = store.stock.filter(
-    (i) => i.expiry_date && i.expiry_date <= todayIso
-  );
-  const unpaidBills = store.bills.filter((b) => b.status === 'unpaid' || b.status === 'partial');
-  const outstanding = unpaidBills.reduce((s, b) => s + Number(b.balance ?? 0), 0);
-  const unreadInq = store.inquiries.filter((i) => i.status === 'new');
-
-  if (/morning|briefing|pending|confirm|approve/.test(q)) {
-    if (!pending.length) {
-      return {
-        mood: 'celebrating',
-        text: `Morning briefing: ${store.today.length} scheduled today and zero pending approvals — the queue is caught up!`,
-        nav: 'appointments',
-        stepperSteps: [
-          { label: `Scanned ${store.today.length} today visit(s)`, status: 'done' },
-          { label: 'Verified zero pending approvals', status: 'done' },
-        ],
-        proposedSteps: [],
-      };
-    }
-    const top = pending
-      .slice(0, 5)
-      .map((a) => `• ${a.date} ${a.time} — ${a.name} (${a.service})`)
-      .join('\n');
-    const step = {
-      id: 'local-bulk-confirm',
-      label: `Confirm ${pending.length} pending visit${pending.length === 1 ? '' : 's'} & queue emails`,
-      toolName: 'bulk_confirm_appointments',
-      args: { appointmentIds: pending.map((a) => a.id), notes: 'Morning batch confirmation' },
-      target: `${pending.length} pending visit(s): ${pending.slice(0, 2).map((a) => a.name).join(', ')}${pending.length > 2 ? '…' : ''}`,
-      change: 'Confirm conflict-free pending appointments',
-      sideEffect: 'Queues patient confirmation emails in email_outbox & writes admin_audit_logs',
-    };
-    return {
-      mood: 'awaiting_approval',
-      text: `Morning! I quack-checked today's schedule (${store.today.length} visits today) and found ${pending.length} pending confirmation(s):\n${top}`,
-      nav: 'appointments',
-      stepperSteps: [
-        { label: `Scanned ${store.today.length} scheduled visit(s) today`, status: 'done' },
-        { label: `Verified ${pending.length} pending confirmation(s)`, status: 'done' },
-        { label: `Approve batch confirmation & queue patient emails`, status: 'waiting' },
-      ],
-      proposedSteps: [step],
-    };
-  }
-
-  if (/conflict|reschedule/.test(q)) {
-    const active = store.appts.filter((a) => a.status === 'pending' || a.status === 'confirmed');
-    return {
-      mood: active.length ? 'idle' : 'celebrating',
-      text: `Conflict & Reschedule Helper: found ${active.length} active upcoming visits across ${store.dentists.length} active dentists. Open Appointments → ⋯ → Reschedule… to pick conflict-free alternative slots.`,
-      nav: 'appointments',
-      stepperSteps: [
-        { label: `Checked ${active.length} active visit(s)`, status: 'done' },
-        { label: `Audited ${store.dentists.length} dentist schedules`, status: 'done' },
-      ],
-      proposedSteps: [],
-    };
-  }
-
-  if (/stock|invent|supply|expir|low|sweep/.test(q)) {
-    if (!lowStock.length && !expired.length) {
-      return {
-        mood: 'celebrating',
-        text: 'Stock & expiry sweep clean — all supplies are above minimum levels and within expiry dates.',
-        nav: 'stock',
-        stepperSteps: [
-          { label: `Audited ${store.stock.length} inventory item(s)`, status: 'done' },
-          { label: 'Zero expired or low-stock alerts', status: 'done' },
-        ],
-        proposedSteps: [],
-      };
-    }
-    const list = lowStock
-      .slice(0, 6)
-      .map((i) => `• ${i.name}: ${i.qty} ${i.unit} (min ${i.min})`)
-      .join('\n');
-    const proposedSteps = lowStock.slice(0, 3).map((i, idx) => ({
-      id: `local-restock-${idx}`,
-      label: `Restock +5 ${i.unit} of ${i.name}`,
-      toolName: 'adjust_inventory',
-      args: { itemId: i.id, delta: 5, action: 'stock_in', notes: 'Dr. Quack restock plan' },
-      target: `${i.name} (currently ${i.qty} ${i.unit}, min ${i.min})`,
-      change: `Increase stock quantity by +5 ${i.unit}`,
-      sideEffect: `Logs stock_in in inventory_logs & admin_audit_logs`,
-    }));
-    return {
-      mood: 'awaiting_approval',
-      text: `Stock & expiry sweep found ${lowStock.length} low-stock and ${expired.length} expired item(s):\n${list}`,
-      nav: 'stock',
-      stepperSteps: [
-        { label: `Scanned ${store.stock.length} inventory SKUs`, status: 'done' },
-        { label: `Flagged ${lowStock.length} low-stock & ${expired.length} expired`, status: 'done' },
-        { label: `Approve ${proposedSteps.length} prioritized restock adjustment(s)`, status: 'waiting' },
-      ],
-      proposedSteps,
-    };
-  }
-
-  if (/inquir|triage|message|contact/.test(q)) {
-    if (!unreadInq.length) {
-      return {
-        mood: 'celebrating',
-        text: 'Inquiry triage: zero unread patient inquiries waiting.',
-        nav: 'inquiries',
-        stepperSteps: [{ label: 'Checked contact inbox (0 unread)', status: 'done' }],
-        proposedSteps: [],
-      };
-    }
-    const preview = unreadInq
-      .slice(0, 4)
-      .map((i) => `• ${i.name}: "${i.message.slice(0, 60)}"`)
-      .join('\n');
-    const proposedSteps = unreadInq.slice(0, 3).map((i, idx) => ({
-      id: `local-inq-${idx}`,
-      label: `Draft & mark reply to ${i.name}`,
-      toolName: 'draft_and_send_inquiry_reply',
-      args: {
-        inquiryId: i.id,
-        recipientEmail: i.email || '',
-        recipientName: i.name || 'Patient',
-        replyBody: `Hi ${i.name || 'there'}, thank you for messaging DentaCare Clinic! Our team would be glad to help schedule your visit. Please let us know your preferred day and time.`,
-      },
-      target: `${i.name} (${i.email || 'no email'})`,
-      change: 'Draft warm front-desk reply & mark inquiry replied',
-      sideEffect: 'Updates inquiries.status -> replied & logs admin_audit_logs',
-    }));
-    return {
-      mood: 'awaiting_approval',
-      text: `Inquiry triage found ${unreadInq.length} unread message(s):\n${preview}`,
-      nav: 'inquiries',
-      stepperSteps: [
-        { label: `Loaded ${unreadInq.length} new contact inquiries`, status: 'done' },
-        { label: `Drafted warm front-desk replies for ${proposedSteps.length} inquiry(s)`, status: 'waiting' },
-      ],
-      proposedSteps,
-    };
-  }
-
-  if (/eod|bill|unpaid|payment|balance|revenue|reconcil/.test(q)) {
-    return {
-      mood: unpaidBills.length ? 'alert' : 'celebrating',
-      text: `EOD Reconciliation:\n• Unpaid/partial bills: ${unpaidBills.length} (${peso(outstanding)} outstanding)\n• Today's recorded revenue: ${peso(store.stats?.revenue_today ?? 0)}`,
-      nav: 'bills',
-      stepperSteps: [
-        { label: `Audited ${store.bills.length} billing records`, status: 'done' },
-        { label: `Calculated today's payments & balances`, status: 'done' },
-      ],
-      proposedSteps: [],
-    };
-  }
-
-  return {
-    mood: pending.length || lowStock.length ? 'alert' : 'idle',
-    text:
-      `Today's clinic briefing:\n` +
-      `• Appointments today: ${store.today.length}\n` +
-      `• Pending confirmations: ${pending.length}\n` +
-      `• Unpaid/partial bills: ${unpaidBills.length} (${peso(outstanding)})\n` +
-      `• Low/out-of-stock items: ${lowStock.length}\n` +
-      `• Unread inquiries: ${unreadInq.length}`,
-    nav: 'overview',
-    stepperSteps: [{ label: 'Compiled live dashboard KPI snapshot', status: 'done' }],
-    proposedSteps: [],
-  };
-}
-
-async function writeQuackAuditLog({ action, targetTable, targetId, beforeState, afterState }) {
-  try {
-    const session = await getSession().catch(() => null);
-    if (!session?.user?.id) return;
-    await supabase.from('admin_audit_logs').insert({
-      actor_id: session.user.id,
-      source: 'dr_quack',
-      action,
-      target_table: targetTable,
-      target_id: targetId || null,
-      before_state: beforeState ?? null,
-      after_state: afterState ?? null,
-    });
-  } catch {
-    // Best-effort audit log insert in sandbox/offline environments
-  }
-}
-
-async function executeLocalApprovedStep(step) {
-  const args = step.args || {};
-  if (step.toolName === 'bulk_confirm_appointments') {
-    const ids = args.appointmentIds ?? [];
-    const res = await supabase.rpc('admin_bulk_confirm_appointments', { p_appointment_ids: ids });
-    if (res.error) throw res.error;
-    await writeQuackAuditLog({
-      action: 'bulk_confirm_appointments',
-      targetTable: 'appointments',
-      targetId: ids[0] ?? null,
-      beforeState: { appointmentIds: ids },
-      afterState: res.data,
-    });
-    return res.data;
-  }
-  if (step.toolName === 'adjust_inventory') {
-    const res = await supabase.rpc('admin_adjust_inventory', {
-      p_item_id: args.itemId,
-      p_delta: Number(args.delta),
-      p_action: args.action ?? 'stock_in',
-      p_notes: args.notes ?? null,
-    });
-    if (res.error) throw res.error;
-    await writeQuackAuditLog({
-      action: 'adjust_inventory',
-      targetTable: 'inventory',
-      targetId: args.itemId,
-      beforeState: { delta: args.delta, action: args.action },
-      afterState: res.data,
-    });
-    return res.data;
-  }
-  if (step.toolName === 'draft_and_send_inquiry_reply' || step.toolName === 'mark_inquiry_replied') {
-    const res = await supabase
-      .from('inquiries')
-      .update({ status: args.status ?? 'replied' })
-      .eq('id', args.inquiryId);
-    if (res.error) throw res.error;
-    await writeQuackAuditLog({
-      action: step.toolName,
-      targetTable: 'inquiries',
-      targetId: args.inquiryId,
-      beforeState: { recipientEmail: args.recipientEmail },
-      afterState: { status: 'replied', replyBody: args.replyBody ?? null },
-    });
-    return true;
-  }
-  throw new Error(`Unsupported local tool ${step.toolName}`);
-}
-
-const MOOD_LABELS = {
-  idle: 'Ready to help',
-  thinking: 'Scanning clinic data…',
-  working: 'Running approved actions…',
-  awaiting_approval: 'Review proposed plan',
-  celebrating: 'Completed cleanly!',
-  alert: 'Items need attention',
+const ICON_PATHS = {
+  arrow: 'M4 10h11M11 6l4 4-4 4',
+  send: 'M10 16V4M5.5 8.5 10 4l4.5 4.5',
+  minimize: 'M5 7.5l5 5 5-5',
+  compose: 'M12.8 3.7l3.5 3.5M13.6 2.9a1.7 1.7 0 012.4 0l1.1 1.1a1.7 1.7 0 010 2.4L7.6 16H4v-3.6l9.6-9.5z',
+  calendar: 'M4.5 6.5h11v9h-11zM4.5 9.5h11M7.5 4v3.5M12.5 4v3.5',
+  clock: 'M10 5.5V10l2.8 1.7M10 17a7 7 0 100-14 7 7 0 000 14z',
+  chat: 'M4 5.5h12v7.5H9.5L6 16v-3H4z',
+  shield: 'M10 3l6 2.2v4.6c0 3.4-2.4 5.7-6 7.2-3.6-1.5-6-3.8-6-7.2V5.2L10 3z',
+  box: 'M3.5 6.5 10 3l6.5 3.5v7L10 17l-6.5-3.5zM3.5 6.5 10 10l6.5-3.5M10 10v7',
+  receipt: 'M5 3h10v14l-2-1.3-1.5 1.3L10 15.7 8.5 17 7 15.7 5 17zM7.5 7h5M7.5 10h5',
+  tooth:
+    'M6.6 4.2c1 0 1.9.6 3.4.6s2.4-.6 3.4-.6c1.7 0 2.8 1.4 2.8 3.2 0 1.6-.7 3-1.1 4.5-.3 1.3-.8 3-1.8 3-.8 0-1.2-1.1-1.6-2.3-.3-.8-.7-1.3-1.7-1.3s-1.4.5-1.7 1.3c-.4 1.2-.8 2.3-1.6 2.3-1 0-1.5-1.7-1.8-3C5.3 10.4 4.6 9 4.6 7.4c0-1.8 1.1-3.2 2.8-3.2z',
 };
 
-function renderStepperList(stepperSteps) {
-  const ul = document.createElement('ul');
-  ul.className = 'quack-stepper';
-  stepperSteps.forEach((st, idx) => {
-    const li = document.createElement('li');
-    li.className = 'quack-stepper-item';
-    const badge = document.createElement('span');
-    badge.className = `quack-stepper-badge quack-stepper-badge--${st.status || 'done'}`;
-    badge.textContent = st.status === 'done' ? '✓' : st.status === 'failed' ? '!' : String(idx + 1);
-    const label = document.createElement('span');
-    label.textContent = st.label;
-    li.append(badge, label);
-    ul.append(li);
-  });
-  return ul;
+export function createIcon(name, size = 18) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('viewBox', '0 0 20 20');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.6');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', ICON_PATHS[name] || ICON_PATHS.arrow);
+  svg.append(path);
+  return svg;
 }
 
-function buildStepEditor(step, onOverrideChange) {
-  const editor = document.createElement('div');
-  editor.className = 'quack-step-editor';
-  editor.hidden = true;
-
-  const args = { ...(step.tool_args || step.args || {}) };
-  const tool = step.tool_name || step.toolName;
-
-  if (tool === 'adjust_inventory') {
-    const lblDelta = document.createElement('label');
-    lblDelta.textContent = 'Quantity delta';
-    const inpDelta = document.createElement('input');
-    inpDelta.type = 'number';
-    inpDelta.value = String(args.delta ?? 5);
-    inpDelta.addEventListener('input', () => {
-      onOverrideChange({ ...args, delta: Number(inpDelta.value || 0) });
-    });
-    lblDelta.append(inpDelta);
-
-    const lblNotes = document.createElement('label');
-    lblNotes.textContent = 'Audit note';
-    const inpNotes = document.createElement('input');
-    inpNotes.type = 'text';
-    inpNotes.value = String(args.notes ?? 'Dr. Quack restock plan');
-    inpNotes.addEventListener('input', () => {
-      onOverrideChange({ ...args, delta: Number(inpDelta.value || 0), notes: inpNotes.value });
-    });
-    lblNotes.append(inpNotes);
-    editor.append(lblDelta, lblNotes);
-  } else if (tool === 'draft_and_send_inquiry_reply') {
-    const lblBody = document.createElement('label');
-    lblBody.textContent = 'Patient reply draft';
-    const txt = document.createElement('textarea');
-    txt.rows = 3;
-    txt.value = String(args.replyBody ?? '');
-    txt.addEventListener('input', () => {
-      onOverrideChange({ ...args, replyBody: txt.value });
-    });
-    lblBody.append(txt);
-    editor.append(lblBody);
-  } else {
-    const lblNotes = document.createElement('label');
-    lblNotes.textContent = 'Action notes / reason';
-    const inp = document.createElement('input');
-    inp.type = 'text';
-    inp.value = String(args.notes ?? args.reason ?? '');
-    inp.placeholder = 'Optional note logged to audit trail';
-    inp.addEventListener('input', () => {
-      onOverrideChange({ ...args, notes: inp.value, reason: inp.value });
-    });
-    lblNotes.append(inp);
-    editor.append(lblNotes);
-  }
-
-  return editor;
+function ensureStylesheet() {
+  if (document.querySelector('link[href$="components/dr-quack.css"]')) return;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = 'assets/css/components/dr-quack.css';
+  document.head.append(link);
 }
 
-function buildChatUi({ getStore, onNavigate, onRefresh, onMoodChange }) {
-  const wrap = document.createElement('div');
-  wrap.className = 'quack-chat';
+/** The role the UI should render for. The server re-checks it on every call. */
+async function resolveClientRole() {
+  const session = await getSession().catch(() => null);
+  if (!session?.user) return 'guest';
+  const profile = await getProfile().catch(() => null);
+  return profile?.role === 'admin' ? 'admin' : 'patient';
+}
 
-  const moodBar = document.createElement('div');
-  moodBar.className = 'quack-mood-bar';
-  const moodAvatar = document.createElement('span');
-  moodAvatar.className = 'quack-avatar';
-  moodAvatar.dataset.mood = 'idle';
-  moodAvatar.append(createDuckSvg(22, 'idle'));
-  const moodText = document.createElement('span');
-  moodText.textContent = MOOD_LABELS.idle;
-  moodBar.append(moodAvatar, moodText);
+const node = (tag, className, text) => {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text != null) el.textContent = text;
+  return el;
+};
 
-  function setMood(mood) {
-    const safeMood = DR_QUACK_MOODS.includes(mood) ? mood : 'idle';
-    moodAvatar.dataset.mood = safeMood;
-    moodAvatar.textContent = '';
-    moodAvatar.append(createDuckSvg(22, safeMood));
-    moodText.textContent = MOOD_LABELS[safeMood] || MOOD_LABELS.idle;
-    onMoodChange?.(safeMood);
-  }
+let instance = null;
 
-  const feed = document.createElement('div');
-  feed.className = 'quack-feed';
-  feed.setAttribute('aria-live', 'polite');
+export function mountDrQuack() {
+  if (instance || typeof document === 'undefined') return instance;
+  ensureStylesheet();
 
-  const quickBar = document.createElement('div');
-  quickBar.className = 'quack-quick-bar';
+  // ---------- Launcher ----------
+  const fab = node('button', 'dq-fab');
+  fab.type = 'button';
+  fab.id = 'drQuackFab';
+  fab.setAttribute('aria-expanded', 'false');
+  fab.setAttribute('aria-controls', 'drQuackPanel');
+  fab.setAttribute('aria-haspopup', 'dialog');
+  const fabMark = node('span', 'dq-fab-mark');
+  const fabText = node('span', 'dq-fab-text');
+  const fabLabel = node('span', 'dq-fab-label', 'Ask Dr. Quack');
+  const fabSub = node('span', 'dq-fab-sub');
+  const fabDot = node('span', 'dq-live-dot');
+  fabDot.setAttribute('aria-hidden', 'true');
+  const fabSubText = document.createTextNode('');
+  fabSub.append(fabDot, fabSubText);
+  fabText.append(fabLabel, fabSub);
+  fab.append(fabMark, fabText);
 
-  const form = document.createElement('form');
-  form.className = 'quack-form';
+  // ---------- Panel ----------
+  const panel = node('section', 'dq-panel');
+  panel.id = 'drQuackPanel';
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-modal', 'false');
+  panel.setAttribute('aria-labelledby', 'drQuackPanelTitle');
+  panel.tabIndex = -1;
+  panel.hidden = true;
+
+  const head = node('header', 'dq-head');
+  const headBrand = node('div', 'dq-head-brand');
+  const headAvatar = node('span', 'dq-head-avatar');
+  const headText = node('div', 'dq-head-text');
+  const titleRow = node('div', 'dq-head-title-row');
+  const headTitle = node('p', 'dq-head-title', 'Dr. Quack');
+  headTitle.id = 'drQuackPanelTitle';
+  const status = node('span', 'dq-status');
+  const statusDot = node('span', 'dq-live-dot');
+  statusDot.setAttribute('aria-hidden', 'true');
+  const statusText = document.createTextNode('Online');
+  status.append(statusDot, statusText);
+  titleRow.append(headTitle, status);
+  const headSub = node('p', 'dq-head-sub');
+  headText.append(titleRow, headSub);
+  headBrand.append(headAvatar, headText);
+
+  const headActions = node('div', 'dq-head-actions');
+  const newChatBtn = node('button', 'dq-new-chat');
+  newChatBtn.type = 'button';
+  newChatBtn.append(createIcon('compose', 16), node('span', '', 'New chat'));
+  newChatBtn.setAttribute('aria-label', 'Start a new chat with Dr. Quack');
+  const closeBtn = node('button', 'dq-close');
+  closeBtn.type = 'button';
+  closeBtn.setAttribute('aria-label', 'Minimize Dr. Quack');
+  closeBtn.append(createIcon('minimize', 18));
+  headActions.append(newChatBtn, closeBtn);
+  head.append(headBrand, headActions);
+
+  const messages = node('div', 'dq-messages');
+  messages.setAttribute('role', 'log');
+  messages.setAttribute('aria-live', 'polite');
+  messages.setAttribute('aria-relevant', 'additions');
+  messages.setAttribute('aria-label', 'Conversation with Dr. Quack');
+
+  const form = node('form', 'dq-form');
+  const inputLabel = node('label', 'sr-only', 'Message Dr. Quack');
+  inputLabel.htmlFor = 'drQuackInput';
+  const composer = node('div', 'dq-composer');
   const input = document.createElement('input');
   input.type = 'text';
-  input.maxLength = 600;
-  input.placeholder = 'Ask Dr. Quack for a briefing, stock sweep, or triage plan…';
-  input.setAttribute('aria-label', 'Ask Dr. Quack');
-  const send = document.createElement('button');
+  input.id = 'drQuackInput';
+  input.autocomplete = 'off';
+  const send = node('button', 'dq-send');
   send.type = 'submit';
-  send.className = 'btn btn-solid';
-  send.textContent = 'Ask';
-  form.append(input, send);
+  send.append(createIcon('send', 18));
+  composer.append(input, send);
+  const disclaimer = node('p', 'dq-disclaimer');
+  form.append(inputLabel, composer, disclaimer);
 
-  function addApprovalCard(hostBubble, { runId, steps, isServerRun }) {
-    const card = document.createElement('div');
-    card.className = 'quack-plan-card';
+  panel.append(head, messages, form);
+  document.body.append(fab, panel);
 
-    const title = document.createElement('strong');
-    title.textContent = 'Proposed execution plan (Human-in-the-Loop approval):';
-    card.append(title);
+  // ---------- State ----------
+  // One conversation context per role session; replaced whenever the role changes.
+  let role = null;
+  let mode = null;
+  let context = { conversationId: null, history: [] };
+  let isBusy = false;
+  let welcomeEl = null;
+  let docked = false;
+  let currentMood = 'idle';
+  const moodListeners = new Set();
+  const workspace = { getStore: null, onNavigate: null, onRefresh: null };
 
-    const stepOverrides = {};
-    const editors = [];
+  const prefersReducedMotion = () =>
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+  const isNarrow = () => window.matchMedia?.(NARROW_QUERY).matches === true;
 
-    const checkboxes = steps.map((step) => {
-      const row = document.createElement('div');
-      row.className = 'quack-plan-step';
+  function scrollToEnd(behavior = 'smooth') {
+    const top = messages.scrollHeight;
+    if (typeof messages.scrollTo === 'function') {
+      messages.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : behavior });
+    } else {
+      messages.scrollTop = top;
+    }
+  }
 
-      const headLbl = document.createElement('label');
-      headLbl.className = 'quack-step-head';
-      const chk = document.createElement('input');
-      chk.type = 'checkbox';
-      chk.checked = true;
-      const copy = document.createElement('span');
-      copy.textContent =
-        step.label ||
-        `${(step.tool_name || step.toolName || 'action').replace(/_/g, ' ')}`;
-      headLbl.append(chk, copy);
+  function syncSend() {
+    send.disabled = isBusy || !input.value.trim();
+    send.setAttribute('aria-label', isBusy ? 'Sending message' : 'Send message');
+  }
 
-      const details = getStepDetails(step);
-      const diffBox = document.createElement('div');
-      diffBox.className = 'quack-step-diff';
+  function setMood(mood) {
+    const safe = DR_QUACK_MOODS.includes(mood) ? mood : 'idle';
+    currentMood = safe;
+    headAvatar.dataset.mood = safe;
+    headAvatar.textContent = '';
+    headAvatar.append(createDuckSvg(30, safe));
+    moodListeners.forEach((fn) => fn(safe));
+  }
 
-      [
-        ['Target:', details.target],
-        ['Change:', details.change],
-        ['Side Effect:', details.sideEffect],
-      ].forEach(([k, v]) => {
-        const line = document.createElement('div');
-        line.className = 'quack-diff-row';
-        const keySpan = document.createElement('span');
-        keySpan.className = 'quack-diff-key';
-        keySpan.textContent = k;
-        const valSpan = document.createElement('span');
-        valSpan.className = 'quack-diff-val';
-        valSpan.textContent = v;
-        line.append(keySpan, valSpan);
-        diffBox.append(line);
-      });
+  // ---------- Messages ----------
+  function addMessage(who, text, decorate = null) {
+    const turn = node('div', `dq-turn dq-turn--${who}`);
+    if (who === 'bot' && messages.lastElementChild?.classList?.contains('dq-turn--bot')) {
+      turn.classList.add('dq-turn--grouped');
+    }
+    if (who === 'bot') {
+      const avatar = node('span', 'dq-turn-avatar');
+      avatar.setAttribute('aria-hidden', 'true');
+      avatar.append(createDuckSvg(18, 'idle'));
+      turn.append(avatar);
+    }
+    const bubble = node('div', `dq-bubble dq-bubble--${who}`, text);
+    if (typeof decorate === 'function') decorate(bubble);
+    turn.append(bubble);
+    messages.append(turn);
+    scrollToEnd();
+    return bubble;
+  }
 
-      const editor = buildStepEditor(step, (updated) => {
-        stepOverrides[step.id] = updated;
-      });
-      editors.push(editor);
+  function showTypingIndicator() {
+    const typing = node('div', 'dq-typing');
+    typing.setAttribute('role', 'status');
+    typing.setAttribute('aria-label', 'Dr. Quack is typing');
+    for (let i = 0; i < 3; i++) {
+      const dot = node('span', 'dq-typing-dot');
+      dot.setAttribute('aria-hidden', 'true');
+      typing.append(dot);
+    }
+    messages.append(typing);
+    scrollToEnd();
+    return typing;
+  }
 
-      row.append(headLbl, diffBox, editor);
-      card.append(row);
-      return { chk, step };
-    });
+  // ---------- Welcome ----------
+  function createStarterButton(starter) {
+    const btn = node('button', 'dq-starter');
+    btn.type = 'button';
+    const icon = node('span', 'dq-starter-icon');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.append(createIcon(starter.icon, 18));
+    const text = node('span', 'dq-starter-text');
+    text.append(node('span', 'dq-starter-label', starter.label), node('span', 'dq-starter-hint', starter.hint));
+    const go = node('span', 'dq-starter-go');
+    go.setAttribute('aria-hidden', 'true');
+    go.append(createIcon('arrow', 16));
+    btn.append(icon, text, go);
+    btn.addEventListener('click', () => handleUserPrompt(starter.prompt));
+    return btn;
+  }
 
-    const actions = document.createElement('div');
-    actions.className = 'quack-plan-actions';
+  function renderWelcome() {
+    messages.textContent = '';
+    welcomeEl = node('div', 'dq-welcome');
+    const mark = node('span', 'dq-welcome-mark');
+    mark.setAttribute('aria-hidden', 'true');
+    mark.append(createDuckSvg(36, 'idle'));
+    const copy = node('div', 'dq-welcome-copy');
+    copy.append(
+      node('p', 'dq-welcome-title', mode.copy.welcomeTitle),
+      node('p', 'dq-welcome-text', mode.copy.welcomeText)
+    );
+    const starters = node('div', 'dq-starters');
+    mode.getStarters({ role, path: location.pathname }).forEach((s) => starters.append(createStarterButton(s)));
+    welcomeEl.append(mark, copy, starters, node('p', 'dq-welcome-note', mode.copy.welcomeNote));
+    messages.append(welcomeEl);
+  }
 
-    const approveBtn = document.createElement('button');
-    approveBtn.type = 'button';
-    approveBtn.className = 'btn btn-solid';
-    approveBtn.textContent = 'Approve & Run Selected';
+  function settleWelcome() {
+    welcomeEl?.remove();
+    welcomeEl = null;
+  }
 
-    const editBtn = document.createElement('button');
-    editBtn.type = 'button';
-    editBtn.className = 'btn btn-ghost';
-    editBtn.textContent = 'Edit Parameters';
-
-    const cancelBtn = document.createElement('button');
-    cancelBtn.type = 'button';
-    cancelBtn.className = 'btn btn-ghost';
-    cancelBtn.textContent = 'Cancel Plan';
-
-    editBtn.addEventListener('click', () => {
-      const nextHidden = !editors[0]?.hidden;
-      editors.forEach((ed) => {
-        ed.hidden = nextHidden;
-      });
-      editBtn.textContent = nextHidden ? 'Edit Parameters' : 'Hide Parameters';
-    });
-
-    approveBtn.addEventListener('click', async () => {
-      const selected = checkboxes.filter((x) => x.chk.checked).map((x) => x.step);
-      if (!selected.length) {
-        addBubble('bot', 'No steps were selected — cancelled plan cleanly.');
-        card.remove();
-        setMood('idle');
-        return;
+  // ---------- Role & mode ----------
+  function renderModeChrome() {
+    const { copy } = mode;
+    panel.dataset.mode = mode.key;
+    fab.dataset.mode = mode.key;
+    fabSubText.textContent = copy.fabSub;
+    fab.setAttribute('aria-label', `Ask Dr. Quack, ${copy.subtitle}`);
+    fabMark.textContent = '';
+    fabMark.append(createDuckSvg(30, 'idle'));
+    headSub.textContent = copy.subtitle;
+    input.placeholder = copy.placeholder;
+    input.maxLength = copy.maxChars;
+    disclaimer.textContent = '';
+    copy.disclaimer.forEach((part) => {
+      if (typeof part === 'string') {
+        disclaimer.append(document.createTextNode(part));
+      } else {
+        const a = document.createElement('a');
+        a.href = part.href;
+        a.textContent = part.label;
+        disclaimer.append(a);
       }
+    });
+  }
 
-      approveBtn.disabled = true;
-      editBtn.disabled = true;
-      cancelBtn.disabled = true;
-      setMood('working');
+  function startConversation() {
+    context = { conversationId: null, history: [] };
+    isBusy = false;
+    setMood('idle');
+    renderWelcome();
+    syncSend();
+    scrollToEnd('auto');
+  }
 
-      try {
-        if (isServerRun && runId) {
-          const approvedStepIds = selected.map((s) => s.id);
-          const rejectedStepIds = checkboxes.filter((x) => !x.chk.checked).map((x) => x.step.id);
-          const res = await callQuackEdge('/approve', {
-            runId,
-            approvedStepIds,
-            rejectedStepIds,
-            stepOverrides,
-          });
-          if (!res) throw new Error('Edge function approve request failed.');
-        } else {
-          for (const st of selected) {
-            const effectiveArgs = stepOverrides[st.id]
-              ? { ...(st.args || {}), ...stepOverrides[st.id] }
-              : st.args;
-            await executeLocalApprovedStep({ ...st, args: effectiveArgs });
-          }
+  function applyRole(nextRole, { announce = false } = {}) {
+    if (nextRole === role && mode) return;
+    const hadConversation = context.history.length > 0;
+    role = nextRole;
+    mode = role === 'admin' ? createStaffMode(ui) : createPatientMode(ui);
+    renderModeChrome();
+    startConversation();
+    if (announce && hadConversation && welcomeEl) {
+      const notice = node('p', 'dq-welcome-note', 'Your account changed, so this is a fresh conversation.');
+      notice.setAttribute('role', 'status');
+      welcomeEl.prepend(notice);
+    }
+  }
+
+  async function syncRole(opts) {
+    applyRole(await resolveClientRole(), opts);
+  }
+
+  // ---------- The API each mode works through ----------
+  const ui = {
+    icon: createIcon,
+    addMessage,
+    setMood,
+    scrollToEnd,
+    prefersReducedMotion,
+    workspace,
+    get role() {
+      return role;
+    },
+    get conversationId() {
+      return context.conversationId;
+    },
+    send: (prompt) => handleUserPrompt(prompt),
+    /** Calls the assistant with this role's hint and conversation context. */
+    async call(payload = {}, path = '') {
+      const res = await callDrQuack(
+        { conversationId: context.conversationId, ...payload },
+        { path, roleHint: role }
+      );
+      if (res.ok) {
+        if (res.data.conversationId) context.conversationId = res.data.conversationId;
+        if (res.data.role && res.data.role !== role) {
+          applyRole(res.data.role, { announce: true });
+          return { ...res, ok: false, roleChanged: true };
         }
-        card.remove();
-        setMood('celebrating');
-        addBubble(
-          'bot',
-          `Executed ${selected.length} approved step${selected.length === 1 ? '' : 's'} and synced live dashboard + admin_audit_logs!`
-        );
-        showToast({ message: `Dr. Quack completed ${selected.length} action(s).`, tone: 'success' });
-        await onRefresh?.();
-      } catch (err) {
-        setMood('alert');
-        approveBtn.disabled = false;
-        editBtn.disabled = false;
-        cancelBtn.disabled = false;
-        showToast({ message: err?.message || 'Could not execute plan step.', tone: 'error' });
+        return res;
       }
-    });
+      if (res.error?.code === 'ROLE_CHANGED' || res.status === 403) {
+        // The server's answer wins: re-read the role and start over if it moved.
+        const before = role;
+        await syncRole({ announce: true });
+        if (role !== before) return { ...res, roleChanged: true };
+      }
+      return res;
+    },
+  };
 
-    cancelBtn.addEventListener('click', () => {
-      card.remove();
-      setMood('idle');
-      addBubble('bot', 'Plan cancelled — zero changes were written.');
-    });
+  // ---------- Conversation ----------
+  async function handleUserPrompt(text) {
+    if (!mode) return;
+    const clean = String(text || '').trim().slice(0, mode.copy.maxChars);
+    if (!clean || isBusy) return;
+    isBusy = true;
+    settleWelcome();
+    input.value = '';
+    syncSend();
 
-    actions.append(approveBtn, editBtn, cancelBtn);
-    card.append(actions);
-    hostBubble.append(card);
-  }
+    addMessage('user', clean);
+    const history = context.history.slice(-MAX_HISTORY_TURNS);
+    const activeContext = context;
+    activeContext.history.push({ role: 'user', content: clean });
 
-  function addBubble(role, text, navTarget = '', planInfo = null, stepperSteps = []) {
-    const div = document.createElement('div');
-    div.className = `quack-msg quack-msg--${role}`;
-    div.textContent = text;
-    if (Array.isArray(stepperSteps) && stepperSteps.length > 0) {
-      div.append(renderStepperList(stepperSteps));
-    }
-    if (planInfo?.steps?.length) {
-      addApprovalCard(div, planInfo);
-    }
-    if (navTarget && typeof onNavigate === 'function') {
-      const br = document.createElement('br');
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'link-btn';
-      btn.style.marginTop = '0.4rem';
-      btn.textContent = `Open ${navTarget} view →`;
-      btn.addEventListener('click', () => onNavigate(navTarget));
-      div.append(br, btn);
-    }
-    feed.append(div);
-    feed.scrollTop = feed.scrollHeight;
-  }
-
-  addBubble(
-    'bot',
-    'Quack! I’m Dr. Quack, your clinical operations copilot. Pick one of the 5 staff playbooks below or ask for any schedule, stock, billing, or inquiry plan.'
-  );
-
-  async function ask(question) {
-    const clean = String(question || '').trim();
-    if (!clean) return;
-    addBubble('user', clean);
+    const typing = showTypingIndicator();
+    messages.setAttribute('aria-busy', 'true');
     setMood('thinking');
 
-    const serverPlan = await callQuackEdge('/plan', { goal: clean });
-    if (serverPlan?.run) {
-      const steps = serverPlan.run.steps || [];
-      const awaiting = steps.filter((s) => s.status === 'awaiting_approval');
-      const failed = steps.filter((s) => s.status === 'failed');
-      const stepperSteps = steps.map((s) => ({
-        label: `${(s.tool_name || 'step').replace(/_/g, ' ')}`,
-        status:
-          s.status === 'executed'
-            ? 'done'
-            : s.status === 'failed'
-              ? 'failed'
-              : 'waiting',
-      }));
-      setMood(awaiting.length ? 'awaiting_approval' : failed.length ? 'alert' : 'celebrating');
-      addBubble(
-        'bot',
-        serverPlan.run.summary || 'Dr. Quack finished planning.',
-        '',
-        awaiting.length
-          ? { runId: serverPlan.run.id, steps: awaiting, isServerRun: true }
-          : null,
-        stepperSteps
-      );
+    try {
+      const replyText = await mode.respond(clean, { history });
+      if (replyText && activeContext === context) {
+        context.history.push({ role: 'assistant', content: String(replyText) });
+        context.history = context.history.slice(-MAX_HISTORY_TURNS);
+      }
+    } catch {
+      setMood('alert');
+      addMessage('bot', 'I couldn’t reach the clinic just now. Please try again in a moment.');
+    } finally {
+      typing.remove();
+      isBusy = false;
+      messages.removeAttribute('aria-busy');
+      if (currentMood === 'thinking') setMood('idle');
+      syncSend();
+    }
+  }
+
+  // ---------- Open / close / dock ----------
+  function isOpen() {
+    return !panel.hidden;
+  }
+
+  function setOpen(open) {
+    if (docked) {
+      if (open) input.focus({ preventScroll: true });
       return;
     }
-
-    const reply = answerFromStore(clean, getStore());
-    setMood(reply.mood || 'idle');
-    addBubble(
-      'bot',
-      reply.text,
-      reply.nav,
-      reply.proposedSteps?.length
-        ? { runId: null, steps: reply.proposedSteps, isServerRun: false }
-        : null,
-      reply.stepperSteps || []
-    );
+    panel.hidden = !open;
+    fab.setAttribute('aria-expanded', String(open));
+    if (open) {
+      if (isNarrow()) panel.focus({ preventScroll: true });
+      else input.focus({ preventScroll: true });
+      scrollToEnd('auto');
+    } else if (panel.contains(document.activeElement)) {
+      (document.querySelector('[data-dr-quack-trigger]') || fab).focus({ preventScroll: true });
+    }
   }
 
-  [
-    ['Morning Briefing', 'Morning Front-Desk Briefing'],
-    ['Conflict & Reschedule', 'Conflict & Reschedule Helper'],
-    ['Stock & Expiry Sweep', 'Stock & Expiry Sweep'],
-    ['Inquiry Triage', 'Inquiry Triage'],
-    ['EOD Reconciliation', 'EOD Bills & Revenue'],
-  ].forEach(([label, promptText]) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'quack-quick-btn';
-    b.textContent = label;
-    b.addEventListener('click', () => ask(promptText));
-    quickBar.append(b);
+  function setDocked(host) {
+    if (host && !docked) {
+      docked = true;
+      host.append(panel);
+      panel.classList.add('is-docked');
+      panel.setAttribute('role', 'region');
+      panel.hidden = false;
+      fab.hidden = true;
+      scrollToEnd('auto');
+    } else if (!host && docked) {
+      docked = false;
+      document.body.append(panel);
+      panel.classList.remove('is-docked');
+      panel.setAttribute('role', 'dialog');
+      panel.hidden = true;
+      fab.hidden = false;
+      fab.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  fab.addEventListener('click', () => setOpen(!isOpen()));
+  closeBtn.addEventListener('click', () => setOpen(false));
+
+  panel.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !docked) {
+      event.stopPropagation();
+      setOpen(false);
+    }
   });
 
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const val = input.value;
+  document.addEventListener('pointerdown', (event) => {
+    if (panel.hidden || docked) return;
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    if (panel.contains(target) || fab.contains(target)) return;
+    if (target.closest('[data-dr-quack-open], [data-dr-quack-trigger]')) return;
+    setOpen(false);
+  });
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const value = input.value;
     input.value = '';
-    ask(val);
+    syncSend();
+    handleUserPrompt(value);
+  });
+  input.addEventListener('input', syncSend);
+
+  newChatBtn.addEventListener('click', () => {
+    startConversation();
+    if (!isNarrow()) input.focus();
   });
 
-  wrap.append(moodBar, feed, quickBar, form);
-  return wrap;
+  window.addEventListener('dentacare:open-dr-quack', (event) => {
+    setOpen(true);
+    const prompt = event.detail?.prompt;
+    if (prompt) handleUserPrompt(prompt);
+  });
+
+  // Render patient mode at once, then switch if Supabase says otherwise.
+  applyRole('guest');
+  syncRole();
+  supabase.auth.onAuthStateChange?.(() => {
+    syncRole({ announce: true });
+  });
+
+  instance = {
+    open: () => setOpen(true),
+    close: () => setOpen(false),
+    toggle: () => setOpen(docked ? true : !isOpen()),
+    isOpen,
+    setDocked,
+    send: (prompt) => handleUserPrompt(prompt),
+    onMoodChange(fn) {
+      moodListeners.add(fn);
+      fn(currentMood);
+      return () => moodListeners.delete(fn);
+    },
+    /** Lets a staff page lend its live data and navigation to staff mode. */
+    attachWorkspace({ getStore = null, onNavigate = null, onRefresh = null } = {}) {
+      Object.assign(workspace, { getStore, onNavigate, onRefresh });
+    },
+    get role() {
+      return role;
+    },
+  };
+  return instance;
 }
 
-export function initDrQuack({ getStore, onNavigate, onRefresh }) {
-  const iconHost = document.getElementById('quackBtnIcon');
-  const syncTriggerMood = (mood) => {
-    if (!iconHost) return;
-    iconHost.dataset.mood = mood;
-    iconHost.textContent = '';
-    iconHost.append(createDuckSvg(20, mood));
-  };
-  if (iconHost && !iconHost.hasChildNodes()) {
-    syncTriggerMood('idle');
+/**
+ * Staff dashboard wiring: the page's own trigger button, its live store for
+ * offline answers, and an optional workspace to dock the same panel into.
+ * This never decides who is staff: that is still Supabase's call.
+ */
+export function attachStaffWorkspace({
+  getStore,
+  onNavigate,
+  onRefresh,
+  trigger = document.getElementById('askDrQuackBtn'),
+  triggerIcon = document.getElementById('quackBtnIcon'),
+} = {}) {
+  const dq = mountDrQuack();
+  dq.attachWorkspace({ getStore, onNavigate, onRefresh });
+
+  if (trigger) {
+    document.body.classList.add('dq-has-trigger');
+    trigger.dataset.drQuackTrigger = '';
+    trigger.setAttribute('aria-controls', 'drQuackPanel');
+    trigger.addEventListener('click', () => dq.toggle());
   }
-
-  const drawer = createDrawer({
-    id: 'drQuackDrawer',
-    title: 'Dr. Quack · Staff Copilot',
-    subtitle: 'Plan → Inspect → Approve workflow',
-    width: '28.75rem',
-  });
-
-  const drawerChat = buildChatUi({
-    getStore,
-    onNavigate: (view) => {
-      drawer.close();
-      onNavigate?.(view);
-    },
-    onRefresh,
-    onMoodChange: syncTriggerMood,
-  });
-  drawer.body.append(drawerChat);
-
-  const fullHost = document.getElementById('drQuackFullHost');
-  if (fullHost) {
-    fullHost.textContent = '';
-    fullHost.append(
-      buildChatUi({
-        getStore,
-        onNavigate,
-        onRefresh,
-        onMoodChange: syncTriggerMood,
-      })
-    );
+  if (triggerIcon) {
+    dq.onMoodChange((mood) => {
+      triggerIcon.dataset.mood = mood;
+      triggerIcon.textContent = '';
+      triggerIcon.append(createDuckSvg(20, mood));
+    });
   }
-
-  const triggerBtn = document.getElementById('askDrQuackBtn');
-  triggerBtn?.addEventListener('click', () => {
-    if (drawer.openState) drawer.close();
-    else drawer.open();
-  });
 
   return {
-    toggleDrawer() {
-      if (drawer.openState) drawer.close();
-      else drawer.open();
-    },
-    closeDrawer: () => drawer.close(),
+    toggleDrawer: () => dq.toggle(),
+    closeDrawer: () => dq.close(),
+    dockInto: (host) => dq.setDocked(host || null),
   };
 }
+

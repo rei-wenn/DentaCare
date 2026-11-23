@@ -1,5 +1,5 @@
-import { AppError } from '../_shared/errors.ts';
-import type { LlmToolSpec } from '../_shared/llm.ts';
+import { AppError } from '../../_shared/errors.ts';
+import type { LlmToolSpec } from '../../_shared/llm.ts';
 
 export const MAX_TOOL_STEPS = 10;
 
