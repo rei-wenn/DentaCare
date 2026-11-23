@@ -56,6 +56,81 @@ body:not(.app-page) .site-header.is-scrolled {
   box-shadow: var(--shadow-md);
 }
 
+/* Over full-bleed dark hero: quiet dark glass until scrolled or mobile menu opened */
+body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) {
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: none;
+}
+
+body.has-full-hero .site-header:not(.is-scrolled):not(.is-open)::before {
+  background: rgba(16, 33, 34, 0.56);
+}
+
+body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .brand {
+  color: var(--white);
+}
+
+body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .brand svg path {
+  fill: var(--white);
+}
+
+body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .brand .care {
+  color: var(--mint);
+}
+
+body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) nav a {
+  color: rgba(255, 255, 255, 0.86);
+}
+
+body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) nav a:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--white);
+}
+
+body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) nav a[aria-current="page"] {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--white);
+}
+
+body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .auth .btn-ghost {
+  color: var(--white);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .auth .btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--mint);
+  color: var(--white);
+}
+
+body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .auth .btn-solid {
+  background: rgba(183, 224, 217, 0.18);
+  border-color: rgba(183, 224, 217, 0.42);
+  color: var(--white);
+}
+
+body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .auth .btn-solid:hover {
+  background: var(--mint);
+  border-color: var(--mint);
+  color: var(--ink);
+}
+
+body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .nav-toggle {
+  border-color: rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--white);
+}
+
+body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .user-pill {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--white);
+}
+
+body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .hello {
+  color: var(--white);
+}
+
 .brand {
   position: relative;
   z-index: 2;

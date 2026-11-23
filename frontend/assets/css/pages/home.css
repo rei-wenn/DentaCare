@@ -46,14 +46,6 @@
   transition: transform 120ms var(--ease-base);
 }
 
-/* Home owns its scroll motion: one authored sequence plus two continuity cues.
-   Suppress the global identical section fade-up so sections start visible. */
-body.has-full-hero [data-reveal] {
-  opacity: 1;
-  transform: none;
-  transition: none;
-}
-
 /* ---------- 1. Hero (Directional atmospheric stage + 3-col architectural strip) ---------- */
 .hero {
   --hero-out: 0;
@@ -62,7 +54,7 @@ body.has-full-hero [data-reveal] {
   overflow: hidden;
   min-height: 100vh;
   margin-top: calc(-1 * var(--space-900));
-  padding: calc(var(--space-900) + var(--space-500)) var(--space-300) var(--space-600);
+  padding: calc(var(--space-900) + var(--space-500)) var(--space-300) var(--space-800);
   background: #102122;
   color: var(--white);
   display: flex;
@@ -138,40 +130,42 @@ body.has-full-hero [data-reveal] {
 
 .hero-title {
   max-width: 720px;
-  font-size: clamp(2.5rem, 5.2vw, 4.125rem);
-  line-height: 1.08;
-  letter-spacing: -0.025em;
-  font-weight: 600;
+  font-size: clamp(var(--text-4xl), 5vw, var(--text-6xl));
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+  font-weight: var(--weight-bold);
   color: var(--white);
 }
 
 .hero-line {
   display: block;
-  animation: hero-line-in 700ms var(--ease-base) both;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+  animation: hero-line-in 650ms var(--ease-base) both;
 }
 
 .hero-line:nth-child(1) {
-  animation-delay: 120ms;
+  animation-delay: 80ms;
 }
 
 .hero-line:nth-child(2) {
-  animation-delay: 240ms;
+  animation-delay: 190ms;
 }
 
 .hero-line:nth-child(3) {
-  animation-delay: 360ms;
+  animation-delay: 300ms;
 }
 
 @keyframes hero-line-in {
   from {
     opacity: 0;
-    transform: translateX(calc(-1 * var(--space-300)));
-    filter: blur(8px);
+    transform: translate3d(0, 102%, 0);
+    clip-path: inset(0 -4% 100% -4%);
   }
   to {
     opacity: 1;
-    transform: none;
-    filter: blur(0);
+    transform: translate3d(0, 0, 0);
+    clip-path: inset(0 -4% -16% -4%);
   }
 }
 
@@ -179,7 +173,7 @@ body.has-full-hero [data-reveal] {
   max-width: 580px;
   margin-top: var(--space-300);
   color: #e6f1f0;
-  animation: hero-fade-up 600ms var(--ease-base) 500ms both;
+  animation: hero-fade-up 450ms var(--ease-base) 220ms both;
 }
 
 .hero-ctas {
@@ -188,7 +182,7 @@ body.has-full-hero [data-reveal] {
   align-items: center;
   gap: var(--space-200);
   margin-top: var(--space-400);
-  animation: hero-fade-up 550ms var(--ease-base) 640ms both;
+  animation: hero-fade-up 450ms var(--ease-base) 280ms both;
 }
 
 .hero-primary-cta {
@@ -232,10 +226,10 @@ body.has-full-hero [data-reveal] {
 
 .hero-motto {
   margin-top: var(--space-300);
-  color: var(--mint);
-  letter-spacing: 0.12em;
+  color: rgba(183, 224, 217, 0.72);
+  letter-spacing: var(--tracking-wider);
   text-transform: uppercase;
-  animation: hero-fade-up 550ms var(--ease-base) 760ms both;
+  animation: hero-fade-up 450ms var(--ease-base) 360ms both;
 }
 
 /* 3-Column Architectural Hero Feature Strip */
@@ -252,19 +246,19 @@ body.has-full-hero [data-reveal] {
   align-items: flex-start;
   gap: var(--space-200);
   min-width: 0;
-  animation: hero-feature-in 650ms var(--ease-base) both;
+  animation: hero-feature-in 500ms var(--ease-base) both;
 }
 
 .hero-feature:nth-child(1) {
-  animation-delay: 820ms;
+  animation-delay: 420ms;
 }
 
 .hero-feature:nth-child(2) {
-  animation-delay: 920ms;
+  animation-delay: 480ms;
 }
 
 .hero-feature:nth-child(3) {
-  animation-delay: 1020ms;
+  animation-delay: 540ms;
 }
 
 @keyframes hero-feature-in {
@@ -287,10 +281,10 @@ body.has-full-hero [data-reveal] {
   width: var(--touch-min);
   height: var(--touch-min);
   flex: none;
-  border: 1px solid rgba(183, 224, 217, 0.35);
+  border: 1px solid rgba(183, 224, 217, 0.24);
   border-radius: var(--rounded-xl);
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--mint);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.84);
   transition:
     background-color var(--dur-hover) var(--ease-base),
     border-color var(--dur-hover) var(--ease-base),
@@ -471,7 +465,7 @@ body.has-full-hero [data-reveal] {
   color: var(--muted);
 }
 
-/* ---------- 4. Mandatory Tagline Reveal (B11 typographic pause) ---------- */
+/* ---------- 4. Mandatory Tagline Reveal (B11 typographic pause — line-by-line scroll reveal) ---------- */
 .tagline-reveal {
   padding: var(--space-900) var(--space-300);
   background: var(--bg-tinted);
@@ -484,31 +478,37 @@ body.has-full-hero [data-reveal] {
 
 .tagline-text {
   color: var(--ink);
-  line-height: 1.18;
+  line-height: var(--leading-snug);
+}
+
+.reveal-line-mask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
 }
 
 .reveal-line {
   --line-wipe: 1;
   display: block;
+  color: var(--ink);
 }
 
 /* Armed only by home.js, so the sentence is always readable without scripting. */
 .tagline-text.is-armed .reveal-line {
-  clip-path: inset(0 calc((1 - var(--line-wipe, 0)) * 100%) 0 0);
-}
-
-.reveal-word {
-  display: inline-block;
-  color: rgba(31, 59, 61, 0.62);
-  transform: translateY(4px);
+  color: rgba(31, 59, 61, 0.26);
+  opacity: calc(0.28 + var(--line-wipe, 0) * 0.72);
+  transform: translate3d(0, calc((1 - var(--line-wipe, 0)) * 68%), 0);
+  clip-path: inset(0 calc((1 - var(--line-wipe, 0)) * 100%) -16% 0);
   transition:
     color var(--dur-slow) var(--ease-base),
-    transform var(--dur-slow) var(--ease-base);
+    opacity var(--dur-slow) var(--ease-base),
+    transform var(--dur-slow) var(--ease-base),
+    clip-path var(--dur-slow) var(--ease-base);
 }
 
-.reveal-word.is-lit {
+.tagline-text.is-armed .reveal-line.is-lit {
   color: var(--ink);
-  transform: none;
 }
 
 /* ---------- 5. Featured Services (Interactive border-only cards, #homeServiceGrid) ---------- */
@@ -564,8 +564,8 @@ body.has-full-hero [data-reveal] {
 }
 
 .services .service p {
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+  font-size: var(--text-sm);
+  line-height: 1.45;
   color: var(--muted);
 }
 
@@ -582,10 +582,8 @@ body.has-full-hero [data-reveal] {
 .service-duration {
   display: inline-flex;
   align-items: center;
-  padding: var(--space-50) var(--space-100);
-  border-radius: var(--rounded-full);
-  background: var(--bg-tinted);
-  color: var(--ink);
+  color: var(--muted);
+  font-weight: var(--weight-medium);
 }
 
 .service-more {
@@ -610,7 +608,7 @@ body.has-full-hero [data-reveal] {
 
 .services-foot {
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
 }
 
 /* ---------- 6. How It Works (Connected 3-step stepper) & Segmented Timeline ---------- */
@@ -717,8 +715,7 @@ body.has-full-hero [data-reveal] {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-50);
-  max-width: 928px;
-  margin: 0 auto var(--space-200);
+  margin: 0 0 var(--space-200);
   padding: 6px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--rounded-xl);
@@ -757,12 +754,11 @@ body.has-full-hero [data-reveal] {
 
 .timeline-step-num {
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--tracking-wide);
 }
 
 .timeline-panel {
-  max-width: 928px;
-  margin: 0 auto;
+  margin: 0;
   padding: var(--space-300);
   border: 1px solid var(--border-subtle);
   border-radius: var(--rounded-xl);
@@ -791,6 +787,7 @@ body.has-full-hero [data-reveal] {
 }
 
 .timeline-panel p {
+  max-width: 65ch;
   color: var(--muted);
 }
 
@@ -857,6 +854,7 @@ body.has-full-hero [data-reveal] {
 }
 
 .proof-row p {
+  max-width: 65ch;
   color: var(--muted);
 }
 
@@ -940,6 +938,7 @@ body.has-full-hero [data-reveal] {
 }
 
 .faq-answer {
+  max-width: 65ch;
   padding: 0 var(--space-100) var(--space-200);
   color: var(--muted);
 }
@@ -1042,10 +1041,6 @@ body.has-full-hero [data-reveal] {
     padding: calc(var(--space-800) + var(--space-400)) var(--space-200) var(--space-600);
   }
 
-  .hero-title {
-    font-size: clamp(2.125rem, 8.5vw, 2.75rem);
-  }
-
   .hero-ctas .btn,
   .final-cta-actions .btn {
     width: 100%;
@@ -1133,6 +1128,7 @@ body.has-full-hero [data-reveal] {
   .faq-caret,
   .faq-contact-link,
   .faq-contact-link svg,
+  .reveal-line,
   .reveal-word {
     transition: none;
   }
@@ -1155,6 +1151,7 @@ body.has-full-hero [data-reveal] {
   /* Meaning stays: the full sentence and the completed sequence, no travel. */
   .hero-video,
   .hero-shell,
+  .reveal-line,
   .reveal-word {
     transform: none;
   }
@@ -1169,6 +1166,9 @@ body.has-full-hero [data-reveal] {
 
   .tagline-text.is-armed .reveal-line {
     clip-path: none;
+    color: var(--ink);
+    opacity: 1;
+    transform: none;
   }
 
   .reveal-word {

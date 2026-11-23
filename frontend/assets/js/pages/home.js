@@ -212,70 +212,71 @@ window.addEventListener('scroll', scheduleScrollUpdate, { passive: true });
 window.addEventListener('resize', scheduleScrollUpdate, { passive: true });
 window.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('change', scheduleScrollUpdate);
 
-// ---------- Focal moment: three-line tagline wipe ----------
+// ---------- Focal moment: three-line tagline line-by-line scroll reveal ----------
 function initTaglineReveal() {
   const el = document.getElementById('taglineRevealText');
   if (!el) return;
 
-  // Rebuild the original <br> separated copy as three wipeable lines.
-  const perLine = [[]];
+  // Rebuild the original <br> separated copy into three masked lines that reveal line-by-line on scroll.
+  const rawLines = [''];
   [...el.childNodes].forEach((node) => {
     if (node.nodeName === 'BR') {
-      perLine.push([]);
+      rawLines.push('');
       return;
     }
-    String(node.textContent || '')
-      .split(/(\s+)/)
-      .forEach((part) => {
-        if (part) perLine[perLine.length - 1].push(part);
-      });
+    rawLines[rawLines.length - 1] += String(node.textContent || '');
   });
+
+  const cleanLines = rawLines.map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  if (!cleanLines.length) return;
 
   el.textContent = '';
   const lines = [];
-  const words = [];
 
-  perLine.forEach((tokens) => {
-    if (!tokens.length) return;
+  cleanLines.forEach((text, index) => {
+    const mask = document.createElement('span');
+    mask.className = 'reveal-line-mask';
+
     const line = document.createElement('span');
     line.className = 'reveal-line';
-    tokens.forEach((part) => {
-      if (/^\s+$/.test(part)) {
-        line.append(document.createTextNode(' '));
-        return;
-      }
-      const word = document.createElement('span');
-      word.className = 'reveal-word';
-      word.textContent = part;
-      line.append(word);
-      words.push(word);
-    });
-    el.append(line);
+    line.dataset.lineIndex = String(index);
+    line.textContent = text;
+
+    mask.append(line);
+    el.append(mask);
     lines.push(line);
   });
 
-  if (!lines.length) return;
   if (reduceMotion()) {
-    words.forEach((word) => word.classList.add('is-lit'));
+    lines.forEach((line) => {
+      line.style.setProperty('--line-wipe', '1');
+      line.classList.add('is-lit', 'is-complete');
+    });
     return;
   }
 
-  // Script arms the wipe, so a failed script never hides the sentence.
+  // Script arms the line-by-line reveal, so a failed script never hides the sentence.
   el.classList.add('is-armed');
   scrollTasks.push(() => {
+    if (reduceMotion()) {
+      lines.forEach((line) => {
+        line.style.setProperty('--line-wipe', '1');
+        line.classList.add('is-lit', 'is-complete');
+      });
+      return;
+    }
     const rect = el.getBoundingClientRect();
     const vh = window.innerHeight || 800;
-    const start = vh * 0.85;
-    const distance = rect.height + vh * 0.42;
+    const start = vh * 0.86;
+    const distance = rect.height + vh * 0.44;
     const progress = distance > 0 ? clamp01((start - rect.top) / distance) : 1;
 
     lines.forEach((line, index) => {
       const local = clamp01((progress - index / lines.length) * lines.length);
       line.style.setProperty('--line-wipe', local.toFixed(3));
+      line.classList.toggle('is-lit', local >= 0.14);
+      line.classList.toggle('is-complete', local >= 0.92);
     });
-
-    const litCount = Math.round(progress * words.length);
-    words.forEach((word, index) => word.classList.toggle('is-lit', index < litCount));
   });
 }
 

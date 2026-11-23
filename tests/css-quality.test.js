@@ -51,3 +51,20 @@ test('Reduced-motion media query present in animated stylesheets', () => {
     assert.ok(css.includes('prefers-reduced-motion: reduce'), `${rel} missing prefers-reduced-motion block`);
   }
 });
+
+test('Line-by-line scroll reveal contract exists in base.css, home.css, site-layout.js, and home.js', () => {
+  const baseCss = fs.readFileSync(path.resolve('frontend/assets/css/base.css'), 'utf8');
+  const homeCss = fs.readFileSync(path.resolve('frontend/assets/css/pages/home.css'), 'utf8');
+  const siteLayoutJs = fs.readFileSync(path.resolve('frontend/assets/js/components/site-layout.js'), 'utf8');
+  const homeJs = fs.readFileSync(path.resolve('frontend/assets/js/pages/home.js'), 'utf8');
+
+  for (const selector of ['.scroll-line-mask', '.scroll-line', '[data-line-group="armed"]', '[data-line-group="visible"]', '--line-i']) {
+    assert.ok(baseCss.includes(selector), `base.css missing line-by-line reveal token ${selector}`);
+  }
+  for (const selector of ['.reveal-line-mask', '.reveal-line', '--line-wipe']) {
+    assert.ok(homeCss.includes(selector), `home.css missing tagline line-by-line selector ${selector}`);
+  }
+  assert.ok(!homeCss.includes('body.has-full-hero [data-reveal]'), 'home.css must not suppress [data-reveal] line-by-line scroll reveals');
+  assert.ok(siteLayoutJs.includes('splitElementIntoLines'), 'site-layout.js must split text elements into visual lines');
+  assert.ok(homeJs.includes('reveal-line-mask'), 'home.js must wrap tagline lines in .reveal-line-mask for line-by-line scroll reveal');
+});

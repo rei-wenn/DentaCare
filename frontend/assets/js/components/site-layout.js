@@ -144,28 +144,319 @@ function wireMobileMenu(header) {
   });
 }
 
-function wireScrollReveal() {
-  const targets = document.querySelectorAll('[data-reveal]');
+const LINE_TEXT_SELECTOR =
+  'h1:not(.hero-title), h2:not(#taglineRevealText), h3, .lp-lead, .section-sub, .page-hero p, .about-text p, .mv p, .problem-item p, .benefit-item p, .proof-row p, .values-grid p, .final-cta-inner p, .cta-band p, .service p, .lp-card p, .dentist p, .gallery-grid figcaption';
+
+const LINE_GROUP_SELECTOR =
+  '.lp-head, .problem-item, .benefit-item, .editorial-media-stage, .service, .how-steps > li, .timeline-box, .proof-row, .faq-head, .faq-item, .final-cta-card, .about-text, .about-photo, .mv > div, .dentist, .gallery-grid > figure, .values-grid > div, .services-toolbar, .contact-info, .map, #inquiryForm';
+
+const TEXT_ONLY_GROUP_SELECTOR = '.lp-head, .faq-head, .about-text, .mv > div, .values-grid > div';
+
+let isSplittingLines = false;
+
+function tokenizeNodes(nodes) {
+  const tokens = [];
+  for (const node of nodes) {
+    if (node.nodeType === 3) {
+      String(node.textContent || '')
+        .split(/(\s+)/)
+        .forEach((part) => {
+          if (!part) return;
+          if (/^\s+$/.test(part)) tokens.push({ type: 'space' });
+          else tokens.push({ type: 'word', text: part });
+        });
+    } else if (node.nodeType === 1) {
+      if (node.nodeName === 'BR') {
+        tokens.push({ type: 'br' });
+      } else if (node.nodeName === 'STRONG' || node.nodeName === 'EM' || node.nodeName === 'B') {
+        const tag = node.nodeName.toLowerCase();
+        const cls = node.className || '';
+        String(node.textContent || '')
+          .split(/(\s+)/)
+          .forEach((part) => {
+            if (!part) return;
+            if (/^\s+$/.test(part)) tokens.push({ type: 'space' });
+            else tokens.push({ type: 'styledWord', tag, className: cls, text: part });
+          });
+      } else {
+        tokens.push({ type: 'element', node: node.cloneNode(true) });
+      }
+    }
+  }
+  return tokens;
+}
+
+function buildTokenNode(token) {
+  if (token.type === 'word') {
+    return document.createTextNode(token.text);
+  }
+  if (token.type === 'styledWord') {
+    const el = document.createElement(token.tag);
+    if (token.className) el.className = token.className;
+    el.textContent = token.text;
+    return el;
+  }
+  if (token.type === 'element') {
+    return token.node.cloneNode(true);
+  }
+  return document.createTextNode('');
+}
+
+function splitElementIntoLines(el, startLineIndex = 0, forceResplit = false) {
+  if (!el || el.id === 'taglineRevealText' || el.closest('#taglineRevealText')) return 0;
+  if (el.closest('[hidden], dialog:not([open])')) return 0;
+
+  if (el.dataset.lineSplit === 'true' && !forceResplit) {
+    const existing = el.querySelectorAll(':scope > .scroll-line-mask > .scroll-line');
+    existing.forEach((line, i) => {
+      line.style.setProperty('--line-i', String(Math.min(startLineIndex + i, 8)));
+    });
+    return existing.length;
+  }
+
+  if (!el._originalNodes) {
+    el._originalNodes = [...el.childNodes].map((n) => n.cloneNode(true));
+  }
+
+  const sourceNodes = el._originalNodes.map((n) => n.cloneNode(true));
+  const rawText = sourceNodes.map((n) => n.textContent || '').join('').trim();
+  if (!rawText) return 0;
+
+  const hasLayout = typeof el.getClientRects === 'function' && el.getClientRects().length > 0;
+  const tokens = tokenizeNodes(sourceNodes);
+  if (!tokens.length) return 0;
+
+  isSplittingLines = true;
+  try {
+    if (!hasLayout) {
+      el.textContent = '';
+      const mask = document.createElement('span');
+      mask.className = 'scroll-line-mask';
+      const line = document.createElement('span');
+      line.className = 'scroll-line';
+      line.style.setProperty('--line-i', String(Math.min(startLineIndex, 8)));
+      sourceNodes.forEach((n) => line.append(n));
+      mask.append(line);
+      el.append(mask);
+      el.dataset.lineSplit = 'true';
+      return 1;
+    }
+
+    // 1. Render measurement spans in one pass to detect visual line breaks
+    el.textContent = '';
+    const measured = [];
+    for (const token of tokens) {
+      if (token.type === 'space') {
+        el.append(document.createTextNode(' '));
+      } else if (token.type === 'br') {
+        const br = document.createElement('br');
+        el.append(br);
+        measured.push({ token, span: null, forceBreak: true });
+      } else {
+        const span = document.createElement('span');
+        span.className = 'scroll-measure-token';
+        span.append(buildTokenNode(token));
+        el.append(span);
+        measured.push({ token, span, forceBreak: false });
+      }
+    }
+
+    // 2. Read offsetTop in a single layout pass to group tokens into visual lines
+    const lines = [];
+    let currentLine = [];
+    let currentTop = null;
+
+    for (const item of measured) {
+      if (item.forceBreak) {
+        if (currentLine.length) {
+          lines.push(currentLine);
+          currentLine = [];
+        }
+        currentTop = null;
+        continue;
+      }
+      const top = item.span.offsetTop;
+      if (currentTop !== null && Math.abs(top - currentTop) > 5 && currentLine.length) {
+        lines.push(currentLine);
+        currentLine = [item.token];
+        currentTop = top;
+      } else {
+        currentLine.push(item.token);
+        if (currentTop === null) currentTop = top;
+      }
+    }
+    if (currentLine.length) lines.push(currentLine);
+
+    if (!lines.length) {
+      el.textContent = '';
+      sourceNodes.forEach((n) => el.append(n));
+      return 0;
+    }
+
+    // 3. Build masked .scroll-line-mask > .scroll-line elements
+    el.textContent = '';
+    lines.forEach((lineTokens, idx) => {
+      const mask = document.createElement('span');
+      mask.className = 'scroll-line-mask';
+
+      const line = document.createElement('span');
+      line.className = 'scroll-line';
+      line.style.setProperty('--line-i', String(Math.min(startLineIndex + idx, 8)));
+
+      lineTokens.forEach((tok, tokIdx) => {
+        if (tokIdx > 0) line.append(document.createTextNode(' '));
+        line.append(buildTokenNode(tok));
+      });
+
+      mask.append(line);
+      el.append(mask);
+    });
+
+    el.dataset.lineSplit = 'true';
+    return lines.length;
+  } finally {
+    isSplittingLines = false;
+  }
+}
+
+export function wireScrollReveal() {
+  const targets = [...document.querySelectorAll('[data-reveal]')];
   if (!targets.length) return;
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const reduced = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   if (reduced || typeof IntersectionObserver === 'undefined') {
     targets.forEach((el) => {
       el.dataset.reveal = 'visible';
     });
     return;
   }
+
   const io = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
-        if (entry.isIntersecting) {
-          entry.target.dataset.reveal = 'visible';
-          io.unobserve(entry.target);
+        if (!entry.isIntersecting) continue;
+        const target = entry.target;
+        if (target.hasAttribute('data-reveal')) {
+          target.dataset.reveal = 'visible';
         }
+        if (target.hasAttribute('data-line-group')) {
+          target.dataset.lineGroup = 'visible';
+        }
+        io.unobserve(target);
       }
     },
-    { threshold: 0.12 }
+    { threshold: 0.12, rootMargin: '0px 0px -32px 0px' }
   );
-  targets.forEach((el) => io.observe(el));
+
+  const prepareGroup = (group, colOffset = 0, alreadyVisible = false) => {
+    if (group.matches?.(TEXT_ONLY_GROUP_SELECTOR)) {
+      group.dataset.lineOnly = 'true';
+    }
+    group.style.setProperty('--group-i', String(Math.min(colOffset, 6)));
+
+    let lineCursor = colOffset;
+    const textEls = [...group.querySelectorAll(LINE_TEXT_SELECTOR)].filter(
+      (el) => el.closest(LINE_GROUP_SELECTOR) === group
+    );
+    if (group.matches?.(LINE_TEXT_SELECTOR)) {
+      textEls.unshift(group);
+    }
+
+    for (const textEl of textEls) {
+      const count = splitElementIntoLines(textEl, lineCursor);
+      lineCursor += Math.max(1, count);
+    }
+
+    if (alreadyVisible || group.dataset.lineGroup === 'visible') {
+      group.dataset.lineGroup = 'visible';
+    } else {
+      group.dataset.lineGroup = 'armed';
+      io.observe(group);
+    }
+  };
+
+  const prepareSection = (section, forceResplit = false) => {
+    const sectionDone = section.dataset.reveal === 'visible';
+    const groups = [...section.querySelectorAll(LINE_GROUP_SELECTOR)];
+
+    // Split direct standalone text elements inside the section (not owned by a sub-group)
+    let standaloneCursor = 0;
+    const standaloneTexts = [...section.querySelectorAll(LINE_TEXT_SELECTOR)].filter(
+      (el) => !el.closest(LINE_GROUP_SELECTOR)
+    );
+    for (const textEl of standaloneTexts) {
+      const count = splitElementIntoLines(textEl, standaloneCursor, forceResplit);
+      standaloneCursor += Math.max(1, count);
+    }
+
+    // Measure horizontal row neighbors so side-by-side items cascade line-by-line
+    let prevTop = null;
+    let colOffset = 0;
+    for (const group of groups) {
+      const rectTop = Math.round(group.getBoundingClientRect?.().top ?? 0);
+      if (prevTop !== null && Math.abs(rectTop - prevTop) <= 24) {
+        colOffset = Math.min(colOffset + 1, 5);
+      } else {
+        colOffset = 0;
+        prevTop = rectTop;
+      }
+      if (forceResplit) {
+        const groupTexts = [...group.querySelectorAll(LINE_TEXT_SELECTOR)];
+        groupTexts.forEach((t) => splitElementIntoLines(t, colOffset, true));
+      } else {
+        prepareGroup(group, colOffset, sectionDone);
+      }
+    }
+
+    if (!sectionDone) {
+      section.dataset.reveal = 'armed';
+      io.observe(section);
+    }
+  };
+
+  targets.forEach((section) => prepareSection(section));
+
+  // Watch dynamically hydrated grids (#homeServiceGrid, #servicesGrid, #teamGrid)
+  if (typeof MutationObserver !== 'undefined') {
+    const dynamicGrids = document.querySelectorAll('#homeServiceGrid, #servicesGrid, #teamGrid');
+    if (dynamicGrids.length) {
+      const mo = new MutationObserver((mutations) => {
+        if (isSplittingLines) return;
+        for (const m of mutations) {
+          const grid = m.target.closest?.('#homeServiceGrid, #servicesGrid, #teamGrid') || m.target;
+          const parentSection = grid.closest?.('[data-reveal]');
+          const sectionVisible = parentSection?.dataset.reveal === 'visible';
+          const items = [...grid.querySelectorAll('.service, .dentist')];
+          items.forEach((item, idx) => {
+            if (item.dataset.lineGroup) return;
+            prepareGroup(item, idx % 4, false);
+            if (sectionVisible) {
+              requestAnimationFrame(() => {
+                item.dataset.lineGroup = 'visible';
+              });
+            }
+          });
+        }
+      });
+      dynamicGrids.forEach((g) => mo.observe(g, { childList: true }));
+    }
+  }
+
+  // Re-split visual lines on viewport width change so responsive line wrapping stays exact
+  let lastWidth = window.innerWidth || 0;
+  let resizeTimer = null;
+  window.addEventListener(
+    'resize',
+    () => {
+      const w = window.innerWidth || 0;
+      if (Math.abs(w - lastWidth) < 18) return;
+      lastWidth = w;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        targets.forEach((section) => prepareSection(section, true));
+      }, 140);
+    },
+    { passive: true }
+  );
 }
 
 export function announcePolite(message) {
