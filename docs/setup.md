@@ -53,7 +53,8 @@ Configure secrets in Supabase (`supabase secrets set ...` or Dashboard -> Edge F
 
 - `RESEND_API_KEY` & `EMAIL_FROM` (for `send-appointment-email`)
 - `INTERNAL_WEBHOOK_SECRET` (for `send-appointment-email` and `appointment-reminders` cron triggers)
-- `LLM_API_KEY` (optional; Den & Dr. Quack fall back deterministically when unset)
+- `LLM_API_KEY` (optional; Dr. Quack falls back deterministically when unset)
+- `LLM_MODEL_PATIENT` / `LLM_MODEL_ADMIN` (optional model overrides for Dr. Quack's patient and staff modes; the old `LLM_MODEL_DEN` / `LLM_MODEL_QUACK` names still work)
 - `ALLOWED_ORIGINS` (comma-separated origins, e.g. `http://localhost:8080,https://YOUR-DOMAIN`)
 
 Then deploy or run locally:

@@ -1,6 +1,6 @@
 // Enriched Service details modal (index.html, pages/services.html).
 // Shows semantic photo, typical steps, duration, live next 3 open slots across
-// active dentists via get_available_slots, and an "Ask Den" CTA.
+// active dentists via get_available_slots, and an "Ask Dr. Quack" CTA.
 import { supabase } from '../core/supabase.js';
 import { getClinicData } from '../core/clinic-data.js';
 import { fmtDate, fmtTime, todayInManila, dayOfWeek } from '../core/format.js';
@@ -113,7 +113,7 @@ if (modal) {
   const stepsEl = document.getElementById('modalSteps');
   const slotsEl = document.getElementById('modalSlots');
   const bookBtn = document.getElementById('modalBookBtn');
-  const askDenBtn = document.getElementById('modalAskDenBtn');
+  const askDrQuackBtn = document.getElementById('modalAskDrQuackBtn');
 
   let currentServiceTitle = '';
 
@@ -226,10 +226,10 @@ if (modal) {
     openServiceModal(btn);
   });
 
-  askDenBtn?.addEventListener('click', () => {
+  askDrQuackBtn?.addEventListener('click', () => {
     modal.close();
     window.dispatchEvent(
-      new CustomEvent('dentacare:open-den', {
+      new CustomEvent('dentacare:open-dr-quack', {
         detail: {
           context: currentServiceTitle,
           prompt: `Tell me what to expect for ${currentServiceTitle} and how to prepare.`,

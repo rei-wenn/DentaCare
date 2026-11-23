@@ -1,7 +1,7 @@
-import type { CallerContext } from '../_shared/auth.ts';
-import { AppError } from '../_shared/errors.ts';
-import type { LlmToolSpec } from '../_shared/llm.ts';
-import { getEnv } from '../_shared/supabase.ts';
+import type { CallerContext } from '../../_shared/auth.ts';
+import { AppError } from '../../_shared/errors.ts';
+import type { LlmToolSpec } from '../../_shared/llm.ts';
+import { getEnv } from '../../_shared/supabase.ts';
 
 export const PUBLIC_TOOLS = [
   'list_services',
@@ -43,7 +43,7 @@ const TOOL_ALIASES: Record<string, string> = {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-export const DEN_TOOL_SPECS: LlmToolSpec[] = [
+export const PATIENT_TOOL_SPECS: LlmToolSpec[] = [
   {
     name: 'list_services',
     description: 'List active dental services with descriptions, durations, and fees.',
@@ -156,7 +156,7 @@ async function signPayload(payload: string, secret?: string): Promise<string> {
     secret ??
     getEnv('INTERNAL_WEBHOOK_SECRET') ??
     getEnv('SUPABASE_ANON_KEY') ??
-    'dentacare-den-confirm-secret';
+    'dentacare-assistant-confirm-secret';
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey(
     'raw',
@@ -222,7 +222,7 @@ function isMutatingTool(name: string): boolean {
   return (MUTATING_TOOLS as readonly string[]).includes(name);
 }
 
-export async function executeDenTool({
+export async function executePatientTool({
   toolName,
   args = {},
   userClient,
@@ -238,7 +238,7 @@ export async function executeDenTool({
   secret?: string;
 }): Promise<Record<string, unknown>> {
   if (!isPublicTool(toolName) && !isPatientTool(toolName)) {
-    throw new AppError('UNKNOWN_TOOL', `Tool "${toolName}" is not supported by Den.`, 400);
+    throw new AppError('UNKNOWN_TOOL', `Tool "${toolName}" is not available in patient mode.`, 400);
   }
 
   if (!isPublicTool(toolName) && !caller.user) {

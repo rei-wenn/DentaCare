@@ -1,7 +1,7 @@
 // Services page (pages/services.html):
 // - Hydrates all active services via clinic-data.js (with static HTML fallback)
 // - Sort controls (Popular, Duration) + keyword filter
-// - Deep link to Den patient assistant ("Not sure? Ask Den")
+// - Deep link to Dr. Quack ("Not sure? Ask Dr. Quack")
 import { getClinicData } from '../core/clinic-data.js';
 import { ROUTES, route } from '../core/routes.js';
 
@@ -22,7 +22,7 @@ const grid = document.getElementById('servicesGrid');
 const sortSelect = document.getElementById('serviceSort');
 const searchInput = document.getElementById('serviceSearch');
 const countLabel = document.getElementById('serviceCount');
-const askDenBtn = document.getElementById('askDenServicesBtn');
+const askDrQuackBtn = document.getElementById('askDrQuackServicesBtn');
 
 let allServices = [];
 
@@ -132,9 +132,9 @@ async function initServicesPage() {
 
   sortSelect?.addEventListener('change', renderServices);
   searchInput?.addEventListener('input', renderServices);
-  askDenBtn?.addEventListener('click', () => {
+  askDrQuackBtn?.addEventListener('click', () => {
     window.dispatchEvent(
-      new CustomEvent('dentacare:open-den', {
+      new CustomEvent('dentacare:open-dr-quack', {
         detail: {
           context: 'Services catalog',
           prompt: 'I am not sure which dental treatment fits my needs. Can you help me choose?',

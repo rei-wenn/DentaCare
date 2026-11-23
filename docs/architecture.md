@@ -33,12 +33,12 @@ caller first.
 | Welcome | `account/welcome.html` | `pages/welcome.js` | `pages/account.css` |
 | Reset password | `account/reset-password.html` | `pages/reset-password.js` | `pages/account.css` |
 | Patient portal | `account/portal.html` | `pages/portal.js` | `pages/portal.css` |
-| Staff dashboard | `admin/index.html` | `pages/admin.js`, `pages/admin-billing.js`, `pages/admin-stock.js`, `pages/admin-records.js`, `components/dr-quack.js` | `pages/admin.css`, `components/dr-quack.css` |
+| Staff dashboard | `admin/index.html` | `pages/admin.js`, `pages/admin-billing.js`, `pages/admin-stock.js`, `pages/admin-records.js` | `pages/admin.css`, `components/dr-quack.css` |
 | Patient profile (staff) | `admin/patient.html` | `pages/admin.js`, `pages/admin-records.js`, `pages/admin-billing.js` | `pages/admin.css` |
 | Not found | `404.html` | `components/site-layout.js`, `components/header-auth.js` | — |
 
 Script and style paths are under `frontend/assets/js/` and `frontend/assets/css/`.
-Every non-admin page automatically mounts the **Den** patient assistant (`components/den-bot.js` + `components/den-widget.css`) via `components/site-layout.js`.
+Every page automatically mounts **Dr. Quack**, the one AI assistant, via `components/site-layout.js`. See [AI assistant](#ai-assistant-dr-quack) below.
 
 Every page also loads:
 
@@ -124,6 +124,7 @@ patient -> the page they were going to (default: booking).
 | `20261125000000_den_ai.sql` | `den_conversations`, `den_messages`, `ai_rate_limits` |
 | `20261126000000_dr_quack.sql` | `agent_runs`, `agent_steps`, `admin_audit_logs` |
 | `20261127000000_cross_plan_alignment.sql` | Cross-plan alignment: `is_dentist_available` 4-arg fix, `email_outbox` & realtime reconciliation, Google OAuth avatar sync |
+| `20261129000000_unified_dr_quack.sql` | Renames Den tables to `assistant_conversations` / `assistant_messages`, adds `assistant_role` + `public.assistant_role()`, role-scoped conversation RLS |
 
 Migrations are history: never edit or delete one that has been applied.
 Every change is a new, later-dated file (`npx supabase migration new name`).
@@ -132,8 +133,7 @@ Every change is a new, later-dated file (`npx supabase migration new name`).
 
 | Function | Auth | Purpose |
 |---|---|---|
-| `den-chat` | Public / Patient JWT (RLS) | Patient AI assistant ("Den") with prompt-injection guardrails, sliding-window rate limits, and HMAC confirmation tokens for mutations |
-| `dr-quack-agent` | Admin JWT (`is_admin()`) | Multi-step staff copilot ("Dr. Quack") with Plan → Inspect → Approve workflow, idempotent step execution, and `admin_audit_logs` |
+| `dr-quack` | Anyone; role resolved per request from the JWT + `profiles.role` | The one AI assistant. Patient mode (guests, patients): prompt-injection guardrails, rate limits, HMAC confirmation tokens for mutations. Staff mode (admins): Plan → Inspect → Approve runs, idempotent step execution, `admin_audit_logs` |
 | `send-appointment-email` | Webhook secret or Admin JWT | Processes `email_outbox` via Resend with Asia/Manila templates, RFC 5545 `.ics` attachments, retry caps, and explicit admin manual retries |
 | `appointment-reminders` | Webhook secret (`pg_cron`) | Scans upcoming confirmed visits in the 23h–25h window and enqueues 24-hour reminder emails |
 
@@ -157,6 +157,47 @@ Functions the website calls:
 also lets anyone test whether an email is registered (Supabase rate limits
 apply). To hide it, make `explainLoginFailure` in `pages/login.js` return
 "Email or password is incorrect" for every failure.
+
+## AI assistant (Dr. Quack)
+
+DentaCare has one assistant, **Dr. Quack**, with one chat interface and one
+Edge Function. The signed-in user's Supabase role picks the mode:
+
+| Role | Mode | Can do |
+|---|---|---|
+| Guest (signed out) | Patient | Services, dentists, hours, open times, send an inquiry |
+| Patient | Patient | All of the above, plus own appointments and bills; book, reschedule, cancel after confirming |
+| Admin | Staff | Briefings, schedule, patients, billing, stock, inquiries; writes only after approval, every one audited |
+
+```text
+Browser: components/dr-quack.js (shell: launcher, panel, messages, composer)
+         ├─ dr-quack-patient.js   patient mode: copy, starters, slot cards, confirmations
+         ├─ dr-quack-staff.js     staff mode: playbooks, plan stepper, approval cards
+         └─ dr-quack-client.js    POST /functions/v1/dr-quack (+ JWT, role hint)
+                │
+Edge Function: supabase/functions/dr-quack/index.ts
+         1. verify JWT, read profiles.role  -> guest | patient | admin   (roles.ts)
+         2. refuse a claimed role you don't hold (403), stale hint (409 ROLE_CHANGED)
+         3. refuse actions/tools outside the role's list
+         4. patient/handler.ts  or  admin/handler.ts  (own prompt, tools, rate limit)
+                │  all queries use the caller's JWT
+Postgres RLS: assistant_conversations / assistant_messages scoped to
+              owner AND assistant_role = public.assistant_role();
+              agent_runs, agent_steps, admin_audit_logs need is_admin()
+```
+
+- **Separate contexts.** Each conversation is stored with the role it was
+  created under. The server only continues a conversation for the same owner
+  and role; the browser drops the conversation whenever the role changes
+  (sign in, sign out, another account).
+- **The browser never decides access.** It renders the mode it thinks
+  applies, but the server re-resolves the role on every request and RLS
+  checks every query.
+- **Staff dashboard.** `admin.js` calls `attachStaffWorkspace()` to lend
+  Dr. Quack its live data (offline answers), its "Ask Dr. Quack" button and
+  the Dr. Quack view, where the same panel docks in place.
+- **Opening it from a page.** Dispatch `dentacare:open-dr-quack` with an
+  optional `detail.prompt`; mark the button `data-dr-quack-open`.
 
 ## Adding a page
 

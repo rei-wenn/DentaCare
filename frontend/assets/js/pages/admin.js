@@ -2,7 +2,7 @@
 // Architecture:
 //  - Single-fetch shared `adminStore` consumed by Overview, Appointments, Patients,
 //    Bills (admin-billing.js), Stock (admin-stock.js), Records (admin-records.js),
-//    Analytics, and Dr. Quack (dr-quack.js).
+//    Analytics, and Dr. Quack staff mode (dr-quack.js, the shared assistant).
 //  - Uses accessible dialogs/toasts and strict DOM construction (textContent/createElement only).
 import { supabase } from '../core/supabase.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../core/config.js';
@@ -12,7 +12,7 @@ import { ROUTES, route } from '../core/routes.js';
 import { subscribeAdminWorkspace } from '../core/realtime.js';
 import { showToast, createRetryBanner } from '../components/toast.js';
 import { createDrawer } from '../components/drawer.js';
-import { initDrQuack } from '../components/dr-quack.js';
+import { attachStaffWorkspace } from '../components/dr-quack.js';
 import { initGooeyPill, countTo, playEntrance, setRing, replayCharts } from '../components/admin-motion.js';
 import { renderBillsView, openCreateBillDrawer, openRecordPaymentDrawer } from './admin-billing.js';
 import { renderStockView, openStockItemDrawer, itemAlertState } from './admin-stock.js';
@@ -1359,6 +1359,8 @@ function showView(name) {
   if (location.hash !== '#' + name) {
     history.replaceState(null, '', '#' + name);
   }
+  // The Dr. Quack view hosts the same assistant panel, docked.
+  quackApi?.dockInto(name === 'dr-quack' ? $('drQuackFullHost') : null);
 }
 
 function renderAll() {
@@ -1606,7 +1608,9 @@ function wireControls() {
     }
   });
 
-  quackApi = initDrQuack({ getStore: getAdminStore, onNavigate: showView, onRefresh: refreshAll });
+  // Dr. Quack is mounted site-wide; the dashboard lends it live data, its trigger and a dock.
+  quackApi = attachStaffWorkspace({ getStore: getAdminStore, onNavigate: showView, onRefresh: refreshAll });
+  if (!$('view-dr-quack')?.hidden) quackApi.dockInto($('drQuackFullHost'));
 
   // Refresh walk-in wait timers every 60s and tear down on pagehide
   const walkinTimer = setInterval(() => {

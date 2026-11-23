@@ -263,8 +263,7 @@ await checkRpc('check_email_status', { p_email: 'nobody@example.com' });
 await checkRpc('set_my_username', { p_username: 'verify_check' }, { needsAuth: true });
 
 console.log('\n-- edge functions & CORS probes --');
-await checkEdgeFunction('den-chat');
-await checkEdgeFunction('dr-quack-agent', { expectRejectUnauthorized: true });
+await checkEdgeFunction('dr-quack');
 await checkEdgeFunction('send-appointment-email', { expectRejectUnauthorized: true });
 await checkEdgeFunction('appointment-reminders', { expectRejectUnauthorized: true });
 

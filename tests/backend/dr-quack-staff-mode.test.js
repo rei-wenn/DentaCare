@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   handler,
   resetAgentRunsMemory,
-} from '../../supabase/functions/dr-quack-agent/index.ts';
+} from '../../supabase/functions/dr-quack/index.ts';
 import { resetRateLimitMemory } from '../../supabase/functions/_shared/rate-limit.ts';
 import {
   DR_QUACK_MOODS,
@@ -111,12 +111,12 @@ function createQuackMockClient({ role = 'admin', userId = 'admin-1' } = {}) {
   };
 }
 
-test('dr-quack-agent: rejects unauthenticated (401) and non-admin patient (403) before any execution', async () => {
+test('dr-quack staff mode: rejects unauthenticated (401) and non-admin patient (403) before any execution', async () => {
   resetRateLimitMemory();
   resetAgentRunsMemory();
 
   const anonRes = await handler(
-    new Request('https://fn.local/dr-quack-agent/plan', {
+    new Request('https://fn.local/dr-quack/plan', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ goal: 'Check today schedule' }),
@@ -126,7 +126,7 @@ test('dr-quack-agent: rejects unauthenticated (401) and non-admin patient (403) 
 
   const patientClient = createQuackMockClient({ role: 'patient', userId: 'pat-99' });
   const patientRes = await handler(
-    new Request('https://fn.local/dr-quack-agent/plan', {
+    new Request('https://fn.local/dr-quack/plan', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -140,7 +140,7 @@ test('dr-quack-agent: rejects unauthenticated (401) and non-admin patient (403) 
   assert.equal(patientClient.rpcCalls.length, 0);
 });
 
-test('dr-quack-agent /plan: enforces MAX_TOOL_STEPS=10, auto-runs read tools, pauses writes at awaiting_approval', async () => {
+test('dr-quack staff mode /plan: enforces MAX_TOOL_STEPS=10, auto-runs read tools, pauses writes at awaiting_approval', async () => {
   resetRateLimitMemory();
   resetAgentRunsMemory();
   const adminClient = createQuackMockClient({ role: 'admin', userId: 'admin-1' });
@@ -150,7 +150,7 @@ test('dr-quack-agent /plan: enforces MAX_TOOL_STEPS=10, auto-runs read tools, pa
     args: {},
   }));
   const overRes = await handler(
-    new Request('https://fn.local/dr-quack-agent/plan', {
+    new Request('https://fn.local/dr-quack/plan', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -165,7 +165,7 @@ test('dr-quack-agent /plan: enforces MAX_TOOL_STEPS=10, auto-runs read tools, pa
   assert.equal(overBody.error.code, 'MAX_STEPS_EXCEEDED');
 
   const planRes = await handler(
-    new Request('https://fn.local/dr-quack-agent/plan', {
+    new Request('https://fn.local/dr-quack/plan', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -193,13 +193,13 @@ test('dr-quack-agent /plan: enforces MAX_TOOL_STEPS=10, auto-runs read tools, pa
   assert.equal(adminClient.rpcCalls.length, 1); // Only read step executed during /plan
 });
 
-test('dr-quack-agent /approve: supports per-step approval, writes audit logs, and is idempotent on double-click', async () => {
+test('dr-quack staff mode /approve: supports per-step approval, writes audit logs, and is idempotent on double-click', async () => {
   resetRateLimitMemory();
   resetAgentRunsMemory();
   const adminClient = createQuackMockClient({ role: 'admin', userId: 'admin-1' });
 
   const planRes = await handler(
-    new Request('https://fn.local/dr-quack-agent/plan', {
+    new Request('https://fn.local/dr-quack/plan', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -221,7 +221,7 @@ test('dr-quack-agent /approve: supports per-step approval, writes audit logs, an
 
   // Approve ONLY stepAdjust (per-step filtering rejects stepConfirm)
   const approveRes1 = await handler(
-    new Request('https://fn.local/dr-quack-agent/approve', {
+    new Request('https://fn.local/dr-quack/approve', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -247,7 +247,7 @@ test('dr-quack-agent /approve: supports per-step approval, writes audit logs, an
 
   // Double-click /approve: must NOT re-execute anything
   const approveRes2 = await handler(
-    new Request('https://fn.local/dr-quack-agent/approve', {
+    new Request('https://fn.local/dr-quack/approve', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -268,7 +268,7 @@ test('dr-quack-agent /approve: supports per-step approval, writes audit logs, an
   assert.equal(adminClient.auditLogs.length, 1);
 });
 
-test('dr-quack Plan 06: avatar renders all 6 moods (< 6 KB) and draft_and_send_inquiry_reply enforces Plan -> Approve -> Audit', async () => {
+test('dr-quack staff mode: avatar renders all 6 moods (< 6 KB) and draft_and_send_inquiry_reply enforces Plan -> Approve -> Audit', async () => {
   // 1. Validate white duck SVG avatar (< 6 KB) across all 6 mood states
   assert.deepEqual(DR_QUACK_MOODS, [
     'idle',
@@ -313,7 +313,7 @@ test('dr-quack Plan 06: avatar renders all 6 moods (< 6 KB) and draft_and_send_i
   const adminClient = createQuackMockClient({ role: 'admin', userId: 'admin-1' });
 
   const planRes = await handler(
-    new Request('https://fn.local/dr-quack-agent/plan', {
+    new Request('https://fn.local/dr-quack/plan', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -343,7 +343,7 @@ test('dr-quack Plan 06: avatar renders all 6 moods (< 6 KB) and draft_and_send_i
   assert.equal(planBody.run.steps[0].risk_tier, 'write_high');
 
   const approveRes = await handler(
-    new Request('https://fn.local/dr-quack-agent/approve', {
+    new Request('https://fn.local/dr-quack/approve', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

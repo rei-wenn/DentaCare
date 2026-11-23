@@ -22,6 +22,7 @@ test('Database migrations: all Plan 04 & alignment migrations exist in supabase/
     '20261126000000_dr_quack.sql',
     '20261127000000_cross_plan_alignment.sql',
     '20261128000000_dashboard_rpc_fixes.sql',
+    '20261129000000_unified_dr_quack.sql',
   ];
   for (const name of expected) {
     assert.ok(files.includes(name), `Missing migration ${name}`);
@@ -45,7 +46,7 @@ test('Database Phase 0 fix: is_dentist_available drops 3-arg overload and define
   assert.match(alignSql, /raw_user_meta_data->>'picture'/i);
 });
 
-test('Database schema contracts: all 8 operational RPCs, notifications, Den, Dr. Quack & RLS policies exist', () => {
+test('Database schema contracts: all 8 operational RPCs, notifications, assistant & RLS policies exist', () => {
   const { combined } = readAllMigrations();
   const requiredSymbols = [
     'complete_patient_profile',
