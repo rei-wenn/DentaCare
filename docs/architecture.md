@@ -166,14 +166,15 @@ Edge Function. The signed-in user's Supabase role picks the mode:
 | Role | Mode | Can do |
 |---|---|---|
 | Guest (signed out) | Patient | Services, dentists, hours, open times, send an inquiry |
-| Patient | Patient | All of the above, plus own appointments and bills; book, reschedule, cancel after confirming |
-| Admin | Staff | Briefings, schedule, patients, billing, stock, inquiries; writes only after approval, every one audited |
+| Patient | Patient | All of the above, plus own appointments, bills and treatment records; book, reschedule, cancel after confirming |
+| Admin | Staff | Briefings, dashboard stats, appointments by date/patient/dentist, patient records, billing, revenue, inventory, inquiries; writes only after approval, every one audited |
 
 ```text
 Browser: components/dr-quack.js (shell: launcher, panel, messages, composer)
          ├─ dr-quack-patient.js   patient mode: copy, starters, slot cards, confirmations
          ├─ dr-quack-staff.js     staff mode: playbooks, plan stepper, approval cards
-         └─ dr-quack-client.js    POST /functions/v1/dr-quack (+ JWT, role hint)
+         ├─ dr-quack-voice.js     voice mode: speech-to-text + text-to-speech (on device)
+         └─ dr-quack-client.js    POST /functions/v1/dr-quack (+ JWT, role hint, channel)
                 │
 Edge Function: supabase/functions/dr-quack/index.ts
          1. verify JWT, read profiles.role  -> guest | patient | admin   (roles.ts)
@@ -186,6 +187,18 @@ Postgres RLS: assistant_conversations / assistant_messages scoped to
               agent_runs, agent_steps, admin_audit_logs need is_admin()
 ```
 
+- **How a reply is made.** Each message runs through a tool loop
+  (`dr-quack/agent.ts`): the model gets the conversation so far, today's
+  Manila date and the role's tools. It calls tools, the results go back to it
+  as native tool-result messages (`_shared/llm.ts`, Gemini or OpenAI), and it
+  answers in its own words. That's up to 5 rounds per message, so it can do
+  things like search a patient and then open their record. Patient changes
+  come back as a Confirm card (only a tap sends the confirmation token, so the
+  model can never confirm). Staff write tools become plan steps waiting for
+  Approve. Tool errors go back to the model so it can explain them. If no
+  model is configured or the provider fails, the same tools still answer
+  common questions from live data (`offlineReply`, `admin/summary.ts`), and
+  greetings and small talk get a normal reply.
 - **Separate contexts.** Each conversation is stored with the role it was
   created under. The server only continues a conversation for the same owner
   and role; the browser drops the conversation whenever the role changes
@@ -198,6 +211,18 @@ Postgres RLS: assistant_conversations / assistant_messages scoped to
   the Dr. Quack view, where the same panel docks in place.
 - **Opening it from a page.** Dispatch `dentacare:open-dr-quack` with an
   optional `detail.prompt`; mark the button `data-dr-quack-open`.
+- **Text or voice.** A Text / Voice switch above the composer picks how to
+  talk (remembered per browser). Voice mode adds a mic (browser speech
+  recognition; the transcript is sent like a typed message), reads every
+  reply aloud in a bright voice picked from the device's voices (a cheerful
+  style for patients, a brisker one for staff), and adds Stop, Mute and a
+  Play button on each reply. Replies always show in the chat too. Audio
+  never leaves the device: the server receives text with
+  `channel: 'voice'`, answers in a short spoken style
+  (`dr-quack/voice.ts`), returns a speakable `speech` copy and stores the
+  channel on each `assistant_messages` row. Voice never confirms a booking
+  or approves a staff change; those still need a tap on screen. Browsers
+  without speech recognition (e.g. Firefox) keep spoken replies and typing.
 
 ## Adding a page
 

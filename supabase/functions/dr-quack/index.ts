@@ -1,9 +1,11 @@
 // Dr. Quack: DentaCare's one AI assistant: one Edge Function, one chat interface.
 //
-//   POST /dr-quack            { message, history?, conversationId?, role? }
+//   POST /dr-quack            { message, history?, conversationId?, role?, channel? }
 //   POST /dr-quack            { toolCall: { name, args, confirmationToken? } }   (patient)
 //   POST /dr-quack/plan       { goal | message, steps?, history? }               (admin)
 //   POST /dr-quack/approve    { runId, approvedStepIds?, rejectedStepIds?, stepOverrides? } (admin)
+//   POST /dr-quack/transcribe { audio, mimeType, lang? } -> { text }                   (voice)
+//   POST /dr-quack/speak      { text, style? }           -> { audio, mimeType }        (voice)
 //   GET  /dr-quack/runs                                                           (admin)
 //   GET  /dr-quack            -> { role, persona }  (what the browser should render)
 //   GET  /dr-quack/health
@@ -11,7 +13,8 @@
 // Flow: verify JWT -> read profiles.role -> resolve guest | patient | admin
 // -> check the client's role hint and the requested action against that role
 // -> hand off to the role's own handler (separate prompt, tools, limits and
-// conversation context). Data access inside each handler goes through the
+// conversation context). `channel: 'voice'` asks for a reply written to be
+// heard and adds a speakable copy (`speech`); see voice.ts. Data access inside each handler goes through the
 // caller's JWT, so Supabase RLS is the second, independent gate.
 import { getCallerProfile } from '../_shared/auth.ts';
 import { getCorsHeaders, handleCorsPreflight } from '../_shared/cors.ts';
@@ -29,6 +32,8 @@ import {
   resolveAssistantRole,
   type AssistantContext,
 } from './roles.ts';
+import { buildSpeech, handleVoiceRequest, removeDuckNoises, resolveChannel } from './voice.ts';
+import type { SpeechConfig } from '../_shared/speech.ts';
 
 export { resetAgentRunsMemory } from './admin/handler.ts';
 
@@ -39,6 +44,8 @@ export type AssistantDeps = {
   confirmationSecret?: string;
   allowedOrigins?: string[];
   llmCompletion?: typeof runLlmCompletion;
+  speechConfig?: SpeechConfig;
+  speechFetch?: typeof fetch;
 };
 
 function buildSseResponse(payload: Record<string, unknown>, headers: Record<string, string>): Response {
@@ -87,6 +94,10 @@ export async function handler(req: Request, deps: AssistantDeps = {}): Promise<R
     const action = resolveAction(req, url, body ?? {});
     assertRoleHint(body?.role ?? req.headers.get('x-assistant-role'), role);
     assertActionAllowed(role, action);
+    const channel = resolveChannel(body);
+    if (!persona.channels.includes(channel)) {
+      throw new AppError('FORBIDDEN', 'Voice is not available for your account.', 403);
+    }
 
     if (action === 'session') {
       return jsonResponse({ ok: true, role, persona: describePersona(role) }, 200, corsHeaders);
@@ -102,14 +113,35 @@ export async function handler(req: Request, deps: AssistantDeps = {}): Promise<R
       caller,
       role,
       persona,
+      channel,
       userClient,
       serviceClient: deps.serviceClient !== undefined ? deps.serviceClient : defaultServiceClient(),
       now: deps.now ?? new Date(),
       confirmationSecret: deps.confirmationSecret,
       llmCompletion: deps.llmCompletion,
     };
+    if (action === 'transcribe' || action === 'speak') {
+      if (!persona.channels.includes('voice')) {
+        throw new AppError('FORBIDDEN', 'Voice is not available for your account.', 403);
+      }
+      const voicePayload = await handleVoiceRequest(ctx, {
+        speechConfig: deps.speechConfig,
+        fetchImpl: deps.speechFetch,
+      });
+      return jsonResponse(voicePayload, 200, corsHeaders);
+    }
+
     const result = role === 'admin' ? await handleAdminRequest(ctx) : await handlePatientRequest(ctx);
-    const payload = { ...result.payload, role, persona: describePersona(role) };
+    const payload: Record<string, unknown> = {
+      ...result.payload,
+      role,
+      persona: describePersona(role),
+      channel,
+    };
+    if (typeof payload.reply === 'string') payload.reply = removeDuckNoises(payload.reply);
+    if (channel === 'voice' && typeof payload.reply === 'string') {
+      payload.speech = buildSpeech(payload, role);
+    }
 
     const wantsSse =
       body?.stream === true || (req.headers.get('accept') ?? '').includes('text/event-stream');

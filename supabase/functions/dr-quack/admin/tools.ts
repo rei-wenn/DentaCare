@@ -1,5 +1,6 @@
 import { AppError } from '../../_shared/errors.ts';
 import type { LlmToolSpec } from '../../_shared/llm.ts';
+import { manilaLabel } from '../patient/lookups.ts';
 
 export const MAX_TOOL_STEPS = 10;
 
@@ -30,8 +31,35 @@ export const DR_QUACK_TOOLS: QuackToolDefinition[] = [
     name: 'list_pending_appointments',
     tier: 'read',
     targetTable: 'appointments',
-    description: 'List pending appointments awaiting confirmation.',
+    description: 'List pending appointments awaiting confirmation (soonest first), with their ids for confirming.',
     parameters: { type: 'object', properties: {} },
+  },
+  {
+    name: 'find_appointments',
+    tier: 'read',
+    targetTable: 'appointments',
+    description:
+      'Find appointments in a date range (Asia/Manila), optionally filtered by status, patient name or dentist name. Use for questions like "who is coming tomorrow", "Dr. Cruz\'s schedule on Friday" or "Ana\'s next visit".',
+    parameters: {
+      type: 'object',
+      properties: {
+        dateFrom: { type: 'string', description: 'Start date YYYY-MM-DD. Defaults to today.' },
+        dateTo: { type: 'string', description: 'End date YYYY-MM-DD (inclusive). Defaults to dateFrom.' },
+        status: { type: 'string', description: 'pending, confirmed, completed, cancelled or no_show.' },
+        patient: { type: 'string', description: 'Part of the patient or walk-in name.' },
+        dentist: { type: 'string', description: 'Part of the dentist name.' },
+      },
+    },
+  },
+  {
+    name: 'list_inventory',
+    tier: 'read',
+    targetTable: 'inventory',
+    description: 'List inventory items with quantity, minimum level, unit, category and expiry. Optional name/category filter.',
+    parameters: {
+      type: 'object',
+      properties: { query: { type: 'string', description: 'Part of the item name or category.' } },
+    },
   },
   {
     name: 'check_dentist_slots',
@@ -67,17 +95,17 @@ export const DR_QUACK_TOOLS: QuackToolDefinition[] = [
     name: 'search_patients',
     tier: 'read',
     targetTable: 'profiles',
-    description: 'Search registered clinic patients by name or email.',
+    description: 'Search registered clinic patients by part of their name, username or email. Returns ids for get_patient_full_record.',
     parameters: {
       type: 'object',
-      properties: { query: { type: 'string' } },
+      properties: { query: { type: 'string', description: 'Part of the name, username or email.' } },
     },
   },
   {
     name: 'get_patient_full_record',
     tier: 'read',
     targetTable: 'profiles',
-    description: 'Fetch full patient visits, medical records, and bills.',
+    description: 'Fetch one patient’s profile, visits, treatment records and bills. Needs the patient id from search_patients.',
     parameters: {
       type: 'object',
       properties: { patientId: { type: 'string' } },
@@ -392,7 +420,11 @@ export async function executeQuackTool({
     case 'get_today_schedule': {
       const { data, error } = await userClient.rpc('admin_today_schedule');
       if (error) throw new AppError('TOOL_EXECUTION_FAILED', error.message, 500);
-      return { schedule: data ?? [] };
+      return {
+        schedule: Array.isArray(data)
+          ? data.map((a: any) => ({ ...a, when: manilaLabel(a.starts_at) }))
+          : data ?? [],
+      };
     }
 
     case 'list_pending_appointments': {
@@ -408,7 +440,9 @@ export async function executeQuackTool({
       }
       const { data, error } = await query;
       if (error) throw new AppError('TOOL_EXECUTION_FAILED', error.message, 500);
-      return { pendingAppointments: data ?? [] };
+      return {
+        pendingAppointments: (data ?? []).map((a: any) => ({ ...a, when: manilaLabel(a.starts_at) })),
+      };
     }
 
     case 'check_dentist_slots': {
@@ -431,14 +465,70 @@ export async function executeQuackTool({
       return { alternatives: data ?? [] };
     }
 
-    case 'search_patients': {
+    case 'find_appointments': {
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+      const isDate = (v: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '').slice(0, 10));
+      const from = isDate(normalizedArgs.dateFrom) ? String(normalizedArgs.dateFrom).slice(0, 10) : today;
+      const to = isDate(normalizedArgs.dateTo) ? String(normalizedArgs.dateTo).slice(0, 10) : from;
+      let query = userClient
+        .from('appointments')
+        .select(
+          'id, starts_at, ends_at, status, type, walk_in_name, notes, patient:profiles(id, full_name), service:services(name), dentist:dentists(id, full_name)'
+        )
+        .gte('starts_at', `${from}T00:00:00+08:00`)
+        .lte('starts_at', `${to}T23:59:59+08:00`)
+        .order('starts_at', { ascending: true })
+        .limit(200);
+      if (normalizedArgs.status) query = query.eq('status', String(normalizedArgs.status));
+      const { data, error } = await query;
+      if (error) throw new AppError('TOOL_EXECUTION_FAILED', error.message, 500);
+      const patientQ = String(normalizedArgs.patient ?? '').trim().toLowerCase();
+      const dentistQ = String(normalizedArgs.dentist ?? '').trim().toLowerCase().replace(/^(dr\.?|dra\.?)\s+/, '');
+      const appointments = (data ?? [])
+        .filter((a: any) =>
+          !patientQ ||
+          String(a.patient?.full_name ?? a.walk_in_name ?? '').toLowerCase().includes(patientQ)
+        )
+        .filter((a: any) => !dentistQ || String(a.dentist?.full_name ?? '').toLowerCase().includes(dentistQ))
+        .map((a: any) => ({
+          ...a,
+          when: manilaLabel(a.starts_at),
+          patientName: a.patient?.full_name ?? a.walk_in_name ?? 'Walk-in',
+        }));
+      return { range: { from, to, timezone: 'Asia/Manila' }, count: appointments.length, appointments };
+    }
+
+    case 'list_inventory': {
       const { data, error } = await userClient
-        .from('profiles')
-        .select('id, full_name, username, email, phone, age')
-        .eq('role', 'patient')
-        .limit(50);
+        .from('inventory')
+        .select('id, item_name, category, quantity, min_stock_level, unit, supplier, expiry_date')
+        .order('item_name', { ascending: true });
       if (error) throw new AppError('TOOL_EXECUTION_FAILED', error.message, 500);
       const q = String(normalizedArgs.query ?? '').trim().toLowerCase();
+      const items = (data ?? []).filter(
+        (i: any) =>
+          !q ||
+          String(i.item_name ?? '').toLowerCase().includes(q) ||
+          String(i.category ?? '').toLowerCase().includes(q)
+      );
+      return { count: items.length, items };
+    }
+
+    case 'search_patients': {
+      const q = String(normalizedArgs.query ?? '').trim().toLowerCase();
+      let patientQuery = userClient
+        .from('profiles')
+        .select('id, full_name, username, email, phone, age')
+        .eq('role', 'patient');
+      // Search the whole table, not just the first page of patients.
+      const safe = q.replace(/[^a-z0-9@._\-\s]/gi, '').trim();
+      if (safe && typeof patientQuery.or === 'function') {
+        patientQuery = patientQuery.or(
+          `full_name.ilike.%${safe}%,email.ilike.%${safe}%,username.ilike.%${safe}%`
+        );
+      }
+      const { data, error } = await patientQuery.limit(50);
+      if (error) throw new AppError('TOOL_EXECUTION_FAILED', error.message, 500);
       const filtered = q
         ? (data ?? []).filter(
             (p: any) =>

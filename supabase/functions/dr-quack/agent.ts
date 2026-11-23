@@ -1,0 +1,144 @@
+// The conversational tool loop shared by patient and staff mode.
+//
+//   user message -> model -> (tool calls -> run them -> results back to the model)* -> answer
+//
+// The model sees real tool results and answers in its own words, so a
+// question like "do I owe anything?" gets "Yes, ₱1,200 for your cleaning on
+// Nov 3" instead of a canned "Here is what I found". Each role decides what a
+// tool call means (run it, ask for a confirmation tap, queue it for approval);
+// this loop only carries messages back and forth.
+import {
+  LlmUnavailableError,
+  runLlmCompletion,
+  type LlmMessage,
+  type LlmToolCall,
+  type LlmToolSpec,
+} from '../_shared/llm.ts';
+
+/** Rounds of tool use per user message before the loop asks for a final answer. */
+export const MAX_AGENT_ROUNDS = 5;
+const MAX_TOOL_RESULT_CHARS = 7000;
+
+export type ToolOutcome = {
+  /** What the model sees. Errors go here too, so the model can explain them. */
+  result: Record<string, unknown>;
+};
+
+export type ToolRun = {
+  name: string;
+  args: Record<string, unknown>;
+  result: Record<string, unknown>;
+};
+
+export type AgentLoopResult = {
+  /** The model's final answer, or null when it gave none (no key, outage, round cap). */
+  text: string | null;
+  toolRuns: ToolRun[];
+  /** 'fallback' when no model is configured. */
+  provider: string;
+  /** True when the provider failed (network, quota, bad request). */
+  llmFailed: boolean;
+};
+
+/** Compact JSON for the model; long lists are cut with a note so it knows. */
+export function serializeToolResult(result: unknown): string {
+  let json: string;
+  try {
+    json = JSON.stringify(result ?? {});
+  } catch {
+    json = JSON.stringify({ error: 'Result could not be serialized.' });
+  }
+  if (json.length <= MAX_TOOL_RESULT_CHARS) return json;
+  return JSON.stringify({
+    truncated: true,
+    note: 'Result was long and has been cut. Summarize what is shown and offer to narrow the search.',
+    partial: json.slice(0, MAX_TOOL_RESULT_CHARS),
+  });
+}
+
+export async function runAgentLoop({
+  complete = runLlmCompletion,
+  model,
+  systemPrompt,
+  messages,
+  tools,
+  executeTool,
+  maxRounds = MAX_AGENT_ROUNDS,
+}: {
+  complete?: typeof runLlmCompletion;
+  model: string;
+  systemPrompt: string;
+  messages: LlmMessage[];
+  tools: LlmToolSpec[];
+  /** Runs one tool call. Throw only to abort the whole request (e.g. a forbidden tool). */
+  executeTool: (call: LlmToolCall) => Promise<ToolOutcome>;
+  maxRounds?: number;
+}): Promise<AgentLoopResult> {
+  const transcript: LlmMessage[] = [...messages];
+  const toolRuns: ToolRun[] = [];
+  let provider = 'fallback';
+  let lastText: string | null = null;
+
+  for (let round = 0; round < maxRounds; round++) {
+    let res;
+    try {
+      res = await complete({ model, systemPrompt, messages: transcript, tools });
+    } catch (err) {
+      if (!(err instanceof LlmUnavailableError) && !(err instanceof Error)) throw err;
+      console.error('[dr-quack] model call failed:', err);
+      return { text: null, toolRuns, provider, llmFailed: true };
+    }
+    provider = res.provider;
+    const calls = (res.toolCalls ?? []).filter((c) => c && typeof c.name === 'string' && c.name);
+    if (res.provider === 'fallback' && !calls.length && !res.text) {
+      // No model configured.
+      return { text: null, toolRuns, provider, llmFailed: false };
+    }
+
+    if (!calls.length) {
+      return { text: res.text, toolRuns, provider, llmFailed: false };
+    }
+    lastText = res.text ?? lastText;
+
+    const withIds = calls.map((c, i) => ({ ...c, id: c.id ?? `call_${round}_${i}` }));
+    transcript.push({
+      role: 'assistant',
+      content: res.text ?? '',
+      toolCalls: withIds,
+      providerParts: res.providerParts,
+    });
+
+    for (const call of withIds) {
+      const args = call.args && typeof call.args === 'object' ? call.args : {};
+      const outcome = await executeTool({ ...call, args });
+      toolRuns.push({ name: call.name, args, result: outcome.result });
+      transcript.push({
+        role: 'tool',
+        name: call.name,
+        toolCallId: call.id,
+        content: serializeToolResult(outcome.result),
+      });
+    }
+  }
+
+  // Still calling tools after the round cap: the handler summarizes from the data.
+  return { text: lastText, toolRuns, provider, llmFailed: false };
+}
+
+/** Today's date and time in the clinic's timezone, for relative dates like "tomorrow". */
+export function describeNow(now: Date): string {
+  const date = now.toLocaleDateString('en-US', {
+    timeZone: 'Asia/Manila',
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+  const time = now.toLocaleTimeString('en-US', {
+    timeZone: 'Asia/Manila',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  const iso = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+  return `Right now it is ${date}, ${time} in Manila (ISO date ${iso}, timezone Asia/Manila, UTC+8).`;
+}

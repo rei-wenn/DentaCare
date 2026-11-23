@@ -4,6 +4,8 @@ import { getEnv } from './supabase.ts';
 const DEFAULT_ALLOWED_ORIGINS = [
   'http://localhost:8080',
   'http://127.0.0.1:8080',
+  'http://localhost:8090',
+  'http://127.0.0.1:8090',
   'https://dentacare.clinic',
 ];
 
@@ -39,7 +41,7 @@ export function getCorsHeaders(
     Vary: 'Origin',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers':
-      'authorization, x-client-info, apikey, content-type, x-webhook-secret, x-session-token',
+      'authorization, x-client-info, apikey, content-type, x-webhook-secret, x-session-token, x-assistant-role',
   };
 
   if (origin && isOriginAllowed(origin, list)) {

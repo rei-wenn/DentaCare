@@ -1,0 +1,270 @@
+// Dr. Quack hybrid voice + text: the channel is validated, voice replies are
+// written to be heard (role-aware prompt + speakable `speech`), the channel is
+// stored with each message, and voice never widens what a role can do.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { handler, resetAgentRunsMemory } from '../../supabase/functions/dr-quack/index.ts';
+import { resetRateLimitMemory } from '../../supabase/functions/_shared/rate-limit.ts';
+import { ASSISTANT_PERSONAS } from '../../supabase/functions/dr-quack/roles.ts';
+import { persistAssistantTurn } from '../../supabase/functions/dr-quack/conversations.ts';
+import {
+  MAX_VOICE_TRANSCRIPT_CHARS,
+  buildSpeech,
+  resolveChannel,
+  toSpeechText,
+  voicePromptAddendum,
+} from '../../supabase/functions/dr-quack/voice.ts';
+import {
+  pickFriendlyVoice,
+  splitForSpeech,
+  toSpeakable,
+} from '../../frontend/assets/js/components/dr-quack-voice.js';
+
+function chain(table, resolve, log) {
+  const op = { table, filters: {}, payload: null, kind: 'select' };
+  const builder = {
+    select() { return builder; },
+    eq(col, val) { op.filters[col] = val; return builder; },
+    order() { return builder; },
+    limit() { return builder; },
+    insert(payload) { op.kind = 'insert'; op.payload = payload; log.push({ ...op }); return builder; },
+    update(payload) { op.kind = 'update'; op.payload = payload; return builder; },
+    single: async () => resolve(op),
+    maybeSingle: async () => resolve(op),
+    then: (ok, fail) => Promise.resolve(resolve(op)).then(ok, fail),
+  };
+  return builder;
+}
+
+function createClient({ user = null, role = 'patient', missingChannelColumn = false } = {}) {
+  const writes = [];
+  const resolve = (op) => {
+    if (op.table === 'profiles') {
+      return user
+        ? { data: { id: user.id, role, username: 'user_x', full_name: 'User X', email: user.email }, error: null }
+        : { data: null, error: { code: 'PGRST116' } };
+    }
+    if (op.table === 'assistant_conversations') {
+      if (op.kind === 'insert') return { data: { id: '99999999-9999-4999-8999-999999999999' }, error: null };
+      return { data: null, error: null };
+    }
+    if (op.table === 'assistant_messages' && op.kind === 'insert') {
+      const tagged = Array.isArray(op.payload) && op.payload.some((row) => 'channel' in row);
+      return missingChannelColumn && tagged
+        ? { data: null, error: { code: 'PGRST204', message: "Could not find the 'channel' column" } }
+        : { data: null, error: null };
+    }
+    if (op.table === 'services') {
+      return { data: [{ id: 'svc-1', name: 'Teeth Cleaning', duration_minutes: 30 }], error: null };
+    }
+    if (op.kind === 'insert' && !Array.isArray(op.payload)) {
+      return { data: { id: `${op.table}-row`, ...op.payload }, error: null };
+    }
+    return { data: [], error: null };
+  };
+  return {
+    writes,
+    auth: {
+      async getUser() {
+        return user ? { data: { user }, error: null } : { data: { user: null }, error: { message: 'No user' } };
+      },
+    },
+    async rpc() {
+      return { data: [], error: null };
+    },
+    from: (table) => chain(table, resolve, writes),
+  };
+}
+
+const PATIENT = { id: 'pat-1', email: 'pat@example.com' };
+const ADMIN = { id: 'admin-1', email: 'admin@example.com' };
+
+function post(pathname, body, headers = {}) {
+  return new Request(`https://fn.local/dr-quack${pathname}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+function stubLlm(text = 'Quack! We open at **9:00 AM**.\n• Cleaning — ₱1,500') {
+  const calls = [];
+  const fn = async (args) => {
+    calls.push(args);
+    return { text, toolCalls: [], provider: 'gemini', model: args.model };
+  };
+  return { fn, calls };
+}
+
+test('dr-quack voice: channel defaults to text, accepts voice, refuses anything else', async () => {
+  assert.equal(resolveChannel({}), 'text');
+  assert.equal(resolveChannel({ channel: 'text' }), 'text');
+  assert.equal(resolveChannel({ channel: 'voice' }), 'voice');
+  assert.throws(() => resolveChannel({ channel: 'telepathy' }), /channel must be/);
+
+  resetRateLimitMemory();
+  const res = await handler(post('', { message: 'hi', channel: 'phone' }), {
+    userClient: createClient(),
+    serviceClient: null,
+  });
+  assert.equal(res.status, 400);
+});
+
+test('dr-quack voice: every role may use both channels, with a role-specific speaking style', () => {
+  for (const persona of Object.values(ASSISTANT_PERSONAS)) {
+    assert.deepEqual([...persona.channels], ['text', 'voice']);
+  }
+  assert.equal(ASSISTANT_PERSONAS.patient.voiceStyle, 'cheerful');
+  assert.equal(ASSISTANT_PERSONAS.admin.voiceStyle, 'briefing');
+  assert.equal(voicePromptAddendum('patient', 'text'), '');
+  assert.match(voicePromptAddendum('guest', 'voice'), /Confirm on screen|tap Confirm/);
+  assert.match(voicePromptAddendum('admin', 'voice'), /tap Approve/);
+});
+
+test('dr-quack voice: replies become natural speech without markdown, bullets or symbols', () => {
+  const spoken = toSpeechText(
+    '**Clinic hours** (Asia/Manila): Mon–Sat: 9:00 AM – 5:00 PM.\n• Cleaning — ₱1,500\n• See https://example.com/x\n1. [Book](pages/appointment.html)'
+  );
+  assert.doesNotMatch(spoken, /[*•₱]|https?:|\]\(/);
+  assert.match(spoken, /Monday to Saturday/);
+  assert.match(spoken, /9:00 AM to 5:00 PM/);
+  assert.match(spoken, /1500 pesos/);
+  assert.match(spoken, /Manila time/);
+  assert.match(spoken, /Book\./);
+
+  const long = toSpeechText('This is a sentence that goes on. '.repeat(40));
+  assert.ok(long.length < 700);
+  assert.match(long, /The rest is on your screen\.$/);
+});
+
+test('dr-quack voice: speech nudges the user to tap when something waits on them', () => {
+  assert.match(
+    buildSpeech({ reply: 'Two checks done.', run: { status: 'awaiting_approval' } }, 'admin'),
+    /Tap Approve on screen/
+  );
+  assert.match(buildSpeech({ reply: 'Booking ready.', requiresConfirmation: true }, 'patient'), /tap Confirm/);
+  assert.equal(buildSpeech({ reply: 'Hello!' }, 'guest'), 'Hello!');
+});
+
+test('dr-quack voice: patient voice chat gets a spoken-style prompt, a speech copy and a voice-tagged history', async () => {
+  resetRateLimitMemory();
+  const client = createClient({ user: PATIENT });
+  const llm = stubLlm();
+  const res = await handler(
+    post('', { message: 'When are you open?', channel: 'voice' }, { Authorization: 'Bearer patient-jwt' }),
+    { userClient: client, serviceClient: null, llmCompletion: llm.fn }
+  );
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.role, 'patient');
+  assert.equal(body.channel, 'voice');
+  assert.match(body.reply, /\*\*9:00 AM\*\*/, 'the chat still shows the full written reply');
+  assert.equal(typeof body.speech, 'string');
+  assert.doesNotMatch(body.speech, /[*•₱]/);
+  assert.match(body.speech, /1500 pesos/);
+
+  assert.match(llm.calls[0].systemPrompt, /Voice mode: the patient is speaking/);
+  assert.doesNotMatch(llm.calls[0].systemPrompt, /shift briefing/);
+
+  const messageInsert = client.writes.find((w) => w.table === 'assistant_messages');
+  assert.ok(messageInsert, 'the turn is stored');
+  assert.deepEqual(messageInsert.payload.map((r) => r.channel), ['voice', 'voice']);
+});
+
+test('dr-quack voice: text chat is unchanged (no speech, no voice prompt, text-tagged)', async () => {
+  resetRateLimitMemory();
+  const client = createClient({ user: PATIENT });
+  const llm = stubLlm('Hello there.');
+  const res = await handler(post('', { message: 'Hi' }, { Authorization: 'Bearer patient-jwt' }), {
+    userClient: client,
+    serviceClient: null,
+    llmCompletion: llm.fn,
+  });
+  const body = await res.json();
+  assert.equal(body.channel, 'text');
+  assert.equal(body.speech, undefined);
+  assert.doesNotMatch(llm.calls[0].systemPrompt, /Voice mode/);
+  const messageInsert = client.writes.find((w) => w.table === 'assistant_messages');
+  assert.deepEqual(messageInsert.payload.map((r) => r.channel), ['text', 'text']);
+});
+
+test('dr-quack voice: spoken transcripts are capped shorter than typed messages', async () => {
+  resetRateLimitMemory();
+  const llm = stubLlm('Okay.');
+  await handler(post('', { message: 'a'.repeat(900), channel: 'voice' }), {
+    userClient: createClient(),
+    serviceClient: null,
+    llmCompletion: llm.fn,
+  });
+  const sent = llm.calls[0].messages.at(-1).content;
+  assert.equal(sent.length, MAX_VOICE_TRANSCRIPT_CHARS);
+});
+
+test('dr-quack voice: staff voice plans still wait for an on-screen approval', async () => {
+  resetRateLimitMemory();
+  resetAgentRunsMemory();
+  const client = createClient({ user: ADMIN, role: 'admin' });
+  const llm = stubLlm(null);
+  const res = await handler(
+    post(
+      '',
+      {
+        message: 'Restock gloves by five',
+        channel: 'voice',
+        steps: [{ toolName: 'adjust_inventory', args: { itemId: 'item-1', delta: 5, action: 'stock_in' } }],
+      },
+      { Authorization: 'Bearer admin-jwt' }
+    ),
+    { userClient: client, serviceClient: null, llmCompletion: llm.fn }
+  );
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.role, 'admin');
+  assert.equal(body.channel, 'voice');
+  assert.equal(body.run.status, 'awaiting_approval');
+  assert.ok(body.run.steps.every((s) => s.status !== 'executed'), 'nothing is written by voice');
+  assert.match(body.speech, /Tap Approve on screen/);
+});
+
+test('dr-quack voice: voice does not change role checks', async () => {
+  resetRateLimitMemory();
+  const deps = { userClient: createClient({ user: PATIENT }), serviceClient: null };
+  const auth = { Authorization: 'Bearer patient-jwt' };
+  const asAdmin = await handler(post('', { message: 'hi', channel: 'voice', role: 'admin' }, auth), deps);
+  assert.equal(asAdmin.status, 403);
+  const plan = await handler(post('/plan', { message: 'stock', channel: 'voice' }, auth), deps);
+  assert.equal(plan.status, 403);
+});
+
+test('dr-quack voice: messages are still stored before the channel migration is applied', async () => {
+  const client = createClient({ user: PATIENT, missingChannelColumn: true });
+  const id = await persistAssistantTurn({
+    db: client,
+    conversationId: null,
+    owner: { role: 'patient', userId: PATIENT.id, sessionTokenHash: null },
+    userMessage: 'hello',
+    assistantReply: 'hi',
+    richCards: [],
+    channel: 'voice',
+  });
+  assert.ok(id);
+  const inserts = client.writes.filter((w) => w.table === 'assistant_messages');
+  assert.equal(inserts.length, 2);
+  assert.ok(inserts[1].payload.every((row) => !('channel' in row)));
+});
+
+test('dr-quack voice (browser): speakable text, sentence chunks and a friendly voice pick', () => {
+  assert.equal(toSpeakable('• Cleaning — ₱1,500\n• Braces'), 'Cleaning, 1500 pesos. Braces.');
+  const chunks = splitForSpeech('One. Two! Three? '.repeat(30), 60);
+  assert.ok(chunks.length > 1 && chunks.every((c) => c.length <= 60));
+
+  const voices = [
+    { name: 'Microsoft David - English (United States)', lang: 'en-US', localService: true },
+    { name: 'Google Deutsch', lang: 'de-DE' },
+    { name: 'Microsoft Rosa Online (Natural) - English (Philippines)', lang: 'en-PH' },
+    { name: 'Google US English', lang: 'en-US' },
+  ];
+  assert.match(pickFriendlyVoice(voices, 'en-PH').name, /Rosa/);
+  assert.equal(pickFriendlyVoice([{ name: 'Google Deutsch', lang: 'de-DE' }]), null);
+});

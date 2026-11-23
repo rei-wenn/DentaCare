@@ -53,8 +53,11 @@ Configure secrets in Supabase (`supabase secrets set ...` or Dashboard -> Edge F
 
 - `RESEND_API_KEY` & `EMAIL_FROM` (for `send-appointment-email`)
 - `INTERNAL_WEBHOOK_SECRET` (for `send-appointment-email` and `appointment-reminders` cron triggers)
-- `LLM_API_KEY` (optional; Dr. Quack falls back deterministically when unset)
-- `LLM_MODEL_PATIENT` / `LLM_MODEL_ADMIN` (optional model overrides for Dr. Quack's patient and staff modes; the old `LLM_MODEL_DEN` / `LLM_MODEL_QUACK` names still work)
+- `LLM_API_KEY` (needed for Dr. Quack's full conversational mode. A Gemini key by default. `GEMINI_API_KEY` or `OPENAI_API_KEY` also work. Without one, Dr. Quack still answers common questions from live clinic data, but it can't hold a free-form conversation)
+- `LLM_PROVIDER=openai` and optionally `LLM_BASE_URL` (to use OpenAI or an OpenAI-compatible endpoint; `gpt-*` model names pick OpenAI automatically)
+- `LLM_MODEL_PATIENT` / `LLM_MODEL_ADMIN` / `LLM_MODEL` (optional model overrides; both modes default to `gemini-3.8-flash`. The old `LLM_MODEL_DEN` / `LLM_MODEL_QUACK` names still work)
+- `LLM_FALLBACK_MODEL` (optional, comma-separated. Gemini models to try when the main one is busy or retired. Defaults to Google's `gemini-flash-lite-latest,gemini-flash-latest` aliases; `none` turns backups off)
+- `DR_QUACK_TTS_VOICE` / `DR_QUACK_TTS_MODEL` / `DR_QUACK_STT_MODEL` (optional voice overrides. Dr. Quack's voice is a calm, crisp AI assistant with a soft Irish accent, using Gemini voice `Kore` on `gemini-3.8-flash-tts` by default, or `sage` on `gpt-4o-mini-tts` with OpenAI. Transcription uses the chat model. The same `LLM_API_KEY` powers both. Without a key, the browser's own speech engines are used: an Irish or British female voice when the device has one)
 - `ALLOWED_ORIGINS` (comma-separated origins, e.g. `http://localhost:8080,https://YOUR-DOMAIN`)
 
 Then deploy or run locally:

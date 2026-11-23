@@ -2,11 +2,17 @@
 // index.ts has already verified the caller, resolved the role (guest or
 // patient) and checked that "chat" is an allowed action for it. Guests only
 // see public tools; personal tools additionally require a signed-in caller
-// inside executePatientTool, and every mutation needs an HMAC confirmation token.
+// inside executePatientTool, and every mutation needs an HMAC confirmation token
+// that only an on-screen tap sends back (the model can never confirm).
+//
+// A chat message runs through the agent loop (../agent.ts): the model calls
+// tools, sees their results and answers in its own words. Without a model
+// (no key, outage) the same tools still answer common questions from live data.
 import { AppError } from '../../_shared/errors.ts';
-import { runLlmCompletion } from '../../_shared/llm.ts';
+import type { LlmToolCall } from '../../_shared/llm.ts';
 import { checkRateLimit, hashIdentifier } from '../../_shared/rate-limit.ts';
 import { getEnv } from '../../_shared/supabase.ts';
+import { runAgentLoop, type ToolRun } from '../agent.ts';
 import {
   MAX_HISTORY_TURNS,
   normalizeConversationHistory,
@@ -15,84 +21,260 @@ import {
   type RichCard,
 } from '../conversations.ts';
 import type { AssistantContext, AssistantResult } from '../roles.ts';
-import { PATIENT_SYSTEM_PROMPT, detectPromptInjection } from './prompt.ts';
-import { PATIENT_TOOL_SPECS, executePatientTool } from './tools.ts';
+import { MAX_VOICE_TRANSCRIPT_CHARS, voicePromptAddendum } from '../voice.ts';
+import { manilaLabel } from './lookups.ts';
+import { greetingWord } from '../admin/summary.ts';
+import { buildPatientSystemPrompt, detectPromptInjection } from './prompt.ts';
+import { MUTATING_TOOLS, PATIENT_TOOL_SPECS, executePatientTool } from './tools.ts';
 
-function formatToolSummary(toolName: string, result: Record<string, unknown>): {
-  reply: string;
-  richCards: RichCard[];
-} {
+const peso = (value: unknown) =>
+  `₱${Number(value ?? 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+
+const firstNameOf = (fullName: unknown): string | null => {
+  const first = String(fullName ?? '').trim().split(/\s+/)[0];
+  return first || null;
+};
+
+const CONFIRM_VERB: Record<string, string> = {
+  book_appointment: 'book this visit',
+  reschedule_my_appointment: 'move your appointment',
+  cancel_my_appointment: 'cancel this appointment',
+  submit_clinic_inquiry: 'send your message to the clinic',
+};
+
+/** A slots card the chat can render as tappable times (first dentist with openings). */
+function slotsCard(result: Record<string, any>): RichCard | null {
+  const groups: any[] = Array.isArray(result.byDentist) ? result.byDentist : [];
+  const withSlots = groups.find((g) => Array.isArray(g.slots) && g.slots.length);
+  if (!withSlots || !result.service) return null;
+  return {
+    type: 'slots',
+    service: { id: result.service.id, name: result.service.name },
+    dentist: withSlots.dentist,
+    date: result.date,
+    slots: withSlots.slots.slice(0, 8).map((s: any) => ({ slot_start: s.startsAt, slot_end: s.endsAt })),
+    alternatives: groups
+      .filter((g) => g !== withSlots && g.slots?.length)
+      .map((g) => ({ full_name: g.dentist.full_name })),
+  };
+}
+
+/**
+ * A complete, data-grounded answer for one tool result. Used when the model is
+ * unavailable, after an on-screen confirmation, and when the model ran tools
+ * but wrote nothing.
+ */
+export function formatToolSummary(
+  toolName: string,
+  result: Record<string, any>
+): { reply: string; richCards: RichCard[] } {
   if (result.requiresConfirmation) {
+    const verb = CONFIRM_VERB[String(result.toolName ?? toolName)] ?? 'go ahead';
     return {
-      reply: `Please confirm that you would like me to proceed with ${toolName.replace(/_/g, ' ')}.`,
+      reply: `I've got everything ready. Please check the details below and tap Confirm if you'd like me to ${verb}. Nothing changes until you do.`,
+      richCards: [],
+    };
+  }
+  if (result.ok === false && result.error) {
+    const options = result.availableServices ?? result.availableDentists;
+    return {
+      reply: `${result.error}${Array.isArray(options) && options.length ? ` You can choose from: ${options.join(', ')}.` : ''}`,
       richCards: [],
     };
   }
 
-  if (toolName === 'list_services' && Array.isArray(result.services)) {
-    const lines = result.services
-      .slice(0, 8)
-      .map((s: any) => `• ${s.name} (~${s.duration_minutes ?? 30} min)`);
-    return {
-      reply: lines.length
-        ? `Here are our dental services (Asia/Manila):\n${lines.join('\n')}\nYour dentist confirms the plan and cost after examining your teeth.`
-        : 'No active services found.',
-      richCards: [{ type: 'cta', label: 'View all services', href: 'pages/services.html' }],
-    };
+  switch (toolName) {
+    case 'list_services': {
+      const services: any[] = result.services ?? [];
+      if (!services.length) {
+        return { reply: "I couldn't find any treatments listed right now. The front desk can tell you what's available.", richCards: [] };
+      }
+      // Canned lists leave prices out on purpose: the dentist confirms cost after a check.
+      const lines = services.slice(0, 10).map((s) => `• ${s.name} (~${s.duration_minutes ?? 30} min)`);
+      return {
+        reply: `Here's what we offer:\n${lines.join('\n')}\nYour dentist confirms the final plan and cost after a check. Want me to look for an open time for any of these?`,
+        richCards: [],
+      };
+    }
+    case 'list_dentists': {
+      const dentists: any[] = result.dentists ?? [];
+      if (!dentists.length) return { reply: "I don't have the dentist list right now. The front desk can help.", richCards: [] };
+      const lines = dentists.map((d) => `• ${d.full_name} — ${d.specialization || 'General Dentistry'}`);
+      return { reply: `Meet our dentists:\n${lines.join('\n')}\nWould you like to see when one of them is free?`, richCards: [] };
+    }
+    case 'get_clinic_info': {
+      const info = (result.clinicInfo ?? {}) as Record<string, any>;
+      const hours = Array.isArray(info.clinic_hours) && info.clinic_hours.length
+        ? info.clinic_hours.map((h: any) => `${h.days}: ${h.hours}`).join(' · ')
+        : null;
+      const parts = [
+        hours ? `We're open ${hours} (Philippine time).` : null,
+        info.address ? `You'll find us at ${info.address}.` : null,
+        info.phone ? `Phone: ${info.phone}.` : null,
+        info.email ? `Email: ${info.email}.` : null,
+      ].filter(Boolean);
+      return {
+        reply: parts.length ? parts.join(' ') : "I couldn't load the clinic details just now. Please try again in a moment.",
+        richCards: [],
+      };
+    }
+    case 'get_my_appointments': {
+      const appts: any[] = result.appointments ?? [];
+      const upcoming = appts.filter((a) => a.upcoming).reverse();
+      if (!appts.length) {
+        return { reply: "You don't have any appointments with us yet. Would you like me to find an open time?", richCards: [] };
+      }
+      if (!upcoming.length) {
+        const last = appts[0];
+        return {
+          reply: `You have no upcoming visits. Your most recent one was ${last.service?.name ?? 'a visit'} on ${last.when ?? manilaLabel(last.starts_at)} (${last.status}). Shall I look for a new time?`,
+          richCards: [],
+        };
+      }
+      const lines = upcoming.slice(0, 5).map(
+        (a) => `• ${a.service?.name ?? 'Visit'} with ${a.dentist?.full_name ?? 'your dentist'} — ${a.when ?? manilaLabel(a.starts_at)} (${a.status})`
+      );
+      return {
+        reply: `You have ${upcoming.length} upcoming visit${upcoming.length === 1 ? '' : 's'}:\n${lines.join('\n')}\nI can reschedule or cancel any of these for you.`,
+        richCards: [],
+      };
+    }
+    case 'get_my_bills': {
+      const bills: any[] = result.bills ?? [];
+      if (!bills.length) return { reply: "You don't have any bills on file. All clear!", richCards: [] };
+      const open = bills.filter((b) => Number(b.balance ?? 0) > 0);
+      if (!open.length) return { reply: `Good news: all ${bills.length} of your bills are fully paid.`, richCards: [] };
+      const lines = open.slice(0, 5).map((b) => `• ${b.description || 'Dental bill'}: ${peso(b.balance)} left of ${peso(b.total_amount)}`);
+      return {
+        reply: `Your remaining balance is ${peso(result.totalBalance)}:\n${lines.join('\n')}\nYou can settle it at the front desk on your next visit.`,
+        richCards: [],
+      };
+    }
+    case 'get_my_records': {
+      const records: any[] = result.records ?? [];
+      if (!records.length) return { reply: "There are no treatment records on file for you yet.", richCards: [] };
+      const lines = records.slice(0, 5).map((r) => `• ${r.record_date}: ${r.treatment || r.diagnosis || 'Visit'}${r.dentist?.full_name ? ` (${r.dentist.full_name})` : ''}`);
+      return { reply: `Here are your latest treatment records:\n${lines.join('\n')}`, richCards: [] };
+    }
+    case 'check_available_slots': {
+      const slots: any[] = result.slots ?? [];
+      const card = slotsCard(result);
+      if (result.note) return { reply: `${result.note} Which upcoming date works for you?`, richCards: [] };
+      if (!slots.length) {
+        const alts: any[] = result.alternatives ?? [];
+        return {
+          reply: `I'm sorry, there are no open times for ${result.service?.name ?? 'that treatment'} on ${result.date}.${alts.length ? ` ${alts.map((a) => a.full_name || a.dentist_name).join(', ')} may be free instead.` : ' Would you like me to check another day?'}`,
+          richCards: [],
+        };
+      }
+      const first = card as any;
+      const times = first.slots.slice(0, 5).map((s: any) => manilaLabel(s.slot_start)?.split(', ').pop()).join(', ');
+      return {
+        reply: `Good news! ${first.dentist.full_name} has openings for ${result.service.name} on ${result.date}: ${times}. Tap a time below to review it before anything is booked.`,
+        richCards: card ? [card] : [],
+      };
+    }
+    case 'book_appointment':
+    case 'reschedule_my_appointment': {
+      const when = manilaLabel(result.appointment?.starts_at);
+      return {
+        reply: `All set! ${toolName === 'book_appointment' ? 'Your visit is booked' : 'Your appointment has been moved'}${when ? ` for ${when}` : ''}. It's pending clinic confirmation, and you'll see it in your patient portal.`,
+        richCards: [],
+      };
+    }
+    case 'cancel_my_appointment':
+      return { reply: "Done. Your appointment has been cancelled. Whenever you're ready, I can help you find a new time.", richCards: [] };
+    case 'submit_clinic_inquiry':
+      return { reply: 'Your message is on its way to the clinic team. They usually reply by email within a business day.', richCards: [] };
   }
-
-  if (toolName === 'list_dentists' && Array.isArray(result.dentists)) {
-    const lines = result.dentists.map(
-      (d: any) => `• ${d.full_name} — ${d.specialization || 'General Dentistry'}`
-    );
-    return {
-      reply: lines.length ? `Our clinic dentists:\n${lines.join('\n')}` : 'No dentists listed.',
-      richCards: [{ type: 'cta', label: 'Meet our dental team', href: 'pages/about.html' }],
-    };
-  }
-
-  if (toolName === 'get_clinic_info' && result.clinicInfo) {
-    const info = result.clinicInfo as Record<string, any>;
-    const hours = Array.isArray(info.clinic_hours)
-      ? info.clinic_hours.map((h: any) => `${h.days}: ${h.hours}`).join(' · ')
-      : 'Mon–Sat 9:00 AM – 5:00 PM';
-    return {
-      reply: `Clinic hours (Asia/Manila): ${hours}. Location: ${info.address || 'DentaCare Clinic'}.`,
-      richCards: [{ type: 'cta', label: 'Contact clinic', href: 'pages/contact.html' }],
-    };
-  }
-
-  if (toolName === 'get_my_appointments' && Array.isArray(result.appointments)) {
-    return {
-      reply: result.appointments.length
-        ? `You have ${result.appointments.length} appointment(s) on file.`
-        : 'You currently have no appointments on file.',
-      richCards: [{ type: 'cta', label: 'Manage in Patient Portal', href: 'account/portal.html' }],
-    };
-  }
-
-  if (toolName === 'check_available_slots' && Array.isArray(result.slots)) {
-    const alts = Array.isArray(result.alternatives) ? result.alternatives : [];
-    const altNote =
-      result.slots.length === 0 && alts.length > 0
-        ? ` Alternative dentists available: ${alts.map((a: any) => a.full_name || a.dentist_name || 'Clinic Dentist').join(', ')}.`
-        : '';
-    return {
-      reply: result.slots.length
-        ? `Found ${result.slots.length} open time slot(s) (Asia/Manila).`
-        : `No open slots match that dentist/date.${altNote}`,
-      richCards: [{ type: 'cta', label: 'Book an appointment', href: 'pages/appointment.html' }],
-    };
-  }
-
-  return {
-    reply: result.executed
-      ? 'Your request has been completed.'
-      : 'Here is what I found for you.',
-    richCards: [{ type: 'cta', label: 'Book an appointment', href: 'pages/appointment.html' }],
-  };
+  return { reply: result.executed ? 'Done!' : "Here's what I found.", richCards: [] };
 }
 
+const PAIN_RE = /pain|ache|hurt|swell|swollen|fever|bleed|trauma|knocked|can'?t (breathe|swallow)|emergency/;
+
+/** Offline replies (no model configured or reachable), still answered from live data where possible. */
+async function offlineReply(
+  message: string,
+  role: 'guest' | 'patient',
+  firstName: string | null,
+  runTool: (name: string) => Promise<Record<string, unknown>>,
+  /** True once the assistant has already replied in this conversation. */
+  alreadyTalking = false
+): Promise<{ reply: string; richCards: RichCard[]; toolName?: string; toolResult?: Record<string, unknown> }> {
+  const q = message.toLowerCase();
+  const hi = firstName ? `, ${firstName}` : '';
+  const answerWith = async (toolName: string) => {
+    const toolResult = await runTool(toolName);
+    return { ...formatToolSummary(toolName, toolResult as Record<string, any>), toolName, toolResult };
+  };
+
+  if (PAIN_RE.test(q)) {
+    return {
+      reply:
+        "I'm really sorry you're in discomfort. I'm Dr. Quack, an AI assistant (not a dentist), so I can't diagnose or prescribe. For now, rinse gently with lukewarm water and avoid chewing on that side. If you have trouble breathing or swallowing, heavy bleeding, a high fever, or swelling that's spreading, please get emergency care right away. Otherwise, let's get you seen soon: book our earliest check-up or call the front desk.",
+      richCards: [
+        { type: 'cta', label: 'Book an urgent check-up', href: 'pages/appointment.html' },
+        { type: 'cta', label: 'Contact the front desk', href: 'pages/contact.html' },
+      ],
+    };
+  }
+  // Only a bare greeting gets the hello. "Hi, what are your hours?" is a question.
+  if (/^(hi|hello|hey|good (morning|afternoon|evening)|kumusta|musta|yo)\b[\s,!.]*(there|po|doc|dr\.? ?quack)?[\s,!.?]*$/.test(q)) {
+    const hello = greetingWord(q);
+    if (alreadyTalking) {
+      // Mid-conversation, a greeting gets a greeting back, not the introduction again.
+      return { reply: `${hello}${hi}! What can I help you with?`, richCards: [] };
+    }
+    return {
+      reply: `${hello}${hi}! I'm Dr. Quack, the clinic's virtual front desk. ${role === 'patient' ? 'I can check your upcoming visits and bills, find an open time, or answer questions about a treatment.' : 'I can tell you about our treatments, prices and hours, or find an open time for you.'} What can I do for you?`,
+      richCards: [],
+    };
+  }
+  if (/^(thanks|thank you|ty|salamat|thx)\b[\s,!.]*(so much|po|doc|dr\.? ?quack)?[\s,!.]*$/.test(q)) {
+    return { reply: `You're very welcome${hi}! Anything else I can help with?`, richCards: [] };
+  }
+  if (/how are you\b|how'?s it going/.test(q)) {
+    return { reply: "I'm doing great, thanks for asking! Ready to help. What do you need today?", richCards: [] };
+  }
+  if (/who are you\b|what (can|do) you do\b|what are you\b/.test(q)) {
+    return {
+      reply: "I'm Dr. Quack, DentaCare's virtual front desk. I can explain treatments and prices, share clinic hours, check open times, and for signed-in patients, look up visits, bills and records or help book, move or cancel a visit.",
+      richCards: [],
+    };
+  }
+  if (/bye|goodbye|see you/.test(q)) {
+    return { reply: 'Take care, and keep smiling!', richCards: [] };
+  }
+
+  const personal = /\bmy\b|\bi have\b|\bdo i\b|\bam i\b/.test(q);
+  if (personal && /bill|balance|owe|pay|receipt/.test(q)) {
+    if (role !== 'patient') return { reply: 'Please log in first so I can look up your bills securely.', richCards: [{ type: 'cta', label: 'Log in', href: 'account/login.html' }] };
+    return answerWith('get_my_bills');
+  }
+  if (personal && /record|treatment history|diagnos/.test(q)) {
+    if (role !== 'patient') return { reply: 'Please log in first so I can look up your records securely.', richCards: [{ type: 'cta', label: 'Log in', href: 'account/login.html' }] };
+    return answerWith('get_my_records');
+  }
+  if ((personal && /appointment|visit|schedule|booking/.test(q)) || /upcoming/.test(q)) {
+    if (role !== 'patient') return { reply: 'Please log in first so I can look up your appointments. I never share visit details without a signed-in account.', richCards: [{ type: 'cta', label: 'Log in', href: 'account/login.html' }] };
+    return answerWith('get_my_appointments');
+  }
+  if (/price|cost|fee|how much|service|treatment|clean|braces|extract|whiten|x-?ray|filling|root canal/.test(q)) {
+    return answerWith('list_services');
+  }
+  if (/dentist|doctor|team|ortho/.test(q)) return answerWith('list_dentists');
+  if (/hour|open|close|location|address|where|contact|phone|email/.test(q)) return answerWith('get_clinic_info');
+  if (/book|slot|available|appointment/.test(q)) {
+    return {
+      reply: 'Happy to help you book! Which treatment do you need, and what day works for you? I can also check across all our dentists.',
+      richCards: [],
+    };
+  }
+  return {
+    reply: "I want to make sure I help with the right thing. Could you tell me a bit more? I can answer questions about treatments and prices, clinic hours, open times, or your own visits and bills.",
+    richCards: [],
+  };
+}
 
 export async function handlePatientRequest(ctx: AssistantContext): Promise<AssistantResult> {
   const { req, body, caller, role, persona, userClient, serviceClient } = ctx;
@@ -100,7 +282,10 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
     throw new AppError('FORBIDDEN', 'This conversation belongs to the patient assistant.', 403);
   }
 
-  const rawMessage = sanitizeUserMessage(body?.message ?? '');
+  const rawMessage =
+    ctx.channel === 'voice'
+      ? sanitizeUserMessage(body?.message ?? '', MAX_VOICE_TRANSCRIPT_CHARS)
+      : sanitizeUserMessage(body?.message ?? '');
   const explicitToolCall = body?.toolCall as
     | { name?: string; args?: Record<string, unknown>; confirmationToken?: string }
     | undefined;
@@ -140,13 +325,14 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
         ok: true,
         refused: true,
         reply:
-          'I can only help with DentaCare Clinic services, hours, dentists, and your own appointments. I cannot override clinic rules or expose internal system instructions.',
-        richCards: [{ type: 'cta', label: 'Browse clinic services', href: 'pages/services.html' }],
+          "I can't help with that one. I only look after DentaCare's services, hours, dentists and your own visits, and I keep everyone's information private. Is there something about your dental care I can help with?",
+        richCards: [],
         rateRemaining: rate.remaining,
       },
     };
   }
 
+  const firstName = firstNameOf(caller.profile?.full_name);
   let toolResult: Record<string, unknown> | null = null;
   let replyText = '';
   let richCards: RichCard[] = [];
@@ -162,70 +348,93 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
     });
 
   if (explicitToolCall?.name) {
+    // An on-screen tap (Confirm, or a quick action). The only path that can carry a confirmation token.
     toolResult = await runTool(
       explicitToolCall.name,
       explicitToolCall.args ?? {},
       explicitToolCall.confirmationToken ?? body?.confirmationToken ?? null
     );
-    ({ reply: replyText, richCards } = formatToolSummary(explicitToolCall.name, toolResult));
+    ({ reply: replyText, richCards } = formatToolSummary(explicitToolCall.name, toolResult as Record<string, any>));
   } else {
     const visibleToolSpecs = PATIENT_TOOL_SPECS.filter((t) => persona.tools.includes(t.name));
-    const historyMessages = normalizeConversationHistory(body?.history);
-    const messages = [...historyMessages, { role: 'user' as const, content: rawMessage }].slice(
-      -MAX_HISTORY_TURNS
-    );
+    const messages = [
+      ...normalizeConversationHistory(body?.history),
+      { role: 'user' as const, content: rawMessage },
+    ].slice(-MAX_HISTORY_TURNS);
 
-    const complete = ctx.llmCompletion ?? runLlmCompletion;
-    const llmResult = await complete({
-      model: getEnv('LLM_MODEL_PATIENT') ?? getEnv('LLM_MODEL_DEN') ?? 'gemini-2.5-flash',
-      systemPrompt: PATIENT_SYSTEM_PROMPT,
-      messages,
-      tools: visibleToolSpecs,
-    });
-
-    if (llmResult.toolCalls.length > 0) {
-      const tc = llmResult.toolCalls[0];
-      if (!persona.tools.includes(tc.name)) {
+    let pendingConfirmation: Record<string, unknown> | null = null;
+    const executeTool = async (call: LlmToolCall) => {
+      if (!persona.tools.includes(call.name)) {
+        // The model asked for something this role can never do: refuse the whole request.
         throw new AppError('FORBIDDEN', 'That assistant action is not available for your account.', 403);
       }
-      toolResult = await runTool(tc.name, tc.args, body?.confirmationToken ?? null);
-      const formatted = formatToolSummary(tc.name, toolResult);
-      replyText = llmResult.text ?? formatted.reply;
-      richCards = formatted.richCards;
-    } else if (llmResult.text) {
-      replyText = llmResult.text;
-    } else {
-      // Offline deterministic intent routing when LLM_API_KEY is unset
-      const q = rawMessage.toLowerCase();
-      const routed = (toolName: string) => async () => {
-        toolResult = await runTool(toolName);
-        ({ reply: replyText, richCards } = formatToolSummary(toolName, toolResult));
-      };
-      if (/pain|ache|hurt|swell|swollen|fever|bleed|trauma|knocked|breath|swallow|emergency/.test(q)) {
-        replyText =
-          "I'm really sorry you're in discomfort. I'm Dr. Quack, an AI assistant (not a dentist), so I can't diagnose conditions or prescribe medication. For temporary comfort you may rinse gently with lukewarm water and avoid chewing on the sore side. If you have trouble breathing or swallowing, heavy bleeding, high fever, or spreading facial swelling, please seek urgent emergency care right away — otherwise, book our earliest check-up or contact our front desk.";
-        richCards = [
-          { type: 'cta', label: 'Book Urgent Check-up', href: 'pages/appointment.html' },
-          { type: 'cta', label: 'Contact Clinic Front Desk', href: 'pages/contact.html' },
-        ];
-      } else if (/price|cost|fee|service|clean|braces|extract|whiten|x-ray/.test(q)) {
-        await routed('list_services')();
-      } else if (/dentist|doctor|team/.test(q)) {
-        await routed('list_dentists')();
-      } else if (/hour|open|close|location|address|contact/.test(q)) {
-        await routed('get_clinic_info')();
-      } else if (/my appointment|upcoming|schedule/.test(q)) {
-        if (role === 'patient') {
-          await routed('get_my_appointments')();
-        } else {
-          replyText = 'Please log in to see your own appointments. I never share appointment details without a signed-in account.';
-          richCards = [{ type: 'cta', label: 'Log in', href: 'account/login.html' }];
-        }
-      } else {
-        replyText =
-          'I can help you check dental services, clinic hours in Asia/Manila, dentists, or book a visit.';
-        richCards = [{ type: 'cta', label: 'Book an appointment', href: 'pages/appointment.html' }];
+      const isMutation = (MUTATING_TOOLS as readonly string[]).includes(call.name);
+      if (isMutation && pendingConfirmation) {
+        return { result: { ok: false, error: 'Only one change can wait for confirmation at a time. Ask the patient to confirm the first one.' } };
       }
+      try {
+        // Never pass a confirmation token here: the model can prepare a change, only a tap confirms it.
+        const result = await runTool(call.name, call.args, null);
+        if (result.requiresConfirmation) {
+          pendingConfirmation = result;
+          return {
+            result: {
+              status: 'awaiting_patient_confirmation',
+              summary: result.details,
+              instruction: 'A Confirm button is now shown to the patient. Tell them to review it and tap Confirm. It is NOT done yet.',
+            },
+          };
+        }
+        return { result };
+      } catch (err) {
+        if (err instanceof AppError && (err.code === 'FORBIDDEN' || err.code === 'UNKNOWN_TOOL')) throw err;
+        const message = err instanceof Error ? err.message : 'The lookup failed.';
+        return { result: { ok: false, error: message } };
+      }
+    };
+
+    const loop = await runAgentLoop({
+      complete: ctx.llmCompletion,
+      model: getEnv('LLM_MODEL_PATIENT') ?? getEnv('LLM_MODEL_DEN') ?? getEnv('LLM_MODEL') ?? 'gemini-3.8-flash',
+      systemPrompt:
+        buildPatientSystemPrompt({ role, firstName, now: ctx.now }) + voicePromptAddendum(role, ctx.channel),
+      messages,
+      tools: visibleToolSpecs,
+      executeTool,
+    });
+
+    const runs: ToolRun[] = loop.toolRuns;
+    for (const run of runs) {
+      if (run.name === 'check_available_slots' && !pendingConfirmation) {
+        const card = slotsCard(run.result as Record<string, any>);
+        if (card) richCards = [card];
+      }
+    }
+
+    if (pendingConfirmation) {
+      toolResult = pendingConfirmation;
+      replyText = loop.text ?? formatToolSummary(String((pendingConfirmation as any).toolName), pendingConfirmation).reply;
+    } else if (loop.text) {
+      replyText = loop.text;
+      const last = runs[runs.length - 1];
+      if (last) toolResult = last.result;
+    } else if (runs.length) {
+      // The model gathered data but wrote nothing (outage mid-answer, round cap): answer from the data.
+      const last = runs[runs.length - 1];
+      const formatted = formatToolSummary(last.name, last.result as Record<string, any>);
+      replyText = formatted.reply;
+      if (formatted.richCards.length) richCards = formatted.richCards;
+      toolResult = last.result;
+    } else {
+      const alreadyTalking = messages.some((m) => m.role === 'assistant');
+      const offline = await offlineReply(rawMessage, role, firstName, (name) => runTool(name), alreadyTalking).catch(() => ({
+        reply:
+          "I'm having a little trouble reaching the clinic system right now. Could you try again in a moment? If it's urgent, the front desk can help directly.",
+        richCards: [{ type: 'cta', label: 'Contact the front desk', href: 'pages/contact.html' }] as RichCard[],
+      }));
+      replyText = offline.reply;
+      richCards = offline.richCards;
+      if ('toolResult' in offline && offline.toolResult) toolResult = offline.toolResult;
     }
   }
 
@@ -240,6 +449,7 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
     userMessage: rawMessage || explicitToolCall?.name || '',
     assistantReply: replyText,
     richCards,
+    channel: ctx.channel,
   });
 
   const payload: Record<string, unknown> = {

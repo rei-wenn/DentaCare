@@ -276,11 +276,16 @@ export function createPatientMode(ui) {
 
   function renderServerConfirmation(bubble, confirmation) {
     const preview = confirmation.toolResult.preview ?? {};
+    const details = Array.isArray(confirmation.toolResult.details) && confirmation.toolResult.details.length
+      ? confirmation.toolResult.details
+      : Array.isArray(preview.details)
+        ? preview.details
+        : null;
     renderConfirmation({
       hostBubble: bubble,
       titleText: humanizeToolName(confirmation.toolResult.toolName),
-      detailText: 'Review the details above. Nothing changes until you confirm.',
-      details: Array.isArray(preview.details) ? preview.details : null,
+      detailText: 'Nothing changes until you confirm.',
+      details,
       confirmLabel: 'Confirm',
       confirmFn: async (box) => {
         const res = await ui.call({
@@ -464,6 +469,11 @@ export function createPatientMode(ui) {
       subtitle: 'DentaCare front desk',
       placeholder: 'Ask about a treatment or an open time…',
       maxChars: MAX_MESSAGE_CHARS,
+      // Voice mode: a bright, bouncy voice; bookings still need a tap on Confirm.
+      voiceStyle: 'cheerful',
+      voicePlaceholder: 'Tap the mic and ask away, or type…',
+      voiceHint: 'Tap the mic and talk to me. I’ll answer out loud.',
+      voiceGreeting: 'Hello, I’m Dr. Quack, the clinic’s virtual front desk. Tap the mic whenever you’re ready.',
       welcomeTitle: 'How can I help?',
       welcomeText:
         'I’m Dr. Quack, the clinic’s virtual front desk. I can check real open times, explain a treatment, or help you get ready for a visit.',

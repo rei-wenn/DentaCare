@@ -7,6 +7,7 @@
 // this module enforces it for server-side writes, which use the service role.
 import type { LlmMessage } from '../_shared/llm.ts';
 import type { AssistantRole } from './roles.ts';
+import type { AssistantChannel } from './voice.ts';
 
 export const MAX_MESSAGE_CHARS = 1000;
 export const MAX_HISTORY_TURNS = 12;
@@ -64,6 +65,12 @@ export async function findOwnedConversation(
   return sameOwner ? String(data.id) : null;
 }
 
+function isMissingChannelColumn(error: any): boolean {
+  if (!error) return false;
+  const text = `${error.code ?? ''} ${error.message ?? ''}`;
+  return /42703|PGRST204/.test(text) && /channel/i.test(text);
+}
+
 export async function persistAssistantTurn({
   db,
   conversationId,
@@ -71,6 +78,7 @@ export async function persistAssistantTurn({
   userMessage,
   assistantReply,
   richCards,
+  channel = 'text',
 }: {
   db: any;
   conversationId: unknown;
@@ -78,6 +86,8 @@ export async function persistAssistantTurn({
   userMessage: string;
   assistantReply: string;
   richCards: RichCard[];
+  /** How the user spoke and how the reply was delivered. */
+  channel?: AssistantChannel;
 }): Promise<string | null> {
   if (!db || typeof db.from !== 'function') return null;
   try {
@@ -97,15 +107,21 @@ export async function persistAssistantTurn({
       convId = String(data.id);
     }
 
-    await db.from('assistant_messages').insert([
-      { conversation_id: convId, role: 'user', content: userMessage },
+    const rows = [
+      { conversation_id: convId, role: 'user', content: userMessage, channel },
       {
         conversation_id: convId,
         role: 'assistant',
         content: assistantReply,
         rich_cards: richCards.length ? richCards : [],
+        channel,
       },
-    ]);
+    ];
+    const inserted = await db.from('assistant_messages').insert(rows);
+    if (isMissingChannelColumn(inserted?.error)) {
+      // Database not yet migrated (20261130000000_assistant_voice_channel): keep the turn, drop the tag.
+      await db.from('assistant_messages').insert(rows.map(({ channel: _c, ...row }) => row));
+    }
     return convId;
   } catch {
     return null;

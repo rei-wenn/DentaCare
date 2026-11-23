@@ -53,6 +53,7 @@ redirect_uri = "https://czlqntzkjtwgysfbyogr.supabase.co/auth/v1/callback"
 # patient mode; the caller's role is resolved from profiles.role per request.
 [functions.dr-quack]
 verify_jwt = false
+import_map = "./functions/deno.json"
 
 [functions.send-appointment-email]
 verify_jwt = false

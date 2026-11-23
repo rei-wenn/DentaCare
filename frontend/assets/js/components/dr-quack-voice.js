@@ -1,0 +1,663 @@
+// Dr. Quack — speech in and out.
+//
+//   listen()  speech-to-text. Two engines:
+//             - the browser's recogniser (Web Speech API): live words as you talk;
+//             - a recorder fallback: records the clip on the device and sends it
+//               to the assistant's /transcribe route. Used where the built-in
+//               recogniser does not work (Brave, Opera, Electron apps, Chromium
+//               without Google's speech service: they fail with "network") and
+//               switched to automatically when the recogniser fails that way.
+//   speak()   text-to-speech in the assistant's voice: a calm, crisp AI with a
+//             soft Irish lilt, rendered by the assistant's /speak route so it
+//             sounds the same everywhere. Falls back to the best matching voice
+//             installed on the device (Irish, then British English, female).
+//
+// The network calls themselves are injected (`server.transcribe/synthesize`,
+// see dr-quack-client.js). Recordings are sent once for transcription and
+// never stored. No innerHTML.
+
+const SpeechRecognitionImpl =
+  typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition || null : null;
+
+const STT_ENGINE_KEY = 'dentacare:dr-quack-stt-engine';
+
+/**
+ * Browsers that expose the recogniser but cannot reach a speech service, so
+ * it always fails with "network". The recorder is used there from the start.
+ */
+export function browserRecognitionLikelyBroken(nav = typeof navigator !== 'undefined' ? navigator : null) {
+  if (!nav) return true;
+  const ua = String(nav.userAgent || '');
+  if (nav.brave || /\bElectron\/|\bClaude\/|\bOPR\/|\bVivaldi\b|\bDuckDuckGo\//.test(ua)) return true;
+  // Chromium-based browsers report their brand; only Google Chrome and
+  // Microsoft Edge ship a working speech service behind the recogniser.
+  const brands = nav.userAgentData?.brands;
+  if (Array.isArray(brands) && brands.length && brands.some((b) => /chromium/i.test(b.brand || ''))) {
+    return !brands.some((b) => /^(Google Chrome|Microsoft Edge)$/i.test(b.brand || ''));
+  }
+  return false;
+}
+
+function canRecord() {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.MediaRecorder === 'function' &&
+    !!navigator.mediaDevices?.getUserMedia
+  );
+}
+
+/** What this browser can do. Voice mode still works for replies when only TTS exists. */
+export function getSpeechSupport() {
+  const tts =
+    typeof window !== 'undefined' &&
+    (typeof window.Audio === 'function' ||
+      ('speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function'));
+  return { stt: !!SpeechRecognitionImpl || canRecord(), tts };
+}
+
+/** Same voice for everyone: patients get a calm pace, staff a brisk briefing. */
+export const VOICE_STYLES = Object.freeze({
+  cheerful: { pitch: 1.0, rate: 1.02 },
+  briefing: { pitch: 1.0, rate: 1.08 },
+});
+
+const DAY_NAMES = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
+
+/**
+ * Mirrors the server's toSpeechText(): strip markdown, links, bullets and
+ * symbols so the reply sounds natural. Used when the server sent no `speech`
+ * (offline answers, local confirmations).
+ */
+export function toSpeakable(input, maxChars = 600) {
+  let text = String(input ?? '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/[*_`#>~|]+/g, '')
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '')
+    .replace(/₱\s?([\d,]+(?:\.\d+)?)/g, (_m, n) => `${n} pesos`)
+    .replace(/(\d),(\d{3})/g, '$1$2')
+    .replace(/(\d|[AP]M)\s*–\s*(\d)/g, '$1 to $2')
+    .replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s*[–-]\s*(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/g, '$1 to $2')
+    .replace(/\s+[–—]\s+/g, ', ')
+    .replace(/\bAsia\/Manila\b/g, 'Manila time')
+    .replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/g, (d) => DAY_NAMES[d])
+    .replace(/\s+·\s+/g, '. ');
+
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:[•\-–·]\s*|\d+[.)]\s+)/, '').trim())
+    .filter(Boolean)
+    .map((line) => (/[.!?:,;]$/.test(line) ? line : `${line}.`));
+  text = lines.join(' ').replace(/\s{2,}/g, ' ').replace(/\s+([.,!?;:])/g, '$1').trim();
+
+  if (text.length > maxChars) {
+    const cut = text.slice(0, maxChars);
+    const stop = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+    text = `${(stop > 80 ? cut.slice(0, stop + 1) : cut).trim()} The rest is on your screen.`;
+  }
+  return text;
+}
+
+/** Long utterances get cut off in some browsers; speak sentence-sized pieces instead. */
+export function splitForSpeech(text, maxLen = 180) {
+  const sentences = String(text || '').match(/[^.!?]+[.!?]*\s*/g) || [];
+  const chunks = [];
+  let current = '';
+  for (const s of sentences) {
+    if ((current + s).length > maxLen && current) {
+      chunks.push(current.trim());
+      current = '';
+    }
+    current += s;
+  }
+  if (current.trim()) chunks.push(current.trim());
+  return chunks;
+}
+
+const FEMALE_NAMES = /(emily|moira|sonia|libby|maisie|hollie|abbie|bella|olivia|amy|serena|kate|fiona|aria|jenny|ava|emma|michelle|natasha|clara|samantha|karen|tessa|zira|rosa|female|google uk english female)/i;
+const MALE_NAMES = /(connor|david|mark|guy|james|daniel|george|ryan|thomas|william|eric|roger|christopher|andrew|brian|alfie|elliot|ethan|noah|oliver|arthur|male\b)/i;
+
+/**
+ * Ranks installed voices for the assistant's sound: an Irish English female
+ * voice first, then British English, natural/neural over robotic, never a
+ * male voice when a female one exists.
+ */
+export function pickAssistantVoice(voices, lang = 'en-PH') {
+  const list = Array.from(voices || []).filter((v) => /^en([-_]|$)/i.test(v.lang || ''));
+  if (!list.length) return null;
+  const wanted = String(lang).toLowerCase().replace('_', '-');
+  const score = (v) => {
+    const name = `${v.name || ''} ${v.voiceURI || ''}`;
+    const vLang = String(v.lang || '').toLowerCase().replace('_', '-');
+    let s = 0;
+    if (vLang === 'en-ie' || /irish|ireland/i.test(name)) s += 9;
+    else if (vLang === 'en-gb' || /\buk\b|british/i.test(name)) s += 7;
+    else if (vLang === wanted) s += 2;
+    else if (/^en-(us|au|ph|nz)/.test(vLang)) s += 1;
+    if (/natural|neural|online|enhanced|premium/i.test(name)) s += 4;
+    if (MALE_NAMES.test(name) && !/female/i.test(name)) s -= 8;
+    else if (FEMALE_NAMES.test(name)) s += 3;
+    if (v.localService) s += 0.5;
+    return s;
+  };
+  return list.slice().sort((a, b) => score(b) - score(a))[0];
+}
+
+/** @deprecated kept for older imports; same ranking as pickAssistantVoice. */
+export const pickFriendlyVoice = pickAssistantVoice;
+
+/** The recorder format this browser can produce that the server accepts. */
+export function pickRecorderMime(isTypeSupported = (t) => window.MediaRecorder?.isTypeSupported?.(t)) {
+  const candidates = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg'];
+  return candidates.find((t) => {
+    try {
+      return isTypeSupported(t);
+    } catch {
+      return false;
+    }
+  }) || '';
+}
+
+const ERROR_MESSAGES = {
+  'not-allowed': 'Microphone access is blocked. Allow it in your browser’s site settings, or type instead.',
+  'service-not-allowed': 'Voice input isn’t allowed on this page. You can type instead.',
+  'audio-capture': 'I can’t find a microphone. Check it’s plugged in, or type instead.',
+  'no-speech': 'I didn’t catch that. Tap the mic and try again.',
+  network: 'Voice input couldn’t reach the speech service. You can type instead.',
+  'language-not-supported': 'Voice input isn’t available in this language here. You can type instead.',
+};
+
+/** Recogniser failures the recorder engine can work around. */
+const SWITCH_TO_RECORDER = new Set(['network', 'service-not-allowed', 'language-not-supported']);
+
+function readStickyEngine() {
+  try {
+    return sessionStorage.getItem(STT_ENGINE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeStickyEngine(value) {
+  try {
+    sessionStorage.setItem(STT_ENGINE_KEY, value);
+  } catch {
+    // storage blocked: the choice lasts for this page only
+  }
+}
+
+/**
+ * One controller per panel.
+ *   onInterim(text)  live partial transcript while listening ('' to clear)
+ *   onFinal(text)    the finished transcript (non-empty)
+ *   onState(state)   { listening, speaking, transcribing }
+ *   onError(message) a friendly message for the status line
+ *   server           { transcribe(blob, mimeType) -> { ok, text } | { ok: false, unavailable? },
+ *                      synthesize(text, style)    -> { ok, blob }  | { ok: false, unavailable? } }
+ */
+export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, server = null } = {}) {
+  const support = getSpeechSupport();
+  const synth =
+    typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function'
+      ? window.speechSynthesis
+      : null;
+  const speechLang = lang || document.documentElement.lang || 'en-PH';
+
+  let listening = false;
+  let speaking = false;
+  let transcribing = false;
+  let deviceVoice = null;
+  let speakToken = 0;
+  let listenToken = 0;
+  let recognition = null;
+  let recorder = null; // { stop(send), abort() }
+  let audioEl = null;
+  let audioDone = null;
+  let serverSttOff = !server?.transcribe;
+  let serverTtsOff = !server?.synthesize;
+  let ttsFailures = 0;
+  const audioCache = new Map();
+
+  const emit = () => onState?.({ listening, speaking, transcribing });
+
+  function refreshVoice() {
+    if (!synth) return;
+    deviceVoice = pickAssistantVoice(synth.getVoices(), speechLang) || deviceVoice;
+  }
+  if (synth) {
+    refreshVoice();
+    synth.addEventListener?.('voiceschanged', refreshVoice);
+  }
+
+  function sttEngine() {
+    const recorderOk = canRecord() && !serverSttOff;
+    if (!SpeechRecognitionImpl) return recorderOk ? 'recorder' : null;
+    if (recorderOk && (readStickyEngine() === 'recorder' || browserRecognitionLikelyBroken())) return 'recorder';
+    return 'browser';
+  }
+
+  // ---------- Speech-to-text ----------
+  function listen() {
+    if (listening || transcribing) return true;
+    stopSpeaking();
+    const engine = sttEngine();
+    if (engine === 'recorder') return listenWithRecorder();
+    if (engine === 'browser') return listenWithBrowser();
+    onError?.('Voice input isn’t supported in this browser. You can still type, and I’ll talk back.');
+    return false;
+  }
+
+  function listenWithBrowser() {
+    const token = ++listenToken;
+    recognition = new SpeechRecognitionImpl();
+    recognition.lang = speechLang;
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    recognition.maxAlternatives = 1;
+
+    let finalText = '';
+    let failed = false;
+    let heardAnything = false;
+    let switching = false;
+    recognition.onresult = (event) => {
+      heardAnything = true;
+      let interim = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const piece = event.results[i][0]?.transcript || '';
+        if (event.results[i].isFinal) finalText += piece;
+        else interim += piece;
+      }
+      onInterim?.(`${finalText}${interim}`.trim());
+    };
+    recognition.onerror = (event) => {
+      if (event.error === 'aborted') return;
+      failed = true;
+      if (SWITCH_TO_RECORDER.has(event.error) && !heardAnything && canRecord() && !serverSttOff) {
+        // The built-in recogniser can't work here: use the recorder from now on.
+        writeStickyEngine('recorder');
+        switching = true;
+        return;
+      }
+      onError?.(ERROR_MESSAGES[event.error] || 'Voice input stopped unexpectedly. Please try again or type.');
+    };
+    recognition.onend = () => {
+      if (token !== listenToken) return;
+      listening = false;
+      recognition = null;
+      emit();
+      if (switching) {
+        listenWithRecorder();
+        return;
+      }
+      const text = finalText.trim();
+      if (text && !failed) onFinal?.(text);
+      else if (!failed) onInterim?.('');
+    };
+
+    try {
+      recognition.start();
+      listening = true;
+      emit();
+      return true;
+    } catch {
+      recognition = null;
+      if (canRecord() && !serverSttOff) return listenWithRecorder();
+      onError?.('Voice input couldn’t start. Please try again or type.');
+      return false;
+    }
+  }
+
+  function listenWithRecorder() {
+    const token = ++listenToken;
+    listening = true;
+    emit();
+    onInterim?.('');
+
+    startRecording({
+      isCurrent: () => token === listenToken,
+      onDone: async (result) => {
+        if (token !== listenToken) return;
+        recorder = null;
+        listening = false;
+        if (result.error) {
+          emit();
+          onError?.(ERROR_MESSAGES[result.error] || 'Voice input stopped unexpectedly. Please try again or type.');
+          return;
+        }
+        if (!result.blob) {
+          emit();
+          return;
+        }
+        transcribing = true;
+        emit();
+        let res;
+        try {
+          res = await server.transcribe(result.blob, result.mimeType);
+        } catch {
+          res = { ok: false };
+        }
+        if (token !== listenToken) return;
+        transcribing = false;
+        emit();
+        const text = String(res?.text || '').trim();
+        if (res?.ok && text) {
+          onFinal?.(text);
+        } else if (res?.ok) {
+          onError?.(ERROR_MESSAGES['no-speech']);
+        } else {
+          if (res?.unavailable) serverSttOff = true;
+          onError?.(
+            res?.unavailable
+              ? 'Voice input isn’t available in this browser yet. You can type instead.'
+              : 'I couldn’t make that out. Please try again or type.'
+          );
+        }
+      },
+    }).then(
+      (handle) => {
+        if (token !== listenToken) handle?.abort();
+        else recorder = handle;
+      },
+      () => {}
+    );
+    return true;
+  }
+
+  /**
+   * Records until the speaker pauses (voice-activity detection on the mic
+   * level), the user taps the mic again, or a hard cap is hit.
+   */
+  async function startRecording({ isCurrent, onDone }) {
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+    } catch (err) {
+      const name = err?.name || '';
+      onDone({ error: name === 'NotAllowedError' || name === 'SecurityError' ? 'not-allowed' : 'audio-capture' });
+      return null;
+    }
+    if (!isCurrent()) {
+      stream.getTracks().forEach((t) => t.stop());
+      return null;
+    }
+
+    const mimeType = pickRecorderMime();
+    let mr;
+    try {
+      mr = mimeType ? new window.MediaRecorder(stream, { mimeType }) : new window.MediaRecorder(stream);
+    } catch {
+      stream.getTracks().forEach((t) => t.stop());
+      onDone({ error: 'audio-capture' });
+      return null;
+    }
+
+    const chunks = [];
+    let send = true;
+    let errorCode = null;
+    let heardSpeech = false;
+    let finished = false;
+    let rafId = 0;
+    let ctx = null;
+    const startedAt = performance.now();
+    let lastVoiceAt = startedAt;
+    const MAX_MS = 30000;
+    const SILENCE_MS = 1400;
+    const NO_SPEECH_MS = 8000;
+
+    const cleanup = () => {
+      cancelAnimationFrame(rafId);
+      stream.getTracks().forEach((t) => t.stop());
+      ctx?.close?.().catch?.(() => {});
+    };
+    const stop = (shouldSend = true) => {
+      if (finished) return;
+      send = shouldSend;
+      if (mr.state !== 'inactive') mr.stop();
+      else finish();
+    };
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      cleanup();
+      const type = (mr.mimeType || mimeType || 'audio/webm').split(';')[0];
+      if (errorCode) return onDone({ error: errorCode });
+      if (!send) return onDone({ blob: null });
+      if (!heardSpeech) return onDone({ error: 'no-speech' });
+      const blob = new Blob(chunks, { type });
+      onDone(blob.size > 1000 ? { blob, mimeType: type } : { error: 'no-speech' });
+    };
+
+    mr.ondataavailable = (e) => {
+      if (e.data?.size) chunks.push(e.data);
+    };
+    mr.onstop = finish;
+    mr.onerror = () => {
+      errorCode = 'audio-capture';
+      finish();
+    };
+
+    // Voice-activity detection: adapt to the room's noise floor, then send
+    // once the speaker has been quiet for a moment.
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      ctx = new AC();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      const buf = new Float32Array(analyser.fftSize);
+      let floor = 0.01;
+      const tick = () => {
+        if (finished) return;
+        analyser.getFloatTimeDomainData(buf);
+        let sum = 0;
+        for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+        const rms = Math.sqrt(sum / buf.length);
+        const now = performance.now();
+        if (now - startedAt < 300) floor = Math.max(floor, rms);
+        const threshold = Math.max(0.018, floor * 2.2);
+        if (rms > threshold) {
+          heardSpeech = true;
+          lastVoiceAt = now;
+        }
+        if (heardSpeech && now - lastVoiceAt > SILENCE_MS) return stop(true);
+        if (!heardSpeech && now - startedAt > NO_SPEECH_MS) return stop(true);
+        if (now - startedAt > MAX_MS) return stop(true);
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
+    } catch {
+      // No Web Audio: record until tapped or capped, and send whatever came.
+      heardSpeech = true;
+      setTimeout(() => stop(true), MAX_MS);
+    }
+
+    mr.start(250);
+    return { stop, abort: () => stop(false) };
+  }
+
+  /** Stops listening; whatever was heard so far is still sent. */
+  function stopListening() {
+    if (recognition && listening) recognition.stop();
+    if (recorder && listening) recorder.stop(true);
+  }
+
+  /** Stops listening and throws away what was heard. */
+  function cancelListening() {
+    listenToken++;
+    if (recognition) {
+      recognition.onresult = null;
+      recognition.onerror = null;
+      recognition.onend = null;
+      try {
+        recognition.abort();
+      } catch {
+        // already stopped
+      }
+      recognition = null;
+    }
+    recorder?.abort();
+    recorder = null;
+    const wasActive = listening || transcribing;
+    listening = false;
+    transcribing = false;
+    onInterim?.('');
+    if (wasActive) emit();
+  }
+
+  // ---------- Text-to-speech ----------
+  async function fetchServerAudio(spoken, style) {
+    const key = `${style}|${spoken}`;
+    if (audioCache.has(key)) return audioCache.get(key);
+    let res;
+    try {
+      res = await server.synthesize(spoken, style);
+    } catch {
+      res = { ok: false };
+    }
+    if (!res?.ok || !res.blob) {
+      if (res?.unavailable || ++ttsFailures >= 3) serverTtsOff = true;
+      return null;
+    }
+    ttsFailures = 0;
+    const url = URL.createObjectURL(res.blob);
+    audioCache.set(key, url);
+    if (audioCache.size > 6) {
+      const [oldKey, oldUrl] = audioCache.entries().next().value;
+      audioCache.delete(oldKey);
+      URL.revokeObjectURL(oldUrl);
+    }
+    return url;
+  }
+
+  function playUrl(url, token, started) {
+    return new Promise((resolve) => {
+      if (token !== speakToken) return resolve(false);
+      const el = new window.Audio(url);
+      audioEl = el;
+      audioDone = () => resolve(false);
+      el.onplaying = started;
+      el.onended = () => resolve(true);
+      el.onerror = () => resolve(null);
+      el.play().catch(() => resolve(null));
+    });
+  }
+
+  function speakWithDevice(spoken, style, token, started) {
+    if (!synth) return Promise.resolve(false);
+    refreshVoice();
+    const { pitch, rate } = VOICE_STYLES[style] || VOICE_STYLES.cheerful;
+    const chunks = splitForSpeech(spoken);
+    return new Promise((resolve) => {
+      let index = 0;
+      const next = () => {
+        if (token !== speakToken) return resolve(false);
+        if (index >= chunks.length) return resolve(true);
+        const utterance = new window.SpeechSynthesisUtterance(chunks[index++]);
+        if (deviceVoice) utterance.voice = deviceVoice;
+        utterance.lang = deviceVoice?.lang || speechLang;
+        utterance.pitch = pitch;
+        utterance.rate = rate;
+        utterance.onstart = started;
+        utterance.onend = next;
+        utterance.onerror = () => resolve(false);
+        synth.speak(utterance);
+      };
+      next();
+    });
+  }
+
+  /**
+   * Speaks a reply. `onStart` fires once, the moment sound starts (or when
+   * it turns out nothing can be played), so the shell can show the reply's
+   * text at the same time the voice begins.
+   */
+  async function speak(text, style = 'cheerful', { onStart } = {}) {
+    let startedOnce = false;
+    const started = () => {
+      if (startedOnce) return;
+      startedOnce = true;
+      try {
+        onStart?.();
+      } catch {
+        // the caller's problem, never the voice's
+      }
+    };
+    const spoken = toSpeakable(text);
+    if (!spoken) {
+      started();
+      return false;
+    }
+    stopSpeaking();
+    const token = ++speakToken;
+    const markSpeaking = () => {
+      if (token !== speakToken) return;
+      started();
+      if (!speaking) {
+        speaking = true;
+        emit();
+      }
+    };
+
+    let ok = null;
+    if (!serverTtsOff) {
+      const url = await fetchServerAudio(spoken, style);
+      if (token !== speakToken) return started(), false;
+      if (url) ok = await playUrl(url, token, markSpeaking);
+    }
+    // No server voice (not configured, failed, or autoplay refused): use the device's.
+    if (ok === null && token === speakToken) ok = await speakWithDevice(spoken, style, token, markSpeaking);
+
+    started();
+    if (token !== speakToken) return false;
+    speaking = false;
+    audioEl = null;
+    emit();
+    return !!ok;
+  }
+
+  function stopSpeaking() {
+    speakToken++;
+    if (audioEl) {
+      audioEl.pause();
+      audioEl.onended = null;
+      audioEl.onerror = null;
+      audioEl = null;
+    }
+    audioDone?.();
+    audioDone = null;
+    if (synth && (synth.speaking || synth.pending)) synth.cancel();
+    if (speaking) {
+      speaking = false;
+      emit();
+    }
+  }
+
+  function destroy() {
+    cancelListening();
+    stopSpeaking();
+    synth?.removeEventListener?.('voiceschanged', refreshVoice);
+    for (const url of audioCache.values()) URL.revokeObjectURL(url);
+    audioCache.clear();
+  }
+
+  return {
+    support,
+    listen,
+    stopListening,
+    cancelListening,
+    speak,
+    stopSpeaking,
+    destroy,
+    get listening() {
+      return listening;
+    },
+    get speaking() {
+      return speaking;
+    },
+    get transcribing() {
+      return transcribing;
+    },
+  };
+}

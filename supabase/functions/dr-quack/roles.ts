@@ -12,9 +12,10 @@ import type { CallerContext } from '../_shared/auth.ts';
 import { AppError } from '../_shared/errors.ts';
 import { DR_QUACK_TOOL_NAMES } from './admin/tools.ts';
 import { PATIENT_TOOLS, PUBLIC_TOOLS } from './patient/tools.ts';
+import { ASSISTANT_CHANNELS, type AssistantChannel } from './voice.ts';
 
 export type AssistantRole = 'guest' | 'patient' | 'admin';
-export type AssistantAction = 'session' | 'chat' | 'plan' | 'approve' | 'runs';
+export type AssistantAction = 'session' | 'chat' | 'plan' | 'approve' | 'runs' | 'transcribe' | 'speak';
 
 export type AssistantPersona = {
   role: AssistantRole;
@@ -24,6 +25,10 @@ export type AssistantPersona = {
   actions: readonly AssistantAction[];
   tools: readonly string[];
   hourlyLimit: number;
+  /** How this role may talk to the assistant. Voice is input/output only: it never adds tools. */
+  channels: readonly AssistantChannel[];
+  /** Speaking style for this role: same voice, patients get a calm pace, staff a brisk briefing. */
+  voiceStyle: 'cheerful' | 'briefing';
 };
 
 /** Everything a role handler needs; built once per request by index.ts. */
@@ -35,6 +40,8 @@ export type AssistantContext = {
   caller: CallerContext;
   role: AssistantRole;
   persona: AssistantPersona;
+  /** 'voice' when the message was spoken and the reply will be read aloud. */
+  channel: AssistantChannel;
   userClient: any;
   serviceClient: any;
   now: Date;
@@ -54,6 +61,8 @@ export const ASSISTANT_ACTIONS: readonly AssistantAction[] = [
   'plan',
   'approve',
   'runs',
+  'transcribe',
+  'speak',
 ];
 
 export const ASSISTANT_PERSONAS: Readonly<Record<AssistantRole, AssistantPersona>> = Object.freeze({
@@ -62,27 +71,33 @@ export const ASSISTANT_PERSONAS: Readonly<Record<AssistantRole, AssistantPersona
     mode: 'patient',
     name: 'Dr. Quack',
     audience: 'Website visitors',
-    actions: ['session', 'chat'],
+    actions: ['session', 'chat', 'transcribe', 'speak'],
     tools: [...PUBLIC_TOOLS],
     hourlyLimit: 15,
+    channels: ASSISTANT_CHANNELS,
+    voiceStyle: 'cheerful',
   },
   patient: {
     role: 'patient',
     mode: 'patient',
     name: 'Dr. Quack',
     audience: 'Signed-in patients',
-    actions: ['session', 'chat'],
+    actions: ['session', 'chat', 'transcribe', 'speak'],
     tools: [...PUBLIC_TOOLS, ...PATIENT_TOOLS],
     hourlyLimit: 50,
+    channels: ASSISTANT_CHANNELS,
+    voiceStyle: 'cheerful',
   },
   admin: {
     role: 'admin',
     mode: 'staff',
     name: 'Dr. Quack',
     audience: 'Clinic staff',
-    actions: ['session', 'chat', 'plan', 'approve', 'runs'],
+    actions: ['session', 'chat', 'plan', 'approve', 'runs', 'transcribe', 'speak'],
     tools: [...DR_QUACK_TOOL_NAMES],
     hourlyLimit: 60,
+    channels: ASSISTANT_CHANNELS,
+    voiceStyle: 'briefing',
   },
 });
 
@@ -106,6 +121,8 @@ export function describePersona(role: AssistantRole) {
     audience: persona.audience,
     actions: [...persona.actions],
     tools: [...persona.tools],
+    channels: [...persona.channels],
+    voiceStyle: persona.voiceStyle,
   };
 }
 

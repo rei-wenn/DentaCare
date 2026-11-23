@@ -2,6 +2,7 @@ import type { CallerContext } from '../../_shared/auth.ts';
 import { AppError } from '../../_shared/errors.ts';
 import type { LlmToolSpec } from '../../_shared/llm.ts';
 import { getEnv } from '../../_shared/supabase.ts';
+import { checkSlots, describePendingAction, manilaLabel } from './lookups.ts';
 
 export const PUBLIC_TOOLS = [
   'list_services',
@@ -14,6 +15,7 @@ export const PUBLIC_TOOLS = [
 export const PATIENT_TOOLS = [
   'get_my_appointments',
   'get_my_bills',
+  'get_my_records',
   'book_appointment',
   'reschedule_my_appointment',
   'cancel_my_appointment',
@@ -61,21 +63,21 @@ export const PATIENT_TOOL_SPECS: LlmToolSpec[] = [
   },
   {
     name: 'check_available_slots',
-    description: 'Check open appointment slots for a dentist, YYYY-MM-DD date, and serviceId.',
+    description:
+      'Check real open appointment times on a date. Give the treatment by name or id; the dentist is optional (name or id). Without a dentist, every active dentist is checked. Returns times in Asia/Manila plus the ids needed to book.',
     parameters: {
       type: 'object',
       properties: {
-        dentistId: { type: 'string' },
-        date: { type: 'string' },
-        serviceId: { type: 'string' },
-        startsAt: { type: 'string' },
+        date: { type: 'string', description: 'Date to check, YYYY-MM-DD (Asia/Manila).' },
+        service: { type: 'string', description: 'Treatment name (e.g. "cleaning") or service id.' },
+        dentist: { type: 'string', description: 'Optional dentist name or id.' },
       },
-      required: ['dentistId', 'date', 'serviceId'],
+      required: ['date', 'service'],
     },
   },
   {
     name: 'submit_clinic_inquiry',
-    description: 'Submit a contact message/inquiry to the clinic staff after explicit confirmation.',
+    description: 'Prepare a message to the clinic staff (name, email, message) for the person to confirm on screen.',
     parameters: {
       type: 'object',
       properties: {
@@ -88,17 +90,22 @@ export const PATIENT_TOOL_SPECS: LlmToolSpec[] = [
   },
   {
     name: 'get_my_appointments',
-    description: 'List the signed-in patient’s appointments.',
+    description: 'List the signed-in patient’s appointments (upcoming and past) with dentist, treatment, status and Manila time.',
     parameters: { type: 'object', properties: {} },
   },
   {
     name: 'get_my_bills',
-    description: 'List the signed-in patient’s dental bills and balances.',
+    description: 'List the signed-in patient’s dental bills, amounts paid and remaining balances.',
+    parameters: { type: 'object', properties: {} },
+  },
+  {
+    name: 'get_my_records',
+    description: 'List the signed-in patient’s own treatment records (date, diagnosis, treatment, notes).',
     parameters: { type: 'object', properties: {} },
   },
   {
     name: 'book_appointment',
-    description: 'Create a pending dental appointment after explicit confirmation.',
+    description: 'Prepare a booking for the patient to confirm on screen. Use the dentistId, serviceId and startsAt from check_available_slots.',
     parameters: {
       type: 'object',
       properties: {
@@ -112,7 +119,7 @@ export const PATIENT_TOOL_SPECS: LlmToolSpec[] = [
   },
   {
     name: 'reschedule_my_appointment',
-    description: 'Move the signed-in patient’s existing appointment after explicit confirmation.',
+    description: 'Prepare moving one of the patient’s appointments to a new open time, for the patient to confirm on screen.',
     parameters: {
       type: 'object',
       properties: {
@@ -126,7 +133,7 @@ export const PATIENT_TOOL_SPECS: LlmToolSpec[] = [
   },
   {
     name: 'cancel_my_appointment',
-    description: 'Cancel the signed-in patient’s appointment after explicit confirmation.',
+    description: 'Prepare cancelling one of the patient’s appointments, for the patient to confirm on screen. Get the appointmentId from get_my_appointments.',
     parameters: {
       type: 'object',
       properties: {
@@ -273,6 +280,7 @@ export async function executePatientTool({
         requiresConfirmation: true,
         toolName: canonicalTool,
         preview: args,
+        details: await describePendingAction(userClient, canonicalTool, args),
         confirmationToken: issuedToken,
       };
     }
@@ -348,32 +356,7 @@ export async function executePatientTool({
     }
 
     case 'check_available_slots': {
-      if (!args.dentistId || !args.date || !args.serviceId) {
-        throw new AppError('VALIDATION_ERROR', 'dentistId, date, and serviceId are required.', 400);
-      }
-      const { data, error } = await userClient.rpc('get_available_slots', {
-        p_dentist_id: args.dentistId,
-        p_date: args.date,
-        p_service_id: args.serviceId,
-      });
-      if (error) throw new AppError('TOOL_EXECUTION_FAILED', error.message, 400);
-      const slots = data ?? [];
-      let alternatives: unknown[] = [];
-      if (Array.isArray(slots) && slots.length === 0 && args.startsAt) {
-        try {
-          const altRes = await userClient.rpc('suggest_alternative_dentists', {
-            p_dentist_id: args.dentistId,
-            p_starts_at: args.startsAt,
-            p_service_id: args.serviceId,
-          });
-          if (!altRes?.error && Array.isArray(altRes?.data)) {
-            alternatives = altRes.data;
-          }
-        } catch {
-          // Ignore if suggest_alternative_dentists is unavailable in minimal mocks
-        }
-      }
-      return { ok: true, slots, alternatives };
+      return checkSlots(userClient, args);
     }
 
     case 'submit_clinic_inquiry': {
@@ -397,11 +380,23 @@ export async function executePatientTool({
     case 'get_my_appointments': {
       const { data, error } = await userClient
         .from('appointments')
-        .select('id, starts_at, ends_at, status, notes, dentist:dentists(full_name), service:services(name, duration_minutes)')
+        .select('id, starts_at, ends_at, status, notes, dentist:dentists(id, full_name), service:services(id, name, duration_minutes)')
         .order('starts_at', { ascending: false })
         .limit(25);
       if (error) throw new AppError('TOOL_EXECUTION_FAILED', error.message, 500);
-      return { ok: true, appointments: data ?? [] };
+      const nowMs = Date.now();
+      const appointments = (data ?? []).map((a: any) => ({
+        ...a,
+        when: manilaLabel(a.starts_at),
+        upcoming:
+          new Date(a.starts_at).getTime() >= nowMs &&
+          !['cancelled', 'completed', 'no_show'].includes(String(a.status)),
+      }));
+      return {
+        ok: true,
+        appointments,
+        upcomingCount: appointments.filter((a: any) => a.upcoming).length,
+      };
     }
 
     case 'get_my_bills': {
@@ -411,7 +406,19 @@ export async function executePatientTool({
         .order('created_at', { ascending: false })
         .limit(25);
       if (error) throw new AppError('TOOL_EXECUTION_FAILED', error.message, 500);
-      return { ok: true, bills: data ?? [] };
+      const bills = data ?? [];
+      const totalBalance = bills.reduce((sum: number, b: any) => sum + Number(b.balance ?? 0), 0);
+      return { ok: true, currency: 'PHP', bills, totalBalance };
+    }
+
+    case 'get_my_records': {
+      const { data, error } = await userClient
+        .from('medical_records')
+        .select('id, record_date, diagnosis, treatment, notes, dentist:dentists(full_name)')
+        .order('record_date', { ascending: false })
+        .limit(20);
+      if (error) throw new AppError('TOOL_EXECUTION_FAILED', error.message, 500);
+      return { ok: true, records: data ?? [] };
     }
 
     case 'book_appointment': {

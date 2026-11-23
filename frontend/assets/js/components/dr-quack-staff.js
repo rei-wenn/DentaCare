@@ -548,9 +548,14 @@ export function createStaffMode(ui) {
       subtitle: 'Staff copilot',
       placeholder: 'Ask for a briefing, a stock sweep or a triage plan…',
       maxChars: MAX_GOAL_CHARS,
+      // Voice mode: brisk and friendly; spoken words never approve a change.
+      voiceStyle: 'briefing',
+      voicePlaceholder: 'Tap the mic for a briefing, or type…',
+      voiceHint: 'Tap the mic and ask. Changes still wait for your tap on Approve.',
+      voiceGreeting: 'Dr. Quack online. Tap the mic and tell me what you need.',
       welcomeTitle: 'What needs doing?',
       welcomeText:
-        'Quack! I’m Dr. Quack in staff mode. I check the schedule, stock, bills and inquiries, then propose changes for you to approve.',
+        'I’m Dr. Quack in staff mode. I check the schedule, stock, bills and inquiries, then propose changes for you to approve.',
       welcomeNote: 'Nothing is written until you approve it. Every action is logged.',
       disclaimer: ['Staff mode runs with your own permissions. Changes need your approval and are audited.'],
     },
@@ -565,7 +570,7 @@ export function createStaffMode(ui) {
         const awaiting = steps.filter((s) => s.status === 'awaiting_approval');
         const failed = steps.filter((s) => s.status === 'failed');
         ui.setMood(awaiting.length ? 'awaiting_approval' : failed.length ? 'alert' : 'celebrating');
-        const summary = run.summary || res.data.reply || 'Finished planning.';
+        const summary = res.data.reply || run.summary || 'Finished planning.';
         addStaffReply(summary, {
           plan: awaiting.length ? { runId: run.id, steps: awaiting, isServerRun: true } : null,
           stepperSteps: steps.map((s) => ({
@@ -574,6 +579,13 @@ export function createStaffMode(ui) {
           })),
         });
         return summary;
+      }
+
+      // A conversational answer (greeting, follow-up, explanation) with no plan attached.
+      if (res.ok && typeof res.data.reply === 'string' && res.data.reply) {
+        ui.setMood('idle');
+        addStaffReply(res.data.reply);
+        return res.data.reply;
       }
 
       if (!res.ok && res.status >= 400 && res.status < 500 && res.error?.message) {

@@ -9,19 +9,47 @@
 // re-resolves the role on every request and RLS guards every query.
 // When the role changes (sign in, sign out, another account) the conversation
 // is discarded and a fresh one starts, so contexts never cross roles.
+//
+// Text or voice: the user picks how to talk. Voice mode adds a mic
+// (speech-to-text) and reads each reply aloud in the assistant's voice, a
+// calm, crisp AI with a soft Irish lilt (text-to-speech), while every reply
+// is still shown in the chat. See dr-quack-voice.js: the browser's recogniser
+// where it works, otherwise a recorded clip transcribed by the server; the
+// voice comes from the server, or the device's closest match. Chat messages
+// are tagged channel: 'voice' so replies come back short and spoken. Voice
+// never approves or confirms anything: that always takes a tap on screen.
 // Strict DOM construction: createElement/textContent only.
 import { getProfile, getSession } from '../core/auth.js';
 import { supabase } from '../core/supabase.js';
-import { callDrQuack } from './dr-quack-client.js';
+import { callDrQuack, synthesizeSpeech, transcribeSpeech } from './dr-quack-client.js';
 import { DR_QUACK_MOODS, createDuckSvg } from './dr-quack-avatar.js';
 import { createPatientMode } from './dr-quack-patient.js';
 import { createStaffMode } from './dr-quack-staff.js';
+import { createVoiceIO, getSpeechSupport } from './dr-quack-voice.js';
 
 export { DR_QUACK_MOODS, createDuckSvg };
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const MAX_HISTORY_TURNS = 12;
 const NARROW_QUERY = '(max-width: 640px)';
+const IO_PREFS_KEY = 'dentacare:dr-quack-io';
+
+function loadIoPrefs() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(IO_PREFS_KEY) || '{}');
+    return { mode: saved.mode === 'voice' ? 'voice' : 'text', muted: saved.muted === true };
+  } catch {
+    return { mode: 'text', muted: false };
+  }
+}
+
+function saveIoPrefs(prefs) {
+  try {
+    localStorage.setItem(IO_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // Private mode / blocked storage: the choice just isn't remembered.
+  }
+}
 
 const ICON_PATHS = {
   arrow: 'M4 10h11M11 6l4 4-4 4',
@@ -34,6 +62,11 @@ const ICON_PATHS = {
   shield: 'M10 3l6 2.2v4.6c0 3.4-2.4 5.7-6 7.2-3.6-1.5-6-3.8-6-7.2V5.2L10 3z',
   box: 'M3.5 6.5 10 3l6.5 3.5v7L10 17l-6.5-3.5zM3.5 6.5 10 10l6.5-3.5M10 10v7',
   receipt: 'M5 3h10v14l-2-1.3-1.5 1.3L10 15.7 8.5 17 7 15.7 5 17zM7.5 7h5M7.5 10h5',
+  mic: 'M10 2.8a2.6 2.6 0 012.6 2.6v4.1a2.6 2.6 0 01-5.2 0V5.4A2.6 2.6 0 0110 2.8zM5.3 9.4a4.7 4.7 0 009.4 0M10 14.1v3.1M7.4 17.2h5.2',
+  keyboard: 'M3 5.5h14v9H3zM6 8.5h.01M8.7 8.5h.01M11.3 8.5h.01M14 8.5h.01M6.5 11.5h7',
+  speaker: 'M3.5 7.8h2.8L10 4.6v10.8l-3.7-3.2H3.5zM13.2 7.4a3.6 3.6 0 010 5.2M15.4 5.2a6.7 6.7 0 010 9.6',
+  speakerOff: 'M3.5 7.8h2.8L10 4.6v10.8l-3.7-3.2H3.5zM13 8l4 4M17 8l-4 4',
+  stop: 'M6.5 6.5h7v7h-7z',
   tooth:
     'M6.6 4.2c1 0 1.9.6 3.4.6s2.4-.6 3.4-.6c1.7 0 2.8 1.4 2.8 3.2 0 1.6-.7 3-1.1 4.5-.3 1.3-.8 3-1.8 3-.8 0-1.2-1.1-1.6-2.3-.3-.8-.7-1.3-1.7-1.3s-1.4.5-1.7 1.3c-.4 1.2-.8 2.3-1.6 2.3-1 0-1.5-1.7-1.8-3C5.3 10.4 4.6 9 4.6 7.4c0-1.8 1.1-3.2 2.8-3.2z',
 };
@@ -158,9 +191,48 @@ export function mountDrQuack() {
   const send = node('button', 'dq-send');
   send.type = 'submit';
   send.append(createIcon('send', 18));
-  composer.append(input, send);
+  const mic = node('button', 'dq-mic');
+  mic.type = 'button';
+  mic.setAttribute('aria-pressed', 'false');
+  mic.setAttribute('aria-label', 'Start speaking');
+  mic.append(createIcon('mic', 20));
+  composer.append(input, mic, send);
+
+  // Text / Voice switch, plus the voice controls (stop and mute).
+  const ioBar = node('div', 'dq-io-bar');
+  const ioSwitch = node('div', 'dq-io-switch');
+  ioSwitch.setAttribute('role', 'radiogroup');
+  ioSwitch.setAttribute('aria-label', 'How to talk to Dr. Quack');
+  const makeIoOption = (value, icon, label) => {
+    const btn = node('button', 'dq-io-option');
+    btn.type = 'button';
+    btn.dataset.io = value;
+    btn.setAttribute('role', 'radio');
+    btn.setAttribute('aria-checked', 'false');
+    btn.append(createIcon(icon, 16), node('span', '', label));
+    return btn;
+  };
+  const textOption = makeIoOption('text', 'keyboard', 'Text');
+  const voiceOption = makeIoOption('voice', 'mic', 'Voice');
+  ioSwitch.append(textOption, voiceOption);
+
+  const voiceTools = node('div', 'dq-voice-tools');
+  const stopVoiceBtn = node('button', 'dq-voice-btn dq-voice-stop');
+  stopVoiceBtn.type = 'button';
+  stopVoiceBtn.hidden = true;
+  stopVoiceBtn.append(createIcon('stop', 14), node('span', '', 'Stop'));
+  stopVoiceBtn.setAttribute('aria-label', 'Stop Dr. Quack talking');
+  const muteBtn = node('button', 'dq-voice-btn dq-voice-mute');
+  muteBtn.type = 'button';
+  voiceTools.append(stopVoiceBtn, muteBtn);
+  ioBar.append(ioSwitch, voiceTools);
+
+  const voiceStatus = node('p', 'dq-voice-status');
+  voiceStatus.setAttribute('role', 'status');
+  voiceStatus.setAttribute('aria-live', 'polite');
+
   const disclaimer = node('p', 'dq-disclaimer');
-  form.append(inputLabel, composer, disclaimer);
+  form.append(inputLabel, ioBar, composer, voiceStatus, disclaimer);
 
   panel.append(head, messages, form);
   document.body.append(fab, panel);
@@ -177,6 +249,17 @@ export function mountDrQuack() {
   const moodListeners = new Set();
   const workspace = { getStore: null, onNavigate: null, onRefresh: null };
 
+  // Voice state. `ioMode` is the user's choice; `speechOverride` is the
+  // server's speakable copy of the reply about to be shown.
+  const speechSupport = getSpeechSupport();
+  const ioPrefs = loadIoPrefs();
+  let ioMode = 'text';
+  let muted = ioPrefs.muted;
+  let voiceError = '';
+  let speechOverride = null;
+  let speechGen = 0;
+  let speechChain = Promise.resolve();
+
   const prefersReducedMotion = () =>
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
   const isNarrow = () => window.matchMedia?.(NARROW_QUERY).matches === true;
@@ -191,8 +274,158 @@ export function mountDrQuack() {
   }
 
   function syncSend() {
-    send.disabled = isBusy || !input.value.trim();
+    send.disabled = isBusy || voice.listening || voice.transcribing || !input.value.trim();
     send.setAttribute('aria-label', isBusy ? 'Sending message' : 'Send message');
+    mic.disabled = isBusy || voice.transcribing || !speechSupport.stt;
+  }
+
+  // ---------- Voice ----------
+  const voiceStyle = () => mode?.copy.voiceStyle || (mode?.key === 'staff' ? 'briefing' : 'cheerful');
+
+  function setVoiceStatus(text, tone = '') {
+    voiceStatus.textContent = text;
+    voiceStatus.dataset.tone = tone;
+  }
+
+  function idleVoiceHint() {
+    if (!speechSupport.stt && speechSupport.tts) {
+      return 'Voice input isn’t supported in this browser. Type, and I’ll answer out loud.';
+    }
+    if (!speechSupport.tts) return 'Spoken replies aren’t supported in this browser. Replies show as text.';
+    if (muted) return 'Voice replies are muted. Replies show as text.';
+    return mode?.copy.voiceHint || 'Tap the mic and talk to me.';
+  }
+
+  function syncVoiceUi(
+    { listening, speaking, transcribing } = {
+      listening: voice.listening,
+      speaking: voice.speaking,
+      transcribing: voice.transcribing,
+    }
+  ) {
+    mic.setAttribute('aria-pressed', String(listening));
+    mic.setAttribute('aria-label', listening ? 'Stop listening and send' : 'Start speaking');
+    composer.classList.toggle('is-listening', listening || transcribing);
+    input.readOnly = listening || transcribing;
+    stopVoiceBtn.hidden = !speaking;
+    panel.dataset.voice = listening || transcribing ? 'listening' : speaking ? 'speaking' : '';
+    headAvatar.dataset.voice = panel.dataset.voice;
+    if (listening) setVoiceStatus('Listening… I’ll send it when you pause.', 'live');
+    else if (transcribing) setVoiceStatus('Got it. Working out what you said…', 'live');
+    else if (speaking) setVoiceStatus('Dr. Quack is talking. Tap Stop to interrupt.', 'live');
+    else if (voiceError) setVoiceStatus(voiceError, 'error');
+    else setVoiceStatus(idleVoiceHint());
+    syncSend();
+  }
+
+  function syncMuteUi() {
+    muteBtn.textContent = '';
+    muteBtn.append(createIcon(muted ? 'speakerOff' : 'speaker', 16));
+    muteBtn.setAttribute('aria-pressed', String(muted));
+    muteBtn.setAttribute('aria-label', muted ? 'Unmute Dr. Quack’s voice' : 'Mute Dr. Quack’s voice');
+    muteBtn.title = muted ? 'Unmute voice' : 'Mute voice';
+    muteBtn.disabled = !speechSupport.tts;
+  }
+
+  const voice = createVoiceIO({
+    server: {
+      transcribe: (blob, mimeType) =>
+        transcribeSpeech(blob, mimeType, { lang: document.documentElement.lang || 'en-PH' }),
+      synthesize: (text, style) => synthesizeSpeech(text, style),
+    },
+    onInterim(text) {
+      if (voice.listening || !text) input.value = text;
+      syncSend();
+    },
+    onFinal(text) {
+      input.value = '';
+      handleUserPrompt(text);
+    },
+    onState: (state) => syncVoiceUi(state),
+    onError(message) {
+      voiceError = message;
+      syncVoiceUi();
+    },
+  });
+
+  /** Stops anything being said now or queued to be said next. */
+  function stopSpeech() {
+    speechGen += 1;
+    speechChain = Promise.resolve();
+    voice.stopSpeaking();
+    revealPendingReplies();
+  }
+
+  function silenceVoice() {
+    voice.cancelListening();
+    stopSpeech();
+  }
+
+  /** True when a new bot reply will be read aloud. */
+  const willSpeak = () => speechSupport.tts && ioMode === 'voice' && !muted;
+
+  /**
+   * Reads a reply aloud in voice mode. Replies queue so none cut another off.
+   * `onStart` runs when the voice actually starts (or speaking is skipped).
+   */
+  function speakReply(text, { force = false, onStart = null } = {}) {
+    if (!speechSupport.tts || !text || (!force && !willSpeak())) {
+      onStart?.();
+      return;
+    }
+    const gen = speechGen;
+    speechChain = speechChain
+      .then(() => (gen === speechGen ? voice.speak(text, voiceStyle(), { onStart }) : null))
+      .catch(() => null)
+      .finally(() => onStart?.());
+  }
+
+  // Replies waiting for their voice to start. Flushed when speech is stopped.
+  const pendingReveals = new Set();
+  const REVEAL_TIMEOUT_MS = 8000;
+
+  /**
+   * In voice mode a reply's text appears the moment the voice starts saying
+   * it. Until then the typing dots stay up. Never longer than a few seconds,
+   * so a slow or failed voice never hides an answer.
+   */
+  function holdUntilSpoken(turn) {
+    turn.hidden = true;
+    const typing = showTypingIndicator();
+    messages.insertBefore(typing, turn);
+    let timer = 0;
+    const reveal = () => {
+      if (!pendingReveals.has(reveal)) return;
+      pendingReveals.delete(reveal);
+      clearTimeout(timer);
+      typing.remove();
+      turn.hidden = false;
+      scrollToEnd();
+      turn.querySelector('.dq-confirm .btn, .dq-plan .btn')?.focus({ preventScroll: true });
+    };
+    pendingReveals.add(reveal);
+    timer = setTimeout(reveal, REVEAL_TIMEOUT_MS);
+    return reveal;
+  }
+
+  function revealPendingReplies() {
+    [...pendingReveals].forEach((reveal) => reveal());
+  }
+
+  function setIoMode(next, { greet = false } = {}) {
+    const wanted = next === 'voice' && (speechSupport.stt || speechSupport.tts) ? 'voice' : 'text';
+    if (wanted !== ioMode) silenceVoice();
+    ioMode = wanted;
+    voiceError = '';
+    panel.dataset.io = ioMode;
+    textOption.setAttribute('aria-checked', String(ioMode === 'text'));
+    voiceOption.setAttribute('aria-checked', String(ioMode === 'voice'));
+    textOption.tabIndex = ioMode === 'text' ? 0 : -1;
+    voiceOption.tabIndex = ioMode === 'voice' ? 0 : -1;
+    if (mode) input.placeholder = ioMode === 'voice' ? mode.copy.voicePlaceholder : mode.copy.placeholder;
+    saveIoPrefs({ mode: ioMode, muted });
+    syncVoiceUi();
+    if (greet && ioMode === 'voice' && mode?.copy.voiceGreeting) speakReply(mode.copy.voiceGreeting);
   }
 
   function setMood(mood) {
@@ -219,6 +452,31 @@ export function mountDrQuack() {
     const bubble = node('div', `dq-bubble dq-bubble--${who}`, text);
     if (typeof decorate === 'function') decorate(bubble);
     turn.append(bubble);
+
+    if (who === 'bot') {
+      // The server's speakable copy belongs to the first reply after its call.
+      const spoken = speechOverride || text;
+      speechOverride = null;
+      if (speechSupport.tts && spoken) {
+        const tools = node('div', 'dq-bubble-tools');
+        const replay = node('button', 'dq-replay');
+        replay.type = 'button';
+        replay.setAttribute('aria-label', 'Play this reply aloud');
+        replay.append(createIcon('speaker', 14), node('span', '', 'Play'));
+        replay.addEventListener('click', () => {
+          stopSpeech();
+          speakReply(spoken, { force: true });
+        });
+        tools.append(replay);
+        bubble.append(tools);
+      }
+      if (willSpeak() && spoken) {
+        messages.append(turn);
+        speakReply(spoken, { onStart: holdUntilSpoken(turn) });
+        return bubble;
+      }
+    }
+
     messages.append(turn);
     scrollToEnd();
     return bubble;
@@ -287,7 +545,7 @@ export function mountDrQuack() {
     fabMark.textContent = '';
     fabMark.append(createDuckSvg(30, 'idle'));
     headSub.textContent = copy.subtitle;
-    input.placeholder = copy.placeholder;
+    input.placeholder = ioMode === 'voice' ? copy.voicePlaceholder : copy.placeholder;
     input.maxLength = copy.maxChars;
     disclaimer.textContent = '';
     copy.disclaimer.forEach((part) => {
@@ -303,6 +561,9 @@ export function mountDrQuack() {
   }
 
   function startConversation() {
+    silenceVoice();
+    voiceError = '';
+    speechOverride = null;
     context = { conversationId: null, history: [] };
     isBusy = false;
     setMood('idle');
@@ -318,6 +579,7 @@ export function mountDrQuack() {
     mode = role === 'admin' ? createStaffMode(ui) : createPatientMode(ui);
     renderModeChrome();
     startConversation();
+    syncVoiceUi();
     if (announce && hadConversation && welcomeEl) {
       const notice = node('p', 'dq-welcome-note', 'Your account changed, so this is a fresh conversation.');
       notice.setAttribute('role', 'status');
@@ -343,14 +605,19 @@ export function mountDrQuack() {
     get conversationId() {
       return context.conversationId;
     },
+    /** 'voice' while the user talks to Dr. Quack and hears the replies. */
+    get channel() {
+      return ioMode;
+    },
     send: (prompt) => handleUserPrompt(prompt),
-    /** Calls the assistant with this role's hint and conversation context. */
+    /** Calls the assistant with this role's hint, conversation context and channel. */
     async call(payload = {}, path = '') {
       const res = await callDrQuack(
-        { conversationId: context.conversationId, ...payload },
+        { conversationId: context.conversationId, channel: ioMode, ...payload },
         { path, roleHint: role }
       );
       if (res.ok) {
+        speechOverride = typeof res.data.speech === 'string' && res.data.speech ? res.data.speech : null;
         if (res.data.conversationId) context.conversationId = res.data.conversationId;
         if (res.data.role && res.data.role !== role) {
           applyRole(res.data.role, { announce: true });
@@ -373,6 +640,11 @@ export function mountDrQuack() {
     if (!mode) return;
     const clean = String(text || '').trim().slice(0, mode.copy.maxChars);
     if (!clean || isBusy) return;
+    // A new question interrupts whatever Dr. Quack was saying.
+    voice.cancelListening();
+    stopSpeech();
+    speechOverride = null;
+    voiceError = '';
     isBusy = true;
     settleWelcome();
     input.value = '';
@@ -399,9 +671,10 @@ export function mountDrQuack() {
     } finally {
       typing.remove();
       isBusy = false;
+      speechOverride = null;
       messages.removeAttribute('aria-busy');
       if (currentMood === 'thinking') setMood('idle');
-      syncSend();
+      syncVoiceUi();
     }
   }
 
@@ -421,7 +694,10 @@ export function mountDrQuack() {
       if (isNarrow()) panel.focus({ preventScroll: true });
       else input.focus({ preventScroll: true });
       scrollToEnd('auto');
-    } else if (panel.contains(document.activeElement)) {
+    } else {
+      silenceVoice();
+    }
+    if (!open && panel.contains(document.activeElement)) {
       (document.querySelector('[data-dr-quack-trigger]') || fab).focus({ preventScroll: true });
     }
   }
@@ -436,6 +712,7 @@ export function mountDrQuack() {
       fab.hidden = true;
       scrollToEnd('auto');
     } else if (!host && docked) {
+      silenceVoice();
       docked = false;
       document.body.append(panel);
       panel.classList.remove('is-docked');
@@ -450,6 +727,12 @@ export function mountDrQuack() {
   closeBtn.addEventListener('click', () => setOpen(false));
 
   panel.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && voice.listening) {
+      // First Escape just stops listening without sending.
+      event.stopPropagation();
+      voice.cancelListening();
+      return;
+    }
     if (event.key === 'Escape' && !docked) {
       event.stopPropagation();
       setOpen(false);
@@ -485,8 +768,55 @@ export function mountDrQuack() {
     if (prompt) handleUserPrompt(prompt);
   });
 
+  // ---------- Text / voice controls ----------
+  mic.addEventListener('click', () => {
+    if (voice.listening) {
+      voice.stopListening();
+      return;
+    }
+    voiceError = '';
+    voice.listen();
+  });
+
+  [textOption, voiceOption].forEach((option) => {
+    option.addEventListener('click', () => {
+      if (option.dataset.io === ioMode) return;
+      setIoMode(option.dataset.io, { greet: true });
+      (ioMode === 'voice' && speechSupport.stt ? mic : input).focus({ preventScroll: true });
+    });
+  });
+  // Arrow keys move between the two radio options, as in any radio group.
+  ioSwitch.addEventListener('keydown', (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const target = ioMode === 'text' ? voiceOption : textOption;
+    target.click();
+    target.focus({ preventScroll: true });
+  });
+
+  muteBtn.addEventListener('click', () => {
+    muted = !muted;
+    if (muted) stopSpeech();
+    saveIoPrefs({ mode: ioMode, muted });
+    syncMuteUi();
+    syncVoiceUi();
+  });
+
+  stopVoiceBtn.addEventListener('click', () => {
+    stopSpeech();
+    (speechSupport.stt ? mic : input).focus({ preventScroll: true });
+  });
+
+  if (!speechSupport.stt && !speechSupport.tts) {
+    voiceOption.disabled = true;
+    voiceOption.title = 'Voice isn’t supported in this browser';
+  }
+  if (!speechSupport.stt) mic.title = 'Voice input isn’t supported in this browser';
+  syncMuteUi();
+
   // Render patient mode at once, then switch if Supabase says otherwise.
   applyRole('guest');
+  setIoMode(ioPrefs.mode);
   syncRole();
   supabase.auth.onAuthStateChange?.(() => {
     syncRole({ announce: true });
@@ -499,6 +829,11 @@ export function mountDrQuack() {
     isOpen,
     setDocked,
     send: (prompt) => handleUserPrompt(prompt),
+    /** 'text' or 'voice'; voice falls back to text where the browser has no speech support. */
+    setInputMode: (next) => setIoMode(next),
+    get inputMode() {
+      return ioMode;
+    },
     onMoodChange(fn) {
       moodListeners.add(fn);
       fn(currentMood);

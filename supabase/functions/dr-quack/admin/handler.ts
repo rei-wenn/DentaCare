@@ -5,7 +5,6 @@
 // Read tools run immediately; write tools wait for explicit approval and are
 // recorded in admin_audit_logs.
 import { AppError } from '../../_shared/errors.ts';
-import { runLlmCompletion } from '../../_shared/llm.ts';
 import { checkRateLimit } from '../../_shared/rate-limit.ts';
 import { getEnv } from '../../_shared/supabase.ts';
 import {
@@ -14,15 +13,14 @@ import {
   persistAssistantTurn,
   sanitizeUserMessage,
 } from '../conversations.ts';
+import { runAgentLoop } from '../agent.ts';
 import type { AssistantContext, AssistantResult } from '../roles.ts';
-import {
-  DR_QUACK_SYSTEM_PROMPT,
-  buildStructuredPlan,
-  normalizeLlmSteps,
-  type PlannedStepInput,
-} from './prompt.ts';
+import { MAX_VOICE_TRANSCRIPT_CHARS, voicePromptAddendum } from '../voice.ts';
+import { buildStaffSystemPrompt, buildStructuredPlan, type PlannedStepInput } from './prompt.ts';
+import { staffSmallTalk, summarizeStaffSteps } from './summary.ts';
 import {
   DR_QUACK_TOOLS,
+  DR_QUACK_TOOL_NAMES,
   MAX_TOOL_STEPS,
   buildStepPreviewDiff,
   executeQuackTool,
@@ -69,6 +67,17 @@ export function resetAgentRunsMemory(): void {
 function nextId(prefix: string): string {
   idCounter += 1;
   return `${prefix}-${idCounter}`;
+}
+
+function assertStepLimit(count: number): void {
+  if (count > MAX_TOOL_STEPS) {
+    throw new AppError(
+      'MAX_STEPS_EXCEEDED',
+      `Agent plan exceeds maximum limit of ${MAX_TOOL_STEPS} steps per run.`,
+      400,
+      { maxSteps: MAX_TOOL_STEPS, requestedSteps: count }
+    );
+  }
 }
 
 function resolveTargetId(args: Record<string, unknown>): string | null {
@@ -213,110 +222,108 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
       now,
     });
 
-    const goal = sanitizeUserMessage(body?.goal ?? body?.message ?? '');
+    const goal =
+      ctx.channel === 'voice'
+        ? sanitizeUserMessage(body?.goal ?? body?.message ?? '', MAX_VOICE_TRANSCRIPT_CHARS)
+        : sanitizeUserMessage(body?.goal ?? body?.message ?? '');
     const explicitSteps = Array.isArray(body?.steps) ? (body.steps as PlannedStepInput[]) : null;
     if (!goal && (!explicitSteps || explicitSteps.length === 0)) {
       throw new AppError('VALIDATION_ERROR', 'goal or steps is required.', 400);
     }
 
-    let plannedSteps: PlannedStepInput[] = [];
+    const runId = nextId('run');
+    const steps: AgentStepRecord[] = [];
+    const plannedSteps: PlannedStepInput[] = [];
+
+    // Read steps run now (as the admin, under RLS); write steps wait for an on-screen Approve.
+    const recordStep = async (spec: PlannedStepInput): Promise<Record<string, unknown>> => {
+      const toolName = spec.toolName;
+      const tier = getToolRiskTier(toolName);
+      const args = spec.args ?? {};
+      plannedSteps.push({ toolName, args });
+      const base = { id: nextId('step'), run_id: runId, step_index: steps.length, tool_name: toolName, tool_args: args, risk_tier: tier };
+      if (tier !== 'read') {
+        steps.push({ ...base, status: 'awaiting_approval', preview_diff: buildStepPreviewDiff(toolName, args), result: null });
+        return {
+          status: 'queued_for_approval',
+          note: 'Not executed. Shown to the admin as a plan step; it runs only after they tap Approve.',
+        };
+      }
+      try {
+        const result = await executeQuackTool({ toolName, args, userClient });
+        steps.push({ ...base, status: 'executed', preview_diff: null, result, executed_at: nowIso });
+        return result;
+      } catch (readErr) {
+        const error = readErr instanceof Error ? readErr.message : 'Read tool failed.';
+        steps.push({ ...base, status: 'failed', preview_diff: null, result: { error }, executed_at: nowIso });
+        return { ok: false, error };
+      }
+    };
+
+    let reply: string | null = null;
     if (explicitSteps && explicitSteps.length > 0) {
-      plannedSteps = explicitSteps;
+      assertStepLimit(explicitSteps.length);
+      for (const spec of explicitSteps) await recordStep(spec);
     } else {
-      const complete = ctx.llmCompletion ?? runLlmCompletion;
-      const llmRes = await complete({
-        model: getEnv('LLM_MODEL_ADMIN') ?? getEnv('LLM_MODEL_QUACK') ?? 'gemini-2.5-pro',
-        systemPrompt: DR_QUACK_SYSTEM_PROMPT,
+      const firstName = String(caller.profile?.full_name ?? '').trim().split(/\s+/)[0] || null;
+      const loop = await runAgentLoop({
+        complete: ctx.llmCompletion,
+        model: getEnv('LLM_MODEL_ADMIN') ?? getEnv('LLM_MODEL_QUACK') ?? getEnv('LLM_MODEL') ?? 'gemini-3.8-flash',
+        systemPrompt: buildStaffSystemPrompt({ firstName, now }) + voicePromptAddendum(role, ctx.channel),
         messages: [
           ...normalizeConversationHistory(body?.history),
           { role: 'user' as const, content: goal },
         ].slice(-MAX_HISTORY_TURNS),
         tools: DR_QUACK_TOOLS,
+        executeTool: async (call) => {
+          if (!DR_QUACK_TOOL_NAMES.includes(call.name)) {
+            return { result: { ok: false, error: `There is no "${call.name}" tool.` } };
+          }
+          if (steps.length >= MAX_TOOL_STEPS) {
+            return { result: { ok: false, error: `Step limit of ${MAX_TOOL_STEPS} reached for this message. Answer with what you have.` } };
+          }
+          return { result: await recordStep({ toolName: call.name, args: call.args ?? {} }) };
+        },
       });
-      plannedSteps =
-        llmRes.toolCalls.length > 0
-          ? normalizeLlmSteps(llmRes.toolCalls)
-          : buildStructuredPlan(goal, (body?.context ?? {}) as Record<string, unknown>);
-    }
 
-    if (plannedSteps.length > MAX_TOOL_STEPS) {
-      throw new AppError(
-        'MAX_STEPS_EXCEEDED',
-        `Agent plan exceeds maximum limit of ${MAX_TOOL_STEPS} steps per run.`,
-        400,
-        { maxSteps: MAX_TOOL_STEPS, requestedSteps: plannedSteps.length }
-      );
-    }
-
-    const runId = nextId('run');
-    const steps: AgentStepRecord[] = [];
-    let hasAwaitingApproval = false;
-
-    for (let i = 0; i < plannedSteps.length; i++) {
-      const spec = plannedSteps[i];
-      const tier = getToolRiskTier(spec.toolName);
-      const args = spec.args ?? {};
-
-      if (tier === 'read') {
-        try {
-          const result = await executeQuackTool({
-            toolName: spec.toolName,
-            args,
-            userClient,
-          });
-          steps.push({
-            id: nextId('step'),
-            run_id: runId,
-            step_index: i,
-            tool_name: spec.toolName,
-            tool_args: args,
-            risk_tier: tier,
-            status: 'executed',
-            preview_diff: null,
-            result,
-            executed_at: nowIso,
-          });
-        } catch (readErr) {
-          steps.push({
-            id: nextId('step'),
-            run_id: runId,
-            step_index: i,
-            tool_name: spec.toolName,
-            tool_args: args,
-            risk_tier: tier,
-            status: 'failed',
-            preview_diff: null,
-            result: {
-              error: readErr instanceof Error ? readErr.message : 'Read tool failed.',
-            },
-            executed_at: nowIso,
-          });
+      if (loop.text) {
+        reply = loop.text;
+      } else if (!steps.length) {
+        // No model available: small talk gets a reply; anything else runs the offline planner.
+        reply = staffSmallTalk(goal, firstName);
+        if (!reply) {
+          const offline = buildStructuredPlan(goal, (body?.context ?? {}) as Record<string, unknown>);
+          assertStepLimit(offline.length);
+          for (const spec of offline) await recordStep(spec);
         }
-      } else {
-        hasAwaitingApproval = true;
-        steps.push({
-          id: nextId('step'),
-          run_id: runId,
-          step_index: i,
-          tool_name: spec.toolName,
-          tool_args: args,
-          risk_tier: tier,
-          status: 'awaiting_approval',
-          preview_diff: buildStepPreviewDiff(spec.toolName, args),
-          result: null,
-        });
       }
     }
 
+    if (!reply) reply = summarizeStaffSteps(steps);
+
+    const conversationOwner = { role: 'admin' as const, userId: admin.user.id, sessionTokenHash: null };
+    if (!steps.length) {
+      // A conversational answer with no tool use: no run to record.
+      const conversationId = await persistAssistantTurn({
+        db: serviceClient ?? userClient,
+        conversationId: body?.conversationId,
+        owner: conversationOwner,
+        userMessage: goal,
+        assistantReply: reply,
+        richCards: [],
+        channel: ctx.channel,
+      });
+      return { payload: { ok: true, conversationId, reply, rateRemaining: rate.remaining } };
+    }
+
+    const hasAwaitingApproval = steps.some((s) => s.status === 'awaiting_approval');
     const runDraft: AgentRunRecord = {
       id: runId,
       admin_id: admin.user.id,
       goal: goal || 'Planned clinic workflow',
       plan: plannedSteps,
       status: hasAwaitingApproval ? 'awaiting_approval' : 'completed',
-      summary: hasAwaitingApproval
-        ? 'Read checks completed; write actions are awaiting admin approval.'
-        : 'All read-only checks completed.',
+      summary: reply,
       created_at: nowIso,
       completed_at: hasAwaitingApproval ? null : nowIso,
       steps,
@@ -326,16 +333,17 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
     const conversationId = await persistAssistantTurn({
       db: serviceClient ?? userClient,
       conversationId: body?.conversationId,
-      owner: { role: 'admin', userId: admin.user.id, sessionTokenHash: null },
+      owner: conversationOwner,
       userMessage: runDraft.goal,
-      assistantReply: runDraft.summary ?? '',
+      assistantReply: reply,
       richCards: [{ type: 'agent_run', runId: persistedRun.id, status: persistedRun.status }],
+      channel: ctx.channel,
     });
     return {
       payload: {
         ok: true,
         conversationId,
-        reply: runDraft.summary,
+        reply,
         run: persistedRun,
         rateRemaining: rate.remaining,
       },
