@@ -2,9 +2,12 @@
 // 1. Keeps the hero background video playing on a loop (respecting reduced motion).
 // 2. Wires the interactive "Before Your First Visit" timeline tabs.
 // 3. Hydrates featured services from clinic-data.js (with static HTML fallback).
-// 4. Drives one authored scroll sequence (tagline wipe), a booking-step progress
-//    cue, the hero handoff, and layered parallax depth through a single rAF loop.
+// 4. Drives one authored scroll sequence (tagline, word by word), a booking-step
+//    progress cue, the hero handoff, and layered parallax depth through a single rAF loop.
+// 5. Hero proof signal: the real next open time from get_available_slots.
 import { getClinicData } from '../core/clinic-data.js';
+import { supabase } from '../core/supabase.js';
+import { fmtDate, fmtTime, todayInManila, dayOfWeek } from '../core/format.js';
 
 // ---------- PART 1: Hero background video ----------
 const video = document.querySelector('.hero-video');
@@ -77,6 +80,44 @@ function photoKeyFor(name) {
 async function initHomeData() {
   const data = await getClinicData();
   hydrateFeaturedServices(data.services);
+  showNextOpenTime(data).catch(() => {});
+}
+
+// ---------- PART 5: Hero proof signal, the real next open time ----------
+// Uses the live schedule only. With sample data or no answer, the static
+// sentence stays in place: no invented times.
+async function showNextOpenTime(data) {
+  const el = document.getElementById('heroNextOpen');
+  if (!el) return;
+  const isSample = (row) => !row || String(row.id).startsWith('sample-');
+  const service = data.services.find((s) => /^check/i.test(s.name)) || data.services[0];
+  const dentists = data.dentists.filter((d) => !isSample(d));
+  if (isSample(service) || !dentists.length) return;
+
+  const start = new Date(`${todayInManila()}T00:00:00+08:00`);
+  const now = Date.now();
+  for (let i = 0; i < 7; i++) {
+    const day = new Date(start.getTime() + i * 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+    if (dayOfWeek(day) === 0) continue;
+    const results = await Promise.all(
+      dentists.map((dentist) =>
+        supabase
+          .rpc('get_available_slots', { p_dentist_id: dentist.id, p_date: day, p_service_id: service.id })
+          .then((res) => (res.error ? [] : res.data ?? []).map((s) => ({ startsAt: s.slot_start, dentist })))
+          .catch(() => [])
+      )
+    );
+    const next = results
+      .flat()
+      .filter((s) => new Date(s.startsAt).getTime() > now)
+      .sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt))[0];
+    if (next) {
+      const when = day === todayInManila() ? 'Today' : fmtDate(day, 'short');
+      const surname = next.dentist.full_name.split(' ').slice(-1)[0];
+      el.textContent = `${when} at ${fmtTime(next.startsAt)} with Dr. ${surname} (${service.name}).`;
+      return;
+    }
+  }
 }
 
 function createArrowIcon() {
@@ -175,7 +216,7 @@ function hydrateFeaturedServices(services) {
 
     const dur = document.createElement('span');
     dur.className = 'service-duration caption-3';
-    dur.textContent = `${svc.duration_minutes ?? 30} mins`;
+    dur.textContent = `${svc.duration_minutes ?? 30} min`;
 
     const more = document.createElement('span');
     more.className = 'service-more caption-3';
@@ -212,7 +253,7 @@ window.addEventListener('scroll', scheduleScrollUpdate, { passive: true });
 window.addEventListener('resize', scheduleScrollUpdate, { passive: true });
 window.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('change', scheduleScrollUpdate);
 
-// ---------- Focal moment: three-line tagline line-by-line scroll reveal ----------
+// ---------- Focal moment: tagline reveal, word by word on scroll ----------
 function initTaglineReveal() {
   const el = document.getElementById('taglineRevealText');
   if (!el) return;
@@ -232,6 +273,7 @@ function initTaglineReveal() {
 
   el.textContent = '';
   const lines = [];
+  const words = [];
 
   cleanLines.forEach((text, index) => {
     const mask = document.createElement('span');
@@ -240,43 +282,41 @@ function initTaglineReveal() {
     const line = document.createElement('span');
     line.className = 'reveal-line';
     line.dataset.lineIndex = String(index);
-    line.textContent = text;
+
+    // Each word gets its own span so it can light up on its own (B11).
+    text.split(' ').forEach((word, i) => {
+      if (i > 0) line.append(' ');
+      const w = document.createElement('span');
+      w.className = 'reveal-word';
+      w.textContent = word;
+      line.append(w);
+      words.push(w);
+    });
 
     mask.append(line);
     el.append(mask);
     lines.push(line);
   });
 
-  if (reduceMotion()) {
-    lines.forEach((line) => {
-      line.style.setProperty('--line-wipe', '1');
-      line.classList.add('is-lit', 'is-complete');
-    });
-    return;
-  }
+  // Reduced motion: the final text at full colour, no word by word animation.
+  if (reduceMotion()) return;
 
-  // Script arms the line-by-line reveal, so a failed script never hides the sentence.
+  // Script arms the reveal, so a failed script never hides the sentence.
   el.classList.add('is-armed');
   scrollTasks.push(() => {
     if (reduceMotion()) {
-      lines.forEach((line) => {
-        line.style.setProperty('--line-wipe', '1');
-        line.classList.add('is-lit', 'is-complete');
-      });
+      el.classList.remove('is-armed');
       return;
     }
+    // Words activate one at a time, in reading order, as the block crosses
+    // the trigger line (rAF throttled through scheduleScrollUpdate).
     const rect = el.getBoundingClientRect();
     const vh = window.innerHeight || 800;
-    const start = vh * 0.86;
-    const distance = rect.height + vh * 0.44;
+    const start = vh * 0.8;
+    const distance = rect.height + vh * 0.35;
     const progress = distance > 0 ? clamp01((start - rect.top) / distance) : 1;
-
-    lines.forEach((line, index) => {
-      const local = clamp01((progress - index / lines.length) * lines.length);
-      line.style.setProperty('--line-wipe', local.toFixed(3));
-      line.classList.toggle('is-lit', local >= 0.14);
-      line.classList.toggle('is-complete', local >= 0.92);
-    });
+    const litCount = Math.round(progress * words.length);
+    words.forEach((w, i) => w.classList.toggle('is-lit', i < litCount));
   });
 }
 

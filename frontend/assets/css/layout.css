@@ -183,10 +183,11 @@ body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .hello {
 
 .site-header nav a:hover {
   background: var(--bg-tinted);
+  color: var(--teal-dark);
 }
 
 .site-header nav a[aria-current="page"] {
-  background: var(--ink);
+  background: var(--teal);
   color: var(--white);
 }
 
@@ -256,7 +257,8 @@ body.has-nav-open {
 /* ---------- Inner pages (About, Services) ---------- */
 .page-hero {
   padding: 5rem 5vw 3.5rem;
-  background: linear-gradient(180deg, var(--mint) 0%, var(--bg-canvas) 100%);
+  background: var(--bg-tinted);
+  border-bottom: 1px solid var(--border-subtle);
   text-align: center;
 }
 
@@ -278,6 +280,7 @@ body.has-nav-open {
   padding: 4.5rem 5vw;
   text-align: center;
   background: var(--ink);
+  border-top: 3px solid var(--teal-light);
   color: var(--white);
 }
 
@@ -287,7 +290,7 @@ body.has-nav-open {
 
 .cta-band p {
   margin: 0.75rem 0 2rem;
-  color: #B7E0D9;
+  color: var(--mint);
 }
 
 /* ---------- Footer ---------- */

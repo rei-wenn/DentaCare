@@ -80,16 +80,12 @@
   transform-origin: 62% 50%;
 }
 
-/* Directional atmospheric veil: strong legibility on the left while video breathes on the right */
+/* Directional atmospheric veil: lets the clinic video breathe so the hero feels alive,
+   while keeping white text legible across every frame. */
 .hero-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    105deg,
-    rgba(16, 33, 34, 0.88) 0%,
-    rgba(16, 33, 34, 0.68) 54%,
-    rgba(16, 33, 34, 0.36) 100%
-  );
+  background: rgba(16, 33, 34, 0.58);
 }
 
 /* Deepens as the hero leaves, so content arrives on a settled dark stage. */
@@ -111,7 +107,7 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: var(--space-600);
+  gap: var(--space-400);
   transform: translate3d(0, calc(var(--hero-out, 0) * -24px), 0);
   opacity: calc(1 - var(--hero-out, 0) * 0.5);
 }
@@ -119,7 +115,7 @@
 .hero-inner {
   width: 100%;
   margin-top: auto;
-  margin-bottom: auto;
+  margin-bottom: var(--space-300);
   padding-top: var(--space-400);
 }
 
@@ -128,16 +124,18 @@
   min-width: 0;
 }
 
+/* Heading 1 (size and line height come from .heading-1): semibold, 680px cap,
+   dark theme text gradient #FFFFFF to #9B9B9B, left to right. */
 .hero-title {
-  max-width: 720px;
-  font-size: clamp(var(--text-4xl), 5vw, var(--text-6xl));
-  line-height: var(--leading-tight);
-  letter-spacing: var(--tracking-tight);
-  font-weight: var(--weight-bold);
+  max-width: 680px;
+  font-weight: var(--weight-semibold);
   color: var(--white);
 }
 
 .hero-line {
+  color: var(--white);
+  width: fit-content;
+  max-width: 100%;
   display: block;
   padding-bottom: 0.12em;
   margin-bottom: -0.12em;
@@ -170,7 +168,8 @@
 }
 
 .hero-sub {
-  max-width: 580px;
+  max-width: 680px;
+  text-wrap: pretty;
   margin-top: var(--space-300);
   color: #e6f1f0;
   animation: hero-fade-up 450ms var(--ease-base) 220ms both;
@@ -197,20 +196,27 @@
   color: var(--ink);
 }
 
-.hero-secondary-cta {
-  padding: var(--space-75) var(--space-200);
-  border-width: 1px;
-  border-color: rgba(255, 255, 255, 0.34);
-  border-radius: var(--rounded-lg);
-  background: rgba(16, 33, 34, 0.25);
+/* Secondary action stays a plain link so it never competes with the primary CTA */
+.hero-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  padding: var(--space-75) 0;
   color: var(--white);
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.4);
+  text-underline-offset: var(--space-50);
+  transition: text-decoration-color var(--dur-hover) var(--ease-base);
 }
 
-.hero-secondary-cta:hover {
-  background: rgba(183, 224, 217, 0.14);
-  border-color: var(--mint);
-  color: var(--white);
-  box-shadow: none;
+.hero-link:hover {
+  text-decoration-color: var(--white);
+}
+
+.hero-link:focus-visible {
+  outline: 2px solid var(--white);
+  outline-offset: var(--space-25);
+  border-radius: var(--rounded);
 }
 
 @keyframes hero-fade-up {
@@ -226,7 +232,7 @@
 
 .hero-motto {
   margin-top: var(--space-300);
-  color: rgba(183, 224, 217, 0.72);
+  color: #7fe6ee;
   letter-spacing: var(--tracking-wider);
   text-transform: uppercase;
   animation: hero-fade-up 450ms var(--ease-base) 360ms both;
@@ -236,8 +242,8 @@
 .hero-features {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-300) var(--space-400);
-  padding-top: var(--space-300);
+  gap: var(--space-200) var(--space-300);
+  padding-top: var(--space-200);
   border-top: 1px solid rgba(255, 255, 255, 0.16);
 }
 
@@ -281,10 +287,10 @@
   width: var(--touch-min);
   height: var(--touch-min);
   flex: none;
-  border: 1px solid rgba(183, 224, 217, 0.24);
+  border: 1px solid rgba(34, 166, 179, 0.45);
   border-radius: var(--rounded-xl);
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.84);
+  background: rgba(34, 166, 179, 0.14);
+  color: #7fe6ee;
   transition:
     background-color var(--dur-hover) var(--ease-base),
     border-color var(--dur-hover) var(--ease-base),
@@ -292,8 +298,8 @@
 }
 
 .hero-feature:hover .hero-feature-icon {
-  background: rgba(79, 179, 190, 0.22);
-  border-color: var(--mint);
+  background: rgba(34, 166, 179, 0.3);
+  border-color: #7fe6ee;
   transform: translateY(-2px);
 }
 
@@ -494,20 +500,19 @@
   color: var(--ink);
 }
 
-/* Armed only by home.js, so the sentence is always readable without scripting. */
-.tagline-text.is-armed .reveal-line {
-  color: rgba(31, 59, 61, 0.26);
-  opacity: calc(0.28 + var(--line-wipe, 0) * 0.72);
-  transform: translate3d(0, calc((1 - var(--line-wipe, 0)) * 68%), 0);
-  clip-path: inset(0 calc((1 - var(--line-wipe, 0)) * 100%) -16% 0);
-  transition:
-    color var(--dur-slow) var(--ease-base),
-    opacity var(--dur-slow) var(--ease-base),
-    transform var(--dur-slow) var(--ease-base),
-    clip-path var(--dur-slow) var(--ease-base);
+/* Word by word (B11). Armed only by home.js, so the sentence is always readable
+   without scripting. Muted words sit at ~30% of the ink colour; each word turns
+   full ink as it crosses the trigger line, in reading order, on the base curve. */
+.reveal-word {
+  color: var(--ink);
 }
 
-.tagline-text.is-armed .reveal-line.is-lit {
+.tagline-text.is-armed .reveal-word {
+  color: color-mix(in srgb, var(--ink) 30%, transparent);
+  transition: color var(--dur-slow) var(--ease-base);
+}
+
+.tagline-text.is-armed .reveal-word.is-lit {
   color: var(--ink);
 }
 
@@ -565,7 +570,7 @@
 
 .services .service p {
   font-size: var(--text-sm);
-  line-height: 1.45;
+  line-height: 20px;
   color: var(--muted);
 }
 
@@ -1164,11 +1169,8 @@
     opacity: 0;
   }
 
-  .tagline-text.is-armed .reveal-line {
-    clip-path: none;
+  .tagline-text.is-armed .reveal-word {
     color: var(--ink);
-    opacity: 1;
-    transform: none;
   }
 
   .reveal-word {

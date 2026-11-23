@@ -1,53 +1,82 @@
 /* DentaCare - Design tokens, reset, typography, buttons and form controls (every page) */
 :root {
   /* =====================================================================
-     Dental Clinic Palette: Clean & Fresh Colors
-     Reference Palette:
-       - Deep Slate / Dark Spruce:  #1F3B3D (Heading text, dark ink, primary buttons)
-       - Soft Sage / Clinical Mint: #B7E0D9 (Badges, accents, highlights, soft pills)
-       - Light Neutral Stone Gray:  #DCE8E6 (Dividers, borders, subtle outlines)
-       - Warm Canvas Soft Cream:    #F6FAF9 (Page background, warm clean canvas)
-       - Pale Ice Blue Tint:        #E6F1F0 (Secondary surfaces, table strips, tints)
-       - Soft Pastel Sky Cyan:      #CBEAF0 (Pill accents, calendar chips, highlights)
-       - Clinic Chair Cyan:         #4FB3BE (Vibrant dental cyan accent)
+     60% Calm · 30% Support · Accent Color System
+     1. 60% CALM (Dominant Breathable Foundation & Reading Surfaces)
+        - Calm Canvas Porcelain:   #F2F8F7 (60% primary page background)
+        - Calm Elevated Card:      #FFFFFF (Active cards, form controls, dialogs)
+        - Calm Soft Mist:          #E8F3F1 (Subtle resting containers & table rows)
+     2. 30% SUPPORT (Structural Secondary Surfaces, Framing & Anchor Planes)
+        - Support Celadon Sage:    #D4ECE7 (30% secondary section bands, sidebars, panels)
+        - Support Structured Mint: #B5DFD7 (30% structural containers, plates, tracks)
+        - Support Deep Spruce:     #132E31 (30% anchor hero/footer/CTA bands & primary ink)
+        - Support Muted Slate:     #355453 (Secondary copy — >= 6.0:1 AA/AAA on all light surfaces)
+        - Support Hairline Border: #BBD7D2 (Defined structural borders & dividers)
+     3. ACCENT (Focal Actions, Interactive Highlights, Wayfinding & Live Cues)
+        - Accent Clinical Teal:    #0E7C82 (Primary buttons, active tabs, selected slots, steppers)
+        - Accent Deep Teal:        #095D62 (Hover/active states, high-contrast accent copy)
+        - Accent Chair Cyan:       #22A6B3 (Live dots, active rings, dark-surface highlights)
+        - Accent Luminous Wash:    #C5EEF2 (Icon badges, duration chips, active callout fills)
+        - Accent Warm Focus:       #F0A23B (Accessible focus ring & attention indicator)
      ===================================================================== */
-  --palette-slate: #1F3B3D;
-  --palette-sage: #B7E0D9;
-  --palette-stone: #DCE8E6;
-  --palette-cream: #F6FAF9;
-  --palette-ice: #E6F1F0;
-  --palette-cyan: #CBEAF0;
-  --palette-chair: #4FB3BE;
+
+  /* 60% Calm tier tokens */
+  --color-calm-canvas: #F2F8F7;
+  --color-calm-card: #FFFFFF;
+  --color-calm-mist: #E8F3F1;
+
+  /* 30% Support tier tokens */
+  --color-support-surface: #D4ECE7;
+  --color-support-mid: #B5DFD7;
+  --color-support-deep: #132E31;
+  --color-support-muted: #355453;
+  --color-support-border: #BBD7D2;
+
+  /* Accent tier tokens */
+  --color-accent-primary: #0E7C82;
+  --color-accent-deep: #095D62;
+  --color-accent-bright: #22A6B3;
+  --color-accent-wash: #C5EEF2;
+  --color-accent-focus: #F0A23B;
+
+  /* Palette & legacy aliases mapped onto 60 / 30 / Accent tiers */
+  --palette-slate: var(--color-support-deep);
+  --palette-sage: var(--color-support-mid);
+  --palette-stone: var(--color-support-border);
+  --palette-cream: var(--color-calm-canvas);
+  --palette-ice: var(--color-support-surface);
+  --palette-cyan: var(--color-accent-wash);
+  --palette-chair: var(--color-accent-bright);
 
   /* Core brand tokens */
-  --ink: #1F3B3D;
-  --navy: #173033;
-  --blue: #173033;
-  --teal: #2C7A80;
-  --teal-dark: #1F5E63;
-  --teal-light: #4FB3BE;
-  --mint: #B7E0D9;
-  --surface: #F6FAF9;
-  --sky: #E6F1F0;
-  --cyan-pastel: #CBEAF0;
-  --text: #1F3B3D;
-  --muted: #4F6B68;
+  --ink: var(--color-support-deep);
+  --navy: #0F2629;
+  --blue: var(--color-accent-deep);
+  --teal: var(--color-accent-primary);
+  --teal-dark: var(--color-accent-deep);
+  --teal-light: var(--color-accent-bright);
+  --mint: var(--color-support-mid);
+  --surface: var(--color-calm-canvas);
+  --sky: var(--color-support-surface);
+  --cyan-pastel: var(--color-accent-wash);
+  --text: var(--color-support-deep);
+  --muted: var(--color-support-muted);
   --white: #FFFFFF;
 
-  /* 4-tier semantic surface hierarchy */
-  --bg-canvas: #F6FAF9;
-  --bg-card: #FFFFFF;
-  --bg-elevated: #FFFFFF;
-  --bg-tinted: #E6F1F0;
+  /* 4-tier semantic surface hierarchy (60% Calm + 30% Support) */
+  --bg-canvas: var(--color-calm-canvas);
+  --bg-card: var(--color-calm-card);
+  --bg-elevated: var(--color-calm-card);
+  --bg-tinted: var(--color-support-surface);
 
   /* Borders, glass & elevation */
-  --border-subtle: #DCE8E6;
-  --border-strong: rgba(31, 59, 61, 0.22);
-  --glass-bg: rgba(251, 249, 241, 0.90);
+  --border-subtle: var(--color-support-border);
+  --border-strong: rgba(19, 46, 49, 0.28);
+  --glass-bg: rgba(242, 248, 247, 0.90);
   --glass-blur: 12px;
-  --shadow-sm: 0 1px 2px rgba(31, 59, 61, 0.05), 0 1px 3px rgba(31, 59, 61, 0.04);
-  --shadow-md: 0 6px 20px rgba(31, 59, 61, 0.08), 0 2px 6px rgba(31, 59, 61, 0.04);
-  --shadow-lg: 0 18px 48px rgba(31, 59, 61, 0.14), 0 4px 12px rgba(31, 59, 61, 0.07);
+  --shadow-sm: 0 2px 4px rgba(19, 46, 49, 0.06), 0 1px 2px rgba(19, 46, 49, 0.04);
+  --shadow-md: 0 8px 22px rgba(19, 46, 49, 0.09), 0 2px 6px rgba(19, 46, 49, 0.05);
+  --shadow-lg: 0 20px 50px rgba(19, 46, 49, 0.16), 0 4px 12px rgba(19, 46, 49, 0.08);
 
   /* Semantic status colors */
   --status-pending-bg: #FDF5E6;
