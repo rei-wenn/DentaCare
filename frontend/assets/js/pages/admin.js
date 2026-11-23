@@ -13,6 +13,7 @@ import { subscribeAdminWorkspace } from '../core/realtime.js';
 import { showToast, createRetryBanner } from '../components/toast.js';
 import { createDrawer } from '../components/drawer.js';
 import { initDrQuack } from '../components/dr-quack.js';
+import { initGooeyPill, countTo, playEntrance, setRing, replayCharts } from '../components/admin-motion.js';
 import { renderBillsView, openCreateBillDrawer, openRecordPaymentDrawer } from './admin-billing.js';
 import { renderStockView, openStockItemDrawer, itemAlertState } from './admin-stock.js';
 import { renderPatientProfilePage } from './admin-records.js';
@@ -85,6 +86,7 @@ let revChartMode = 'area';
 const selectedPendingIds = new Set();
 let quackApi = null;
 let walkinDrawer = null;
+let adminFirstName = '';
 
 // Set clinic Manila date pill
 const adminDate = $('adminDate');
@@ -351,8 +353,45 @@ function boardAction(a, nowMs) {
 }
 
 function setNum(id, val) {
-  const node = $(id);
-  if (node) node.textContent = val ?? '—';
+  countTo($(id), val ?? '—');
+}
+
+function greetingFor(date = new Date()) {
+  const hour = Number(date.toLocaleString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', hour12: false }));
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+// Hero tile, page summary line and the rail's "today so far" ring
+function renderTodayPulse(rows, s, pendingCount, waitingCount) {
+  const done = rows.filter((a) => a.status === 'completed').length;
+  const open = rows.filter((a) => a.status === 'pending' || a.status === 'confirmed').length;
+  const plannable = done + open;
+  const ratio = plannable ? done / plannable : 0;
+
+  setNum('heroRevenue', s ? peso(s.revenue_today) : '—');
+  const heroDone = $('heroDone');
+  if (heroDone) heroDone.textContent = `${done} of ${plannable}`;
+  const bar = $('heroBar');
+  if (bar) bar.style.width = (ratio * 100).toFixed(1) + '%';
+
+  setRing($('sideRingFill'), ratio);
+  setNum('sideRingPct', Math.round(ratio * 100) + '%');
+  const val = $('sideProgressVal');
+  if (val) val.textContent = `${done} of ${plannable} visits`;
+  const sub = $('sideProgressSub');
+  if (sub) sub.textContent = open ? `${open} still on the board` : plannable ? 'Board is clear' : 'No visits booked yet';
+
+  const summary = $('overviewSummary');
+  if (summary) {
+    const parts = [`${rows.length} ${rows.length === 1 ? 'visit' : 'visits'} on today's board`];
+    if (Number(pendingCount) > 0) parts.push(`${pendingCount} to confirm`);
+    if (waitingCount > 0) parts.push(`${waitingCount} ${waitingCount === 1 ? 'walk-in' : 'walk-ins'} waiting`);
+    summary.textContent = parts.join(' · ') + '.';
+  }
+  const greet = $('adminGreeting');
+  if (greet) greet.textContent = greetingFor() + (adminFirstName ? `, ${adminFirstName}` : '');
 }
 
 function renderOverview() {
@@ -396,6 +435,7 @@ function renderOverview() {
   // Unpaid bills are a standing ledger, not today's queue: the tile stays neutral.
   flag('needBills', false);
   flag('needStock', flagged.length > 0);
+  renderTodayPulse(rows, s, s?.pending ?? pendingCount, waitingWalkins.length);
 
   // The board
   const todayBody = $('todayBody');
@@ -1308,9 +1348,14 @@ function showView(name) {
     } else button.removeAttribute('aria-current');
   });
   setSideMenuOpen(false);
+  let changed = false;
   document.querySelectorAll('.admin-view').forEach((view) => {
-    view.hidden = view.id !== 'view-' + name;
+    const show = view.id === 'view-' + name;
+    if (show && view.hidden) changed = true;
+    view.hidden = !show;
   });
+  // Skip the entrance until the first data load; refreshAll plays it then
+  if (changed && adminStore.loadedAt) playEntrance($('view-' + name));
   if (location.hash !== '#' + name) {
     history.replaceState(null, '', '#' + name);
   }
@@ -1328,6 +1373,7 @@ function renderAll() {
   updateSideCounts();
 }
 
+let firstRenderDone = false;
 async function refreshAll() {
   await fetchAdminStore();
   if ($('profilePage')) {
@@ -1335,6 +1381,10 @@ async function refreshAll() {
     return;
   }
   renderAll();
+  if (!firstRenderDone) {
+    firstRenderDone = true;
+    playEntrance(document.querySelector('.admin-view:not([hidden])'));
+  }
 }
 
 async function openPatientProfile() {
@@ -1368,6 +1418,34 @@ function wireControls() {
     })
   );
   wireSideMenu();
+  initGooeyPill(document.querySelector('.side-nav'), { item: '.side-link', active: '[aria-current="page"]', attr: 'aria-current' });
+  document.querySelectorAll('.admin-shell .range-tabs').forEach((group) =>
+    initGooeyPill(group, { item: 'button', active: '[aria-pressed="true"]', attr: 'aria-pressed' })
+  );
+  $('sideNewBtn')?.addEventListener('click', () => openRegisterWalkinDrawer());
+  // Charts redraw on a filter, mode or series change: let them grow in again
+  document.querySelector('.admin-main')?.addEventListener('click', (event) => {
+    const trigger = event.target.closest('.range-tabs button, .ichart-series-btn');
+    if (trigger) replayCharts(trigger.closest('.admin-view'));
+  });
+
+  // Top search: Enter jumps to Appointments filtered by the query
+  const topSearch = $('topSearch');
+  topSearch?.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      topSearch.value = '';
+      topSearch.blur();
+      return;
+    }
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    const apptSearch = $('apptSearch');
+    if (apptSearch) {
+      apptSearch.value = topSearch.value;
+      apptSearch.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    goToView('appointments');
+  });
   window.addEventListener('hashchange', () => showView(location.hash.slice(1)));
   showView(location.hash.slice(1));
 
@@ -1508,13 +1586,17 @@ function wireControls() {
     }
     if (event.key === '/') {
       event.preventDefault();
-      const search = !$('view-patients')?.hidden ? $('xPatSearch') : $('apptSearch');
+      const local = !$('view-patients')?.hidden ? $('xPatSearch') : !$('view-appointments')?.hidden ? $('apptSearch') : null;
+      const search = local && local.offsetParent !== null ? local : $('topSearch');
       if (search && search.offsetParent !== null) {
         search.focus();
       } else {
         showView('appointments');
         $('apptSearch')?.focus();
       }
+    } else if (event.key.toLowerCase() === 'n') {
+      event.preventDefault();
+      openRegisterWalkinDrawer();
     } else if (event.key.toLowerCase() === 'r') {
       event.preventDefault();
       refreshAll().then(() => showToast({ message: 'Refreshed clinic data.', tone: 'info', duration: 2000 }));
@@ -1557,8 +1639,12 @@ export const adminReady = (async () => {
 
   if ($('adminGate')) $('adminGate').hidden = true;
   if ($('dashboard')) $('dashboard').hidden = false;
-  if ($('adminName')) {
-    $('adminName').textContent = me.full_name ? `Hi, ${me.full_name.split(' ')[0]}` : 'Hi, staff';
+  const fullName = String(me.full_name || '').trim();
+  adminFirstName = fullName.split(/\s+/)[0] || '';
+  if ($('adminName')) $('adminName').textContent = fullName || 'Staff';
+  if ($('adminAvatar')) {
+    const initials = fullName.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+    $('adminAvatar').textContent = initials || 'DC';
   }
 
   if ($('dashboard')) wireControls();

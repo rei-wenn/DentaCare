@@ -507,6 +507,7 @@ export function renderInteractiveTrendChart(
           svgEl('path', {
             class: 'ichart-line',
             d: linePath,
+            pathLength: '1',
             stroke: s.color || '#2C7A80',
           })
         );
@@ -519,32 +520,44 @@ export function renderInteractiveTrendChart(
             r: '4',
             fill: '#FFFFFF',
             stroke: s.color || '#2C7A80',
+            style: `--bar-i:${idx}`,
           });
           svg.append(dot);
           pointRefs[idx].push(dot);
         });
       });
     } else {
+      // Lollipop bars: a slim stem with a round head, one per series in each slot
       const groupW = Math.min(34, stepX * 0.7);
-      const singleW = Math.max(6, groupW / visibleSeries.length - 2);
+      const slotW = groupW / visibleSeries.length;
+      const headR = Math.max(3, Math.min(6, slotW / 2 - 1));
+      const baseY = pad.top + plotH;
       visibleSeries.forEach((s, sIdx) => {
         labels.forEach((_, idx) => {
           const val = Number(s.values[idx] || 0);
-          const y = yFor(val);
-          const h = Math.max(2, pad.top + plotH - y);
-          const startX = xFor(idx) - (singleW * visibleSeries.length + 2 * (visibleSeries.length - 1)) / 2;
-          const bx = startX + sIdx * (singleW + 2);
-          const rect = svgEl('rect', {
+          const y = Math.min(yFor(val), baseY - 2);
+          const cx = xFor(idx) - groupW / 2 + slotW * (sIdx + 0.5);
+          const color = s.color || '#2C7A80';
+          const stem = svgEl('rect', {
             class: 'ichart-bar',
-            x: bx.toFixed(1),
+            x: (cx - 1.5).toFixed(1),
             y: y.toFixed(1),
-            width: singleW.toFixed(1),
-            height: h.toFixed(1),
-            rx: '4',
-            fill: s.color || '#2C7A80',
+            width: '3',
+            height: (baseY - y).toFixed(1),
+            rx: '1.5',
+            fill: color,
+            style: `--bar-i:${idx}`,
           });
-          svg.append(rect);
-          barRefs[idx].push(rect);
+          const head = svgEl('circle', {
+            class: 'ichart-lolli-head',
+            cx: cx.toFixed(1),
+            cy: y.toFixed(1),
+            r: headR.toFixed(1),
+            fill: color,
+            style: `--bar-i:${idx};--bar-h:${(baseY - y).toFixed(1)}px`,
+          });
+          svg.append(stem, head);
+          barRefs[idx].push(stem, head);
         });
       });
     }
