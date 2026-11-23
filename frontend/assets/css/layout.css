@@ -5,136 +5,68 @@
   display: contents;
 }
 
+/* A flat, full-width bar in the homepage's apothecary-editorial manner:
+   solid ground, a hairline rule once the page moves, plain text links with a
+   drawn underline for the current page, and one outlined action. No glass,
+   no shadow, no teal fill: teal stays the page's own primary action. */
 .site-header {
+  --hdr-ground: var(--bg-canvas);
+  --hdr-ink: var(--ink);
+  --hdr-ink-2: #3D5654;
+  --hdr-on-ink: #E9F1EE;
+  --hdr-rule: rgba(19, 46, 49, 0.16);
+  --hdr-rule-strong: rgba(19, 46, 49, 0.36);
+  --hdr-plate: #E1EAE6;
+
   position: sticky;
   top: 0;
   z-index: 30;
   isolation: isolate;
-  min-height: var(--header-h);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-300);
-  padding: var(--space-100) 5vw;
-  border-bottom: 1px solid var(--border-subtle);
-  transition: box-shadow var(--dur-hover) var(--ease-base), border-color var(--dur-hover) var(--ease-base);
+  gap: clamp(var(--space-300), 4vw, var(--space-700));
+  min-height: var(--header-h);
+  padding: 0 clamp(16px, 5vw, 72px);
+  border-bottom: 1px solid transparent;
+  background: var(--hdr-ground);
+  font-family: "Manrope", system-ui, sans-serif;
+  transition:
+    background-color var(--dur-hover) var(--ease-base),
+    border-color var(--dur-hover) var(--ease-base);
 }
 
-/* Translucent surface lives on a pseudo element so the mobile menu panel
-   (position: fixed) is not trapped by a backdrop-filter containing block. */
-.site-header::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: rgba(246, 250, 249, 0.78);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
+/* Homepage: the bar's edges sit on the page's 1360px editorial column. */
+body.home-ap .site-header {
+  --hdr-ground: #EEF2F0;
+  --hdr-rule: #C6D3CE;
+  padding-inline: max(var(--ap-gutter), calc((100% - 1360px) / 2 + var(--ap-gutter)));
 }
 
-.site-header.is-scrolled {
-  border-bottom-color: var(--border-strong);
-  box-shadow: var(--shadow-md);
+.site-header.is-scrolled,
+.site-header.is-open {
+  border-bottom-color: var(--hdr-rule);
 }
 
-/* Floating, content sized bar on every public page (app shells stay flush). */
-body:not(.app-page) .site-header {
-  top: var(--space-200);
-  width: fit-content;
-  max-width: calc(100% - var(--space-400));
-  min-height: 0;
-  margin: var(--space-200) auto 0;
-  padding: var(--space-75) var(--space-75) var(--space-75) var(--space-300);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rounded-full);
-  box-shadow: var(--shadow-sm);
+/* Homepage: while the film has opened under it, the bar turns to spruce ink
+   on the veil instead of laying a pale strip across the picture. */
+body.home-ap.hero-under .site-header:not(.is-open) {
+  --hdr-ink: var(--hdr-on-ink);
+  --hdr-ink-2: #B5CBC6;
+  --hdr-rule: rgba(233, 241, 238, 0.18);
+  --hdr-rule-strong: rgba(233, 241, 238, 0.5);
+  --hdr-plate: rgba(233, 241, 238, 0.14);
+  background: rgba(15, 38, 41, 0.42);
 }
 
-body:not(.app-page) .site-header.is-scrolled {
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-md);
-}
-
-/* Over full-bleed dark hero: quiet dark glass until scrolled or mobile menu opened */
-body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) {
-  border-color: rgba(255, 255, 255, 0.16);
-  box-shadow: none;
-}
-
-body.has-full-hero .site-header:not(.is-scrolled):not(.is-open)::before {
-  background: rgba(16, 33, 34, 0.56);
-}
-
-body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .brand {
-  color: var(--white);
-}
-
-body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .brand svg path {
-  fill: var(--white);
-}
-
-body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .brand .care {
-  color: var(--mint);
-}
-
-body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) nav a {
-  color: rgba(255, 255, 255, 0.86);
-}
-
-body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) nav a:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--white);
-}
-
-body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) nav a[aria-current="page"] {
-  background: rgba(255, 255, 255, 0.16);
-  color: var(--white);
-}
-
-body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .auth .btn-ghost {
-  color: var(--white);
-  border-color: rgba(255, 255, 255, 0.28);
-}
-
-body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .auth .btn-ghost:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: var(--mint);
-  color: var(--white);
-}
-
-body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .auth .btn-solid {
-  background: rgba(183, 224, 217, 0.18);
-  border-color: rgba(183, 224, 217, 0.42);
-  color: var(--white);
-}
-
-body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .auth .btn-solid:hover {
-  background: var(--mint);
-  border-color: var(--mint);
-  color: var(--ink);
-}
-
-body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .nav-toggle {
-  border-color: rgba(255, 255, 255, 0.25);
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--white);
-}
-
-body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .user-pill {
-  border-color: rgba(255, 255, 255, 0.24);
-  background: rgba(255, 255, 255, 0.12);
-  color: var(--white);
-}
-
-body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .hello {
-  color: var(--white);
+body.home-ap.hero-under .site-header:not(.is-open) .auth .btn-solid:hover {
+  color: #0F2629;
 }
 
 .brand {
   position: relative;
   z-index: 2;
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: var(--space-75);
   min-height: var(--touch-min);
@@ -155,40 +87,64 @@ body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .hello {
   color: var(--white);
 }
 
+.site-header .brand {
+  color: var(--hdr-ink);
+  transition: color var(--dur-hover) var(--ease-base);
+}
+
+.site-header .brand svg path {
+  fill: currentColor;
+}
+
+body.home-ap.hero-under .site-header:not(.is-open) .brand .care {
+  color: #B5CBC6;
+}
+
 .nav-panel {
   display: flex;
+  flex: 1;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-300);
+  min-width: 0;
 }
 
 .site-header nav {
   display: flex;
   align-items: center;
-  gap: var(--space-50);
+  gap: clamp(var(--space-100), 2vw, var(--space-300));
 }
 
 .site-header nav a {
   display: inline-flex;
   align-items: center;
   min-height: var(--touch-min);
-  padding: var(--space-75) var(--space-200);
-  border-radius: var(--rounded-full);
-  color: var(--ink);
+  padding: 0 var(--space-50);
+  color: var(--hdr-ink-2);
   font-size: 0.875rem;
   line-height: 1.25rem;
   font-weight: 500;
-  text-decoration: none;
-  transition: background-color var(--dur-hover) var(--ease-base), color var(--dur-hover) var(--ease-base);
+  letter-spacing: 0.01em;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: transparent;
+  text-underline-offset: 9px;
+  transition:
+    color var(--dur-hover) var(--ease-base),
+    text-decoration-color var(--dur-hover) var(--ease-base),
+    text-underline-offset var(--dur-hover) var(--ease-base);
 }
 
 .site-header nav a:hover {
-  background: var(--bg-tinted);
-  color: var(--teal-dark);
+  color: var(--hdr-ink);
+  text-decoration-color: var(--hdr-rule-strong);
+  text-underline-offset: 6px;
 }
 
 .site-header nav a[aria-current="page"] {
-  background: var(--teal);
-  color: var(--white);
+  color: var(--hdr-ink);
+  text-decoration-color: currentColor;
+  text-underline-offset: 6px;
 }
 
 .auth {
@@ -198,15 +154,91 @@ body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .hello {
   gap: var(--space-75);
 }
 
-.site-header .auth .btn {
-  padding: var(--space-75) var(--space-200);
-  border-width: 1px;
-  border-radius: var(--rounded-full);
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+.site-header .auth {
+  flex-wrap: nowrap;
+  gap: var(--space-200);
 }
 
-/* Menu toggle: two bars that rotate into a cross */
+.site-header .auth .btn {
+  min-height: var(--touch-min);
+  padding: 0 var(--space-200);
+  border: 1px solid transparent;
+  border-radius: var(--rounded-full);
+  background: transparent;
+  color: var(--hdr-ink);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: none;
+  transition:
+    background-color var(--dur-hover) var(--ease-base),
+    border-color var(--dur-hover) var(--ease-base),
+    color var(--dur-hover) var(--ease-base),
+    text-decoration-color var(--dur-hover) var(--ease-base);
+}
+
+/* Secondary actions (Log in, My Portal, Log Out) read as text links. */
+.site-header .auth .btn-ghost {
+  padding-inline: var(--space-50);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: transparent;
+  text-underline-offset: 6px;
+}
+
+.site-header .auth .btn-ghost:hover {
+  background: transparent;
+  border-color: transparent;
+  color: var(--hdr-ink);
+  text-decoration-color: currentColor;
+}
+
+/* The one action: an outlined spruce pill that fills with ink on hover. */
+.site-header .auth .btn-solid {
+  border-color: var(--hdr-ink);
+}
+
+.site-header .auth .btn-solid:hover {
+  border-color: var(--hdr-ink);
+  background: var(--hdr-ink);
+  color: var(--hdr-on-ink);
+}
+
+.site-header .user-pill {
+  gap: var(--space-75);
+  padding: 0 var(--space-50) 0 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--hdr-ink);
+}
+
+.site-header .user-pill:hover {
+  border-color: transparent;
+  background: transparent;
+}
+
+.site-header .user-avatar {
+  border: 1px solid var(--hdr-rule);
+  background: var(--hdr-plate);
+  color: var(--hdr-ink);
+}
+
+.site-header .hello {
+  color: var(--hdr-ink);
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: transparent;
+  text-underline-offset: 6px;
+  transition: text-decoration-color var(--dur-hover) var(--ease-base);
+}
+
+.site-header .user-pill:hover .hello {
+  text-decoration-color: currentColor;
+}
+
+/* Menu toggle (phones): two bars that rotate into a cross */
 .nav-toggle {
   position: relative;
   z-index: 2;
@@ -214,12 +246,14 @@ body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .hello {
   flex: none;
   width: var(--touch-min);
   height: var(--touch-min);
+  margin-left: auto;
   padding: 0;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--hdr-rule-strong);
   border-radius: var(--rounded-full);
-  background: var(--bg-card);
-  color: var(--ink);
+  background: transparent;
+  color: var(--hdr-ink);
   cursor: pointer;
+  transition: border-color var(--dur-hover) var(--ease-base), color var(--dur-hover) var(--ease-base);
 }
 
 .nav-toggle-bar {
@@ -227,19 +261,19 @@ body.has-full-hero .site-header:not(.is-scrolled):not(.is-open) .hello {
   top: 50%;
   left: 50%;
   width: 18px;
-  height: 2px;
-  margin: -1px 0 0 -9px;
+  height: 1.5px;
+  margin: -0.75px 0 0 -9px;
   border-radius: var(--rounded-sm);
   background: currentColor;
   transition: transform var(--dur-slow) var(--ease-base);
 }
 
 .nav-toggle-bar:nth-child(1) {
-  transform: translateY(-4px);
+  transform: translateY(-3.5px);
 }
 
 .nav-toggle-bar:nth-child(2) {
-  transform: translateY(4px);
+  transform: translateY(3.5px);
 }
 
 .site-header.is-open .nav-toggle-bar:nth-child(1) {
@@ -412,19 +446,6 @@ body.has-nav-open {
 
 body.app-page {
   background: var(--bg-canvas);
-}
-
-body.app-page .site-header {
-  min-height: 60px;
-  padding-block: 0.45rem;
-}
-
-body.app-page .brand {
-  font-size: 1.2rem;
-}
-
-body.app-page .site-header nav a {
-  font-size: 0.92rem;
 }
 
 body.app-page .auth .btn {
@@ -636,26 +657,19 @@ body.has-drawer-open {
 }
 
 /* ---------- Small screens ---------- */
-@media (max-width: 760px) {
+/* The bar folds into the menu below 980px: four links, Log in and the
+   booking action (more when signed in) stop fitting on one line there. */
+@media (max-width: 980px) {
   .site-header {
     gap: var(--space-100);
-    padding: var(--space-75) var(--space-200);
-  }
-
-  body:not(.app-page) .site-header {
-    top: var(--space-100);
-    width: calc(100% - var(--space-300));
-    max-width: none;
-    margin-top: var(--space-100);
-    padding: var(--space-50) var(--space-50) var(--space-50) var(--space-200);
-    border-radius: var(--rounded-2xl);
+    padding: 0 var(--space-200);
   }
 
   .nav-toggle {
     display: inline-block;
   }
 
-  /* Full height menu panel */
+  /* Full height menu: the same flat ground, links set as a ruled ledger */
   .nav-panel {
     position: fixed;
     inset: 0;
@@ -663,12 +677,10 @@ body.has-drawer-open {
     flex-direction: column;
     align-items: stretch;
     justify-content: flex-start;
-    gap: var(--space-400);
-    padding: calc(var(--header-h) + var(--space-400)) var(--space-300) var(--space-400);
+    gap: var(--space-500);
+    padding: calc(var(--header-h) + var(--space-300)) var(--space-200) var(--space-400);
     overflow-y: auto;
-    background: rgba(246, 250, 249, 0.94);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
+    background: var(--hdr-ground);
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -685,20 +697,25 @@ body.has-drawer-open {
   .nav-panel nav {
     flex-direction: column;
     align-items: stretch;
-    gap: var(--space-50);
+    gap: 0;
+    border-top: 1px solid var(--hdr-rule);
   }
 
   .nav-panel nav a {
-    padding: var(--space-100) var(--space-200);
-    border-radius: var(--rounded-xl);
+    min-height: 64px;
+    padding: 0;
+    border-bottom: 1px solid var(--hdr-rule);
+    color: var(--hdr-ink);
     font-size: 1.5rem;
     line-height: 2rem;
-    font-weight: 600;
+    font-weight: 500;
+    letter-spacing: -0.01em;
   }
 
   .nav-panel .auth {
     flex-direction: column;
     align-items: stretch;
+    gap: var(--space-100);
   }
 
   .nav-panel .auth .btn {
@@ -706,6 +723,20 @@ body.has-drawer-open {
     min-height: var(--space-600);
     font-size: 1rem;
     line-height: 1.5rem;
+  }
+
+  .nav-panel .auth .btn-ghost {
+    border-color: var(--hdr-rule-strong);
+  }
+
+  /* In the menu the action is the anchor at the foot: filled ink, not teal. */
+  .nav-panel .auth .btn-solid {
+    background: var(--hdr-ink);
+    color: var(--hdr-on-ink);
+  }
+
+  .nav-panel .user-pill {
+    justify-content: center;
   }
 
   /* Links arrive one after another in reading order (60ms step, 400ms cap) */
@@ -722,7 +753,9 @@ body.has-drawer-open {
     transform: none;
     transition-delay: min(calc(var(--i, 0) * 60ms), 400ms);
   }
+}
 
+@media (max-width: 760px) {
   .site-footer {
     grid-template-columns: 1fr;
     gap: 2rem;

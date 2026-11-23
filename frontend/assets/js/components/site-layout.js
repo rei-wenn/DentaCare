@@ -49,8 +49,8 @@ function renderLayout() {
       '<div class="nav-panel" id="siteNavPanel">' +
       `<nav aria-label="Main">${links}</nav>` +
       '<div class="auth">' +
-      `<a class="btn btn-ghost" href="${ROUTES.signup}">Sign Up</a>` +
-      `<a class="btn btn-solid" href="${ROUTES.login}">Log In</a>` +
+      `<a class="btn btn-ghost" href="${ROUTES.login}">Log in</a>` +
+      `<a class="btn btn-solid" href="${ROUTES.book}">Book an appointment</a>` +
       '</div></div>' +
       '<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="siteNavPanel" aria-label="Open menu">' +
       '<span class="nav-toggle-bar" aria-hidden="true"></span><span class="nav-toggle-bar" aria-hidden="true"></span>' +
@@ -115,7 +115,7 @@ function wireMobileMenu(header) {
   const toggle = header.querySelector('.nav-toggle');
   const panel = header.querySelector('.nav-panel');
   if (!toggle || !panel) return;
-  const mobile = window.matchMedia?.('(max-width: 760px)');
+  const mobile = window.matchMedia?.('(max-width: 980px)'); // matches the layout.css menu breakpoint
 
   const setOpen = (open) => {
     header.classList.toggle('is-open', open);

@@ -230,6 +230,69 @@ function hydrateFeaturedServices(services) {
   });
 }
 
+// ---------- Signature: the arch opens to full width as you scroll ----------
+// Wide screens with motion welcome only. Everything else keeps the static arch
+// that the CSS draws, so the film is always framed and readable.
+function initArchOpening() {
+  const hero = document.querySelector('.hero');
+  const track = hero?.querySelector('.hero-track');
+  const sticky = hero?.querySelector('.hero-sticky');
+  const slot = hero?.querySelector('.arch-slot');
+  const media = hero?.querySelector('.arch-media');
+  if (!hero || !track || !sticky || !slot || !media || !window.matchMedia) return;
+
+  const query = window.matchMedia('(min-width: 1024px) and (prefers-reduced-motion: no-preference)');
+  let queued = false;
+
+  const update = () => {
+    queued = false;
+    if (!hero.classList.contains('is-live')) return;
+    const vh = window.innerHeight || 900;
+    const t = track.getBoundingClientRect();
+    const travel = Math.max(1, (t.height - vh) * 0.82);
+    const p = Math.max(0, Math.min(1, -t.top / travel));
+    const st = sticky.getBoundingClientRect();
+    const sr = slot.getBoundingClientRect();
+    const k = 1 - p;
+    const top = (sr.top - st.top) * k;
+    const left = (sr.left - st.left) * k;
+    const right = (st.right - sr.right) * k;
+    const bottom = (st.bottom - sr.bottom) * k;
+    const radius = (sr.width / 2) * k;
+    media.style.clipPath = `inset(${top.toFixed(1)}px ${right.toFixed(1)}px ${bottom.toFixed(1)}px ${left.toFixed(1)}px round ${radius.toFixed(1)}px ${radius.toFixed(1)}px 0 0)`;
+    hero.style.setProperty('--p', p.toFixed(3));
+    // Once the opened film reaches the top of the viewport, the header turns light-on-veil.
+    document.body.classList.toggle('hero-under', top < 2 && t.bottom > 80);
+    media.style.setProperty('--ir', `${right.toFixed(1)}px`);
+    media.style.setProperty('--ib', `${bottom.toFixed(1)}px`);
+    media.style.setProperty('--il', `${left.toFixed(1)}px`);
+    // Keep the patient's face inside the closed arch; drift back to the true frame as it opens.
+    const faceShift = (sr.left + sr.width / 2) - st.width * 0.55;
+    media.style.setProperty('--vx', `${(faceShift * k).toFixed(1)}px`);
+  };
+  const schedule = () => {
+    if (!queued) {
+      queued = true;
+      requestAnimationFrame(update);
+    }
+  };
+  const apply = () => {
+    const live = query.matches;
+    hero.classList.toggle('is-live', live);
+    if (!live) {
+      media.style.clipPath = '';
+      hero.style.removeProperty('--p');
+      document.body.classList.remove('hero-under');
+    }
+    schedule();
+  };
+
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule, { passive: true });
+  query.addEventListener?.('change', apply);
+  apply();
+}
+
 // ---------- PART 4: One scroll loop for home motion ----------
 const reduceMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 const compactMotion = () => Boolean(window.matchMedia?.('(max-width: 760px)').matches);
@@ -411,6 +474,7 @@ function initLayeredParallax() {
 }
 
 wireServiceCardClicks();
+initArchOpening();
 initTaglineReveal();
 initHeroHandoff();
 initStepperProgress();

@@ -63,6 +63,14 @@ body.staff-app #footer-slot {
   font-size: 0.75rem;
   font-weight: 600;
 }
+/* Desktop: the panel wrapper is transparent to the rail's column layout,
+   and the Sections button only exists on tablet and phone. */
+.side-panel {
+  display: contents;
+}
+.side-menu-btn {
+  display: none;
+}
 .side-nav {
   display: flex;
   flex-direction: column;
@@ -1353,56 +1361,98 @@ table.grid tbody tr:hover td {
     display: block;
     font-size: 0.875rem;
   }
+  /* The rail folds into a compact spruce bar: brand, then a Sections button
+     naming the current section with one amber total of everything waiting.
+     Every section, its count, the staff name and Log out live in the panel. */
   .admin-sidebar {
     position: sticky;
     top: 0;
-    z-index: 5;
+    z-index: 20;
     flex-direction: row;
     align-items: center;
     gap: 0.75rem;
     height: auto;
-    padding: 0.5rem 0.75rem;
+    min-height: 3.5rem;
+    padding: 0.375rem 0.75rem;
     overflow: visible;
-  }
-  .side-brand small,
-  .side-foot .admin-hi,
-  .side-foot a.side-foot-link {
-    display: none;
   }
   .side-brand {
     flex: none;
     padding: 0.25rem;
   }
-  .side-brand span {
-    display: none;
-  }
-  .side-nav {
-    flex: 1;
-    flex-direction: row;
-    gap: 0.25rem;
+  .side-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
     min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
+    min-height: var(--touch-min);
+    margin-left: auto;
+    padding: 0.4rem 0.7rem 0.4rem 0.9rem;
+    border: 1px solid rgba(212, 236, 231, 0.24);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: #FFFFFF;
+    font: inherit;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease-base), border-color var(--dur-fast) var(--ease-base);
   }
-  .side-nav::-webkit-scrollbar {
-    display: none;
+  .side-menu-btn:hover,
+  .admin-sidebar.is-open .side-menu-btn {
+    border-color: rgba(212, 236, 231, 0.4);
+    background: rgba(212, 236, 231, 0.09);
   }
-  .side-link {
-    width: auto;
-    flex: none;
-    padding: 0.45rem 0.7rem;
+  .side-menu-btn:focus-visible {
+    outline: 2px solid var(--needs);
+    outline-offset: 2px;
+  }
+  .side-menu-current {
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .side-link svg {
-    width: 1rem;
-    height: 1rem;
+  .side-menu-btn .side-badge {
+    margin-left: 0;
   }
-  .side-foot {
+  .side-menu-chevron {
     flex: none;
-    margin: 0;
-    padding: 0 0 0 0.5rem;
-    border-top: 0;
-    border-left: 1px solid rgba(212, 236, 231, 0.14);
+    width: 1.1rem;
+    height: 1.1rem;
+    color: #B5DFD7;
+    transition: transform var(--dur-fast) var(--ease-base);
+  }
+  .admin-sidebar.is-open .side-menu-chevron {
+    transform: rotate(180deg);
+  }
+  .side-panel {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    display: none;
+    flex-direction: column;
+    gap: 1.25rem;
+    width: min(22rem, 100%);
+    max-height: calc(100svh - 3.5rem);
+    padding: 0.5rem 0.75rem 1rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-top: 1px solid rgba(212, 236, 231, 0.14);
+    background: var(--color-support-deep, #132E31);
+    box-shadow: 0 20px 50px rgba(19, 46, 49, 0.16), 0 4px 12px rgba(19, 46, 49, 0.08);
+  }
+  .admin-sidebar.is-open .side-panel {
+    display: flex;
+  }
+}
+@media (max-width: 600px) {
+  .side-panel {
+    width: 100%;
+  }
+}
+@media (max-width: 980px) {
+  .side-foot {
+    margin-top: 0;
   }
   .admin-main {
     padding: 1rem 1rem 2.5rem;
@@ -1755,14 +1805,6 @@ button.email-status--failed:hover {
 }
 .today-lower {
   align-items: start;
-}
-@media (max-width: 980px) {
-  /* The section strip scrolls sideways; fade its edge so the cut reads as "more" */
-  .side-nav {
-    -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
-    mask-image: linear-gradient(90deg, #000 85%, transparent);
-    padding-right: 2rem;
-  }
 }
 @media (max-width: 900px) {
   /* Stacked board: the Next badge sits under the time so the patient column keeps its width */

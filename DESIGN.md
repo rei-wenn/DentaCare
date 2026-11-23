@@ -222,14 +222,14 @@ components:
     padding: "10.4px 12.8px"
   nav-link:
     backgroundColor: "transparent"
-    textColor: "{colors.support-deep}"
+    textColor: "#3D5654"
     typography: "{typography.body-sm}"
-    rounded: "{rounded.full}"
-    padding: "8px 16px"
+    rounded: "0px"
+    padding: "0 4px"
     height: "44px"
   nav-link-active:
-    backgroundColor: "{colors.accent-primary}"
-    textColor: "{colors.calm-card}"
+    backgroundColor: "transparent"
+    textColor: "{colors.support-deep}"
   status-pill-pending:
     backgroundColor: "{colors.status-pending-bg}"
     textColor: "{colors.status-pending-fg}"
@@ -321,14 +321,13 @@ components:
     textColor: "{colors.ap-on-dark}"
     typography: "{typography.ap-button}"
     height: "44px"
-  ap-hero-panel:
+  ap-hero-ledger:
     backgroundColor: "transparent"
-    textColor: "{colors.ap-on-dark}"
-    padding: "24px"
-    width: "20rem"
+    textColor: "{colors.ap-ink}"
+    width: "34rem"
   ap-film-toggle:
-    backgroundColor: "transparent"
-    textColor: "{colors.ap-on-dark}"
+    backgroundColor: "rgba(15, 38, 41, 0.55)"
+    textColor: "#FFFFFF"
     rounded: "{rounded.full}"
     size: "44px"
   ap-plate:
@@ -378,18 +377,18 @@ The homepage is the shop window and runs its own scoped world, **"The Apothecary
 **Key Characteristics:**
 - Porcelain ground, white working surfaces, 1px sage hairlines (`support-border`).
 - Clinical teal is the only action colour; deep teal is its hover and its accent text.
-- Deep spruce is the anchor plane: footer, CTA bands, the homepage film veil and close band, staff rail, primary ink.
+- Deep spruce is the anchor plane: footer, CTA bands, the veil over the opened hero arch and the close band, staff rail, primary ink.
 - Amber has two jobs only: the keyboard focus ring, and (in the staff app) "needs you" and "changed since you last looked".
 - Manrope throughout, semibold headings with slight negative tracking, tabular figures for every number staff compare.
 - Status is always pill + dot + label, never colour alone.
-- Homepage only: Marcellus display over Manrope text, hairline-ruled lists, captioned photographic plates, a full-bleed local film under a flat spruce veil.
+- Homepage only: Marcellus display over Manrope text, hairline-ruled lists, captioned photographic plates, a local film framed in an arch that opens to full bleed as the visitor scrolls.
 
 ## Colors
 
 A cool, mineral palette of porcelain, sage and spruce, with clinical teal for action and a single warm amber held back for attention.
 
 ### Primary
-- **Clinical Teal** (`accent-primary`): solid buttons, the active nav pill in the public header, the active item in the staff rail, selected booking slots, stepper progress, toast and info accents.
+- **Clinical Teal** (`accent-primary`): solid buttons, the active item in the staff rail, selected booking slots, stepper progress, toast and info accents.
 - **Deep Teal** (`accent-deep`): hover and pressed state of every teal control; accent text on light surfaces (link buttons, ghost staff buttons, "View details" cues, primary row actions).
 
 ### Secondary
@@ -419,7 +418,7 @@ Five fixed status families, each with background, border, foreground and dot (`-
 
 **The Amber Is Attention Rule.** Amber marks focus (everywhere but the homepage) and, in the staff app, things that need a person: lit tiles, rail counts, rows needing action, New/Changed tags. It is never a decorative or brand colour.
 
-**The Spruce Anchor Rule.** Dark spruce planes frame the experience (footer, CTA band, homepage film veil and close, staff rail); content itself sits on porcelain, stone and white.
+**The Spruce Anchor Rule.** Dark spruce planes frame the experience (footer, CTA band, the opened hero arch's veil and the close, staff rail); content itself sits on porcelain, stone and white.
 
 ### Homepage (`body.home-ap`)
 A cooler, quieter version of the same mineral palette: stone instead of porcelain, mist plates instead of sage bands, and teal on one control.
@@ -428,7 +427,7 @@ A cooler, quieter version of the same mineral palette: stone instead of porcelai
 - **Hairline Sage-Grey** (`ap-rule`): 1px rules between rows of the index, promises, steps, timeline tabs and FAQ.
 - **Spruce Ink** (`ap-ink`): all homepage text and the heavier 1px rule that opens each ruled list; text selection is spruce with on-dark text.
 - **Quiet Ink** (`ap-ink-2`): lead copy, descriptions, captions (7.4:1 on stone).
-- **Band Spruce** (`ap-spruce`): the film poster ground, the hero veil (58%), the header glass over the film (42%), the close band and the homepage footer.
+- **Band Spruce** (`ap-spruce`): the hero arch veil (58%, reached only as the arch opens), the 55% film control, the close band and the homepage footer.
 - **On-Dark** (`ap-on-dark`) and **On-Dark Quiet** (`ap-on-dark-2`): text, rules and controls on spruce; the quiet tone holds 9:1 on spruce. Rules on spruce are `ap-on-dark` at 28 to 45% opacity.
 - **Action Teal** (`ap-teal`) and **Deep Action Teal** (`ap-teal-deep`): the fill of the primary booking button and its hover; also the 2px homepage focus ring and the hover fill of a treatment row's arrow. Deep teal is the hover colour of underline links on light ground.
 - **White** (`ap-white`): primary-button text and the headline colour on spruce.
@@ -465,7 +464,7 @@ The named styles live in base.css as `heading-1` to `heading-6`, `title-1` to `t
 
 **Character:** A carved-label classical capital face, used only at size, set against plain Manrope for everything that is read or pressed. Like the engraved name on an apothecary jar beside a printed instruction leaflet.
 
-- **Display** (`ap-display`): the two-line hero headline, fluid from 2.75rem to 6rem, max 15ch, white on the veil.
+- **Display** (`ap-display`): the three-line hero headline (one phrase per line, never wrapping on wide screens), fluid from 3rem to 5.5rem at 0.98 line height, Deep Ink on stone; 2.75rem to 4rem under 760px. The arch line that appears as the arch opens uses the same face, white, fluid from 2.5rem to 5rem.
 - **Close** (`ap-close`): the closing band headline, fluid from 2.5rem to 5.25rem, max 14ch.
 - **Statement** (`ap-statement`): the word-by-word promise sentence, fluid from 2rem to 4rem.
 - **Headline** (`ap-headline`): section heads, fluid from 2.25rem to 3.75rem, max 16ch, balanced. A smaller Marcellus subhead runs 1.75 to 2.5rem.
@@ -475,7 +474,7 @@ The named styles live in base.css as `heading-1` to `heading-6`, `title-1` to `t
 - **Question** (`ap-question`): FAQ questions; 1.1875rem under 760px.
 - **Lead** (`ap-lead`) and **Body** (`ap-body`): Manrope in Quiet Ink, max 44 to 46ch for leads and 60ch for FAQ answers; FAQ and timeline copy runs 1.0625rem/1.65.
 - **Button** (`ap-button`): Manrope 600 for the primary pill and underline links.
-- **Caption** (`ap-caption`): plate captions and the hero facts line (0.875rem); the wide plate's caption is 0.9375rem.
+- **Caption** (`ap-caption`): plate captions and the arch caption under the static arch (0.8125rem); the wide plate's caption is 0.9375rem.
 
 Figures are tabular across the homepage (`font-variant-numeric: tabular-nums` on the body).
 
@@ -485,9 +484,9 @@ Figures are tabular across the homepage (`font-variant-numeric: tabular-nums` on
 
 The spacing scale is fixed in base.css ("only these values"): 2, 4, 8, 12, 16, 24, 32, 40, 48, 64, 80, 96px (`--space-25` to `--space-900`). Touch targets are at least 44px (`--touch-min`), which every button, nav link, rail link, slot pill and row action honours.
 
-**Public pages.** Inner pages use 5vw side padding. The header is a floating, content-sized pill (16px from the top, full radius, translucent porcelain with 12px blur) that becomes dark glass over the full-bleed homepage film and gains a shadow when scrolled. Grids collapse 4 → 2 → 1 columns at 1000px and 760px. Breakpoints in use: 1100, 1024, 1000, 980, 900, 820, 760, 600, 560px.
+**Public pages.** Inner pages use 5vw side padding. The header is a flat, full-width bar (68px, 5vw side padding, solid page ground, no blur or shadow) that gains a hairline rule when scrolled; on the homepage its ground is stone and its edges sit on the 1360px editorial column. Grids collapse 4 → 2 → 1 columns at 1000px and 760px. Breakpoints in use: 1100, 1024, 1000, 980, 900, 820, 760, 600, 560px.
 
-**Homepage (`body.home-ap`).** An editorial column of up to 1360px with a fluid gutter (`clamp(16px, 5vw, 72px)`); the promise sentence narrows to 1200px. Sections breathe in fluid padding rather than the fixed scale: `clamp(80px, 10vw, 160px)` for ordinary sections, `clamp(96px, 14vw, 200px)` for the promise and `clamp(96px, 13vw, 200px)` for the close. The order is: film hero (full viewport up to 62.5rem, pulled up under the header) with the headline and actions lower left, the next-open-time panel (20rem) lower right and a ruled facts line with the film control along the bottom edge; the promise sentence; a tall plate beside the ruled promises (split 1 : 1.05); the treatments index on a mist band; a full-bleed wide plate (`clamp(420px, 72vh, 820px)` tall); three ruled steps and the visit timeline (tabs | panel | plate); FAQ with a sticky head on the left; the spruce close. Section heads pair the headline with its lead on one baseline (1 : 0.8). It collapses at 1100px (index loses its description column, the timeline drops its plate), 900px (hero, splits, section heads and FAQ stack; the tall plate goes 4:3) and 760px (steps stack with rules between, hero facts show only the first fact, the film control leads the facts line, the wide plate is 56vh).
+**Homepage (`body.home-ap`).** An editorial column of up to 1360px with a fluid gutter (`clamp(16px, 5vw, 72px)`); the promise sentence narrows to 1200px. Sections breathe in fluid padding rather than the fixed scale: `clamp(80px, 10vw, 160px)` for ordinary sections, `clamp(96px, 14vw, 200px)` for the promise and `clamp(96px, 13vw, 200px)` for the close. The order is: arch hero (full viewport up to 62.5rem, pulled up under the header): headline, sub copy, actions and the ruled ledger in a 1.5fr column, the film in a tall arch in a 0.72fr column standing on the floor of the viewport; from 1024px with motion allowed the hero holds through 230svh of scroll while the arch opens to the full viewport; the promise sentence; a tall plate beside the ruled promises (split 1 : 1.05); the treatments index on a mist band; a full-bleed wide plate (`clamp(420px, 72vh, 820px)` tall); three ruled steps and the visit timeline (tabs | panel | plate); FAQ with a sticky head on the left; the spruce close. Section heads pair the headline with its lead on one baseline (1 : 0.8). It collapses at 1100px (index loses its description column, the timeline drops its plate), 900px (hero, splits, section heads and FAQ stack; the tall plate goes 4:3) and 760px (steps stack with rules between, ledger labels narrow to 7.5rem and the film control sits at the arch's lower left, the wide plate is 56vh).
 
 **Staff dashboard.** A two-column grid: a sticky 15rem spruce rail and a fluid working area (padding 16px top, clamp(1rem, 2.6vw, 2.5rem) sides). The Today view stacks: top bar (date, last updated, Refresh, Ask Dr. Quack, Register walk-in) over a hairline; the view title; a strip of four "needs you" tiles (4 columns, 2 under 1100px, compact rows under 600px); the full-width board card; then a slim "today in numbers" line and stock alerts. Under 980px the rail becomes a sticky top strip whose section links scroll sideways behind an edge fade. Under 900px the board table restacks each visit into a three-column grid (time | details | status and action).
 
@@ -496,8 +495,8 @@ The spacing scale is fixed in base.css ("only these values"): 2, 4, 8, 12, 16, 2
 A hybrid: tonal layering and 1px hairlines carry structure; soft spruce-tinted shadows mark floating chrome and respond to hover. In the staff dashboard, working cards are flat (`box-shadow: none`) and depth comes from the rail's dark plane against porcelain and white.
 
 ### Shadow Vocabulary
-- **Rest** (`0 2px 4px rgba(19,46,49,0.06), 0 1px 2px rgba(19,46,49,0.04)`): floating pill header at rest, slot-pill hover.
-- **Lift** (`0 8px 22px rgba(19,46,49,0.09), 0 2px 6px rgba(19,46,49,0.05)`): button and panel hover, scrolled header, popovers, toasts, tooltips.
+- **Rest** (`0 2px 4px rgba(19,46,49,0.06), 0 1px 2px rgba(19,46,49,0.04)`): slot-pill hover.
+- **Lift** (`0 8px 22px rgba(19,46,49,0.09), 0 2px 6px rgba(19,46,49,0.05)`): button and panel hover, popovers, toasts, tooltips. The public header carries no shadow; a hairline marks it once the page scrolls.
 - **Dialog** (`0 20px 50px rgba(19,46,49,0.16), 0 4px 12px rgba(19,46,49,0.08)`): modals, confirm dialogs, the slide-over drawer.
 
 Dialog backdrops are spruce at 62% with a 4px blur; the drawer backdrop is spruce at 48%.
@@ -510,7 +509,7 @@ Note on the shipped staff stylesheet: admin.css still carries older rules from b
 **The Lift On Hover Rule.** On the public inner pages, shadows and a 2 to 3px rise appear as a response to hover, not at rest (buttons, panels, service cards).
 
 ### Homepage (`body.home-ap`)
-Flat. The homepage has no shadows and no cards: depth comes from the film under its veil, from spruce and mist bands against stone, and from photographs. Structure is drawn with 1px rules. The hero veil is a flat `rgba(15, 38, 41, 0.58)` over the video (no gradient); the header over the film is spruce glass at 42% until scrolled. The service modal and shared header keep their site-wide treatment.
+Flat. The homepage has no shadows and no cards: depth comes from the film in its arch, from spruce and mist bands against stone, and from photographs. Structure is drawn with 1px rules. The arch veil is a flat `rgba(15, 38, 41, 0.58)` (no gradient) that rises from nothing to 90% of that strength only as the arch opens. The service modal and shared header keep their site-wide treatment.
 
 **The Hairline Ledger Rule (homepage).** Lists are ledgers, not card grids: a 1px Spruce Ink rule opens the index, the steps, the timeline tabs and the FAQ, and 1px Hairline Sage-Grey rules separate their rows. On spruce, rules are on-dark at 28 to 35%.
 
@@ -518,7 +517,7 @@ Flat. The homepage has no shadows and no cards: depth comes from the film under 
 
 Radii come from a Tailwind scale in base.css: 2, 4, 6, 8, 12, 16, 24px and full. In practice: buttons, inputs' staff variants, rail links and row actions use 6px (`radius-sm`); form fields use 8px; staff cards, need tiles, popovers, toasts and panels' inner items use 12px (`radius-md`); public cards, panels, the final CTA card and dialogs use 16px; pills, tags, badges, the public header and its nav links are fully round. Borders are 1px hairline by default, 1.5px on form fields and slot pills, 2px on public buttons. Photos are clipped to their card radius with an 8px inner crop inside 16px service cards.
 
-**Homepage.** Two shapes only: the full pill (the primary button) and the circle (the 44px film control and the 2.5rem treatment arrow). Everything else is square-edged: plates are cropped rectangles (the tall plate has a 2px corner, the wide and timeline plates none), rules are straight 1px lines, and the FAQ mark is a plus drawn from two 1.5px strokes.
+**Homepage.** Three shapes: the full pill (the primary button), the arch (the hero film: a half-circle crown on straight sides, square at the floor, echoing the niches in the clinic's own rooms) and the circle (the 44px film control and the 2.5rem treatment arrow). Everything else is square-edged: plates are cropped rectangles (the tall plate has a 2px corner, the wide and timeline plates none), rules are straight 1px lines, and the FAQ mark is a plus drawn from two 1.5px strokes.
 
 ## Components
 
@@ -551,8 +550,8 @@ Confident and soft-cornered, with a small lift on hover.
 - **Error:** `danger` border on a #FFF8F7 field, with a reserved-height message line in `danger` so layout never jumps.
 
 ### Navigation
-- **Public header:** floating translucent pill; links are 0.875rem/500 full-round pills, hover sage with deep-teal text, current page teal with white text. Under 760px it becomes a two-bar toggle that rotates into a cross.
-- **Staff rail:** deep spruce, 15rem; links are 0.875rem/500 sage text with a 9% sage hover; the current section fills teal with white 600 text; amber count badges sit right-aligned; staff name and Log out at the foot above a 14% hairline.
+- **Public header:** flat full-width bar in the homepage's apothecary-editorial manner, shared by every public page. Brand left; links follow it as plain 0.875rem/500 text in `#3D5654` with a 1px underline drawn in on hover (rule colour) and held in spruce ink for the current page (underline plus ink, never colour alone). Right: "Log in" as a text link and one outlined spruce pill, "Book an appointment", that fills with ink on hover; signed in, My Portal and Log Out are text links, Book is the pill, and the initials avatar sits on a sage-mist plate. No teal fill anywhere in the bar. On the homepage, once the opened film reaches the top (`body.hero-under`), the bar turns light-on-veil over a flat 42% spruce tint. Under 980px it folds into a two-bar toggle that rotates into a cross, opening a full-height panel on the page ground with links set as a hairline-ruled ledger (1.5rem/500) and a filled spruce "Book an appointment" at the foot.
+- **Staff rail:** deep spruce, 15rem; links are 0.875rem/500 sage text with a 9% sage hover; the current section fills teal with white 600 text; amber count badges sit right-aligned; staff name and Log out at the foot above a 14% hairline. Under 980px the rail folds into a 56px spruce bar: brand left, and on the right a Sections button (24% sage hairline, 4px radius) that names the current section, carries one amber total of every rail count, and opens a spruce panel under it (22rem anchored right on tablets, full width under 600px, Dialog elevation) holding every section with its count, then the staff name, View website and Log out. Escape, an outside click or choosing a section closes it.
 
 ### Today Board (signature, staff)
 A time-ordered table of today's visits and walk-ins inside a flat white card. Times are large tabular figures; patient names are 600 spruce. A row that needs staff is tinted amber paper with amber-tinted ink and carries its one primary action (teal-bordered row action) at the right. The visit in the chair now is tinted cyan wash; it keeps its cyan ink even if it also needs action. The next upcoming visit gets a small teal "Next" badge. Finished visits fold behind a "show finished" row and render muted.
@@ -570,9 +569,9 @@ Toasts are porcelain glass (90% with 12px blur) with a coloured left edge per ty
 Unhurried and exact: one pill, underline links, ruled lists, captioned plates.
 - **Primary button:** full pill, 52px tall, 0 1.75rem padding, Action Teal fill, white Manrope 600, trailing arrow that slides 4px right on hover; hover to Deep Action Teal; press scales to 0.98. On spruce its focus outline turns white. It is the only filled button on the homepage and only ever says "Book an appointment".
 - **Underline link:** the secondary action ("Explore treatments", "See every open time", "Contact the clinic desk"). Manrope 600, 44px target, 1px underline in the text's own colour at a 6px offset that tightens to 3px on hover; on stone it hovers to Deep Action Teal, on spruce it uses on-dark text and hovers to white.
-- **Hero film:** full-bleed local video (`object-fit: cover`) over a spruce ground carrying the poster frame, under the flat 58% veil. It plays only while on screen and never plays under reduced motion or Save-Data (the poster stays). A 44px round outlined control at the right end of the facts line pauses and resumes it (`aria-pressed`, label swaps between Pause and Play).
-- **Next-open-time panel:** no fill and no glass; a 20rem block between two on-dark hairlines (35%), holding a small label, the live next open time in Marcellus 1.375rem (`aria-live`), and an underline link to every open time. The label is a data label for the live value, not a section eyebrow.
-- **Facts line:** three short facts in on-dark quiet Manrope 0.875rem along a 28% on-dark rule at the foot of the hero; only the first shows under 760px.
+- **Hero arch:** the local film (`object-fit: cover`) inside an arch whose crown radius is half its width, over a mist ground carrying the poster frame, with a small caption beneath when static. It plays only while on screen and never plays under reduced motion or Save-Data (the poster stays). A 44px round control (spruce at 55%, white glyph) at the arch's lower left pauses and resumes it (`aria-pressed`, label swaps between Pause and Play); it tracks the arch's edge while it opens and stays clear of the Den chat bubble.
+- **Hero ledger:** a 34rem definition list under a 1px ink rule, rows split by Rule hairlines, labels in Quiet Ink 0.875rem (9.5rem column) and values in Manrope 1rem. The first row is live: the next open time from the clinic schedule in Marcellus 1.375rem (`aria-live`). The labels are data labels, not section eyebrows.
+- **Arch opening:** from 1024px with motion allowed (script adds `.is-live`), scroll progress p drives a `clip-path: inset(... round r r 0 0)` from the arch slot to the full viewport, the copy fades by p × 2.2 and lifts, the veil deepens and the line "Nothing starts until you have agreed to the plan." fades in after p 0.62. The film starts offset so the patient's face sits in the closed arch and drifts back to its true frame as it opens. Transforms, opacity and clip-path only.
 - **Treatments index:** rows of name (Marcellus), description, duration (right-aligned, Manrope 600) and a 2.5rem circular arrow, 6.5rem minimum height. Each row is a button that opens the service modal; on hover or focus the name slides 0.5rem right and the arrow fills teal.
 - **Plates:** photographs as `figure` + caption. Tall (4:5, 2px corner, 4:3 under 900px), wide (full bleed, `clamp(420px, 72vh, 820px)`), and panel (4:5, beside the visit timeline, hidden under 1100px). Captions sit 0.85 to 1.25rem below in Quiet Ink caption type. No borders, no shadows.
 - **Promises:** a ruled two-column list (Marcellus title | Manrope text) beside the tall plate; one column under 900px.
@@ -582,10 +581,10 @@ Unhurried and exact: one pill, underline links, ruled lists, captioned plates.
 - **Close band:** full spruce, the largest Marcellus line after the hero, quiet lead, the primary button and an underline link, then the motto in Marcellus 1.125rem; the homepage footer continues the same spruce under a 14% on-dark rule.
 
 ### Homepage motion
-One curve, `cubic-bezier(0.22, 1, 0.36, 1)` (`--ap-ease`), as site-wide. The only entrance is the hero: each headline line rises 0.35em and fades in over 1100ms (second line 140ms later), then sub copy, actions and panel fade in over 900ms after 420ms. The promise sentence reveals word by word as it scrolls through the viewport, each word moving from 24% to full ink over 600ms; the script arms this, so without script the sentence is fully visible. Hovers run 300 to 500ms. Under reduced motion every animation is removed, transitions drop to 1ms, every word is lit and the film does not play.
+One curve, `cubic-bezier(0.22, 1, 0.36, 1)` (`--ap-ease`), as site-wide. The only entrance is the hero: each of the three headline lines rises 0.35em and fades in over 1100ms (110ms apart), then sub copy, actions, ledger and arch fade in over 900ms after 380ms. On wide screens with motion allowed, scroll then drives the arch opening (see Hero arch). The promise sentence reveals word by word as it scrolls through the viewport, each word moving from 24% to full ink over 600ms; the script arms this, so without script the sentence is fully visible. Hovers run 300 to 500ms. Under reduced motion every animation is removed, transitions drop to 1ms, every word is lit and the film does not play.
 
 ### Homepage media
-Every photograph and the film are served from the site itself; nothing is hotlinked. The film is Pexels video 6763242 at 1080p (`clinic-1080.mp4`) and 540p (`clinic-540.mp4`, chosen under 760px) with a poster rendered from a frame of the same file (`clinic-poster.jpg`). The plates reuse the clinic photos (`treatmentRoom-*`, `receptionArea-*`, `sterilizationArea-*`) as WebP at 960 and 1440w. Provenance and licence for each lives in `frontend/assets/images/photos/README.md`; a new homepage asset gets its row there before it ships.
+Every photograph and the film are served from the site itself; nothing is hotlinked. The hero film is Pexels video 4489266, a patient talking with her dentist, at 1080p (`talk-1080.mp4`) and 540p (`talk-540.mp4`, chosen under 760px) with a poster rendered from a frame of the same file (`talk-poster.jpg`, also the og:image). The earlier treatment-room film (`clinic-*`, Pexels 6763242) is kept but unused. The plates reuse the clinic photos (`treatmentRoom-*`, `receptionArea-*`, `sterilizationArea-*`) as WebP at 960 and 1440w. Provenance and licence for each lives in `frontend/assets/images/photos/README.md`; a new homepage asset gets its row there before it ships.
 
 ## Do's and Don'ts
 
@@ -611,5 +610,5 @@ Every photograph and the film are served from the site itself; nothing is hotlin
 - **Don't** introduce a second typeface outside the homepage, or browser-default easing anywhere.
 - **Don't** use Marcellus outside `body.home-ap`, or in bold, small sizes, body copy or controls.
 - **Don't** fill anything teal on the homepage except the "Book an appointment" pill (and the treatment arrow on hover).
-- **Don't** add cards, shadows, gradients or glass panels to the homepage; the veil is flat and the panel is ruled.
+- **Don't** add cards, shadows, gradients or glass panels to the homepage; the veil is flat and the ledger is ruled.
 - **Don't** hotlink homepage media or autoplay the film under reduced motion or Save-Data.

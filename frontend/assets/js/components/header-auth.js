@@ -1,4 +1,5 @@
-// Header sign-in state (every page). Signed out: Sign Up / Log In.
+// Header sign-in state (every page). Signed out: Log in / Book an appointment
+// (sign-up is linked from the login and booking pages).
 // Signed in: avatar pill, My Portal (for patients), Book, Dashboard (for admins),
 // "Finish sign-up" (for Google users without a username), and Log Out.
 import { getProfile, displayName, signOut } from '../core/auth.js';

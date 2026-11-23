@@ -15,7 +15,7 @@
       content="See real dentist openings Monday to Saturday, with confirmation and reminders before every visit."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="assets/images/photos/hero-poster.jpg" />
+    <meta property="og:image" content="assets/video/talk-poster.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
 
     <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml" />
@@ -105,55 +105,69 @@
     </script>
   </head>
 
-  <body class="has-full-hero home-ap">
+  <body class="home-ap">
     <div id="header-slot"></div>
 
     <main id="main-content">
-      <!-- 1. HERO: the clinic on film, headline and booking on a calm spruce veil -->
+      <!-- 1. HERO: the film framed in the clinic's own arch, which opens to full width as you scroll -->
       <section class="hero" id="home" aria-labelledby="heroTitle">
-        <div class="hero-film" aria-hidden="true">
-          <video class="hero-video" muted loop playsinline preload="metadata" disablepictureinpicture poster="assets/video/clinic-poster.jpg">
-            <source src="assets/video/clinic-540.mp4" type="video/mp4" media="(max-width: 760px)" />
-            <source src="assets/video/clinic-1080.mp4" type="video/mp4" />
-          </video>
-          <div class="hero-veil"></div>
-        </div>
+        <div class="hero-track">
+          <div class="hero-sticky">
+            <div class="hero-stage">
+              <div class="hero-copy">
+                <h1 class="hero-title" id="heroTitle">
+                  <span class="hero-line">Gentle dental care</span>
+                  <span class="hero-line">for your family,</span>
+                  <span class="hero-line">booked online.</span>
+                </h1>
+                <p class="hero-sub">
+                  Pick a dentist and an open time from the clinic’s own schedule, Monday to Saturday. We remind you 24 hours before your visit.
+                </p>
+                <div class="hero-ctas">
+                  <a class="ap-btn ap-btn--primary" href="pages/appointment.html">
+                    <span>Book an appointment</span>
+                    <svg width="18" height="18" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg>
+                  </a>
+                  <a class="ap-link" href="#services">Explore treatments</a>
+                </div>
 
-        <div class="hero-stage">
-          <div class="hero-copy">
-            <h1 class="hero-title" id="heroTitle">
-              <span class="hero-line">Gentle dental care for your family,</span>
-              <span class="hero-line">booked online.</span>
-            </h1>
-            <p class="hero-sub">
-              Pick a dentist and an open time from the clinic’s own schedule, Monday to Saturday. We remind you 24 hours before your visit.
-            </p>
-            <div class="hero-ctas">
-              <a class="ap-btn ap-btn--primary" href="pages/appointment.html">
-                <span>Book an appointment</span>
-                <svg width="18" height="18" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg>
-              </a>
-              <a class="ap-link ap-link--light" href="#services">Explore treatments</a>
+                <dl class="hero-ledger">
+                  <div class="hero-ledger-row hero-ledger-row--live">
+                    <dt>Next open time</dt>
+                    <dd id="heroNextOpen" aria-live="polite">Times come straight from the clinic schedule.</dd>
+                  </div>
+                  <div class="hero-ledger-row">
+                    <dt>Open</dt>
+                    <dd>Monday to Saturday</dd>
+                  </div>
+                  <div class="hero-ledger-row">
+                    <dt>Reminder</dt>
+                    <dd>24 hours before your visit</dd>
+                  </div>
+                </dl>
+              </div>
+
+              <div class="arch-slot">
+                <figure class="arch" id="heroArch">
+                  <div class="arch-media">
+                  <video class="hero-video" muted loop playsinline preload="metadata" disablepictureinpicture poster="assets/video/talk-poster.jpg" aria-label="A patient talks with her dentist before treatment">
+                    <source src="assets/video/talk-540.mp4" type="video/mp4" media="(max-width: 760px)" />
+                    <source src="assets/video/talk-1080.mp4" type="video/mp4" />
+                  </video>
+                  <div class="arch-veil" aria-hidden="true"></div>
+                  <p class="arch-line" aria-hidden="true">Nothing starts until you have agreed to the plan.</p>
+                  <button class="film-toggle" type="button" id="filmToggle" aria-pressed="false" aria-label="Pause the background video">
+                    <svg class="i-pause" width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><rect x="60" y="44" width="44" height="168" rx="6" /><rect x="152" y="44" width="44" height="168" rx="6" /></svg>
+                    <svg class="i-play" width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M76 44v168l132-84Z" /></svg>
+                  </button>
+                  </div>
+                  <figcaption class="arch-caption">A first visit begins with a conversation.</figcaption>
+                </figure>
+              </div>
             </div>
+
+
           </div>
-
-          <aside class="hero-panel" aria-label="Next open time">
-            <p class="hero-panel-label">Next open time</p>
-            <p class="hero-panel-value" id="heroNextOpen" aria-live="polite">Times come straight from the clinic schedule.</p>
-            <a class="ap-link ap-link--light hero-panel-link" href="pages/appointment.html">See every open time</a>
-          </aside>
-        </div>
-
-        <div class="hero-foot">
-          <ul class="hero-facts" aria-label="Clinic booking highlights">
-            <li>Open Monday to Saturday</li>
-            <li>A reminder 24 hours before your visit</li>
-            <li>Bookings, notes and receipts in your Patient Portal</li>
-          </ul>
-          <button class="film-toggle" type="button" id="filmToggle" aria-pressed="false" aria-label="Pause the background video">
-            <svg class="i-pause" width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><rect x="60" y="44" width="44" height="168" rx="6" /><rect x="152" y="44" width="44" height="168" rx="6" /></svg>
-            <svg class="i-play" width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M76 44v168l132-84Z" /></svg>
-          </button>
         </div>
       </section>
 

@@ -26,4 +26,6 @@ Use JPG, about 1600 px on the long side and under 300 KB each.
 |---|---|---|
 | `assets/video/clinic-1080.mp4`, `assets/video/clinic-540.mp4` | Pexels video 6763242 (a dental treatment room), downloaded at 1920x1080 and 960x540 and served from this site | Pexels License (free to use, no attribution required). Stock footage, not DentaCare's own clinic: replace with the clinic's own film when available. |
 | `assets/video/clinic-poster.jpg` (video poster) | A frame of Pexels video 6763242, rendered from the local file and saved as JPEG | Pexels License, same as the film |
+| `assets/video/talk-1080.mp4`, `assets/video/talk-540.mp4` (homepage hero film) | Pexels video 4489266 (a patient talking with her dentist before treatment), downloaded at 1920x1080 and 960x540 and served from this site | Pexels License (free to use, no attribution required). Stock footage, not DentaCare's own clinic or staff: replace with the clinic's own film when available. |
+| `assets/video/talk-poster.jpg` (hero poster, og:image) | A frame of Pexels video 4489266, rendered from the local file and saved as JPEG | Pexels License, same as the film |
 | `treatmentRoom-*`, `receptionArea-*`, `sterilizationArea-*` | Existing project images used as homepage plates | As recorded for the site's photos |

@@ -162,76 +162,56 @@ body.home-ap :focus-visible {
   text-decoration-color: #FFFFFF;
 }
 
-/* ---------- Header over the film: spruce glass until scrolled ---------- */
-body.home-ap.has-full-hero .site-header:not(.is-scrolled):not(.is-open)::before {
-  background: rgba(15, 38, 41, 0.42);
-}
 
 /* =====================================================================
-   1. Hero
+   1. Hero: the film framed in the clinic's arch; on wide screens the arch
+      opens to full width as the visitor scrolls (scripted, transform/clip only).
+      Static arch everywhere else: phones, reduced motion, no script.
    ===================================================================== */
 .hero {
   position: relative;
-  display: grid;
-  grid-template-rows: 1fr auto;
-  min-height: min(100svh, 62.5rem);
-  margin-top: calc(-1 * (var(--header-h) + 16px));
-  color: var(--ap-on-dark);
-  overflow: hidden;
-  isolation: isolate;
+  margin-top: calc(-1 * var(--header-h));
 }
-.hero-film {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--ap-spruce) url("../../video/clinic-poster.jpg") center / cover no-repeat;
-}
-.hero-video {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.hero-veil {
-  position: absolute;
-  inset: 0;
-  background: rgba(15, 38, 41, 0.58);
+.hero-sticky {
+  position: relative;
 }
 .hero-stage {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 20rem;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.72fr);
   align-items: end;
-  gap: 2.5rem 4rem;
+  gap: 2.5rem clamp(40px, 6vw, 112px);
   width: 100%;
   max-width: 1360px;
+  min-height: min(100svh, 62.5rem);
   margin-inline: auto;
-  padding: calc(var(--header-h) + 6rem) var(--ap-gutter) 3rem;
+  padding: calc(var(--header-h) + 4.5rem) var(--ap-gutter) 3rem;
+}
+.hero-copy {
+  align-self: center;
+  padding-bottom: 1rem;
 }
 .hero-title {
   font-family: var(--ap-serif);
   font-weight: 400;
-  font-size: clamp(2.75rem, 1.4rem + 5vw, 6rem);
-  line-height: 1.02;
-  letter-spacing: -0.015em;
-  color: #FFFFFF;
-  max-width: 15ch;
+  font-size: clamp(3rem, 1rem + 4.6vw, 5.5rem);
+  line-height: 0.98;
+  letter-spacing: -0.02em;
+  color: var(--ap-ink);
 }
 .hero-line {
   display: block;
-  text-wrap: balance;
 }
 @media (prefers-reduced-motion: no-preference) {
   .hero-line {
     animation: ap-rise 1100ms var(--ap-ease) both;
   }
-  .hero-line + .hero-line {
-    animation-delay: 140ms;
-  }
+  .hero-line:nth-child(2) { animation-delay: 110ms; }
+  .hero-line:nth-child(3) { animation-delay: 220ms; }
   .hero-sub,
   .hero-ctas,
-  .hero-panel {
-    animation: ap-fade 900ms var(--ap-ease) 420ms both;
+  .hero-ledger,
+  .arch {
+    animation: ap-fade 900ms var(--ap-ease) 380ms both;
   }
 }
 @keyframes ap-rise {
@@ -243,80 +223,107 @@ body.home-ap.has-full-hero .site-header:not(.is-scrolled):not(.is-open)::before 
   to { opacity: 1; }
 }
 .hero-sub {
-  max-width: 44ch;
+  max-width: 42ch;
   margin-top: 1.75rem;
   font-size: 1.125rem;
   line-height: 1.6;
-  color: var(--ap-on-dark);
+  color: var(--ap-ink-2);
 }
 .hero-ctas {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 1rem 1.75rem;
-  margin-top: 2.25rem;
+  margin-top: 2rem;
 }
-.hero-panel {
+.hero-ledger {
+  max-width: 34rem;
+  margin: 2.75rem 0 0;
+  border-top: 1px solid var(--ap-ink);
+}
+.hero-ledger-row {
   display: grid;
-  gap: 0.5rem;
-  padding: 1.5rem;
-  border-top: 1px solid rgba(233, 241, 238, 0.35);
-  border-bottom: 1px solid rgba(233, 241, 238, 0.35);
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: baseline;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--ap-rule);
 }
-.hero-panel-label {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ap-on-dark-2);
+.hero-ledger dt {
+  font-size: 0.875rem;
+  color: var(--ap-ink-2);
 }
-.hero-panel-value {
+.hero-ledger dd {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--ap-ink);
+}
+.hero-ledger-row--live dd {
   font-family: var(--ap-serif);
   font-size: 1.375rem;
-  line-height: 1.35;
-  color: #FFFFFF;
+  line-height: 1.3;
 }
-.hero-panel-link {
-  justify-self: start;
-  font-size: 0.9375rem;
+
+/* The arch: the clinic's own niche shape, holding the film */
+.arch-slot {
+  height: min(80svh, 760px);
+  min-height: 420px;
 }
-.hero-foot {
+.arch {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  width: 100%;
-  max-width: 1360px;
-  margin-inline: auto;
-  padding: 1rem var(--ap-gutter) 1.5rem;
-}
-.hero-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 2rem;
+  flex-direction: column;
+  height: 100%;
   margin: 0;
-  padding: 1rem 0 0;
-  list-style: none;
-  border-top: 1px solid rgba(233, 241, 238, 0.28);
+}
+.arch-media {
+  position: relative;
   flex: 1;
-  font-size: 0.875rem;
-  color: var(--ap-on-dark-2);
+  border-radius: 999px 999px 0 0;
+  overflow: hidden;
+  background: var(--ap-mist) url("../../video/talk-poster.jpg") 60% 40% / cover no-repeat;
+}
+.hero-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 60% 40%;
+}
+.arch-veil {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 38, 41, 0.58);
+  opacity: 0;
+  pointer-events: none;
+}
+.arch-line {
+  display: none;
+}
+.arch-caption {
+  margin-top: 0.85rem;
+  font-size: 0.8125rem;
+  letter-spacing: 0.04em;
+  color: var(--ap-ink-2);
 }
 .film-toggle {
+  position: absolute;
+  left: 1rem;
+  bottom: 1rem;
+  z-index: 2;
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
-  flex: none;
-  border: 1px solid rgba(233, 241, 238, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.7);
   border-radius: 50%;
-  background: transparent;
-  color: var(--ap-on-dark);
+  background: rgba(15, 38, 41, 0.55);
+  color: #FFFFFF;
   cursor: pointer;
   transition: background-color 300ms var(--ap-ease);
 }
 .film-toggle:hover {
-  background: rgba(233, 241, 238, 0.12);
+  background: rgba(15, 38, 41, 0.8);
 }
 .film-toggle .i-play,
 .film-toggle[aria-pressed="true"] .i-pause {
@@ -324,6 +331,75 @@ body.home-ap.has-full-hero .site-header:not(.is-scrolled):not(.is-open)::before 
 }
 .film-toggle[aria-pressed="true"] .i-play {
   display: block;
+}
+
+/* Live mode (wide screens, motion welcome, script on): the arch opens */
+.hero.is-live .hero-track {
+  height: 230svh;
+}
+.hero.is-live .hero-sticky {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+}
+.hero.is-live .hero-stage {
+  height: 100%;
+  min-height: 0;
+  padding-bottom: 0;
+}
+.hero.is-live .hero-line {
+  white-space: nowrap;
+}
+.hero.is-live .arch-slot {
+  align-self: end;
+  height: calc(100svh - var(--header-h) - 4.5rem);
+  min-height: 0;
+}
+.hero.is-live .hero-copy {
+  position: relative;
+  z-index: 2;
+  opacity: calc(1 - var(--p, 0) * 2.2);
+  transform: translate3d(0, calc(var(--p, 0) * -6rem), 0);
+  will-change: opacity, transform;
+}
+.hero.is-live .arch {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.hero.is-live .arch-media {
+  border-radius: 0;
+  will-change: clip-path;
+}
+.hero.is-live .film-toggle {
+  left: calc(var(--il, 0px) + 1rem);
+  bottom: calc(var(--ib, 0px) + 1rem);
+}
+.hero.is-live .hero-video {
+  transform: translate3d(var(--vx, 0px), 0, 0);
+  will-change: transform;
+}
+.hero.is-live .arch-caption {
+  display: none;
+}
+.hero.is-live .arch-veil {
+  opacity: calc(var(--p, 0) * 0.9);
+}
+.hero.is-live .arch-line {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: 14svh;
+  width: min(18ch, 90vw);
+  font-family: var(--ap-serif);
+  font-size: clamp(2.5rem, 1.4rem + 3.6vw, 5rem);
+  line-height: 1.04;
+  letter-spacing: -0.015em;
+  text-align: center;
+  color: #FFFFFF;
+  opacity: clamp(0, calc((var(--p, 0) - 0.62) * 3.2), 1);
+  transform: translate3d(-50%, calc((1 - var(--p, 0)) * 2rem), 0);
 }
 
 /* =====================================================================
@@ -750,15 +826,6 @@ body.home-ap .site-footer {
   }
 }
 @media (max-width: 900px) {
-  .hero-stage {
-    grid-template-columns: minmax(0, 1fr);
-    padding-top: calc(var(--header-h) + 4rem);
-    padding-bottom: 1.5rem;
-  }
-  .hero-panel {
-    max-width: 26rem;
-    padding-inline: 0;
-  }
   .split,
   .section-head,
   .faq {
@@ -775,19 +842,6 @@ body.home-ap .site-footer {
   }
 }
 @media (max-width: 760px) {
-  .hero {
-    min-height: 100svh;
-  }
-  .hero-sub {
-    font-size: 1rem;
-    margin-top: 1.25rem;
-  }
-  .hero-ctas {
-    margin-top: 1.5rem;
-  }
-  .hero-facts li:not(:first-child) {
-    display: none;
-  }
   .how-steps,
   .visit-body {
     grid-template-columns: minmax(0, 1fr);
@@ -871,9 +925,38 @@ body.home-ap .index-row .media::after {
 .ap-link {
   text-decoration-color: currentColor;
 }
+
+/* Hero on narrower screens: one column, the static arch under the copy */
+@media (max-width: 900px) {
+  .hero-stage {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    padding-top: calc(var(--header-h) + 3.25rem);
+    padding-bottom: 2rem;
+  }
+  .arch-slot {
+    height: min(118vw, 620px);
+  }
+}
 @media (max-width: 760px) {
-  /* Keep the film control clear of the chat bubble: it leads the caption rule */
+  .hero-title {
+    font-size: clamp(2.75rem, 1.6rem + 6vw, 4rem);
+  }
+  .hero-sub {
+    margin-top: 1.25rem;
+    font-size: 1rem;
+  }
+  .hero-ctas {
+    margin-top: 1.5rem;
+  }
+  .hero-ledger {
+    margin-top: 2rem;
+  }
+  .hero-ledger-row {
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+  }
   .film-toggle {
-    order: -1;
+    left: 1rem;
+    right: auto;
   }
 }

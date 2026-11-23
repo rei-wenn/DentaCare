@@ -1232,6 +1232,63 @@ function setSideBadge(id, count) {
   if (!node) return;
   node.textContent = count > 0 ? String(count) : '';
   node.hidden = count <= 0;
+  syncSideMenuCount();
+}
+
+// Tablet/phone Sections button: one amber total of everything the rail counts.
+function syncSideMenuCount() {
+  const total = [...document.querySelectorAll('.side-nav .side-badge')].reduce(
+    (sum, badge) => sum + (badge.hidden ? 0 : Number(badge.textContent) || 0),
+    0
+  );
+  const count = $('sideMenuCount');
+  const label = $('sideMenuCountLabel');
+  if (count) {
+    count.textContent = total > 0 ? String(total) : '';
+    count.hidden = total <= 0;
+  }
+  if (label) label.textContent = total > 0 ? `, ${total} need you` : '';
+}
+
+const sideLinkLabel = (button) =>
+  [...button.childNodes]
+    .filter((node) => node.nodeType === 3)
+    .map((node) => node.textContent)
+    .join('')
+    .trim();
+
+const SIDE_MENU_QUERY = window.matchMedia?.('(max-width: 980px)');
+
+function setSideMenuOpen(open) {
+  const btn = $('sideMenuBtn');
+  const rail = document.querySelector('.admin-sidebar');
+  if (!btn || !rail) return;
+  rail.classList.toggle('is-open', open);
+  btn.setAttribute('aria-expanded', String(open));
+}
+
+function wireSideMenu() {
+  const btn = $('sideMenuBtn');
+  const rail = document.querySelector('.admin-sidebar');
+  if (!btn || !rail) return;
+  btn.addEventListener('click', () => {
+    const open = !rail.classList.contains('is-open');
+    setSideMenuOpen(open);
+    if (open) rail.querySelector('.side-link[aria-current="page"]')?.focus();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && rail.classList.contains('is-open')) {
+      setSideMenuOpen(false);
+      btn.focus();
+    }
+  });
+  document.addEventListener('click', (event) => {
+    if (rail.classList.contains('is-open') && !rail.contains(event.target)) setSideMenuOpen(false);
+  });
+  SIDE_MENU_QUERY?.addEventListener?.('change', (event) => {
+    if (!event.matches) setSideMenuOpen(false);
+  });
+  syncSideMenuCount();
 }
 
 function updateSideCounts() {
@@ -1244,9 +1301,13 @@ function updateSideCounts() {
 function showView(name) {
   if (!VIEWS.includes(name)) name = 'overview';
   document.querySelectorAll('.side-link').forEach((button) => {
-    if (button.dataset.view === name) button.setAttribute('aria-current', 'page');
-    else button.removeAttribute('aria-current');
+    if (button.dataset.view === name) {
+      button.setAttribute('aria-current', 'page');
+      const current = $('sideMenuCurrent');
+      if (current) current.textContent = sideLinkLabel(button);
+    } else button.removeAttribute('aria-current');
   });
+  setSideMenuOpen(false);
   document.querySelectorAll('.admin-view').forEach((view) => {
     view.hidden = view.id !== 'view-' + name;
   });
@@ -1306,6 +1367,7 @@ function wireControls() {
       }
     })
   );
+  wireSideMenu();
   window.addEventListener('hashchange', () => showView(location.hash.slice(1)));
   showView(location.hash.slice(1));
 
