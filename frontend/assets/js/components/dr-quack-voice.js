@@ -102,9 +102,27 @@ export function toSpeakable(input, maxChars = 600) {
   return text;
 }
 
+/** How long a sentence waits for word timings before it is shown whole. */
+const SENTENCE_FALLBACK_MS = 600;
+
+/** Length of the word starting at `index` (for engines that omit charLength). */
+export function wordLengthAt(text, index) {
+  const m = String(text).slice(index).match(/^\S+/);
+  return m ? m[0].length : 0;
+}
+
 /** Long utterances get cut off in some browsers; speak sentence-sized pieces instead. */
 export function splitForSpeech(text, maxLen = 180) {
-  const sentences = String(text || '').match(/[^.!?]+[.!?]*\s*/g) || [];
+  // "Dr. De Guzman", "9 a.m. today", "e.g. braces": not the end of a sentence.
+  const sentences = [];
+  for (const piece of String(text || '').match(/[^.!?]+[.!?]*\s*/g) || []) {
+    const prev = sentences[sentences.length - 1];
+    if (prev && /(?:\b(?:dr|dra|mr|mrs|ms|st|vs|no|a\.m|p\.m|e\.g|i\.e)|\b[a-z])\.\s*$/i.test(prev)) {
+      sentences[sentences.length - 1] = prev + piece;
+    } else {
+      sentences.push(piece);
+    }
+  }
   const chunks = [];
   let current = '';
   for (const s of sentences) {
@@ -536,36 +554,87 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
     return url;
   }
 
-  function playUrl(url, token, started) {
+  /**
+   * Plays the server's clip. One clip has no word timings, so progress is
+   * how far playback has got (read every animation frame while it plays).
+   */
+  function playUrl(url, token, started, progress) {
     return new Promise((resolve) => {
       if (token !== speakToken) return resolve(false);
       const el = new window.Audio(url);
       audioEl = el;
-      audioDone = () => resolve(false);
-      el.onplaying = started;
-      el.onended = () => resolve(true);
-      el.onerror = () => resolve(null);
-      el.play().catch(() => resolve(null));
+      let frame = 0;
+      const tick = () => {
+        if (token !== speakToken || el.paused || el.ended) return;
+        if (el.duration > 0 && Number.isFinite(el.duration)) progress(el.currentTime / el.duration);
+        frame = requestAnimationFrame(tick);
+      };
+      const done = (value) => {
+        cancelAnimationFrame(frame);
+        resolve(value);
+      };
+      audioDone = () => done(false);
+      el.onplaying = () => {
+        started();
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(tick);
+      };
+      el.onended = () => {
+        progress(1);
+        done(true);
+      };
+      el.onerror = () => done(null);
+      el.play().catch(() => done(null));
     });
   }
 
-  function speakWithDevice(spoken, style, token, started) {
+  /**
+   * The device's own voice, one sentence per utterance. Where the engine
+   * reports word boundaries, progress follows each word as it is said;
+   * where it doesn't, each sentence counts as said the moment it starts, so
+   * the text still appears sentence by sentence in step with the voice.
+   */
+  function speakWithDevice(spoken, style, token, started, progress) {
     if (!synth) return Promise.resolve(false);
     refreshVoice();
     const { pitch, rate } = VOICE_STYLES[style] || VOICE_STYLES.cheerful;
-    const chunks = splitForSpeech(spoken);
+    const chunks = splitForSpeech(spoken, 1);
+    const total = spoken.length || 1;
+    let boundaries = false;
     return new Promise((resolve) => {
       let index = 0;
+      let offset = 0;
       const next = () => {
         if (token !== speakToken) return resolve(false);
         if (index >= chunks.length) return resolve(true);
-        const utterance = new window.SpeechSynthesisUtterance(chunks[index++]);
+        const chunk = chunks[index++];
+        const start = Math.max(spoken.indexOf(chunk, offset), offset);
+        const end = start + chunk.length;
+        offset = end;
+        const utterance = new window.SpeechSynthesisUtterance(chunk);
         if (deviceVoice) utterance.voice = deviceVoice;
         utterance.lang = deviceVoice?.lang || speechLang;
         utterance.pitch = pitch;
         utterance.rate = rate;
-        utterance.onstart = started;
-        utterance.onend = next;
+        let fallback = 0;
+        utterance.onstart = () => {
+          started();
+          // Engines that report words send the first one just after start.
+          // If none comes, show the whole sentence while it is being said.
+          if (!boundaries) fallback = setTimeout(() => !boundaries && progress(end / total), SENTENCE_FALLBACK_MS);
+        };
+        utterance.onboundary = (event) => {
+          if (event.name && event.name !== 'word') return;
+          boundaries = true;
+          clearTimeout(fallback);
+          const wordEnd = start + event.charIndex + (event.charLength || wordLengthAt(chunk, event.charIndex));
+          progress(Math.min(wordEnd, end) / total);
+        };
+        utterance.onend = () => {
+          clearTimeout(fallback);
+          progress(end / total);
+          next();
+        };
         utterance.onerror = () => resolve(false);
         synth.speak(utterance);
       };
@@ -578,7 +647,7 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
    * it turns out nothing can be played), so the shell can show the reply's
    * text at the same time the voice begins.
    */
-  async function speak(text, style = 'cheerful', { onStart } = {}) {
+  async function speak(text, style = 'cheerful', { onStart, onProgress } = {}) {
     let startedOnce = false;
     const started = () => {
       if (startedOnce) return;
@@ -604,15 +673,26 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
         emit();
       }
     };
+    // How much of the reply has been said, 0 to 1. Never goes backwards.
+    let said = 0;
+    const report = (fraction) => {
+      if (token !== speakToken || !(fraction > said)) return;
+      said = Math.min(1, fraction);
+      try {
+        onProgress?.(said);
+      } catch {
+        // the caller's problem, never the voice's
+      }
+    };
 
     let ok = null;
     if (!serverTtsOff) {
       const url = await fetchServerAudio(spoken, style);
       if (token !== speakToken) return started(), false;
-      if (url) ok = await playUrl(url, token, markSpeaking);
+      if (url) ok = await playUrl(url, token, markSpeaking, report);
     }
     // No server voice (not configured, failed, or autoplay refused): use the device's.
-    if (ok === null && token === speakToken) ok = await speakWithDevice(spoken, style, token, markSpeaking);
+    if (ok === null && token === speakToken) ok = await speakWithDevice(spoken, style, token, markSpeaking, report);
 
     started();
     if (token !== speakToken) return false;
