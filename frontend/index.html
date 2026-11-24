@@ -27,6 +27,23 @@
     <link rel="stylesheet" href="assets/css/layout.css" />
     <link rel="stylesheet" href="assets/css/components.css" />
     <link rel="stylesheet" href="assets/css/pages/home.css" />
+    <!-- Intro gate: decide before first paint whether the tooth intro plays
+         (once a session, not under reduced motion, not when opening an anchor;
+         ?intro forces it). components/home-intro.js runs the hand-off; the
+         timer is a failsafe should that script never arrive. -->
+    <script>
+      (function () {
+        try {
+          var root = document.documentElement;
+          var forced = /[?&]intro(=|&|$)/.test(location.search);
+          if (!forced && (sessionStorage.getItem('dc-intro-seen') || location.hash)) return;
+          if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+          sessionStorage.setItem('dc-intro-seen', '1');
+          root.classList.add('is-intro');
+          setTimeout(function () { root.classList.remove('is-intro', 'is-intro-leaving'); }, 12000);
+        } catch (e) {}
+      })();
+    </script>
 
     <script type="application/ld+json">
       {
@@ -113,6 +130,46 @@
   </head>
 
   <body class="home-ap">
+    <!-- Intro (shown only while html.is-intro): see components/home-intro.js -->
+    <div class="intro" id="siteIntro">
+      <div class="intro-field"></div>
+      <div class="intro-scene" aria-hidden="true">
+        <div class="intro-halo"></div>
+        <div class="intro-figure">
+          <svg class="intro-tooth" viewBox="10 16 140 206" width="140" height="206">
+            <defs>
+              <clipPath id="introToothClip"><path d="M80 40C70.4 26 56 18 41.6 20C20.8 23 11.2 46 12.8 74C14.4 100 24 116 28.8 134C33.6 154 35.2 180 40 202C43.2 216 52.8 220 57.6 208C62.4 192 64 170 68.8 158C72 150 76.8 148 80 148C83.2 148 88 150 91.2 158C96 170 97.6 192 102.4 208C107.2 220 116.8 216 120 202C124.8 180 126.4 154 131.2 134C136 116 145.6 100 147.2 74C148.8 46 139.2 23 118.4 20C104 18 89.6 26 80 40Z" /></clipPath>
+              <linearGradient id="introPorcelain" x1="0" y1="0" x2="0.55" y2="1">
+                <stop offset="0" stop-color="#FFFDF8" />
+                <stop offset="0.55" stop-color="#F3EDE2" />
+                <stop offset="1" stop-color="#D8CFBF" />
+              </linearGradient>
+              <linearGradient id="introShine" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#FFFFFF" stop-opacity="0" />
+                <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.9" />
+                <stop offset="1" stop-color="#FFFFFF" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+            <g clip-path="url(#introToothClip)">
+              <rect class="intro-tooth-fill" x="0" y="10" width="160" height="220" fill="url(#introPorcelain)" />
+              <path class="intro-vein" pathLength="1" d="M8 78L30 84L42 76L58 94L74 88L86 104L104 96L118 112L152 104" />
+              <path class="intro-vein intro-vein--fine" pathLength="1" d="M58 94L62 116L55 136L60 160" />
+              <path class="intro-vein intro-vein--fine" pathLength="1" d="M104 96L112 70L128 58" />
+              <rect class="intro-shine" x="-60" y="0" width="46" height="240" fill="url(#introShine)" />
+            </g>
+            <path class="intro-tooth-line" pathLength="1" d="M80 40C70.4 26 56 18 41.6 20C20.8 23 11.2 46 12.8 74C14.4 100 24 116 28.8 134C33.6 154 35.2 180 40 202C43.2 216 52.8 220 57.6 208C62.4 192 64 170 68.8 158C72 150 76.8 148 80 148C83.2 148 88 150 91.2 158C96 170 97.6 192 102.4 208C107.2 220 116.8 216 120 202C124.8 180 126.4 154 131.2 134C136 116 145.6 100 147.2 74C148.8 46 139.2 23 118.4 20C104 18 89.6 26 80 40Z" />
+          </svg>
+          <svg class="intro-spark intro-spark--1" viewBox="0 0 24 24"><path d="M12 0C12.8 7.6 16.4 11.2 24 12C16.4 12.8 12.8 16.4 12 24C11.2 16.4 7.6 12.8 0 12C7.6 11.2 11.2 7.6 12 0Z" /></svg>
+          <svg class="intro-spark intro-spark--2" viewBox="0 0 24 24"><path d="M12 0C12.8 7.6 16.4 11.2 24 12C16.4 12.8 12.8 16.4 12 24C11.2 16.4 7.6 12.8 0 12C7.6 11.2 11.2 7.6 12 0Z" /></svg>
+          <svg class="intro-spark intro-spark--3" viewBox="0 0 24 24"><path d="M12 0C12.8 7.6 16.4 11.2 24 12C16.4 12.8 12.8 16.4 12 24C11.2 16.4 7.6 12.8 0 12C7.6 11.2 11.2 7.6 12 0Z" /></svg>
+        </div>
+        <div class="intro-word">
+          <p class="intro-name"><span style="--i:0">D</span><span style="--i:1">e</span><span style="--i:2">n</span><span style="--i:3">t</span><span style="--i:4">a</span><span style="--i:5">C</span><span style="--i:6">a</span><span style="--i:7">r</span><span style="--i:8">e</span></p>
+          <p class="intro-motto">Where Healthy Smiles Begin</p>
+        </div>
+      </div>
+      <button class="intro-skip" type="button">Skip intro</button>
+    </div>
     <div id="header-slot"></div>
 
     <main id="main-content">

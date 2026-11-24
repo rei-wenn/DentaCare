@@ -337,6 +337,7 @@ export function mountHeroTooth(stage, { onPausedChange } = {}) {
   const reducedQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   const reduced = () => Boolean(reducedQuery?.matches);
   let paused = false;
+  let held = false; // the intro holds the tooth front on until it lands
   let visible = true;
   let angle = -0.55;
   let velocity = 0;
@@ -357,7 +358,7 @@ export function mountHeroTooth(stage, { onPausedChange } = {}) {
     frame = 0;
     const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.05) : 0;
     lastTime = now;
-    const idle = paused || reduced() ? 0 : IDLE_SPEED;
+    const idle = paused || held || reduced() ? 0 : IDLE_SPEED;
     if (!dragging) {
       // Ease a flick back toward the idle turn.
       velocity += (idle - velocity) * Math.min(1, dt * 1.6);
@@ -425,7 +426,39 @@ export function mountHeroTooth(stage, { onPausedChange } = {}) {
   stage.classList.add('is-ready');
   start();
 
+  // ---------- Intro hand-off (components/home-intro.js) ----------
+  // The intro flies a flat porcelain tooth into the niche, so it needs to know
+  // where the 3D tooth stands on screen, front on.
+  const box = new THREE.Box3();
+  const point = new THREE.Vector3();
+  const toScreen = (x, y, z, rect) => {
+    point.set(x, y, z).project(camera);
+    return { x: rect.left + ((point.x + 1) / 2) * rect.width, y: rect.top + ((1 - point.y) / 2) * rect.height };
+  };
+
   return {
+    /** Faces the tooth front on and returns its centre and height in viewport px. */
+    getToothRect() {
+      held = true;
+      velocity = 0;
+      angle = 0;
+      renderOnce();
+      const rect = stage.getBoundingClientRect();
+      scene.updateMatrixWorld(true);
+      box.setFromObject(tooth);
+      const cx = (box.min.x + box.max.x) / 2;
+      const cz = (box.min.z + box.max.z) / 2;
+      const top = toScreen(cx, box.max.y, cz, rect);
+      const bottom = toScreen(cx, box.min.y, cz, rect);
+      return { x: (top.x + bottom.x) / 2, y: (top.y + bottom.y) / 2, height: bottom.y - top.y };
+    },
+    /** A quick flourish of spin as the tooth lands, easing back to the idle turn. */
+    playEntrance() {
+      held = false;
+      if (reduced()) return;
+      velocity = 7.5;
+      start();
+    },
     get paused() {
       return paused || reduced();
     },
