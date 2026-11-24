@@ -210,37 +210,51 @@ test('dr-quack patient mode: confirmation token gates mutations and rejects tamp
   assert.equal(mockDb.rpcCalls[0].fnName, 'book_appointment');
 });
 
-test('dr-quack patient mode: guest rate limit enforces 15 req/hr and supports SSE streaming', async () => {
+test('dr-quack patient mode: 20 messages a minute get the AI, then offline answers, never a dead end', async () => {
   resetRateLimitMemory();
   const mockDb = createPatientMockClient({ callerUser: null });
-  const now = new Date('2026-11-22T09:00:00Z');
-
-  for (let i = 0; i < 15; i++) {
-    const res = await handler(
+  let modelCalls = 0;
+  const llmCompletion = async (args) => {
+    modelCalls++;
+    return { text: 'Here are our services.', toolCalls: [], provider: 'gemini', model: args.model };
+  };
+  const ask = (message, now, extra = {}) =>
+    handler(
       new Request('https://fn.local/dr-quack', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-session-token': 'guest-rate' },
-        body: JSON.stringify({ message: 'What are your clinic services?', stream: i === 0 }),
+        body: JSON.stringify({ message, ...extra }),
       }),
-      { userClient: mockDb, serviceClient: null, now }
+      { userClient: mockDb, serviceClient: null, now, llmCompletion }
     );
+  const now = new Date('2026-11-22T09:00:00Z');
+
+  for (let i = 0; i < 20; i++) {
+    const res = await ask('What are your clinic services?', now, { stream: i === 0 });
     assert.equal(res.status, 200);
     if (i === 0) {
       assert.match(res.headers.get('content-type') ?? '', /text\/event-stream/);
-      const sseText = await res.text();
-      assert.match(sseText, /event: message/);
+      assert.match(await res.text(), /event: message/);
     }
   }
+  assert.equal(modelCalls, 20);
 
-  const blocked = await handler(
-    new Request('https://fn.local/dr-quack', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-session-token': 'guest-rate' },
-      body: JSON.stringify({ message: 'Hello?' }),
-    }),
-    { userClient: mockDb, serviceClient: null, now }
-  );
-  assert.equal(blocked.status, 429);
+  // Past the limit: still answered (from live data, without the model), not refused.
+  const offline = await ask('What are your clinic services?', now);
+  assert.equal(offline.status, 200);
+  const body = await offline.json();
+  assert.doesNotMatch(body.reply, /a lot of messages|rate limit/i);
+  assert.equal(modelCalls, 20, 'the model is not called over the limit');
+
+  // Only someone hammering far past it is turned away.
+  let last = 200;
+  for (let i = 0; i < 70 && last === 200; i++) last = (await ask('Hello?', now)).status;
+  assert.equal(last, 429);
+
+  // A minute later the AI answers again.
+  const later = await ask('What are your clinic services?', new Date(now.getTime() + 61_000));
+  assert.equal(later.status, 200);
+  assert.equal(modelCalls, 21);
 });
 
 test('dr-quack patient mode: enforces PROFILE_INCOMPLETE when username is missing before booking', async () => {

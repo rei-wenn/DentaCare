@@ -24,7 +24,8 @@ export type AssistantPersona = {
   audience: string;
   actions: readonly AssistantAction[];
   tools: readonly string[];
-  hourlyLimit: number;
+  /** Messages allowed per minute (RATE_WINDOW_MS). Over it, replies come from the offline answers. */
+  ratePerMinute: number;
   /** How this role may talk to the assistant. Voice is input/output only: it never adds tools. */
   channels: readonly AssistantChannel[];
   /** Speaking style for this role: same voice, patients get a calm pace, staff a brisk briefing. */
@@ -65,6 +66,9 @@ export const ASSISTANT_ACTIONS: readonly AssistantAction[] = [
   'speak',
 ];
 
+/** Rate limits count messages per minute, so a busy minute never locks anyone out for an hour. */
+export const RATE_WINDOW_MS = 60_000;
+
 export const ASSISTANT_PERSONAS: Readonly<Record<AssistantRole, AssistantPersona>> = Object.freeze({
   guest: {
     role: 'guest',
@@ -73,7 +77,7 @@ export const ASSISTANT_PERSONAS: Readonly<Record<AssistantRole, AssistantPersona
     audience: 'Website visitors',
     actions: ['session', 'chat', 'transcribe', 'speak'],
     tools: [...PUBLIC_TOOLS],
-    hourlyLimit: 15,
+    ratePerMinute: 20,
     channels: ASSISTANT_CHANNELS,
     voiceStyle: 'cheerful',
   },
@@ -84,7 +88,7 @@ export const ASSISTANT_PERSONAS: Readonly<Record<AssistantRole, AssistantPersona
     audience: 'Signed-in patients',
     actions: ['session', 'chat', 'transcribe', 'speak'],
     tools: [...PUBLIC_TOOLS, ...PATIENT_TOOLS],
-    hourlyLimit: 50,
+    ratePerMinute: 20,
     channels: ASSISTANT_CHANNELS,
     voiceStyle: 'cheerful',
   },
@@ -95,7 +99,7 @@ export const ASSISTANT_PERSONAS: Readonly<Record<AssistantRole, AssistantPersona
     audience: 'Clinic staff',
     actions: ['session', 'chat', 'plan', 'approve', 'runs', 'transcribe', 'speak'],
     tools: [...DR_QUACK_TOOL_NAMES],
-    hourlyLimit: 60,
+    ratePerMinute: 30,
     channels: ASSISTANT_CHANNELS,
     voiceStyle: 'briefing',
   },

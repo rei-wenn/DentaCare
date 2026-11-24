@@ -12,7 +12,7 @@ import { AppError } from '../../_shared/errors.ts';
 import type { LlmToolCall } from '../../_shared/llm.ts';
 import { checkRateLimit, hashIdentifier } from '../../_shared/rate-limit.ts';
 import { getEnv } from '../../_shared/supabase.ts';
-import { runAgentLoop, type ToolRun } from '../agent.ts';
+import { runAgentLoop, type AgentLoopResult, type ToolRun } from '../agent.ts';
 import {
   MAX_HISTORY_TURNS,
   lookupOwnedConversation,
@@ -21,9 +21,16 @@ import {
   sanitizeUserMessage,
   type RichCard,
 } from '../conversations.ts';
+import { RATE_WINDOW_MS } from '../roles.ts';
 import type { AssistantContext, AssistantResult } from '../roles.ts';
 import { MAX_VOICE_TRANSCRIPT_CHARS, voicePromptAddendum } from '../voice.ts';
-import { BOOKING_PAGE, manilaLabel } from './lookups.ts';
+import {
+  BOOKING_PAGE,
+  dentistNameInQuestion,
+  findDentistsByName,
+  manilaLabel,
+  unknownDentistReply,
+} from './lookups.ts';
 import { greetingWord } from '../admin/summary.ts';
 import { buildPatientSystemPrompt, detectPromptInjection } from './prompt.ts';
 import { MODEL_HIDDEN_TOOLS, MUTATING_TOOLS, PATIENT_TOOL_SPECS, executePatientTool } from './tools.ts';
@@ -282,6 +289,33 @@ async function offlineReply(
     }
   }
 
+  // "Do you know who Dr. Kasal me is?": that dentist, or the team if no one has that name.
+  const askedName = dentistNameInQuestion(q);
+  if (askedName) {
+    const result = (await runTool('list_dentists')) as Record<string, any>;
+    const dentists: any[] = Array.isArray(result.dentists) ? result.dentists : [];
+    if (dentists.length) {
+      const found = findDentistsByName(dentists, askedName);
+      if (found.length === 1) {
+        const d = found[0];
+        return {
+          reply: `Yes! ${d.full_name} is one of our dentists (${d.specialization || 'General Dentistry'}).${d.bio ? ` ${d.bio}` : ''} Would you like to book a visit with them?`,
+          richCards: [{ type: 'cta', label: `Book with ${d.full_name}`, href: `${BOOKING_PAGE}?dentist=${encodeURIComponent(d.id)}` }],
+          toolName: 'list_dentists',
+          toolResult: result,
+        };
+      }
+      return {
+        reply: found.length
+          ? `Did you mean ${found.map((d) => d.full_name).join(' or ')}?`
+          : unknownDentistReply(dentists.map((d) => d.full_name)),
+        richCards: [],
+        toolName: 'list_dentists',
+        toolResult: result,
+      };
+    }
+  }
+
   const personal = /\bmy\b|\bi have\b|\bdo i\b|\bam i\b/.test(q);
   if (personal && /bill|balance|owe|pay|receipt/.test(q)) {
     if (role !== 'patient') return { reply: 'Please log in first so I can look up your bills securely.', richCards: [{ type: 'cta', label: 'Log in', href: 'account/login.html' }] };
@@ -311,6 +345,9 @@ async function offlineReply(
     richCards: [],
   };
 }
+
+/** Offline answers allowed per minute once the model limit is used up. */
+const OFFLINE_RATE_MULTIPLIER = 3;
 
 export async function handlePatientRequest(ctx: AssistantContext): Promise<AssistantResult> {
   const { req, body, caller, role, persona, userClient, serviceClient } = ctx;
@@ -356,12 +393,31 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
   // Checked while the rate limit and the model run, instead of after the reply.
   const ownedConversationId = lookupOwnedConversation(conversationDb, body?.conversationId, conversationOwner);
 
-  const rate = await checkRateLimit({
-    serviceClient,
-    bucketKey: caller.user ? `assistant:${role}:${caller.user.id}` : `assistant:guest:${guestHash}`,
-    maxRequests: persona.hourlyLimit,
-    now: ctx.now,
-  });
+  // Over the per-minute limit, Dr. Quack keeps answering from the offline
+  // replies (live clinic data, no model) instead of refusing. Only far past
+  // it (someone hammering the endpoint) is the request turned away.
+  const bucketKey = caller.user ? `assistant:${role}:${caller.user.id}` : `assistant:guest:${guestHash}`;
+  let overLimit = false;
+  let rate: Awaited<ReturnType<typeof checkRateLimit>>;
+  try {
+    rate = await checkRateLimit({
+      serviceClient,
+      bucketKey,
+      maxRequests: persona.ratePerMinute,
+      windowMs: RATE_WINDOW_MS,
+      now: ctx.now,
+    });
+  } catch (err) {
+    if (!(err instanceof AppError) || err.code !== 'RATE_LIMITED') throw err;
+    overLimit = true;
+    rate = await checkRateLimit({
+      serviceClient,
+      bucketKey: `${bucketKey}:offline`,
+      maxRequests: persona.ratePerMinute * OFFLINE_RATE_MULTIPLIER,
+      windowMs: RATE_WINDOW_MS,
+      now: ctx.now,
+    });
+  }
 
   // Strict prompt-injection isolation
   if (detectPromptInjection(rawMessage)) {
@@ -450,16 +506,18 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
       }
     };
 
-    const loop = await runAgentLoop({
-      complete: ctx.llmCompletion,
-      model: getEnv('LLM_MODEL_PATIENT') ?? getEnv('LLM_MODEL_DEN') ?? getEnv('LLM_MODEL') ?? 'gemini-3.8-flash',
-      systemPrompt:
-        buildPatientSystemPrompt({ role, firstName, now: ctx.now }) + voicePromptAddendum(role, ctx.channel),
-      messages,
-      tools: visibleToolSpecs,
-      executeTool,
-      parallelTools: true,
-    });
+    const loop: AgentLoopResult = overLimit
+      ? { text: null, toolRuns: [], provider: 'fallback', llmFailed: false }
+      : await runAgentLoop({
+          complete: ctx.llmCompletion,
+          model: getEnv('LLM_MODEL_PATIENT') ?? getEnv('LLM_MODEL_DEN') ?? getEnv('LLM_MODEL') ?? 'gemini-3.8-flash',
+          systemPrompt:
+            buildPatientSystemPrompt({ role, firstName, now: ctx.now }) + voicePromptAddendum(role, ctx.channel),
+          messages,
+          tools: visibleToolSpecs,
+          executeTool,
+          parallelTools: true,
+        });
 
     const runs: ToolRun[] = loop.toolRuns;
     for (const run of runs) {

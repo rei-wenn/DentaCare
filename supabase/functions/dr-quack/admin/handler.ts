@@ -14,6 +14,7 @@ import {
   sanitizeUserMessage,
 } from '../conversations.ts';
 import { runAgentLoop } from '../agent.ts';
+import { RATE_WINDOW_MS } from '../roles.ts';
 import type { AssistantContext, AssistantResult } from '../roles.ts';
 import { MAX_VOICE_TRANSCRIPT_CHARS, voicePromptAddendum } from '../voice.ts';
 import { buildStaffSystemPrompt, buildStructuredPlan, type PlannedStepInput } from './prompt.ts';
@@ -218,7 +219,8 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
     const rate = await checkRateLimit({
       serviceClient,
       bucketKey: `assistant:admin:${admin.user.id}`,
-      maxRequests: persona.hourlyLimit,
+      maxRequests: persona.ratePerMinute,
+      windowMs: RATE_WINDOW_MS,
       now,
     });
 

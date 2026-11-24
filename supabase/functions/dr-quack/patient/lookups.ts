@@ -55,6 +55,92 @@ function nameMatches(candidate: unknown, query: string): boolean {
   return name.includes(q) || q.split(/\s+/).every((word) => name.includes(word));
 }
 
+/** Spelling-blind key: "Kasal me", "Casalme" and "Cassalme" all become "casalme". */
+function soundKey(value: string): string {
+  return value
+    .normalize('NFD')
+    .toLowerCase()
+    .replace(/[^a-z]/g, '')
+    .replace(/ph/g, 'f')
+    .replace(/ck|k|q/g, 'c')
+    .replace(/z/g, 's')
+    .replace(/y/g, 'i')
+    .replace(/(.)\1+/g, '$1');
+}
+
+function editDistance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = row;
+  }
+  return prev[b.length];
+}
+
+/** The ways someone might say a dentist's name: surname, first name, full name. */
+function dentistKeys(fullName: unknown): string[] {
+  const words = String(fullName ?? '')
+    .toLowerCase()
+    .replace(/^(dr|dra|doctor)\.?\s+/, '')
+    .split(/\s+/)
+    .filter(Boolean);
+  const initial = words.map((w) => /^[a-z]\.?$/.test(w)).lastIndexOf(true);
+  const names = words.filter((w) => !/^[a-z]\.?$/.test(w));
+  const keys = new Set<string>([soundKey(names.join('')), ...names.map(soundKey)]);
+  if (initial >= 0) keys.add(soundKey(words.slice(initial + 1).join('')));
+  if (names.length > 1) keys.add(soundKey(names.slice(-2).join('')));
+  return [...keys].filter((k) => k.length >= 3);
+}
+
+/**
+ * Active dentists a spoken or typed name could mean, allowing for typos and
+ * speech ("dr kasal me" finds Dr. Casalme). Extra words after the name
+ * ("Montalbo tomorrow") are ignored.
+ */
+export function findDentistsByName<T extends { full_name?: unknown }>(dentists: T[], query: string): T[] {
+  const exact = dentists.filter((d) => nameMatches(d.full_name, query));
+  if (exact.length) return exact;
+  const words = String(query)
+    .toLowerCase()
+    .replace(/^(dr|dra|doctor)\.?\s+/, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 4);
+  for (let n = words.length; n >= 1; n--) {
+    const asked = soundKey(words.slice(0, n).join(''));
+    if (asked.length < 3) continue;
+    const allowed = asked.length >= 8 ? 2 : asked.length >= 5 ? 1 : 0;
+    const found = dentists.filter((d) => dentistKeys(d.full_name).some((k) => editDistance(asked, k) <= allowed));
+    if (found.length) return found;
+  }
+  return [];
+}
+
+const NOT_A_NAME = new Set(
+  'is are was were be the a an of for to in on at and or who what which that this can could do does did will would should may might i you me my we our your here there quack available free near open working today tomorrow'.split(' ')
+);
+
+/** The name after "Dr."/"Doctor" in a question ("do you know who dr kasal me" → "kasal me"), if any. */
+export function dentistNameInQuestion(message: string): string | null {
+  const m = String(message)
+    .toLowerCase()
+    .match(/\b(?:dr|dra|doctor)\.?\s+([a-z][a-z .'-]{1,40})/);
+  if (!m) return null;
+  const name = m[1].split(/[?.!,]/)[0].trim();
+  const first = name.split(/\s+/)[0];
+  return name && !NOT_A_NAME.has(first) ? name : null;
+}
+
+/** "I couldn't find a dentist by that name. Our current dentists are A, B and C." */
+export function unknownDentistReply(names: string[]): string {
+  if (!names.length) return "I couldn't find a dentist by that name.";
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+  return `I couldn't find a dentist by that name. Our current dentists are ${list}.`;
+}
+
 async function loadActive(userClient: any, table: 'services' | 'dentists', columns: string): Promise<any[]> {
   const { data, error } = await userClient
     .from(table)
@@ -102,7 +188,7 @@ export async function checkSlots(userClient: any, args: Record<string, unknown>,
   } else if (UUID_RE.test(dentistRef)) {
     chosen = [dentists.find((d) => d.id === dentistRef) ?? { id: dentistRef, full_name: 'Selected dentist' }];
   } else {
-    chosen = dentists.filter((d) => nameMatches(d.full_name, dentistRef));
+    chosen = findDentistsByName(dentists, dentistRef);
     if (!chosen.length) {
       return {
         ok: false,
@@ -177,7 +263,7 @@ export async function bookingPageLink(userClient: any, args: Record<string, unkn
     const dentists = await loadActive(userClient, 'dentists', 'id, full_name, specialization');
     const matches = UUID_RE.test(dentistRef)
       ? dentists.filter((d) => d.id === dentistRef)
-      : dentists.filter((d) => nameMatches(d.full_name, dentistRef));
+      : findDentistsByName(dentists, dentistRef);
     if (matches.length !== 1) {
       return {
         ok: false,

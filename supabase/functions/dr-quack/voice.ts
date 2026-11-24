@@ -25,6 +25,7 @@ import {
   transcribeAudio,
   type SpeechConfig,
 } from '../_shared/speech.ts';
+import { RATE_WINDOW_MS } from './roles.ts';
 import type { AssistantContext, AssistantRole } from './roles.ts';
 
 export type AssistantChannel = 'text' | 'voice';
@@ -168,7 +169,8 @@ export async function handleVoiceRequest(
   const rate = await checkRateLimit({
     serviceClient: ctx.serviceClient,
     bucketKey: `assistant-voice:${role}:${identity}`,
-    maxRequests: persona.hourlyLimit * VOICE_RATE_MULTIPLIER,
+    maxRequests: persona.ratePerMinute * VOICE_RATE_MULTIPLIER,
+    windowMs: RATE_WINDOW_MS,
     now: ctx.now,
   });
 

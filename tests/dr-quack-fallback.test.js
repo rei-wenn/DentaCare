@@ -39,3 +39,20 @@ test('offline fallback: treatments are found by a distinctive word, not "dental"
   assert.equal(findServiceInText('do you do x-ray', SERVICES)?.id, 's6');
   assert.equal(findServiceInText('teeth whitening price', SERVICES)?.id, 's4');
 });
+
+test('offline fallback: misheard dentist names are found, unknown ones get the team list', async () => {
+  const { dentistNameInQuestion, findDentistsByName, unknownDentistReply } = await import(
+    '../frontend/assets/js/components/dr-quack-names.js'
+  );
+  const team = [
+    { id: 'b', full_name: 'Dr. Bianca A. Montalbo' },
+    { id: 'j', full_name: 'Dr. Jade Jagger Casalme' },
+    { id: 'r', full_name: 'Dr. Rheywen M. De Guzman' },
+  ];
+  const asked = dentistNameInQuestion('do you know who dr kasal me');
+  assert.equal(asked, 'kasal me');
+  assert.deepEqual(findDentistsByName(team, asked).map((d) => d.id), ['j']);
+  assert.deepEqual(findDentistsByName(team, 'strange'), []);
+  assert.equal(dentistNameInQuestion('can dr quack help me?'), null);
+  assert.match(unknownDentistReply(team.map((d) => d.full_name)), /^I couldn't find a dentist by that name\. Our current dentists are Dr\. Bianca A\. Montalbo, Dr\. Jade Jagger Casalme and Dr\. Rheywen M\. De Guzman\.$/);
+});
