@@ -208,10 +208,10 @@ export function mountDrQuack() {
   mic.type = 'button';
   mic.setAttribute('aria-pressed', 'false');
   mic.setAttribute('aria-label', 'Start speaking');
-  mic.append(createIcon('mic', 20));
-  composer.append(input, mic, send);
+  mic.append(createIcon('mic', 18));
 
-  // Text / Voice switch, plus the voice controls (stop and mute).
+  // Text / Voice switch, plus the voice controls (stop and mute). They sit
+  // in the composer's toolbar row, under the text field, beside mic and send.
   const ioBar = node('div', 'dq-io-bar');
   const ioSwitch = node('div', 'dq-io-switch');
   ioSwitch.setAttribute('role', 'radiogroup');
@@ -239,13 +239,26 @@ export function mountDrQuack() {
   muteBtn.type = 'button';
   voiceTools.append(stopVoiceBtn, muteBtn);
   ioBar.append(ioSwitch, voiceTools);
+  const composerActions = node('div', 'dq-composer-actions');
+  composerActions.append(mic, send);
+  const composerTools = node('div', 'dq-composer-tools');
+  composerTools.append(ioBar, composerActions);
+  composer.append(input, composerTools);
+  // The whole field box reads as the text field: a click on its padding or
+  // the toolbar's empty space puts the caret in the input.
+  composer.addEventListener('mousedown', (e) => {
+    if (e.target === composer || e.target === composerTools || e.target === ioBar) {
+      e.preventDefault();
+      input.focus();
+    }
+  });
 
   const voiceStatus = node('p', 'dq-voice-status');
   voiceStatus.setAttribute('role', 'status');
   voiceStatus.setAttribute('aria-live', 'polite');
 
   const disclaimer = node('p', 'dq-disclaimer');
-  form.append(inputLabel, ioBar, composer, voiceStatus, disclaimer);
+  form.append(inputLabel, composer, voiceStatus, disclaimer);
 
   panel.append(head, messages, form);
   document.body.append(fab, panel);
