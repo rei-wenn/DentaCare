@@ -37,6 +37,8 @@ const NARROW_QUERY = '(max-width: 640px)';
 const IO_PREFS_KEY = 'dentacare:dr-quack-io';
 // How long the celebration plays before Dr. Quack settles back to idle.
 const CELEBRATE_SETTLE_MS = 3600;
+// "Heads up" is a moment's warning, not a state: it clears by itself (or on the next message).
+const ALERT_SETTLE_MS = 8000;
 // The header label says in words what the duck shows, so no state is motion-only.
 const MOOD_LABELS = {
   idle: 'Online',
@@ -499,7 +501,10 @@ export function mountDrQuack() {
    * Sets the mood on every live duck (header, launcher, staff trigger) and the
    * status label. A celebration settles back to idle by itself.
    */
-  function setMood(mood, { autoSettleMs = mood === 'celebrating' ? CELEBRATE_SETTLE_MS : 0 } = {}) {
+  function setMood(
+    mood,
+    { autoSettleMs = mood === 'celebrating' ? CELEBRATE_SETTLE_MS : mood === 'alert' ? ALERT_SETTLE_MS : 0 } = {}
+  ) {
     const safe = DR_QUACK_MOODS.includes(mood) ? mood : 'idle';
     clearTimeout(settleTimer);
     // Redrawing restarts the pose: one-shot moods replay, steady ones carry on.

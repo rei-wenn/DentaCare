@@ -8,6 +8,7 @@ import { getClinicData } from '../core/clinic-data.js';
 import { fmtDate, fmtTime, todayInManila } from '../core/format.js';
 import { ROUTES, route } from '../core/routes.js';
 import { supabase } from '../core/supabase.js';
+import { dentistNameInQuestion, findDentistsByName, unknownDentistReply } from './dr-quack-names.js';
 
 const MAX_MESSAGE_CHARS = 1000;
 
@@ -135,8 +136,21 @@ async function generateFallbackReply(question) {
   const services = data.services || [];
   const dentists = data.dentists || [];
   const matchedService = findServiceInText(q, services);
-  const matchedDentist = findDentistInText(q, dentists);
+  const askedName = dentistNameInQuestion(q);
+  // "dr kasal me" is Dr. Casalme: typos and misheard names still find the dentist.
+  const namedDentists = askedName ? findDentistsByName(dentists, askedName) : [];
+  const matchedDentist = findDentistInText(q, dentists) || (namedDentists.length === 1 ? namedDentists[0] : null);
   const wantsToBook = BOOK_PATTERN.test(q);
+
+  // A dentist by a name nobody here has: say so and list the team.
+  if (askedName && !matchedDentist && dentists.length) {
+    return {
+      reply: namedDentists.length
+        ? `Did you mean ${namedDentists.map((d) => d.full_name).join(' or ')}?`
+        : unknownDentistReply(dentists.map((d) => d.full_name)),
+      richCards: [{ type: 'cta', label: 'Meet our dentists', href: ROUTES.about }],
+    };
+  }
 
   // "What services are available?" lists treatments; it is not a booking.
   if (SERVICES_PATTERN.test(q) && !wantsToBook && !matchedService) {
@@ -181,7 +195,7 @@ async function generateFallbackReply(question) {
 
   if (matchedDentist) {
     return {
-      reply: `${matchedDentist.full_name} is our ${matchedDentist.specialization || 'general dentist'}.${matchedDentist.bio ? ` ${matchedDentist.bio}` : ''} Would you like to book a visit with them?`,
+      reply: `Yes! ${matchedDentist.full_name} is one of our dentists (${matchedDentist.specialization || 'General Dentistry'}).${matchedDentist.bio ? ` ${matchedDentist.bio}` : ''} Would you like to book a visit with them?`,
       richCards: [{ type: 'cta', label: 'Meet our dentists', href: ROUTES.about }],
     };
   }
@@ -594,11 +608,11 @@ export function createPatientMode(ui) {
         return res.error.message;
       }
       if (code === 'RATE_LIMITED') {
-        ui.setMood('alert');
-        addBotReply('You’ve sent a lot of messages in a short time. Please wait a little before asking again.', [
-          { type: 'cta', label: 'Book an appointment', href: ROUTES.book },
-        ]);
-        return null;
+        // Busy minute: answer from the clinic's public data instead of refusing.
+        const offline = await generateFallbackReply(text);
+        if (offline.mood) ui.setMood(offline.mood);
+        addBotReply(offline.reply, offline.richCards);
+        return offline.reply;
       }
       if (res.status >= 400 && res.status < 500 && res.error?.message) {
         ui.setMood('alert');

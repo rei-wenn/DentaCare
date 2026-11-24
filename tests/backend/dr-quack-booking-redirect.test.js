@@ -103,3 +103,39 @@ test('patient prompt: strict out-of-scope rule and booking redirect', () => {
   assert.match(prompt, /politely decline, state that it is outside your responsibilities/);
   assert.match(prompt, /tell the user you are taking them to the booking page\. Do not try to book it for them/);
 });
+
+test('dentist names: misspelled or misheard names still find the dentist', async () => {
+  const { findDentistsByName, dentistNameInQuestion, unknownDentistReply } = await import(
+    '../../supabase/functions/dr-quack/patient/lookups.ts'
+  );
+  const team = [
+    { id: 'den-bianca', full_name: 'Dr. Bianca A. Montalbo' },
+    { id: 'den-jade', full_name: 'Dr. Jade Jagger Casalme' },
+    { id: 'den-rheywen', full_name: 'Dr. Rheywen M. De Guzman' },
+  ];
+  const find = (q) => findDentistsByName(team, q).map((d) => d.id);
+  assert.deepEqual(find('kasal me'), ['den-jade']);
+  assert.deepEqual(find('Montalvo tomorrow'), ['den-bianca']);
+  assert.deepEqual(find('deguzman'), ['den-rheywen']);
+  assert.deepEqual(find('Strange'), []);
+
+  assert.equal(dentistNameInQuestion('do you know who dr kasal me'), 'kasal me');
+  assert.equal(dentistNameInQuestion('Is Dr. Quack a real dentist?'), null);
+  assert.equal(dentistNameInQuestion('which doctor is best for braces?'), null);
+  assert.equal(
+    unknownDentistReply(['Dr. A', 'Dr. B', 'Dr. C']),
+    "I couldn't find a dentist by that name. Our current dentists are Dr. A, Dr. B and Dr. C."
+  );
+});
+
+test('chat without the model: a named dentist is found, an unknown one gets the team list', async () => {
+  resetRateLimitMemory();
+  const silent = async () => ({ text: null, toolCalls: [], provider: 'gemini', model: 'm' });
+  const known = await (await chat('do you know who dr de guzmann', silent)).json();
+  assert.match(known.reply, /Dr\. Rheywen M\. De Guzman is one of our dentists \(General Dentist\)/);
+  const unknown = await (await chat('do you know who dr strange is', silent)).json();
+  assert.equal(
+    unknown.reply,
+    "I couldn't find a dentist by that name. Our current dentists are Dr. Bianca A. Montalbo and Dr. Rheywen M. De Guzman."
+  );
+});
