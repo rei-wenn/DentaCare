@@ -7,10 +7,11 @@
 //               recogniser does not work (Brave, Opera, Electron apps, Chromium
 //               without Google's speech service: they fail with "network") and
 //               switched to automatically when the recogniser fails that way.
-//   speak()   text-to-speech in the assistant's voice: a calm, crisp AI with a
-//             soft Irish lilt, rendered by the assistant's /speak route so it
-//             sounds the same everywhere. Falls back to the best matching voice
-//             installed on the device (Irish, then British English, female).
+//   speak()   text-to-speech in the assistant's voice: a refined British AI
+//             butler (male, measured, formal, slightly low), rendered by the
+//             assistant's /speak route so it sounds the same everywhere. Falls
+//             back to the best matching voice installed on the device (British
+//             English male, pitched a little lower and a little slower).
 //
 // The network calls themselves are injected (`server.transcribe/synthesize`,
 // see dr-quack-client.js). Recordings are sent once for transcription and
@@ -55,10 +56,13 @@ export function getSpeechSupport() {
   return { stt: !!SpeechRecognitionImpl || canRecord(), tts };
 }
 
-/** Same voice for everyone: patients get a calm pace, staff a brisk briefing. */
+/**
+ * Same voice for everyone, a little lower than the device default and
+ * unhurried: patients get a measured pace, staff a brisker briefing.
+ */
 export const VOICE_STYLES = Object.freeze({
-  cheerful: { pitch: 1.0, rate: 1.02 },
-  briefing: { pitch: 1.0, rate: 1.08 },
+  cheerful: { pitch: 0.9, rate: 0.95 },
+  briefing: { pitch: 0.9, rate: 1.02 },
 });
 
 const DAY_NAMES = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
@@ -98,9 +102,27 @@ export function toSpeakable(input, maxChars = 600) {
   return text;
 }
 
+/** How long a sentence waits for word timings before it is shown whole. */
+const SENTENCE_FALLBACK_MS = 600;
+
+/** Length of the word starting at `index` (for engines that omit charLength). */
+export function wordLengthAt(text, index) {
+  const m = String(text).slice(index).match(/^\S+/);
+  return m ? m[0].length : 0;
+}
+
 /** Long utterances get cut off in some browsers; speak sentence-sized pieces instead. */
 export function splitForSpeech(text, maxLen = 180) {
-  const sentences = String(text || '').match(/[^.!?]+[.!?]*\s*/g) || [];
+  // "Dr. De Guzman", "9 a.m. today", "e.g. braces": not the end of a sentence.
+  const sentences = [];
+  for (const piece of String(text || '').match(/[^.!?]+[.!?]*\s*/g) || []) {
+    const prev = sentences[sentences.length - 1];
+    if (prev && /(?:\b(?:dr|dra|mr|mrs|ms|st|vs|no|a\.m|p\.m|e\.g|i\.e)|\b[a-z])\.\s*$/i.test(prev)) {
+      sentences[sentences.length - 1] = prev + piece;
+    } else {
+      sentences.push(piece);
+    }
+  }
   const chunks = [];
   let current = '';
   for (const s of sentences) {
@@ -115,12 +137,12 @@ export function splitForSpeech(text, maxLen = 180) {
 }
 
 const FEMALE_NAMES = /(emily|moira|sonia|libby|maisie|hollie|abbie|bella|olivia|amy|serena|kate|fiona|aria|jenny|ava|emma|michelle|natasha|clara|samantha|karen|tessa|zira|rosa|female|google uk english female)/i;
-const MALE_NAMES = /(connor|david|mark|guy|james|daniel|george|ryan|thomas|william|eric|roger|christopher|andrew|brian|alfie|elliot|ethan|noah|oliver|arthur|male\b)/i;
+const MALE_NAMES = /(connor|david|mark|guy|james|daniel|george|ryan|thomas|william|eric|roger|christopher|andrew|brian|alfie|elliot|ethan|noah|oliver|arthur|\bmale\b)/i;
 
 /**
- * Ranks installed voices for the assistant's sound: an Irish English female
- * voice first, then British English, natural/neural over robotic, never a
- * male voice when a female one exists.
+ * Ranks installed voices for the assistant's sound: a British English male
+ * voice first (Ryan, Thomas, George, Daniel, "UK English Male"), natural or
+ * neural over robotic, and a male voice over a female one wherever one exists.
  */
 export function pickAssistantVoice(voices, lang = 'en-PH') {
   const list = Array.from(voices || []).filter((v) => /^en([-_]|$)/i.test(v.lang || ''));
@@ -130,13 +152,14 @@ export function pickAssistantVoice(voices, lang = 'en-PH') {
     const name = `${v.name || ''} ${v.voiceURI || ''}`;
     const vLang = String(v.lang || '').toLowerCase().replace('_', '-');
     let s = 0;
-    if (vLang === 'en-ie' || /irish|ireland/i.test(name)) s += 9;
-    else if (vLang === 'en-gb' || /\buk\b|british/i.test(name)) s += 7;
+    if (vLang === 'en-gb' || /\buk\b|british|united kingdom/i.test(name)) s += 9;
+    else if (vLang === 'en-ie' || vLang === 'en-au' || vLang === 'en-nz') s += 3;
     else if (vLang === wanted) s += 2;
-    else if (/^en-(us|au|ph|nz)/.test(vLang)) s += 1;
+    else if (/^en-(us|ph)/.test(vLang)) s += 1;
     if (/natural|neural|online|enhanced|premium/i.test(name)) s += 4;
-    if (MALE_NAMES.test(name) && !/female/i.test(name)) s -= 8;
-    else if (FEMALE_NAMES.test(name)) s += 3;
+    // Female first: "Female" contains "male".
+    if (FEMALE_NAMES.test(name)) s -= 8;
+    else if (MALE_NAMES.test(name)) s += 6;
     if (v.localService) s += 0.5;
     return s;
   };
@@ -531,36 +554,87 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
     return url;
   }
 
-  function playUrl(url, token, started) {
+  /**
+   * Plays the server's clip. One clip has no word timings, so progress is
+   * how far playback has got (read every animation frame while it plays).
+   */
+  function playUrl(url, token, started, progress) {
     return new Promise((resolve) => {
       if (token !== speakToken) return resolve(false);
       const el = new window.Audio(url);
       audioEl = el;
-      audioDone = () => resolve(false);
-      el.onplaying = started;
-      el.onended = () => resolve(true);
-      el.onerror = () => resolve(null);
-      el.play().catch(() => resolve(null));
+      let frame = 0;
+      const tick = () => {
+        if (token !== speakToken || el.paused || el.ended) return;
+        if (el.duration > 0 && Number.isFinite(el.duration)) progress(el.currentTime / el.duration);
+        frame = requestAnimationFrame(tick);
+      };
+      const done = (value) => {
+        cancelAnimationFrame(frame);
+        resolve(value);
+      };
+      audioDone = () => done(false);
+      el.onplaying = () => {
+        started();
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(tick);
+      };
+      el.onended = () => {
+        progress(1);
+        done(true);
+      };
+      el.onerror = () => done(null);
+      el.play().catch(() => done(null));
     });
   }
 
-  function speakWithDevice(spoken, style, token, started) {
+  /**
+   * The device's own voice, one sentence per utterance. Where the engine
+   * reports word boundaries, progress follows each word as it is said;
+   * where it doesn't, each sentence counts as said the moment it starts, so
+   * the text still appears sentence by sentence in step with the voice.
+   */
+  function speakWithDevice(spoken, style, token, started, progress) {
     if (!synth) return Promise.resolve(false);
     refreshVoice();
     const { pitch, rate } = VOICE_STYLES[style] || VOICE_STYLES.cheerful;
-    const chunks = splitForSpeech(spoken);
+    const chunks = splitForSpeech(spoken, 1);
+    const total = spoken.length || 1;
+    let boundaries = false;
     return new Promise((resolve) => {
       let index = 0;
+      let offset = 0;
       const next = () => {
         if (token !== speakToken) return resolve(false);
         if (index >= chunks.length) return resolve(true);
-        const utterance = new window.SpeechSynthesisUtterance(chunks[index++]);
+        const chunk = chunks[index++];
+        const start = Math.max(spoken.indexOf(chunk, offset), offset);
+        const end = start + chunk.length;
+        offset = end;
+        const utterance = new window.SpeechSynthesisUtterance(chunk);
         if (deviceVoice) utterance.voice = deviceVoice;
         utterance.lang = deviceVoice?.lang || speechLang;
         utterance.pitch = pitch;
         utterance.rate = rate;
-        utterance.onstart = started;
-        utterance.onend = next;
+        let fallback = 0;
+        utterance.onstart = () => {
+          started();
+          // Engines that report words send the first one just after start.
+          // If none comes, show the whole sentence while it is being said.
+          if (!boundaries) fallback = setTimeout(() => !boundaries && progress(end / total), SENTENCE_FALLBACK_MS);
+        };
+        utterance.onboundary = (event) => {
+          if (event.name && event.name !== 'word') return;
+          boundaries = true;
+          clearTimeout(fallback);
+          const wordEnd = start + event.charIndex + (event.charLength || wordLengthAt(chunk, event.charIndex));
+          progress(Math.min(wordEnd, end) / total);
+        };
+        utterance.onend = () => {
+          clearTimeout(fallback);
+          progress(end / total);
+          next();
+        };
         utterance.onerror = () => resolve(false);
         synth.speak(utterance);
       };
@@ -573,7 +647,7 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
    * it turns out nothing can be played), so the shell can show the reply's
    * text at the same time the voice begins.
    */
-  async function speak(text, style = 'cheerful', { onStart } = {}) {
+  async function speak(text, style = 'cheerful', { onStart, onProgress } = {}) {
     let startedOnce = false;
     const started = () => {
       if (startedOnce) return;
@@ -599,15 +673,26 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
         emit();
       }
     };
+    // How much of the reply has been said, 0 to 1. Never goes backwards.
+    let said = 0;
+    const report = (fraction) => {
+      if (token !== speakToken || !(fraction > said)) return;
+      said = Math.min(1, fraction);
+      try {
+        onProgress?.(said, spoken);
+      } catch {
+        // the caller's problem, never the voice's
+      }
+    };
 
     let ok = null;
     if (!serverTtsOff) {
       const url = await fetchServerAudio(spoken, style);
       if (token !== speakToken) return started(), false;
-      if (url) ok = await playUrl(url, token, markSpeaking);
+      if (url) ok = await playUrl(url, token, markSpeaking, report);
     }
     // No server voice (not configured, failed, or autoplay refused): use the device's.
-    if (ok === null && token === speakToken) ok = await speakWithDevice(spoken, style, token, markSpeaking);
+    if (ok === null && token === speakToken) ok = await speakWithDevice(spoken, style, token, markSpeaking, report);
 
     started();
     if (token !== speakToken) return false;

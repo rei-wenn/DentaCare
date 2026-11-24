@@ -1,7 +1,16 @@
 // Welcome page (account/welcome.html)
 // Reached after confirming the sign-up email, or after a Google user
 // completes their profile. Restores any pending ?next= destination on the CTA.
-import { getProfile, displayName, nextParam, safeNext } from '../core/auth.js';
+import {
+  getProfile,
+  displayName,
+  nextParam,
+  safeNext,
+  waitForOAuthSession,
+  extractOAuthError,
+  readStoredOAuthNext,
+  clearStoredOAuthNext,
+} from '../core/auth.js';
 import { MSG, friendlyError } from '../core/errors.js';
 import { $, setStatus } from '../core/form.js';
 import { ROUTES } from '../core/routes.js';
@@ -11,27 +20,21 @@ function showProblem(title, text, actions) {
   setStatus($('waitStatus'), text, 'error', actions);
 }
 
-const query = new URLSearchParams(location.search);
-const hash = new URLSearchParams(location.hash.slice(1));
-const linkError = query.get('error_description') || hash.get('error_description');
-const linkCode = query.get('error_code') || hash.get('error_code');
-
-let storedNext = '';
-try {
-  storedNext = sessionStorage.getItem('dentacare:oauth-next') || '';
-} catch {
-  storedNext = '';
-}
-const next = safeNext(nextParam() || storedNext, '');
+const linkProblem = extractOAuthError(location.search, location.hash);
+const next = safeNext(nextParam() || readStoredOAuthNext(), '');
 
 try {
+  // A confirmation or OAuth redirect can land here with ?code=: let it settle first.
+  await waitForOAuthSession();
   const profile = await getProfile();
 
   if (!profile) {
-    if (linkError) {
+    if (linkProblem) {
       showProblem(
         'This confirmation link didn’t work',
-        linkCode === 'otp_expired' ? MSG.LINK_EXPIRED : friendlyError({ message: linkError }),
+        linkProblem.code === 'otp_expired'
+          ? MSG.LINK_EXPIRED
+          : friendlyError({ code: linkProblem.code, message: linkProblem.description || linkProblem.error }),
         [{ href: ROUTES.login, label: 'Log in' }]
       );
     } else {
@@ -49,11 +52,7 @@ try {
       primaryCta.setAttribute('href', next);
       if (next !== ROUTES.book) primaryCta.textContent = 'Continue where you left off';
     }
-    try {
-      sessionStorage.removeItem('dentacare:oauth-next');
-    } catch {
-      // ignore
-    }
+    clearStoredOAuthNext();
 
     $('waitCard').hidden = true;
     $('welcomeCard').hidden = false;

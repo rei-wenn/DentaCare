@@ -2,6 +2,28 @@
 // Zero external dependencies so they run both in the browser and in Node unit tests.
 import { ROUTES, route } from './routes.js';
 
+// Did Supabase just send the browser back here with a sign-in result?
+// PKCE (?code=), email links (?token_hash=) or the implicit flow (#access_token=).
+export function hasOAuthCallbackParams(search = '', hash = '') {
+  return /(?:[?&]code=|[?&]token_hash=)/.test(search || '') || /(?:access_token=|refresh_token=)/.test(hash || '');
+}
+
+// An OAuth failure Supabase or Google reported in the URL, from either the
+// query string or the hash fragment. Returns null when there is none.
+export function extractOAuthError(search = '', hash = '') {
+  const sources = [search || '', (hash || '').replace(/^#/, '')];
+  for (const raw of sources) {
+    const params = new URLSearchParams(raw.replace(/^\?/, ''));
+    const error = params.get('error');
+    const code = params.get('error_code');
+    const description = params.get('error_description');
+    if (error || code || description) {
+      return { error: error || code || 'oauth_error', code: code || error || null, description: description || '' };
+    }
+  }
+  return null;
+}
+
 export async function waitForOAuthSession({
   timeoutMs = 8000,
   client,
@@ -12,10 +34,7 @@ export async function waitForOAuthSession({
   const existing = (await client.auth.getSession())?.data?.session ?? null;
   if (existing) return existing;
 
-  const hasCallbackParams =
-    /(?:[?&]code=|[?&]token_hash=)/.test(search) || /(?:access_token=|refresh_token=)/.test(hash);
-
-  if (!hasCallbackParams) return null;
+  if (!hasOAuthCallbackParams(search, hash)) return null;
 
   return new Promise((resolve) => {
     let settled = false;
@@ -39,7 +58,12 @@ export async function waitForOAuthSession({
     }, timeoutMs);
 
     const { data } = client.auth.onAuthStateChange((event, session) => {
-      if (session && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED')) {
+      // auth-js emits INITIAL_SESSION only after it has tried the URL's code,
+      // so a null session there means the exchange failed: settle now instead
+      // of waiting out the timeout.
+      if (event === 'INITIAL_SESSION') {
+        finish(session);
+      } else if (session && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
         finish(session);
       }
     });

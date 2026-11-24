@@ -447,6 +447,7 @@ function initProfileTab(activeSession, me) {
       if (me.avatar_url) {
         avatarEl.textContent = '';
         const img = document.createElement('img');
+        img.referrerPolicy = 'no-referrer';
         img.src = me.avatar_url;
         img.alt = name;
         img.style.width = '100%';

@@ -56,6 +56,32 @@ const supabase = createClient(url, key);
 let failures = 0;
 let pendingMigration = 0;
 let pendingFunctions = 0;
+let pendingAuth = 0;
+
+// Sign-in providers switched on in the Supabase project (Dashboard settings,
+// which config.toml does not change on the hosted project).
+async function checkAuthProviders() {
+  try {
+    const res = await fetch(`${url.replace(/\/+$/, '')}/auth/v1/settings`, { headers: { apikey: key } });
+    if (!res.ok) {
+      console.log(`WARN  auth settings: HTTP ${res.status}`);
+      pendingAuth++;
+      return;
+    }
+    const external = (await res.json())?.external ?? {};
+    console.log(`${external.email ? 'OK  ' : 'WARN'}  auth.external.email: ${external.email ? 'enabled' : 'DISABLED'}`);
+    if (!external.email) pendingAuth++;
+    if (external.google) {
+      console.log('OK    auth.external.google: enabled');
+    } else {
+      console.log('WARN  auth.external.google: DISABLED — enable Google in Supabase Dashboard -> Authentication -> Sign In / Providers');
+      pendingAuth++;
+    }
+  } catch (err) {
+    console.log(`WARN  auth settings: probe failed (${err instanceof Error ? err.message : String(err)})`);
+    pendingAuth++;
+  }
+}
 
 async function checkTable(table, { adminOnly = false, optionalPending = false } = {}) {
   const { data, error } = await supabase.from(table).select('*').limit(1);
@@ -157,6 +183,10 @@ async function checkEdgeFunction(name, { expectRejectUnauthorized = false } = {}
   }
 }
 
+console.log('\n-- auth providers --');
+await checkAuthProviders();
+
+console.log('\n-- tables --');
 // Tables visible to anon/linked key (public reads)
 await checkTable('clinic_info');
 await checkTable('services');
@@ -282,13 +312,18 @@ if (svc.data && den.data) {
   console.log('INFO  skipped (no service/dentist rows to test with)');
 }
 
-if (failures === 0 && pendingMigration === 0 && pendingFunctions === 0) {
+if (failures === 0 && pendingMigration === 0 && pendingFunctions === 0 && pendingAuth === 0) {
   console.log('\nPASS: backend, schema, and Edge Functions are connected and verified.');
 } else if (failures === 0) {
   console.log(
     `\nPASS (with notes): connected, ${pendingMigration} schema item(s) and ${pendingFunctions} Edge Function probe(s) pending deployment.`
   );
-  console.log('Run `npm run db:push` and `npm run fn:deploy`, then re-run `npm run verify`.');
+  if (pendingMigration || pendingFunctions) {
+    console.log('Run `npm run db:push` and `npm run fn:deploy`, then re-run `npm run verify`.');
+  }
+  if (pendingAuth) {
+    console.log(`${pendingAuth} auth provider note(s): see the WARN lines under "-- auth providers --" (Supabase Dashboard setup).`);
+  }
 } else {
   console.log(`\nFAIL: ${failures} critical check(s) failed.`);
   process.exit(1);

@@ -7,7 +7,7 @@
 // After login: no username -> complete-profile, admin -> dashboard,
 // patient -> ?next= page (default: booking).
 import { supabase } from '../core/supabase.js';
-import { getProfile, pageUrl, pathAfterLogin, nextParam, startGoogleSignIn } from '../core/auth.js';
+import { getProfile, pageUrl, pathAfterLogin, nextParam, startGoogleSignIn, extractOAuthError } from '../core/auth.js';
 import { MSG, friendlyError, errorCode, isSetupError } from '../core/errors.js';
 import { checkEmail } from '../core/validate.js';
 import { $, setFieldError, showFieldErrors, setStatus, setBusy, wirePasswordToggles } from '../core/form.js';
@@ -30,9 +30,26 @@ if (params.get('notice') === 'book' || next === ROUTES.book) {
 if (params.get('reset') === 'ok') {
   setStatus($('notice'), 'Your password has been updated. Log in with your new password.', 'success');
 }
-if (params.get('error_description')) {
-  setStatus($('notice'), friendlyError({ message: params.get('error_description') }, MSG.GOOGLE_FAILED));
+// A Google sign-in that failed or was cancelled, reported in the query or the hash.
+const oauthError = extractOAuthError(location.search, location.hash);
+if (oauthError) {
+  const cancelled = oauthError.error === 'access_denied' || oauthError.code === 'access_denied';
+  setStatus(
+    $('notice'),
+    cancelled
+      ? MSG.GOOGLE_CANCELLED
+      : friendlyError({ code: oauthError.code, message: oauthError.description || oauthError.error }, MSG.GOOGLE_FAILED),
+    cancelled ? 'info' : 'error'
+  );
 }
+
+// Back from Google's account chooser: the page may come from the back/forward
+// cache with its buttons still saying "Opening Google…".
+window.addEventListener('pageshow', (event) => {
+  if (!event.persisted) return;
+  setBusy($('googleBtn'), false);
+  setBusy(submitBtn, false);
+});
 
 // ---------- PART 2: Already signed in? Skip this page ----------
 try {

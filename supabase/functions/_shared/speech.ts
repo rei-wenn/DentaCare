@@ -34,15 +34,16 @@ export const MAX_TTS_CHARS = 700;
 const DEFAULT_TIMEOUT_MS = 25_000;
 
 /**
- * The assistant's voice: a calm, crisp, quietly confident AI with a soft
- * Irish lilt, efficient, warm and lightly witty. The same voice for patients
- * and staff; staff just get a brisker pace.
+ * The assistant's voice: a refined AI butler. Male, received-pronunciation
+ * British accent, slightly lower pitch, measured, formal and sophisticated,
+ * with a dry, understated wit. The same voice for patients and staff; staff
+ * just get a brisker briefing pace.
  */
 export const VOICE_PERSONA_STYLE: Record<SpeechStyle, string> = {
   cheerful:
-    'Calm, crisp and quietly confident, like a capable AI assistant. Soft Irish accent, warm and composed, clear diction, measured pace, a hint of dry wit.',
+    'A refined, highly capable AI butler. Male voice with a polished British accent (received pronunciation), pitched slightly low. Measured, unhurried pace with deliberate pauses; formal, sophisticated and impeccably courteous; calm and quietly confident, with a dry, understated wit. Crisp consonants, never bubbly or excitable.',
   briefing:
-    'Crisp, efficient and composed, like an AI assistant giving a quick status briefing. Soft Irish accent, clear diction, brisk but unhurried, quietly confident.',
+    'A refined, highly capable AI butler giving a concise status briefing. Male voice with a polished British accent (received pronunciation), pitched slightly low. Crisp, efficient and composed; formal and precise, brisk but never rushed, with a dry, understated wit.',
 };
 
 export type SpeechConfig = {
@@ -268,7 +269,7 @@ export async function synthesizeSpeech({
         headers: { Authorization: `Bearer ${config.key}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           model: getEnv('DR_QUACK_TTS_MODEL') ?? 'gpt-4o-mini-tts',
-          voice: getEnv('DR_QUACK_TTS_VOICE') ?? 'sage',
+          voice: getEnv('DR_QUACK_TTS_VOICE') ?? 'onyx',
           input: text,
           instructions: delivery,
           response_format: 'mp3',
@@ -281,7 +282,7 @@ export async function synthesizeSpeech({
   }
 
   const model = getEnv('DR_QUACK_TTS_MODEL') ?? 'gemini-3.8-flash-tts';
-  const voice = getEnv('DR_QUACK_TTS_VOICE') ?? 'Kore';
+  const voice = getEnv('DR_QUACK_TTS_VOICE') ?? 'Charon';
   const headers = { 'Content-Type': 'application/json', 'x-goog-api-key': config.key };
 
   let data: unknown;

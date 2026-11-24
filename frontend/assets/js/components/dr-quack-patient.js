@@ -26,13 +26,13 @@ function humanizeToolName(name) {
   return 'Confirm this action';
 }
 
-async function fetchLiveSlotsForPreview(data, preferredService = null) {
-  const service = preferredService || data.services[0];
-  if (!service || !data.dentists?.length) return null;
+/** Real open times for one treatment, from the given dentists only (never a stand-in). */
+async function fetchLiveSlotsForPreview(service, dentists) {
+  if (!service || !dentists?.length) return null;
   const baseDate = todayInManila();
-  for (let offset = 0; offset <= 3; offset++) {
+  for (let offset = 0; offset <= 6; offset++) {
     const checkDate = addDaysManila(baseDate, offset);
-    for (const dentist of data.dentists.slice(0, 2)) {
+    for (const dentist of dentists) {
       try {
         const res = await supabase.rpc('get_available_slots', {
           p_dentist_id: dentist.id,
@@ -55,6 +55,47 @@ async function fetchLiveSlotsForPreview(data, preferredService = null) {
 
 // Pain, swelling, bleeding and the like: Dr. Quack shows a heads-up.
 const URGENT_PATTERN = /pain|toothache|ache|hurt|swell|swollen|fever|bleed|trauma|emergency/;
+
+// What the person is after, so the offline answers match the question.
+// "available services" is a question about treatments, not a booking.
+const BOOK_PATTERN = /\b(book|booking|schedule|reserve|appointment|slots?|open times?|when is .* free|free on)\b/;
+const SERVICES_PATTERN = /\b(services?|treatments?|procedures?|offer|offered)\b/;
+
+// Words too generic to identify one treatment on their own.
+const GENERIC_SERVICE_WORDS = new Set(['and', 'dental', 'treatment', 'teeth', 'tooth', 'care']);
+
+/** The treatment the question names, by full name or a distinctive word ("braces", "whitening"). */
+export function findServiceInText(q, services = []) {
+  return (
+    services.find((s) => q.includes(s.name.toLowerCase())) ||
+    services.find((s) =>
+      s.name
+        .toLowerCase()
+        .split(/\s+/)
+        .filter((w) => w.length >= 4 && !GENERIC_SERVICE_WORDS.has(w))
+        .some((w) => q.includes(w.replace(/s$/, '')))
+    ) ||
+    null
+  );
+}
+
+/** The dentist the question names, by surname ("de guzman") or first name ("bianca"). */
+export function findDentistInText(q, dentists = []) {
+  return (
+    dentists.find((d) => {
+      const words = String(d.full_name || '')
+        .toLowerCase()
+        .replace(/^(dr|dra|doctor)\.?\s+/, '')
+        .split(/\s+/)
+        .filter(Boolean);
+      // Surname = everything after the last middle initial ("M."), else the last word.
+      const initial = words.map((w) => /^[a-z]\.$/.test(w)).lastIndexOf(true);
+      const surname = initial >= 0 ? words.slice(initial + 1).join(' ') : words[words.length - 1];
+      const first = words[0];
+      return (surname && q.includes(surname)) || (first && first.length >= 4 && q.includes(first));
+    }) || null
+  );
+}
 
 /** Offline answers from public clinic data, used when the server can't be reached. */
 async function generateFallbackReply(question) {
@@ -91,20 +132,39 @@ async function generateFallbackReply(question) {
     };
   }
 
-  const matchedService = data.services.find(
-    (s) => q.includes(s.name.toLowerCase().split(' ')[0]) || q.includes(s.name.toLowerCase())
-  );
-  if (matchedService) {
+  const services = data.services || [];
+  const dentists = data.dentists || [];
+  const matchedService = findServiceInText(q, services);
+  const matchedDentist = findDentistInText(q, dentists);
+  const wantsToBook = BOOK_PATTERN.test(q);
+
+  // "What services are available?" lists treatments; it is not a booking.
+  if (SERVICES_PATTERN.test(q) && !wantsToBook && !matchedService) {
+    const lines = services.map((s) => `• ${s.name} (~${s.duration_minutes ?? 30} min)`).join('\n');
     return {
-      reply:
-        `A ${matchedService.name} visit usually takes about ${matchedService.duration_minutes ?? 30} minutes. ` +
-        'Your dentist will confirm the final steps and cost before starting.',
-      richCards: [{ type: 'service', service: matchedService }],
+      reply: lines
+        ? `Here's what we offer:\n${lines}\nYour dentist confirms the final plan and cost after a check. Would you like to book one of these?`
+        : 'You can see every treatment we offer on the Services page.',
+      richCards: [{ type: 'cta', label: 'Browse treatments', href: ROUTES.services }],
     };
   }
 
-  if (/slot|open|book|available|schedule|appointment|week|tomorrow|today/.test(q)) {
-    const preview = await fetchLiveSlotsForPreview(data);
+  if (wantsToBook) {
+    const bookHref = route(ROUTES.book, {
+      service: matchedService?.id,
+      dentist: matchedDentist?.id,
+    });
+    if (!matchedService) {
+      // Don't guess a treatment: ask, and keep the dentist they named.
+      return {
+        reply: `Happy to help you book${matchedDentist ? ` with ${matchedDentist.full_name}` : ''}! Which treatment do you need? For example: ${services
+          .slice(0, 4)
+          .map((s) => s.name)
+          .join(', ')}.`,
+        richCards: [{ type: 'cta', label: 'Choose a treatment and time', href: bookHref }],
+      };
+    }
+    const preview = await fetchLiveSlotsForPreview(matchedService, matchedDentist ? [matchedDentist] : dentists);
     if (preview) {
       return {
         reply:
@@ -114,8 +174,24 @@ async function generateFallbackReply(question) {
       };
     }
     return {
-      reply: 'You can choose your treatment, dentist and time on the booking page, and only request a slot that is really open.',
-      richCards: [{ type: 'cta', label: 'Choose a date & time', href: ROUTES.book }],
+      reply: `I couldn't find an open time for ${matchedService.name}${matchedDentist ? ` with ${matchedDentist.full_name}` : ''} this week. You can look further ahead on the booking page.`,
+      richCards: [{ type: 'cta', label: 'Choose a date & time', href: bookHref }],
+    };
+  }
+
+  if (matchedDentist) {
+    return {
+      reply: `${matchedDentist.full_name} is our ${matchedDentist.specialization || 'general dentist'}.${matchedDentist.bio ? ` ${matchedDentist.bio}` : ''} Would you like to book a visit with them?`,
+      richCards: [{ type: 'cta', label: 'Meet our dentists', href: ROUTES.about }],
+    };
+  }
+
+  if (matchedService) {
+    return {
+      reply:
+        `A ${matchedService.name} visit usually takes about ${matchedService.duration_minutes ?? 30} minutes. ` +
+        'Your dentist will confirm the final steps and cost before starting.',
+      richCards: [{ type: 'service', service: matchedService }],
     };
   }
 

@@ -3,7 +3,7 @@
 import { supabase } from './supabase.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 import { MSG, friendlyError } from './errors.js';
-import { ROUTES, route } from './routes.js';
+import { ROUTES } from './routes.js';
 import {
   waitForOAuthSession as waitOAuthCore,
   getAuthProviders,
@@ -13,9 +13,50 @@ import {
   safeNext,
   nextParam,
   pathAfterLogin,
+  hasOAuthCallbackParams,
+  extractOAuthError,
 } from './auth-helpers.js';
 
-export { getAuthProviders, hasProvider, displayName, pageUrl, safeNext, nextParam, pathAfterLogin };
+export {
+  getAuthProviders,
+  hasProvider,
+  displayName,
+  pageUrl,
+  safeNext,
+  nextParam,
+  pathAfterLogin,
+  hasOAuthCallbackParams,
+  extractOAuthError,
+};
+
+// Where a Google sign-in should land afterwards. Kept in sessionStorage so the
+// OAuth redirect URL itself stays query-free (exact Redirect URL allowlists).
+export const OAUTH_NEXT_KEY = 'dentacare:oauth-next';
+
+export function readStoredOAuthNext() {
+  try {
+    return sessionStorage.getItem(OAUTH_NEXT_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function clearStoredOAuthNext() {
+  try {
+    sessionStorage.removeItem(OAUTH_NEXT_KEY);
+  } catch {
+    // storage blocked: nothing stored to clear
+  }
+}
+
+function storeOAuthNext(value) {
+  try {
+    if (value) sessionStorage.setItem(OAUTH_NEXT_KEY, value);
+    else sessionStorage.removeItem(OAUTH_NEXT_KEY);
+  } catch {
+    // storage blocked: the user lands on the default page after sign-in
+  }
+}
 
 export async function getSession() {
   const { data } = await supabase.auth.getSession();
@@ -101,26 +142,22 @@ async function googleProviderEnabled() {
 }
 
 // "Continue with Google" (login and sign-up pages). Sends the browser to
-// Google and on to complete-profile.html, keeping a safe ?next= page.
-// Returns null once the redirect starts, or a message to show the user.
+// Google and on to complete-profile.html; a safe ?next= page waits in
+// sessionStorage. Returns null once the redirect starts, or a message to show.
 export async function startGoogleSignIn(next = '') {
   const safe = safeNext(next, '');
-  try {
-    if (safe) sessionStorage.setItem('dentacare:oauth-next', safe);
-    else sessionStorage.removeItem('dentacare:oauth-next');
-  } catch {
-    // storage blocked: complete-profile still reads ?next= from the URL
-  }
+  storeOAuthNext(safe);
   try {
     if (!(await googleProviderEnabled())) {
       console.warn('[DentaCare] Google sign-in is off. Enable it in Supabase: Authentication -> Sign In / Providers -> Google.');
       return MSG.GOOGLE_DISABLED;
     }
-    const target = route(ROUTES.completeProfile, safe ? { next: safe } : {});
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: pageUrl(target),
+        // No query string: Supabase only honours redirect URLs on its allowlist,
+        // and a ?next= suffix made exact entries miss (falling back to the Site URL).
+        redirectTo: pageUrl(ROUTES.completeProfile),
         queryParams: { prompt: 'select_account' },
         skipBrowserRedirect: true,
       },

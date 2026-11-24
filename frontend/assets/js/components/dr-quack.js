@@ -24,6 +24,8 @@ import { supabase } from '../core/supabase.js';
 import { callDrQuack, synthesizeSpeech, transcribeSpeech } from './dr-quack-client.js';
 import { DR_QUACK_MOODS, createDuckSvg, setDuckVoiceState } from './dr-quack-avatar.js';
 import { createPatientMode } from './dr-quack-patient.js';
+import { renderReply } from './dr-quack-format.js';
+import { prepareWordReveal } from './dr-quack-reveal.js';
 import { createStaffMode } from './dr-quack-staff.js';
 import { createVoiceIO, getSpeechSupport } from './dr-quack-voice.js';
 
@@ -394,46 +396,69 @@ export function mountDrQuack() {
 
   /**
    * Reads a reply aloud in voice mode. Replies queue so none cut another off.
-   * `onStart` runs when the voice actually starts (or speaking is skipped).
+   * `onStart` runs when the voice actually starts (or speaking is skipped),
+   * `onProgress(fraction, spoken)` as it gets through the spoken text, and `onEnd` once it
+   * has finished, been stopped or failed.
    */
-  function speakReply(text, { force = false, onStart = null } = {}) {
+  function speakReply(text, { force = false, onStart = null, onProgress = null, onEnd = null } = {}) {
     if (!speechSupport.tts || !text || (!force && !willSpeak())) {
       onStart?.();
+      onEnd?.();
       return;
     }
     const gen = speechGen;
     speechChain = speechChain
-      .then(() => (gen === speechGen ? voice.speak(text, voiceStyle(), { onStart }) : null))
+      .then(() => (gen === speechGen ? voice.speak(text, voiceStyle(), { onStart, onProgress }) : null))
       .catch(() => null)
-      .finally(() => onStart?.());
+      .finally(() => {
+        onStart?.();
+        onEnd?.();
+      });
   }
 
-  // Replies waiting for their voice to start. Flushed when speech is stopped.
+  // Spoken replies still being revealed. All shown in full when speech stops.
   const pendingReveals = new Set();
-  const REVEAL_TIMEOUT_MS = 8000;
+  // The server voice can take 10+ s to generate; a failed one falls back in ~1 s.
+  const REVEAL_TIMEOUT_MS = 15000;
 
   /**
-   * In voice mode a reply's text appears the moment the voice starts saying
-   * it. Until then the typing dots stay up. Never longer than a few seconds,
-   * so a slow or failed voice never hides an answer.
+   * In voice mode a reply is written out as Dr. Quack says it: the typing
+   * dots stay up until the voice actually starts, then the words appear in
+   * step with it (word by word where the voice reports words, otherwise
+   * sentence by sentence or with the clip's playback), and the full reply,
+   * cards and buttons included, is there once the voice ends. A voice that
+   * hasn't started within a few seconds never hides the answer.
    */
-  function holdUntilSpoken(turn) {
+  function revealAsSpoken(turn, bubble) {
     turn.hidden = true;
     const typing = showTypingIndicator();
     messages.insertBefore(typing, turn);
-    let timer = 0;
-    const reveal = () => {
-      if (!pendingReveals.has(reveal)) return;
-      pendingReveals.delete(reveal);
+    const words = prepareWordReveal(bubble, { onGrow: scrollToEnd });
+    let started = false;
+
+    const start = () => {
+      if (started) return;
+      started = true;
       clearTimeout(timer);
       typing.remove();
       turn.hidden = false;
       scrollToEnd();
+    };
+    const finish = () => {
+      if (!pendingReveals.has(finish)) return;
+      pendingReveals.delete(finish);
+      start();
+      words.finish();
       turn.querySelector('.dq-confirm .btn, .dq-plan .btn')?.focus({ preventScroll: true });
     };
-    pendingReveals.add(reveal);
-    timer = setTimeout(reveal, REVEAL_TIMEOUT_MS);
-    return reveal;
+    const progress = (fraction, spoken) => {
+      if (!started) start();
+      words.progress(fraction, spoken);
+    };
+
+    pendingReveals.add(finish);
+    const timer = setTimeout(finish, REVEAL_TIMEOUT_MS);
+    return { onStart: start, onProgress: progress, onEnd: finish };
   }
 
   function revealPendingReplies() {
@@ -520,7 +545,10 @@ export function mountDrQuack() {
       avatar.append(createDuckSvg(28, turnMood, document, { static: true }));
       turn.append(avatar);
     }
-    const bubble = node('div', `dq-bubble dq-bubble--${who}`, text);
+    // Replies carry light Markdown (**bold**, bullets); show it formatted,
+    // not as raw asterisks. What the user typed stays exactly as typed.
+    const bubble = node('div', `dq-bubble dq-bubble--${who}`, who === 'bot' ? null : text);
+    if (who === 'bot' && text) renderReply(bubble, text);
     if (typeof decorate === 'function') decorate(bubble);
     turn.append(bubble);
 
@@ -543,7 +571,7 @@ export function mountDrQuack() {
       }
       if (willSpeak() && spoken) {
         messages.append(turn);
-        speakReply(spoken, { onStart: holdUntilSpoken(turn) });
+        speakReply(spoken, revealAsSpoken(turn, bubble));
         return bubble;
       }
     }

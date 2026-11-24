@@ -2,10 +2,77 @@
 // (sign-up is linked from the login and booking pages).
 // Signed in: avatar pill, My Portal (for patients), Book, Dashboard (for admins),
 // "Finish sign-up" (for Google users without a username), and Log Out.
-import { getProfile, displayName, signOut } from '../core/auth.js';
-import { ROUTES } from '../core/routes.js';
+import {
+  getProfile,
+  displayName,
+  signOut,
+  waitForOAuthSession,
+  hasOAuthCallbackParams,
+  extractOAuthError,
+  pathAfterLogin,
+  readStoredOAuthNext,
+  clearStoredOAuthNext,
+} from '../core/auth.js';
+import { ROUTES, route } from '../core/routes.js';
 
 const authBox = document.querySelector('.auth');
+
+// Pages that read sign-in results from their own URL.
+const CALLBACK_PAGES = [ROUTES.completeProfile, ROUTES.welcome, ROUTES.resetPassword, ROUTES.login, ROUTES.signup];
+
+// When Supabase rejects the redirect URL it falls back to the Site URL, so a
+// Google sign-in can land on any page as /?code=... or /?error=.... Finish it
+// here and send the user on. Returns true when it is navigating away.
+async function settleOAuthFallback() {
+  if (CALLBACK_PAGES.some((page) => location.pathname.endsWith(page))) return false;
+  const hasCallback = hasOAuthCallbackParams(location.search, location.hash);
+  const oauthError = extractOAuthError(location.search, location.hash);
+  if (!hasCallback && !oauthError) return false;
+
+  let session = null;
+  try {
+    session = await waitForOAuthSession();
+  } catch {
+    session = null;
+  }
+
+  // Strip the one-time code / tokens / error from the address bar either way.
+  const cleaned = new URL(location.href);
+  for (const key of ['code', 'state', 'token_hash', 'type', 'error', 'error_code', 'error_description']) {
+    cleaned.searchParams.delete(key);
+  }
+  cleaned.hash = '';
+  history.replaceState(null, '', cleaned);
+
+  if (!session) {
+    if (oauthError) {
+      location.replace(
+        route(ROUTES.login, { error: oauthError.error, error_code: oauthError.code, error_description: oauthError.description })
+      );
+      return true;
+    }
+    return false;
+  }
+
+  let profile = null;
+  try {
+    profile = await getProfile();
+  } catch {
+    return false;
+  }
+  if (!profile) return false;
+  if (!profile.username) {
+    location.replace(ROUTES.completeProfile);
+    return true;
+  }
+  const storedNext = readStoredOAuthNext();
+  if (storedNext) {
+    clearStoredOAuthNext();
+    location.replace(pathAfterLogin(profile, storedNext));
+    return true;
+  }
+  return false;
+}
 
 function initialsFor(name) {
   const clean = String(name || '').trim();
@@ -75,4 +142,8 @@ function link(label, href, className = 'btn btn-ghost') {
   return a;
 }
 
-if (authBox) showSignedIn();
+settleOAuthFallback()
+  .catch(() => false)
+  .then((leaving) => {
+    if (!leaving && authBox) showSignedIn();
+  });

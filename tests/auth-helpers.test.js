@@ -10,6 +10,8 @@ import {
   hasProvider,
   pageUrl,
   waitForOAuthSession,
+  hasOAuthCallbackParams,
+  extractOAuthError,
 } from '../frontend/assets/js/core/auth-helpers.js';
 
 test('ROUTES includes portal and resetPassword and safeNext blocks external URLs', () => {
@@ -73,4 +75,61 @@ test('waitForOAuthSession resolves on PKCE SIGNED_IN callback event', async () =
   setTimeout(() => listener?.('SIGNED_IN', mockSession), 15);
   const resolved = await promise;
   assert.deepEqual(resolved, mockSession);
+});
+
+test('hasOAuthCallbackParams spots PKCE, email-link and implicit callbacks only', () => {
+  assert.equal(hasOAuthCallbackParams('?code=abc123', ''), true);
+  assert.equal(hasOAuthCallbackParams('?next=pages%2Fappointment.html&code=abc', ''), true);
+  assert.equal(hasOAuthCallbackParams('?token_hash=xyz&type=signup', ''), true);
+  assert.equal(hasOAuthCallbackParams('', '#access_token=t&refresh_token=r'), true);
+  assert.equal(hasOAuthCallbackParams('', ''), false);
+  assert.equal(hasOAuthCallbackParams('?next=pages%2Fappointment.html', ''), false);
+  assert.equal(hasOAuthCallbackParams('?promocode=SMILE', ''), false);
+});
+
+test('extractOAuthError reads errors from the query string or the hash', () => {
+  assert.deepEqual(extractOAuthError('?error=access_denied&error_description=User+denied', ''), {
+    error: 'access_denied',
+    code: 'access_denied',
+    description: 'User denied',
+  });
+  assert.deepEqual(extractOAuthError('', '#error=server_error&error_code=bad_oauth_state&error_description=OAuth+state+missing'), {
+    error: 'server_error',
+    code: 'bad_oauth_state',
+    description: 'OAuth state missing',
+  });
+  assert.equal(extractOAuthError('?code=abc', '#'), null);
+  assert.equal(extractOAuthError('', ''), null);
+});
+
+test('waitForOAuthSession settles at once when a failed exchange emits INITIAL_SESSION null', async () => {
+  const mockClient = {
+    auth: {
+      getSession: async () => ({ data: { session: null } }),
+      onAuthStateChange: (cb) => {
+        // auth-js replays INITIAL_SESSION to new subscribers once init has finished.
+        setTimeout(() => cb('INITIAL_SESSION', null), 5);
+        return { data: { subscription: { unsubscribe() {} } } };
+      },
+    },
+  };
+  const started = Date.now();
+  const resolved = await waitForOAuthSession({ client: mockClient, search: '?code=expired', timeoutMs: 5000 });
+  assert.equal(resolved, null);
+  assert.ok(Date.now() - started < 1000, 'must not wait for the timeout');
+});
+
+test('Google sign-in contract: clean redirectTo and bfcache button resets', () => {
+  const authJs = fs.readFileSync(path.resolve('frontend/assets/js/core/auth.js'), 'utf8');
+  assert.match(authJs, /redirectTo:\s*pageUrl\(ROUTES\.completeProfile\)/, 'redirectTo must be the bare complete-profile URL');
+  assert.doesNotMatch(authJs, /route\(ROUTES\.completeProfile/, 'no ?next= on the OAuth redirect URL');
+  assert.match(authJs, /prompt:\s*'select_account'/);
+  assert.match(authJs, /export const OAUTH_NEXT_KEY = 'dentacare:oauth-next'/);
+
+  for (const page of ['login', 'signup']) {
+    const js = fs.readFileSync(path.resolve(`frontend/assets/js/pages/${page}.js`), 'utf8');
+    assert.match(js, /addEventListener\('pageshow'/, `${page}.js must reset buttons on back/forward navigation`);
+    assert.match(js, /setBusy\(\$\('googleBtn'\), false\)/);
+    assert.match(js, /extractOAuthError\(/);
+  }
 });

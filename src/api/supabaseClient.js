@@ -40,6 +40,10 @@ const supabaseAnonKey =
 
 // ---------- PART 2: Shared client (import this everywhere) ----------
 // Only the ANON/publishable key goes in frontend code. Never put the service_role key here.
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+// Same auth settings as frontend/assets/js/core/supabase.js, so Google sign-in
+// uses PKCE (?code=) and the session is picked up from the redirect URL.
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true },
+});
 
 export const isSupabaseConfigured = () => Boolean(supabaseUrl && supabaseAnonKey);

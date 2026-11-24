@@ -11,6 +11,10 @@ import {
   nextParam,
   safeNext,
   signOut,
+  hasOAuthCallbackParams,
+  extractOAuthError,
+  readStoredOAuthNext,
+  clearStoredOAuthNext,
 } from '../core/auth.js';
 import { MSG, friendlyError, errorCode } from '../core/errors.js';
 import { checkUsername, suggestUsername } from '../core/validate.js';
@@ -18,13 +22,7 @@ import { $, setFieldError, setFieldOk, showFieldErrors, setStatus, setBusy } fro
 import { ROUTES, route } from '../core/routes.js';
 
 function resolveNext() {
-  const fromQuery = safeNext(nextParam(), '');
-  if (fromQuery) return fromQuery;
-  try {
-    return safeNext(sessionStorage.getItem('dentacare:oauth-next'), '');
-  } catch {
-    return '';
-  }
+  return safeNext(nextParam(), '') || safeNext(readStoredOAuthNext(), '');
 }
 
 const next = resolveNext();
@@ -39,23 +37,23 @@ function showProblem(title, text, actions) {
   setStatus($('waitStatus'), text, 'error', actions);
 }
 
-const query = new URLSearchParams(location.search);
-const hash = new URLSearchParams(location.hash.slice(1));
-const oauthCode = query.get('error') || hash.get('error');
-const oauthError = query.get('error_description') || hash.get('error_description');
+// Read before the URL is cleaned: was this page opened by a sign-in redirect?
+const oauthError = extractOAuthError(location.search, location.hash);
+const hadCallbackParams = hasOAuthCallbackParams(location.search, location.hash);
+
+// Remove OAuth code/tokens/errors from the URL bar while keeping ?next=
+function cleanCallbackUrl() {
+  const cleaned = new URL(location.href);
+  for (const key of ['code', 'state', 'error', 'error_code', 'error_description']) cleaned.searchParams.delete(key);
+  cleaned.hash = '';
+  history.replaceState(null, '', cleaned);
+}
 
 let session = null;
 let profile = null;
 try {
   session = (await waitForOAuthSession()) || (await getSession());
-  if (session) {
-    // Remove OAuth code/tokens from the URL bar while keeping ?next=
-    const cleaned = new URL(location.href);
-    cleaned.searchParams.delete('code');
-    cleaned.searchParams.delete('state');
-    cleaned.hash = '';
-    history.replaceState(null, '', cleaned);
-  }
+  if (session || hadCallbackParams || oauthError) cleanCallbackUrl();
   profile = await getProfile();
 } catch (error) {
   showProblem('We couldn’t finish signing you in', friendlyError(error), [
@@ -63,14 +61,16 @@ try {
   ]);
 }
 
-if (!profile && (oauthError || oauthCode)) {
-  const errMsg =
-    oauthCode === 'access_denied'
-      ? 'Google sign-in was cancelled. You can try again anytime.'
-      : friendlyError({ message: oauthError || oauthCode }, MSG.GOOGLE_FAILED);
-  showProblem('Google sign-in didn’t finish', errMsg, [
-    { href: ROUTES.signup, label: 'Try again' },
-  ]);
+if (!profile && oauthError) {
+  const cancelled = oauthError.error === 'access_denied' || oauthError.code === 'access_denied';
+  const errMsg = cancelled
+    ? MSG.GOOGLE_CANCELLED
+    : friendlyError({ code: oauthError.code, message: oauthError.description || oauthError.error }, MSG.GOOGLE_FAILED);
+  showProblem('Google sign-in didn’t finish', errMsg, [{ href: ROUTES.login, label: 'Try again' }]);
+} else if (!profile && hadCallbackParams && !$('waitStatus').textContent) {
+  // Google sent a code back but it couldn't be exchanged (expired, used twice,
+  // or opened on 127.0.0.1 instead of localhost): not the same as never signing in.
+  showProblem('Google sign-in didn’t finish', MSG.GOOGLE_FAILED, [{ href: ROUTES.login, label: 'Try again' }]);
 } else if (!profile && !$('waitStatus').textContent) {
   showProblem('You’re not signed in', 'Log in or create an account first.', [
     { href: ROUTES.login, label: 'Log in' },
@@ -78,11 +78,7 @@ if (!profile && (oauthError || oauthCode)) {
   ]);
 } else if (profile?.username) {
   // Returning user: nothing left to set up.
-  try {
-    sessionStorage.removeItem('dentacare:oauth-next');
-  } catch {
-    // ignore
-  }
+  clearStoredOAuthNext();
   location.replace(pathAfterLogin(profile, next));
 } else if (profile) {
   await showForm(profile, session);
@@ -221,6 +217,7 @@ $('profileForm').addEventListener('submit', async (e) => {
 });
 
 $('logoutBtn').addEventListener('click', async () => {
+  clearStoredOAuthNext();
   await signOut();
   location.href = ROUTES.login;
 });

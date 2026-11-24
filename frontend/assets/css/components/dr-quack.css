@@ -539,6 +539,58 @@
   text-wrap: pretty;
 }
 
+/* Voice mode: a reply is written out as it is spoken (dr-quack-reveal.js).
+   Unsaid words, empty blocks, cards and buttons stay out until their turn. */
+/* !important: cards and the Play row set their own display further down. */
+.dq-revealing .dq-w:not(.is-on),
+.dq-revealing [data-pending],
+.dq-revealing .dq-reveal-later {
+  display: none !important;
+}
+
+.dq-revealing .dq-w.is-on {
+  animation: dqWordIn 160ms var(--ease-base, ease-out) both;
+}
+
+@keyframes dqWordIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dq-revealing .dq-w.is-on {
+    animation: none;
+  }
+}
+
+/* Formatted replies: paragraphs and lists from the model's light Markdown. */
+.dq-bubble--bot .dq-md-p,
+.dq-bubble--bot .dq-md-list {
+  margin: 0;
+  white-space: normal;
+}
+
+.dq-bubble--bot .dq-md-p + *,
+.dq-bubble--bot .dq-md-list + * {
+  margin-top: 8px;
+}
+
+.dq-bubble--bot .dq-md-list {
+  padding-left: 1.25em;
+}
+
+.dq-bubble--bot .dq-md-list li + li {
+  margin-top: 4px;
+}
+
+.dq-bubble--bot strong {
+  font-weight: 600;
+}
+
 .dq-bubble--bot > .dq-slip,
 .dq-bubble--bot > .dq-link,
 .dq-bubble--bot > .dq-confirm {
