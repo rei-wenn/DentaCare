@@ -7,13 +7,13 @@
 //               recogniser does not work (Brave, Opera, Electron apps, Chromium
 //               without Google's speech service: they fail with "network") and
 //               switched to automatically when the recogniser fails that way.
-//   speak()   text-to-speech in the assistant's voice: a refined British AI
-//             butler (male, measured, formal, slightly low), rendered by the
-//             assistant's /speak route so it sounds the same everywhere. Falls
-//             back to the best matching voice installed on the device (British
-//             English male, pitched a little lower and a little slower).
+//   speak()   text-to-speech in ONE voice, "Jarvis": a formal British (en-GB)
+//             male, pitch 0.85, rate 0.9. Always the browser's own speech
+//             engine (Web Speech API), never server audio, so a reply can't
+//             switch voices halfway. The British voice is chosen once and kept
+//             for every message (see pickAssistantVoice).
 //
-// The network calls themselves are injected (`server.transcribe/synthesize`,
+// The network calls themselves are injected (`server.transcribe`,
 // see dr-quack-client.js). Recordings are sent once for transcription and
 // never stored. No innerHTML.
 
@@ -49,10 +49,11 @@ function canRecord() {
 
 /** What this browser can do. Voice mode still works for replies when only TTS exists. */
 export function getSpeechSupport() {
+  // Replies are only ever spoken by the browser's own engine (the Jarvis voice).
   const tts =
     typeof window !== 'undefined' &&
-    (typeof window.Audio === 'function' ||
-      ('speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function'));
+    'speechSynthesis' in window &&
+    typeof window.SpeechSynthesisUtterance === 'function';
   return { stt: !!SpeechRecognitionImpl || canRecord(), tts };
 }
 
@@ -60,9 +61,12 @@ export function getSpeechSupport() {
  * Same voice for everyone, a little lower than the device default and
  * unhurried: patients get a measured pace, staff a brisker briefing.
  */
+export const JARVIS_VOICE = Object.freeze({ pitch: 0.85, rate: 0.9 });
+
+/** Every style is the same Jarvis delivery, so patients and staff hear one voice. */
 export const VOICE_STYLES = Object.freeze({
-  cheerful: { pitch: 0.9, rate: 0.95 },
-  briefing: { pitch: 0.9, rate: 1.02 },
+  cheerful: JARVIS_VOICE,
+  briefing: JARVIS_VOICE,
 });
 
 const DAY_NAMES = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
@@ -104,24 +108,8 @@ export function toSpeakable(input, maxChars = 600) {
 
 /** How long a sentence waits for word timings before it is shown whole. */
 const SENTENCE_FALLBACK_MS = 600;
-/**
- * The server voice must start within this long, or the device's own voice
- * says the reply instead: a reply is never left waiting on audio.
- */
-const FIRST_CLIP_DEADLINE_MS = 2500;
-/** How long the rest of a reply may keep the listener waiting after its first sentence. */
-const NEXT_CLIP_DEADLINE_MS = 3000;
-/** Slow starts in a row before the device voice is used for the rest of the visit. */
-const MAX_SLOW_STARTS = 2;
-const TIMED_OUT = Symbol('timed out');
-
-function withDeadline(promise, ms) {
-  if (!Number.isFinite(ms)) return promise;
-  let timer = 0;
-  return Promise.race([promise, new Promise((resolve) => (timer = setTimeout(() => resolve(TIMED_OUT), ms)))]).finally(
-    () => clearTimeout(timer)
-  );
-}
+/** How long the first reply waits for the browser to list its voices (Chrome loads them late). */
+const VOICE_WAIT_MS = 1500;
 
 /**
  * Splits a reply into a short lead (the first sentence or two, at least
@@ -201,28 +189,56 @@ export function splitForSpeech(text, maxLen = 180) {
 const FEMALE_NAMES = /(emily|moira|sonia|libby|maisie|hollie|abbie|bella|olivia|amy|serena|kate|fiona|aria|jenny|ava|emma|michelle|natasha|clara|samantha|karen|tessa|zira|rosa|female|google uk english female)/i;
 const MALE_NAMES = /(connor|david|mark|guy|james|daniel|george|ryan|thomas|william|eric|roger|christopher|andrew|brian|alfie|elliot|ethan|noah|oliver|arthur|\bmale\b)/i;
 
+/** The voices Jarvis should be, in order, when the device has them. */
+const JARVIS_NAMES = /\b(daniel|george|arthur)\b/i;
+
+const isBritish = (v) => {
+  const lang = String(v?.lang || '').toLowerCase().replace('_', '-');
+  return lang === 'en-gb' || lang === 'en-uk' || /\buk\b|british|united kingdom/i.test(`${v?.name || ''} ${v?.voiceURI || ''}`);
+};
+
 /**
- * Ranks installed voices for the assistant's sound: a British English male
- * voice first (Ryan, Thomas, George, Daniel, "UK English Male"), natural or
- * neural over robotic, and a male voice over a female one wherever one exists.
+ * How well a voice fits Jarvis: 3 = Daniel, George or Arthur in British
+ * English; 2 = another British male voice (Ryan, Thomas, "UK English Male");
+ * 1 = a British voice that doesn't say it is female; 0 = not Jarvis.
+ */
+export function jarvisTier(v) {
+  if (!v || !isBritish(v)) return 0;
+  const name = `${v.name || ''} ${v.voiceURI || ''}`;
+  // Female first: "Female" contains "male".
+  if (FEMALE_NAMES.test(name)) return 0;
+  if (JARVIS_NAMES.test(name)) return 3;
+  if (MALE_NAMES.test(name)) return 2;
+  return 1;
+}
+
+/**
+ * Picks the Jarvis voice: strictly a British English male voice when the
+ * device has one (Daniel, George, Arthur first), natural or neural over
+ * robotic within the same tier. Only a device with no British male voice at
+ * all gets the closest other English voice, a male one wherever one exists.
  */
 export function pickAssistantVoice(voices, lang = 'en-PH') {
   const list = Array.from(voices || []).filter((v) => /^en([-_]|$)/i.test(v.lang || ''));
   if (!list.length) return null;
+  const quality = (v) =>
+    (/natural|neural|online|enhanced|premium/i.test(`${v.name || ''} ${v.voiceURI || ''}`) ? 2 : 0) + (v.localService ? 0.5 : 0);
+  const british = list.filter((v) => jarvisTier(v) > 0);
+  if (british.length) {
+    return british.slice().sort((a, b) => jarvisTier(b) - jarvisTier(a) || quality(b) - quality(a))[0];
+  }
+  // No British voice on this device: the nearest match, so there is still a voice.
   const wanted = String(lang).toLowerCase().replace('_', '-');
   const score = (v) => {
     const name = `${v.name || ''} ${v.voiceURI || ''}`;
     const vLang = String(v.lang || '').toLowerCase().replace('_', '-');
-    let s = 0;
-    if (vLang === 'en-gb' || /\buk\b|british|united kingdom/i.test(name)) s += 9;
-    else if (vLang === 'en-ie' || vLang === 'en-au' || vLang === 'en-nz') s += 3;
+    let s = quality(v) * 2;
+    if (vLang === 'en-ie' || vLang === 'en-au' || vLang === 'en-nz') s += 3;
     else if (vLang === wanted) s += 2;
     else if (/^en-(us|ph)/.test(vLang)) s += 1;
-    if (/natural|neural|online|enhanced|premium/i.test(name)) s += 4;
-    // Female first: "Female" contains "male".
+    if (vLang === 'en-gb') s += 9;
     if (FEMALE_NAMES.test(name)) s -= 8;
     else if (MALE_NAMES.test(name)) s += 6;
-    if (v.localService) s += 0.5;
     return s;
   };
   return list.slice().sort((a, b) => score(b) - score(a))[0];
@@ -279,8 +295,8 @@ function writeStickyEngine(value) {
  *   onFinal(text)    the finished transcript (non-empty)
  *   onState(state)   { listening, speaking, transcribing }
  *   onError(message) a friendly message for the status line
- *   server           { transcribe(blob, mimeType) -> { ok, text } | { ok: false, unavailable? },
- *                      synthesize(text, style)    -> { ok, blob }  | { ok: false, unavailable? } }
+ *   server           { transcribe(blob, mimeType) -> { ok, text } | { ok: false, unavailable? } }
+ *                    Speech out never uses the server: always the browser's Jarvis voice.
  */
 /**
  * The language to listen in. A bare "en" (the page's lang) makes Chrome and
@@ -310,24 +326,49 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
   let listenToken = 0;
   let recognition = null;
   let recorder = null; // { stop(send), abort() }
-  let audioEl = null;
-  let audioDone = null;
   let serverSttOff = !server?.transcribe;
-  let serverTtsOff = !server?.synthesize;
-  let ttsFailures = 0;
   let sttFailures = 0;
-  let slowStarts = 0;
-  const audioCache = new Map();
 
   const emit = () => onState?.({ listening, speaking, transcribing });
 
+  // Once a British (Jarvis) voice is chosen it is kept for every message.
+  // The browser can re-list its voices (new objects, same voices), so the
+  // chosen one is found again by its id rather than re-ranked.
   function refreshVoice() {
     if (!synth) return;
-    deviceVoice = pickAssistantVoice(synth.getVoices(), speechLang) || deviceVoice;
+    const voices = synth.getVoices();
+    if (deviceVoice && jarvisTier(deviceVoice) > 0) {
+      const same = voices.find((v) => v.voiceURI === deviceVoice.voiceURI && v.name === deviceVoice.name);
+      if (same) {
+        deviceVoice = same;
+        return;
+      }
+    }
+    deviceVoice = pickAssistantVoice(voices, speechLang) || deviceVoice;
   }
   if (synth) {
     refreshVoice();
     synth.addEventListener?.('voiceschanged', refreshVoice);
+  }
+
+  /**
+   * Chrome lists its voices a moment after the page loads; speaking before
+   * then uses the default (often American) voice. The first reply waits
+   * briefly for the list so it is Jarvis too.
+   */
+  function voiceReady() {
+    refreshVoice();
+    if (!synth || deviceVoice) return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        synth.removeEventListener?.('voiceschanged', done);
+        refreshVoice();
+        resolve();
+      };
+      const timer = setTimeout(done, VOICE_WAIT_MS);
+      synth.addEventListener?.('voiceschanged', done);
+    });
   }
 
   function sttEngine() {
@@ -639,66 +680,8 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
   }
 
   // ---------- Text-to-speech ----------
-  async function fetchServerAudio(spoken, style) {
-    const key = `${style}|${spoken}`;
-    if (audioCache.has(key)) return audioCache.get(key);
-    let res;
-    try {
-      res = await server.synthesize(spoken, style);
-    } catch {
-      res = { ok: false };
-    }
-    if (!res?.ok || !res.blob) {
-      if (res?.unavailable || ++ttsFailures >= 3) serverTtsOff = true;
-      return null;
-    }
-    ttsFailures = 0;
-    const url = URL.createObjectURL(res.blob);
-    audioCache.set(key, url);
-    if (audioCache.size > 6) {
-      const [oldKey, oldUrl] = audioCache.entries().next().value;
-      audioCache.delete(oldKey);
-      URL.revokeObjectURL(oldUrl);
-    }
-    return url;
-  }
-
   /**
-   * Plays the server's clip. One clip has no word timings, so progress is
-   * how far playback has got (read every animation frame while it plays).
-   */
-  function playUrl(url, token, started, progress) {
-    return new Promise((resolve) => {
-      if (token !== speakToken) return resolve(false);
-      const el = new window.Audio(url);
-      audioEl = el;
-      let frame = 0;
-      const tick = () => {
-        if (token !== speakToken || el.paused || el.ended) return;
-        if (el.duration > 0 && Number.isFinite(el.duration)) progress(el.currentTime / el.duration);
-        frame = requestAnimationFrame(tick);
-      };
-      const done = (value) => {
-        cancelAnimationFrame(frame);
-        resolve(value);
-      };
-      audioDone = () => done(false);
-      el.onplaying = () => {
-        started();
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(tick);
-      };
-      el.onended = () => {
-        progress(1);
-        done(true);
-      };
-      el.onerror = () => done(null);
-      el.play().catch(() => done(null));
-    });
-  }
-
-  /**
-   * The device's own voice, one sentence per utterance. Where the engine
+   * The Jarvis voice, one sentence per utterance. Where the engine
    * reports word boundaries, progress follows each word as it is said;
    * where it doesn't, each sentence counts as said the moment it starts, so
    * the text still appears sentence by sentence in step with the voice.
@@ -722,7 +705,8 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
         offset = end;
         const utterance = new window.SpeechSynthesisUtterance(chunk);
         if (deviceVoice) utterance.voice = deviceVoice;
-        utterance.lang = deviceVoice?.lang || speechLang;
+        // Without a chosen voice, asking for British English still steers the engine to one.
+        utterance.lang = deviceVoice?.lang || 'en-GB';
         utterance.pitch = pitch;
         utterance.rate = rate;
         let fallback = 0;
@@ -749,36 +733,6 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
       };
       next();
     });
-  }
-
-  /**
-   * The server's voice, lead sentence first: both clips are requested at
-   * once, the short lead comes back fastest and plays while the rest is
-   * still being made. Returns true (said), false (stopped), or
-   * { from } when the device voice must take over from character `from`
-   * (server too slow, failed, or playback refused).
-   */
-  async function speakWithServer(spoken, style, token, started, progress) {
-    const parts = splitLead(spoken);
-    const total = spoken.length || 1;
-    const clips = parts.map((part) => fetchServerAudio(part, style));
-    let offset = 0;
-    for (let i = 0; i < parts.length; i++) {
-      const start = Math.max(spoken.indexOf(parts[i], offset), offset);
-      const end = start + parts[i].length;
-      offset = end;
-      // Without a device voice to fall back on, waiting is the only option.
-      const deadline = synth ? (i === 0 ? FIRST_CLIP_DEADLINE_MS : NEXT_CLIP_DEADLINE_MS) : Infinity;
-      const url = await withDeadline(clips[i], deadline);
-      if (token !== speakToken) return false;
-      if (url === TIMED_OUT && i === 0 && ++slowStarts >= MAX_SLOW_STARTS) serverTtsOff = true;
-      if (!url || url === TIMED_OUT) return { from: start };
-      if (i === 0) slowStarts = 0;
-      const played = await playUrl(url, token, started, (f) => progress((start + f * (end - start)) / total));
-      if (played === null) return { from: start };
-      if (!played) return false;
-    }
-    return true;
   }
 
   /**
@@ -824,36 +778,19 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
       }
     };
 
-    let ok = null;
-    let from = 0;
-    if (!serverTtsOff) {
-      const res = await speakWithServer(spoken, style, token, markSpeaking, report);
-      if (token !== speakToken) return started(), false;
-      if (typeof res === 'boolean') ok = res;
-      else from = res.from;
-    }
-    // No server voice in time (not configured, slow, failed, or autoplay
-    // refused): the device's voice says the rest, so the reply never stalls.
-    if (ok === null && token === speakToken) ok = await speakWithDevice(spoken, style, token, markSpeaking, report, from);
+    await voiceReady();
+    if (token !== speakToken) return started(), false;
+    const ok = await speakWithDevice(spoken, style, token, markSpeaking, report);
 
     started();
     if (token !== speakToken) return false;
     speaking = false;
-    audioEl = null;
     emit();
     return !!ok;
   }
 
   function stopSpeaking() {
     speakToken++;
-    if (audioEl) {
-      audioEl.pause();
-      audioEl.onended = null;
-      audioEl.onerror = null;
-      audioEl = null;
-    }
-    audioDone?.();
-    audioDone = null;
     if (synth && (synth.speaking || synth.pending)) synth.cancel();
     if (speaking) {
       speaking = false;
@@ -865,8 +802,6 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
     cancelListening();
     stopSpeaking();
     synth?.removeEventListener?.('voiceschanged', refreshVoice);
-    for (const url of audioCache.values()) URL.revokeObjectURL(url);
-    audioCache.clear();
   }
 
   return {

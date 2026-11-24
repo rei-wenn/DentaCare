@@ -1,0 +1,119 @@
+// Dr. Quack speaks in one voice only, "Jarvis": a British English male voice
+// from the browser's own speech engine (never server audio), pitch 0.85 and
+// rate 0.9, kept for every message, with the text still revealed word by word.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  JARVIS_VOICE,
+  VOICE_STYLES,
+  createVoiceIO,
+  jarvisTier,
+  pickAssistantVoice,
+} from '../frontend/assets/js/components/dr-quack-voice.js';
+
+const v = (name, lang, extra = {}) => ({ name, lang, voiceURI: name, localService: true, ...extra });
+
+const DEVICE = [
+  v('Microsoft David - English (United States)', 'en-US'),
+  v('Google US English', 'en-US'),
+  v('Google UK English Female', 'en-GB'),
+  v('Microsoft Ryan Online (Natural) - English (United Kingdom)', 'en-GB'),
+  v('Microsoft George - English (United Kingdom)', 'en-GB'),
+  v('Microsoft Hazel - English (United Kingdom)', 'en-GB'),
+];
+
+test('jarvis: Daniel, George or Arthur first, then other British male voices, never a US default', () => {
+  assert.match(pickAssistantVoice(DEVICE).name, /George/, 'a named Jarvis voice beats a nicer-sounding Ryan');
+  assert.match(pickAssistantVoice([v('Daniel', 'en-GB'), v('Arthur', 'en-GB'), v('Samantha', 'en-US')]).name, /Daniel|Arthur/);
+  assert.match(pickAssistantVoice(DEVICE.filter((x) => !/George/.test(x.name))).name, /Ryan/);
+  assert.match(pickAssistantVoice([v('Alex', 'en-US'), v('English UK voice', 'en_GB')]).name, /UK voice/, 'any en-GB voice beats a US one');
+  assert.match(pickAssistantVoice([v('Alex', 'en-US'), v('Some voice', 'en-UK')]).name, /Some voice/, 'en-UK counts as British');
+  assert.equal(jarvisTier(v('Google UK English Female', 'en-GB')), 0, 'a female British voice is not Jarvis');
+  assert.equal(jarvisTier(v('Daniel', 'en-GB')), 3);
+  assert.equal(jarvisTier(v('Daniel', 'en-US')), 0);
+  assert.deepEqual(JARVIS_VOICE, { pitch: 0.85, rate: 0.9 });
+  assert.equal(VOICE_STYLES.cheerful, JARVIS_VOICE);
+  assert.equal(VOICE_STYLES.briefing, JARVIS_VOICE, 'staff hear the same voice too');
+});
+
+/** A browser with speechSynthesis that "says" each utterance and reports word boundaries. */
+function fakeBrowser(initialVoices) {
+  let voices = initialVoices;
+  const listeners = new Set();
+  const spoken = [];
+  const synth = {
+    speaking: false,
+    pending: false,
+    getVoices: () => voices,
+    addEventListener: (_e, fn) => listeners.add(fn),
+    removeEventListener: (_e, fn) => listeners.delete(fn),
+    cancel() {},
+    speak(u) {
+      spoken.push(u);
+      setTimeout(() => {
+        u.onstart?.();
+        let at = 0;
+        for (const word of u.text.split(' ')) {
+          u.onboundary?.({ name: 'word', charIndex: at, charLength: word.length });
+          at += word.length + 1;
+        }
+        u.onend?.();
+      }, 1);
+    },
+  };
+  globalThis.window = {
+    speechSynthesis: synth,
+    SpeechSynthesisUtterance: function (text) {
+      this.text = text;
+    },
+    Audio: function () {
+      throw new Error('server audio must never play');
+    },
+  };
+  globalThis.document = { documentElement: { lang: 'en' } };
+  return {
+    spoken,
+    setVoices(next) {
+      voices = next;
+      for (const fn of [...listeners]) fn();
+    },
+  };
+}
+
+test('jarvis: every message uses the same British voice, never server audio, with word-by-word progress', async (t) => {
+  t.after(() => {
+    delete globalThis.window;
+    delete globalThis.document;
+  });
+  const browser = fakeBrowser([]);
+  let synthesizeCalls = 0;
+  const voice = createVoiceIO({
+    server: { synthesize: async () => (synthesizeCalls++, { ok: true, blob: {} }) },
+  });
+
+  // Voices arrive late (as in Chrome): the first reply waits for them instead of using a default voice.
+  setTimeout(() => browser.setVoices(DEVICE), 20);
+  const progress = [];
+  const ok = await voice.speak('Good morning. We open at nine.', 'cheerful', { onProgress: (f) => progress.push(f) });
+  assert.equal(ok, true);
+  assert.equal(synthesizeCalls, 0, 'no server voice');
+  assert.ok(browser.spoken.length >= 2, 'one utterance per sentence');
+  for (const u of browser.spoken) {
+    assert.match(u.voice?.name ?? '', /George/);
+    assert.equal(u.lang, 'en-GB');
+    assert.equal(u.pitch, 0.85);
+    assert.equal(u.rate, 0.9);
+  }
+  assert.ok(progress.length > browser.spoken.length, 'progress moves per word, not only per sentence');
+  assert.ok(progress.every((f, i) => i === 0 || f >= progress[i - 1]), 'progress never goes backwards');
+  assert.equal(progress.at(-1), 1);
+
+  // The browser re-lists its voices (new objects) with a "better" one first: Jarvis stays the same voice.
+  browser.setVoices([v('Daniel', 'en-GB'), ...DEVICE.map((x) => ({ ...x }))]);
+  browser.spoken.length = 0;
+  await voice.speak('Anything else?', 'briefing');
+  assert.match(browser.spoken[0].voice.name, /George/, 'locked onto the first Jarvis voice');
+  assert.equal(browser.spoken[0].rate, 0.9, 'staff briefings use the same delivery');
+  voice.destroy();
+});

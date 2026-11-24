@@ -22,7 +22,7 @@
 import { getProfile, getSession } from '../core/auth.js';
 import { getClinicData } from '../core/clinic-data.js';
 import { supabase } from '../core/supabase.js';
-import { callDrQuack, synthesizeSpeech, transcribeSpeech } from './dr-quack-client.js';
+import { callDrQuack, transcribeSpeech } from './dr-quack-client.js';
 import { DR_QUACK_MOODS, createDuckSvg, pokeDuck, setDuckVoiceState } from './dr-quack-avatar.js';
 import { createPatientMode } from './dr-quack-patient.js';
 import { renderReply } from './dr-quack-format.js';
@@ -379,7 +379,7 @@ export function mountDrQuack() {
     server: {
       transcribe: (blob, mimeType) =>
         transcribeSpeech(blob, mimeType, { lang: listeningLang(document.documentElement.lang) }),
-      synthesize: (text, style) => synthesizeSpeech(text, style),
+      // No `synthesize`: Dr. Quack always speaks in the browser's Jarvis voice, never server audio.
     },
     onInterim(text) {
       if (voice.listening || !text) input.value = text;
