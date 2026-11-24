@@ -130,8 +130,8 @@ test('conversation: patient question runs the tool, sends the result back, and t
 
 test('conversation: guests do not get personal tools, and greetings get a real reply offline', async () => {
   resetRateLimitMemory();
-  const llm = scriptedLlm([{ text: 'Hello! How can I help?' }]);
-  await handler(post('', { message: 'hello' }), { userClient: createClient(), serviceClient: null, llmCompletion: llm.fn });
+  const llm = scriptedLlm([{ text: 'Sure, here is what we offer.' }]);
+  await handler(post('', { message: 'what treatments do you have?' }), { userClient: createClient(), serviceClient: null, llmCompletion: llm.fn });
   assert.ok(!llm.calls[0].tools.includes('get_my_bills'));
   assert.ok(llm.calls[0].tools.includes('check_available_slots'));
 
@@ -392,5 +392,48 @@ test('Gemini busy answers are retried, then backup models are tried in order', a
     assert.equal(n, 2);
   } finally {
     delete process.env.LLM_FALLBACK_MODEL;
+  }
+});
+
+test('conversation: a bare "hi" is answered at once, without waiting on the model', async () => {
+  const neverCalled = async () => {
+    throw new Error('the model should not be asked about small talk');
+  };
+  const ask = async (message, extra = {}) => {
+    resetRateLimitMemory();
+    resetAgentRunsMemory();
+    const res = await handler(post('', { message, ...extra.body }, extra.headers ?? {}), {
+      userClient: extra.client ?? createClient(),
+      serviceClient: null,
+      llmCompletion: neverCalled,
+    });
+    assert.equal(res.status, 200, message);
+    return (await res.json()).reply;
+  };
+
+  assert.match(await ask('hi'), /^Hi! I'm Dr\. Quack/);
+  assert.match(await ask('Hello Dr. Quack!'), /^Hi! I'm Dr\. Quack/);
+  assert.match(await ask('good evening po'), /^Good evening!/);
+  assert.match(await ask('thank you so much!'), /very welcome/);
+  assert.match(await ask('how are you?'), /doing great/);
+  assert.match(await ask('bye'), /keep smiling/);
+  assert.match(
+    await ask('hi', { body: { history: [{ role: 'user', content: 'hours?' }, { role: 'assistant', content: 'We open at 9.' }] } }),
+    /^Hi! What can I help you with\?$/,
+    'mid-conversation, no second introduction'
+  );
+  assert.match(
+    await ask('hey', { headers: { Authorization: 'Bearer admin-jwt' }, client: createClient({ user: ADMIN, role: 'admin' }) }),
+    /^Hi, Ana! What can I help with\?/,
+    'staff small talk is instant too'
+  );
+
+  // Anything with a real question in it still goes to the model.
+  resetRateLimitMemory();
+  const llm = scriptedLlm([{ text: 'We open at 9.' }]);
+  for (const message of ['Hi, what are your hours?', 'thanks, can I book a cleaning?', 'see you tomorrow at 3?']) {
+    llm.calls.length = 0;
+    await handler(post('', { message }), { userClient: createClient(), serviceClient: null, llmCompletion: llm.fn });
+    assert.equal(llm.calls.length, 1, message);
   }
 });

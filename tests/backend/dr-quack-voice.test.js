@@ -176,7 +176,7 @@ test('dr-quack voice: text chat is unchanged (no speech, no voice prompt, text-t
   resetRateLimitMemory();
   const client = createClient({ user: PATIENT });
   const llm = stubLlm('Hello there.');
-  const res = await handler(post('', { message: 'Hi' }, { Authorization: 'Bearer patient-jwt' }), {
+  const res = await handler(post('', { message: 'What are your hours?' }, { Authorization: 'Bearer patient-jwt' }), {
     userClient: client,
     serviceClient: null,
     llmCompletion: llm.fn,

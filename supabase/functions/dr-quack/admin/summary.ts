@@ -159,11 +159,12 @@ export function staffSmallTalk(message: string, firstName: string | null): strin
   if (/^(hi|hello|hey|good (morning|afternoon|evening)|yo|kumusta)\b[!.\s]*$/.test(q) || /^(hi|hello|hey) (dr\.? ?)?quack[!.\s]*$/.test(q)) {
     return `${greetingWord(q)}${hi}! What can I help with? I can brief you on today's schedule, pending confirmations, stock, bills or inquiries, or look up a patient.`;
   }
-  if (/^(thanks|thank you|ty|salamat|thx)\b/.test(q)) return `Anytime${hi}! Anything else?`;
-  if (/^how are you|^how'?s it going/.test(q)) return "Doing great and ready to help! What's on your list?";
-  if (/^(who are you|what can you do)/.test(q)) {
+  // Whole-message small talk only: "thanks, now show today's schedule" is a request.
+  if (/^(thanks|thank you|ty|salamat|thx)\b[\s,!.]*(so much|a lot)?[\s,!.]*(dr\.? ?quack)?[\s,!.]*$/.test(q)) return `Anytime${hi}! Anything else?`;
+  if (/^(how are you|how'?s it going)( doing)?( today)?[\s,!.?]*$/.test(q)) return "Doing great and ready to help! What's on your list?";
+  if (/^(who are you|what can you do)[\s,!.?]*$/.test(q)) {
     return "I'm Dr. Quack, the staff copilot. Ask me about today's schedule, any appointment, a patient's record, open bills, revenue, stock or inquiries. I can also prepare changes like confirmations, restocks or payments for you to approve.";
   }
-  if (/^(bye|goodbye|see you)/.test(q)) return 'See you later. Have a smooth shift!';
+  if (/^(bye|goodbye|see you( later| soon)?)\b[\s,!.]*(dr\.? ?quack)?[\s,!.]*$/.test(q)) return 'See you later. Have a smooth shift!';
   return null;
 }

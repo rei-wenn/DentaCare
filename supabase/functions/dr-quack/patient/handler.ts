@@ -217,6 +217,42 @@ export const OUT_OF_SCOPE_REPLY =
 
 const PAIN_RE = /pain|ache|hurt|swell|swollen|fever|bleed|trauma|knocked|can'?t (breathe|swallow)|emergency/;
 
+// Whole-message small talk only: "Hi, what are your hours?" is a question and goes to the model.
+const TAIL = String.raw`[\s,!.]*(there|po|doc|dr\.? ?quack)?[\s,!.?]*$`;
+const GREETING_RE = new RegExp(String.raw`^(hi|hello|hey|good (morning|afternoon|evening)|kumusta|musta|yo)\b` + TAIL);
+const THANKS_RE = new RegExp(String.raw`^(thanks|thank you|ty|salamat|thx)\b[\s,!.]*(so much|a lot)?` + TAIL);
+const HOW_ARE_YOU_RE = new RegExp(String.raw`^((hi|hello|hey)[\s,!.]*)?(how are you|how'?s it going)( doing)?( today)?` + TAIL);
+const WHO_ARE_YOU_RE = new RegExp(String.raw`^(who are you|what (can|do) you do|what are you)` + TAIL);
+const BYE_RE = new RegExp(String.raw`^(bye|goodbye|see you( later| soon)?)\b` + TAIL);
+
+/**
+ * The reply to a message that is only small talk ("hi", "thanks", "bye"), or
+ * null when it asks something. Answered without the model, so a hello comes back at once.
+ */
+export function smallTalkReply(
+  message: string,
+  role: 'guest' | 'patient',
+  firstName: string | null,
+  /** True once the assistant has already replied in this conversation. */
+  alreadyTalking = false
+): string | null {
+  const q = message.trim().toLowerCase();
+  const hi = firstName ? `, ${firstName}` : '';
+  if (GREETING_RE.test(q)) {
+    const hello = greetingWord(q);
+    // Mid-conversation, a greeting gets a greeting back, not the introduction again.
+    if (alreadyTalking) return `${hello}${hi}! What can I help you with?`;
+    return `${hello}${hi}! I'm Dr. Quack, the clinic's virtual front desk. ${role === 'patient' ? 'I can check your upcoming visits and bills, find an open time, or answer questions about a treatment.' : 'I can tell you about our treatments, prices and hours, or find an open time for you.'} What can I do for you?`;
+  }
+  if (THANKS_RE.test(q)) return `You're very welcome${hi}! Anything else I can help with?`;
+  if (HOW_ARE_YOU_RE.test(q)) return "I'm doing great, thanks for asking! Ready to help. What do you need today?";
+  if (WHO_ARE_YOU_RE.test(q)) {
+    return "I'm Dr. Quack, DentaCare's virtual front desk. I can explain treatments and prices, share clinic hours, check open times, and for signed-in patients, look up visits, bills and records or help book, move or cancel a visit.";
+  }
+  if (BYE_RE.test(q)) return 'Take care, and keep smiling!';
+  return null;
+}
+
 /** Offline replies (no model configured or reachable), still answered from live data where possible. */
 async function offlineReply(
   message: string,
@@ -243,21 +279,8 @@ async function offlineReply(
       ],
     };
   }
-  // Only a bare greeting gets the hello. "Hi, what are your hours?" is a question.
-  if (/^(hi|hello|hey|good (morning|afternoon|evening)|kumusta|musta|yo)\b[\s,!.]*(there|po|doc|dr\.? ?quack)?[\s,!.?]*$/.test(q)) {
-    const hello = greetingWord(q);
-    if (alreadyTalking) {
-      // Mid-conversation, a greeting gets a greeting back, not the introduction again.
-      return { reply: `${hello}${hi}! What can I help you with?`, richCards: [] };
-    }
-    return {
-      reply: `${hello}${hi}! I'm Dr. Quack, the clinic's virtual front desk. ${role === 'patient' ? 'I can check your upcoming visits and bills, find an open time, or answer questions about a treatment.' : 'I can tell you about our treatments, prices and hours, or find an open time for you.'} What can I do for you?`,
-      richCards: [],
-    };
-  }
-  if (/^(thanks|thank you|ty|salamat|thx)\b[\s,!.]*(so much|po|doc|dr\.? ?quack)?[\s,!.]*$/.test(q)) {
-    return { reply: `You're very welcome${hi}! Anything else I can help with?`, richCards: [] };
-  }
+  const smallTalk = smallTalkReply(message, role, firstName, alreadyTalking);
+  if (smallTalk) return { reply: smallTalk, richCards: [] };
   if (/how are you\b|how'?s it going/.test(q)) {
     return { reply: "I'm doing great, thanks for asking! Ready to help. What do you need today?", richCards: [] };
   }
@@ -392,6 +415,15 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
       secret: ctx.confirmationSecret,
     });
 
+  const smallTalkOnly = explicitToolCall?.name
+    ? null
+    : smallTalkReply(
+        rawMessage,
+        role,
+        firstName,
+        normalizeConversationHistory(body?.history).some((m) => m.role === 'assistant')
+      );
+
   if (explicitToolCall?.name) {
     // An on-screen tap (Confirm, or a quick action). The only path that can carry a confirmation token.
     toolResult = await runTool(
@@ -400,6 +432,9 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
       explicitToolCall.confirmationToken ?? body?.confirmationToken ?? null
     );
     ({ reply: replyText, richCards } = formatToolSummary(explicitToolCall.name, toolResult as Record<string, any>));
+  } else if (smallTalkOnly) {
+    // "hi", "thanks", "bye": answered at once, with no model round trip.
+    replyText = smallTalkOnly;
   } else {
     // Booking happens on the booking page: the model gets open_booking_page, not book_appointment.
     const visibleToolSpecs = PATIENT_TOOL_SPECS.filter(

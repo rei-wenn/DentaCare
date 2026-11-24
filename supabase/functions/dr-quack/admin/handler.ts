@@ -260,12 +260,16 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
       }
     };
 
+    const firstName = String(caller.profile?.full_name ?? '').trim().split(/\s+/)[0] || null;
+    // "hi", "thanks", "bye": answered at once, with no model round trip.
+    const smallTalk = explicitSteps?.length ? null : staffSmallTalk(goal, firstName);
     let reply: string | null = null;
     if (explicitSteps && explicitSteps.length > 0) {
       assertStepLimit(explicitSteps.length);
       for (const spec of explicitSteps) await recordStep(spec);
+    } else if (smallTalk) {
+      reply = smallTalk;
     } else {
-      const firstName = String(caller.profile?.full_name ?? '').trim().split(/\s+/)[0] || null;
       const loop = await runAgentLoop({
         complete: ctx.llmCompletion,
         model: getEnv('LLM_MODEL_ADMIN') ?? getEnv('LLM_MODEL_QUACK') ?? getEnv('LLM_MODEL') ?? 'gemini-3.8-flash',
@@ -289,13 +293,10 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
       if (loop.text) {
         reply = loop.text;
       } else if (!steps.length) {
-        // No model available: small talk gets a reply; anything else runs the offline planner.
-        reply = staffSmallTalk(goal, firstName);
-        if (!reply) {
-          const offline = buildStructuredPlan(goal, (body?.context ?? {}) as Record<string, unknown>);
-          assertStepLimit(offline.length);
-          for (const spec of offline) await recordStep(spec);
-        }
+        // No model available: run the offline planner.
+        const offline = buildStructuredPlan(goal, (body?.context ?? {}) as Record<string, unknown>);
+        assertStepLimit(offline.length);
+        for (const spec of offline) await recordStep(spec);
       }
     }
 
