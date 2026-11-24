@@ -7,10 +7,11 @@
 //               recogniser does not work (Brave, Opera, Electron apps, Chromium
 //               without Google's speech service: they fail with "network") and
 //               switched to automatically when the recogniser fails that way.
-//   speak()   text-to-speech in the assistant's voice: a calm, crisp AI with a
-//             soft Irish lilt, rendered by the assistant's /speak route so it
-//             sounds the same everywhere. Falls back to the best matching voice
-//             installed on the device (Irish, then British English, female).
+//   speak()   text-to-speech in the assistant's voice: a refined British AI
+//             butler (male, measured, formal, slightly low), rendered by the
+//             assistant's /speak route so it sounds the same everywhere. Falls
+//             back to the best matching voice installed on the device (British
+//             English male, pitched a little lower and a little slower).
 //
 // The network calls themselves are injected (`server.transcribe/synthesize`,
 // see dr-quack-client.js). Recordings are sent once for transcription and
@@ -55,10 +56,13 @@ export function getSpeechSupport() {
   return { stt: !!SpeechRecognitionImpl || canRecord(), tts };
 }
 
-/** Same voice for everyone: patients get a calm pace, staff a brisk briefing. */
+/**
+ * Same voice for everyone, a little lower than the device default and
+ * unhurried: patients get a measured pace, staff a brisker briefing.
+ */
 export const VOICE_STYLES = Object.freeze({
-  cheerful: { pitch: 1.0, rate: 1.02 },
-  briefing: { pitch: 1.0, rate: 1.08 },
+  cheerful: { pitch: 0.9, rate: 0.95 },
+  briefing: { pitch: 0.9, rate: 1.02 },
 });
 
 const DAY_NAMES = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
@@ -115,12 +119,12 @@ export function splitForSpeech(text, maxLen = 180) {
 }
 
 const FEMALE_NAMES = /(emily|moira|sonia|libby|maisie|hollie|abbie|bella|olivia|amy|serena|kate|fiona|aria|jenny|ava|emma|michelle|natasha|clara|samantha|karen|tessa|zira|rosa|female|google uk english female)/i;
-const MALE_NAMES = /(connor|david|mark|guy|james|daniel|george|ryan|thomas|william|eric|roger|christopher|andrew|brian|alfie|elliot|ethan|noah|oliver|arthur|male\b)/i;
+const MALE_NAMES = /(connor|david|mark|guy|james|daniel|george|ryan|thomas|william|eric|roger|christopher|andrew|brian|alfie|elliot|ethan|noah|oliver|arthur|\bmale\b)/i;
 
 /**
- * Ranks installed voices for the assistant's sound: an Irish English female
- * voice first, then British English, natural/neural over robotic, never a
- * male voice when a female one exists.
+ * Ranks installed voices for the assistant's sound: a British English male
+ * voice first (Ryan, Thomas, George, Daniel, "UK English Male"), natural or
+ * neural over robotic, and a male voice over a female one wherever one exists.
  */
 export function pickAssistantVoice(voices, lang = 'en-PH') {
   const list = Array.from(voices || []).filter((v) => /^en([-_]|$)/i.test(v.lang || ''));
@@ -130,13 +134,14 @@ export function pickAssistantVoice(voices, lang = 'en-PH') {
     const name = `${v.name || ''} ${v.voiceURI || ''}`;
     const vLang = String(v.lang || '').toLowerCase().replace('_', '-');
     let s = 0;
-    if (vLang === 'en-ie' || /irish|ireland/i.test(name)) s += 9;
-    else if (vLang === 'en-gb' || /\buk\b|british/i.test(name)) s += 7;
+    if (vLang === 'en-gb' || /\buk\b|british|united kingdom/i.test(name)) s += 9;
+    else if (vLang === 'en-ie' || vLang === 'en-au' || vLang === 'en-nz') s += 3;
     else if (vLang === wanted) s += 2;
-    else if (/^en-(us|au|ph|nz)/.test(vLang)) s += 1;
+    else if (/^en-(us|ph)/.test(vLang)) s += 1;
     if (/natural|neural|online|enhanced|premium/i.test(name)) s += 4;
-    if (MALE_NAMES.test(name) && !/female/i.test(name)) s -= 8;
-    else if (FEMALE_NAMES.test(name)) s += 3;
+    // Female first: "Female" contains "male".
+    if (FEMALE_NAMES.test(name)) s -= 8;
+    else if (MALE_NAMES.test(name)) s += 6;
     if (v.localService) s += 0.5;
     return s;
   };

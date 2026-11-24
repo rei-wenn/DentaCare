@@ -265,6 +265,6 @@ test('dr-quack voice (browser): speakable text, sentence chunks and a friendly v
     { name: 'Microsoft Rosa Online (Natural) - English (Philippines)', lang: 'en-PH' },
     { name: 'Google US English', lang: 'en-US' },
   ];
-  assert.match(pickFriendlyVoice(voices, 'en-PH').name, /Rosa/);
+  assert.match(pickFriendlyVoice(voices, 'en-PH').name, /David/, 'the male voice, not Rosa');
   assert.equal(pickFriendlyVoice([{ name: 'Google Deutsch', lang: 'de-DE' }]), null);
 });

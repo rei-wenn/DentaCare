@@ -17,6 +17,7 @@ import {
 import {
   browserRecognitionLikelyBroken,
   pickAssistantVoice,
+  VOICE_STYLES,
   pickRecorderMime,
 } from '../../frontend/assets/js/components/dr-quack-voice.js';
 
@@ -95,7 +96,7 @@ test('dr-quack speech: a guest clip is transcribed through the model and comes b
   assert.equal(parts[1].inlineData.mimeType, 'audio/webm');
 });
 
-test('dr-quack speech: replies are spoken in the assistant voice with a calm Irish-accented style', async () => {
+test('dr-quack speech: replies are spoken in the assistant voice: a formal, lower-pitched British style', async () => {
   resetRateLimitMemory();
   const fetch = stubFetch(() => ({
     json: { steps: [{ type: 'model_output', content: [{ type: 'audio', mime_type: 'audio/wav', data: WAV_B64 }] }] },
@@ -118,7 +119,9 @@ test('dr-quack speech: replies are spoken in the assistant voice with a calm Iri
   assert.match(fetch.calls[0].url, /\/interactions$/);
   const content = sent.input[0].content[0];
   assert.doesNotMatch(content.text, /[*•₱]/, 'the voice reads plain speech, not markdown');
-  assert.match(content.annotations[0].style, /Irish/);
+  assert.match(content.annotations[0].style, /British accent/);
+  assert.match(content.annotations[0].style, /pitched slightly low/);
+  assert.equal(sent.generation_config.speech_config[0].voice, 'Charon');
   assert.equal(content.annotations[0].style, VOICE_PERSONA_STYLE.briefing);
   assert.ok(sent.generation_config.speech_config[0].voice);
 });
@@ -187,17 +190,20 @@ test('dr-quack speech helpers: mime types, transcripts and audio payloads', () =
   assert.equal(toPlayableAudio({ audioBase64: WAV_B64, mimeType: 'audio/mpeg' }).mimeType, 'audio/mpeg');
 });
 
-test('dr-quack voice (browser): device fallback prefers an Irish, then British, female voice', () => {
+test('dr-quack voice (browser): device fallback prefers a British male voice, a little lower', () => {
   const voices = [
     { name: 'Microsoft David - English (United States)', lang: 'en-US', localService: true },
     { name: 'Microsoft Rosa Online (Natural) - English (Philippines)', lang: 'en-PH' },
     { name: 'Google UK English Female', lang: 'en-GB' },
-    { name: 'Microsoft Connor Online (Natural) - English (Ireland)', lang: 'en-IE' },
-    { name: 'Microsoft Emily Online (Natural) - English (Ireland)', lang: 'en-IE' },
+    { name: 'Google UK English Male', lang: 'en-GB' },
+    { name: 'Microsoft Sonia Online (Natural) - English (United Kingdom)', lang: 'en-GB' },
+    { name: 'Microsoft Ryan Online (Natural) - English (United Kingdom)', lang: 'en-GB' },
   ];
-  assert.match(pickAssistantVoice(voices, 'en-PH').name, /Emily/);
-  assert.match(pickAssistantVoice(voices.slice(0, 3), 'en-PH').name, /UK English Female/);
-  assert.match(pickAssistantVoice([{ name: 'Moira', lang: 'en-IE' }, { name: 'Daniel', lang: 'en-GB' }]).name, /Moira/);
+  assert.match(pickAssistantVoice(voices, 'en-PH').name, /Ryan/);
+  assert.match(pickAssistantVoice(voices.slice(0, 4), 'en-PH').name, /UK English Male/, '"Female" is not read as male');
+  assert.match(pickAssistantVoice([{ name: 'Moira', lang: 'en-IE' }, { name: 'Daniel', lang: 'en-GB' }]).name, /Daniel/);
+  assert.match(pickAssistantVoice(voices.slice(0, 3), 'en-PH').name, /David/, 'a male voice wins over a female one');
+  assert.ok(VOICE_STYLES.cheerful.pitch < 1 && VOICE_STYLES.cheerful.rate < 1, 'a little lower and slower');
 });
 
 test('dr-quack voice (browser): broken recognisers use the recorder, which picks a format the server takes', () => {
