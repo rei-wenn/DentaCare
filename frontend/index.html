@@ -3,14 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#131209" />
+    <meta name="theme-color" content="#EBF1F3" />
 
-    <title>DentaCare Clinic | Gentle family dental care you can book online</title>
+    <title>DentaCare</title>
     <meta
       name="description"
       content="Book a dental visit online with DentaCare Clinic. Choose your dentist and an open time Monday to Saturday, with a confirmation and reminder before every appointment."
     />
-    <meta property="og:title" content="DentaCare Clinic | Gentle family dental care you can book online" />
+    <meta property="og:title" content="DentaCare" />
     <meta
       property="og:description"
       content="See real dentist openings Monday to Saturday, with confirmation and reminders before every visit."
@@ -22,7 +22,6 @@
     <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="assets/fonts/marcellus-400-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="assets/video/clinic-poster.jpg" as="image" />
 
     <link rel="stylesheet" href="assets/css/base.css" />
     <link rel="stylesheet" href="assets/css/layout.css" />
@@ -103,7 +102,13 @@
     </script>
 
     <script type="importmap">
-      { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
+      {
+        "imports": {
+          "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3",
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+      }
     </script>
   </head>
 
@@ -111,32 +116,30 @@
     <div id="header-slot"></div>
 
     <main id="main-content">
-      <!-- 1. HERO: full bleed film of the treatment room under a dark veil -->
+      <!-- 1. HERO: copy beside a slowly turning porcelain molar (WebGL) -->
       <section class="hero" id="home" aria-labelledby="heroTitle">
-        <div class="hero-media" aria-hidden="true">
-          <video class="hero-video" muted loop playsinline preload="metadata" disablepictureinpicture poster="assets/video/clinic-poster.jpg">
-            <source src="assets/video/clinic-540.mp4" type="video/mp4" media="(max-width: 760px)" />
-            <source src="assets/video/clinic-1080.mp4" type="video/mp4" />
-          </video>
-          <div class="hero-veil"></div>
-        </div>
-
         <div class="ap-wrap hero-inner">
-          <div class="hero-copy">
-            <p class="eyebrow">DentaCare Clinic · Family dentistry</p>
-            <h1 class="hero-title" id="heroTitle">
-              <span class="hero-line hero-line--ink">Dental care for your family,</span>
-              <span class="hero-line hero-line--gold">done gently.</span>
-            </h1>
-            <p class="hero-sub">
-              Pick your dentist and an open time from the clinic’s live schedule, Monday to Saturday. Reception confirms your visit and sends a reminder 24 hours ahead.
-            </p>
-            <div class="hero-ctas">
-              <a class="ap-btn ap-btn--primary" href="pages/appointment.html">
-                <span>Book an appointment</span>
-                <svg width="18" height="18" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg>
-              </a>
-              <a class="ap-link" href="#specialists">Meet our dentists</a>
+          <div class="hero-main">
+            <div class="hero-copy">
+              <p class="eyebrow">DentaCare Clinic · Family dentistry</p>
+              <h1 class="hero-title" id="heroTitle">
+                <span class="hero-line hero-line--ink">Dental care for your family,</span>
+                <span class="hero-line hero-line--gold">done gently.</span>
+              </h1>
+              <p class="hero-sub">
+                Pick your dentist and an open time from the clinic’s live schedule, Monday to Saturday. Reception confirms your visit and sends a reminder 24 hours ahead.
+              </p>
+              <div class="hero-ctas">
+                <a class="ap-btn ap-btn--primary" href="pages/appointment.html">
+                  <span>Book an appointment</span>
+                  <svg width="18" height="18" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg>
+                </a>
+                <a class="ap-link" href="#specialists">Meet our dentists</a>
+              </div>
+            </div>
+
+            <div class="tooth-stage" id="toothStage" data-parallax="0.06" aria-hidden="true">
+              <div class="tooth-glow"></div>
             </div>
           </div>
 
@@ -155,7 +158,7 @@
                 <dd>24 hours before every confirmed visit</dd>
               </div>
             </dl>
-            <button class="film-toggle" type="button" id="filmToggle" aria-pressed="false" aria-label="Pause the background video">
+            <button class="film-toggle" type="button" id="toothToggle" aria-pressed="false" aria-label="Pause the turning tooth" hidden>
               <svg class="i-pause" width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><rect x="60" y="44" width="44" height="168" rx="6" /><rect x="152" y="44" width="44" height="168" rx="6" /></svg>
               <svg class="i-play" width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M76 44v168l132-84Z" /></svg>
             </button>
@@ -232,22 +235,17 @@
         </div>
       </section>
 
-      <!-- 4. WHY: a tall plate beside four plain promises -->
+      <!-- 4. WHY: a heading beside four plain promises -->
       <section class="ap-section ap-section--band" id="benefits" aria-labelledby="benefitsTitle" data-reveal>
         <div class="ap-wrap split">
-          <figure class="plate plate--tall">
-            <picture>
-              <source type="image/webp" srcset="assets/images/photos/treatmentRoom-960.webp 960w, assets/images/photos/treatmentRoom-1440.webp 1440w" sizes="(max-width: 900px) 92vw, 44vw" />
-              <img src="assets/images/photos/treatmentRoom-960.jpg" srcset="assets/images/photos/treatmentRoom-960.jpg 960w, assets/images/photos/treatmentRoom-1440.jpg 1440w" sizes="(max-width: 900px) 92vw, 44vw" width="960" height="717" data-parallax="0.06" loading="lazy" decoding="async" alt="A calm treatment room with soft lighting and two dental chairs" />
-            </picture>
-            <figcaption>The treatment room</figcaption>
-          </figure>
-
-          <div class="split-copy">
+          <div class="split-head">
             <h2 class="ap-h2" id="benefitsTitle">Booking that respects your time</h2>
             <p class="ap-lead">
               No more phone tag or guessing when a chair opens. Your booking goes straight into the same schedule our front desk and dentists work from.
             </p>
+          </div>
+
+          <div class="split-copy">
             <ol class="promises">
               <li>
                 <span class="promise-num" aria-hidden="true">01</span>
@@ -274,7 +272,7 @@
         </div>
       </section>
 
-      <!-- 5. TREATMENTS: photo cards (live hydration on #homeServiceGrid) -->
+      <!-- 5. TREATMENTS: numbered cards (live hydration on #homeServiceGrid) -->
       <section class="ap-section services" id="services" aria-labelledby="servicesTitle" data-reveal>
         <div class="ap-wrap">
           <div class="section-head section-head--center">
@@ -284,8 +282,8 @@
 
           <ol class="svc-grid" id="homeServiceGrid">
             <li class="service svc-card">
-              <button type="button" class="media svc-btn" data-photo="checkup" data-title="Check-up and Cleaning" data-duration="30" data-desc="Our dentist examines your teeth, gums and bite, then performs a gentle cleaning to remove plaque and tartar that brushing misses." aria-label="View details: Check-up and Cleaning">
-                <span class="svc-photo"><picture><source type="image/webp" srcset="assets/images/photos/checkup-480.webp 480w, assets/images/photos/checkup-960.webp 960w" sizes="(max-width: 760px) 92vw, 25vw" /><img src="assets/images/photos/checkup-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="" /></picture></span>
+              <button type="button" class="media svc-btn" data-title="Check-up and Cleaning" data-duration="30" data-desc="Our dentist examines your teeth, gums and bite, then performs a gentle cleaning to remove plaque and tartar that brushing misses." aria-label="View details: Check-up and Cleaning">
+                <span class="svc-num" aria-hidden="true">01</span>
                 <span class="svc-body">
                   <span class="svc-name">Check-up and Cleaning</span>
                   <span class="svc-desc">Routine exams and thorough cleaning to stop minor concerns early.</span>
@@ -294,8 +292,8 @@
               </button>
             </li>
             <li class="service svc-card">
-              <button type="button" class="media svc-btn" data-photo="fillings" data-title="Fillings and Restoration" data-duration="45" data-desc="Tooth colored composite material restores cavities or small chips so your tooth blends naturally and feels comfortable." aria-label="View details: Fillings and Restoration">
-                <span class="svc-photo"><picture><source type="image/webp" srcset="assets/images/photos/fillings-480.webp 480w, assets/images/photos/fillings-960.webp 960w" sizes="(max-width: 760px) 92vw, 25vw" /><img src="assets/images/photos/fillings-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="" /></picture></span>
+              <button type="button" class="media svc-btn" data-title="Fillings and Restoration" data-duration="45" data-desc="Tooth colored composite material restores cavities or small chips so your tooth blends naturally and feels comfortable." aria-label="View details: Fillings and Restoration">
+                <span class="svc-num" aria-hidden="true">02</span>
                 <span class="svc-body">
                   <span class="svc-name">Fillings and Restoration</span>
                   <span class="svc-desc">Repair cavities and chipped teeth with natural enamel shading.</span>
@@ -304,8 +302,8 @@
               </button>
             </li>
             <li class="service svc-card">
-              <button type="button" class="media svc-btn" data-photo="braces" data-title="Braces and Alignment" data-duration="30" data-desc="Gradual orthodontic adjustments guide your teeth and bite into alignment on a personalized schedule." aria-label="View details: Braces and Alignment">
-                <span class="svc-photo"><picture><source type="image/webp" srcset="assets/images/photos/braces-480.webp 480w, assets/images/photos/braces-960.webp 960w" sizes="(max-width: 760px) 92vw, 25vw" /><img src="assets/images/photos/braces-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="" /></picture></span>
+              <button type="button" class="media svc-btn" data-title="Braces and Alignment" data-duration="30" data-desc="Gradual orthodontic adjustments guide your teeth and bite into alignment on a personalized schedule." aria-label="View details: Braces and Alignment">
+                <span class="svc-num" aria-hidden="true">03</span>
                 <span class="svc-body">
                   <span class="svc-name">Braces and Alignment</span>
                   <span class="svc-desc">Guided bite and smile alignment planned around your monthly schedule.</span>
@@ -314,8 +312,8 @@
               </button>
             </li>
             <li class="service svc-card">
-              <button type="button" class="media svc-btn" data-photo="whitening" data-title="Teeth Whitening" data-duration="60" data-desc="Your dentist checks enamel and gum health first, then applies supervised whitening for safe brightening." aria-label="View details: Teeth Whitening">
-                <span class="svc-photo"><picture><source type="image/webp" srcset="assets/images/photos/whitening-480.webp 480w, assets/images/photos/whitening-960.webp 960w" sizes="(max-width: 760px) 92vw, 25vw" /><img src="assets/images/photos/whitening-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="" /></picture></span>
+              <button type="button" class="media svc-btn" data-title="Teeth Whitening" data-duration="60" data-desc="Your dentist checks enamel and gum health first, then applies supervised whitening for safe brightening." aria-label="View details: Teeth Whitening">
+                <span class="svc-num" aria-hidden="true">04</span>
                 <span class="svc-body">
                   <span class="svc-name">Teeth Whitening</span>
                   <span class="svc-desc">Safe, dentist supervised shade brightening after an enamel check.</span>
@@ -331,16 +329,7 @@
         </div>
       </section>
 
-      <!-- 6. PLATE: the reception, full width -->
-      <figure class="plate plate--wide" aria-label="Reception">
-        <picture>
-          <source type="image/webp" srcset="assets/images/photos/receptionArea-960.webp 960w, assets/images/photos/receptionArea-1440.webp 1440w" sizes="100vw" />
-          <img src="assets/images/photos/receptionArea-1440.jpg" srcset="assets/images/photos/receptionArea-960.jpg 960w, assets/images/photos/receptionArea-1440.jpg 1440w" sizes="100vw" width="1440" height="1075" data-parallax="0.08" loading="lazy" decoding="async" alt="The clinic reception with a stone desk, armchairs and plants" />
-        </picture>
-        <figcaption class="ap-wrap">Reception. Your details are already in our system, so checking in takes seconds.</figcaption>
-      </figure>
-
-      <!-- 7. HOW IT WORKS + FIRST VISIT -->
+      <!-- 6. HOW IT WORKS + FIRST VISIT -->
       <section class="ap-section" id="howItWorks" aria-labelledby="howTitle" data-reveal>
         <div class="ap-wrap">
           <div class="section-head section-head--center">
@@ -409,20 +398,12 @@
                   <a class="ap-link" href="account/portal.html">Open Patient Portal</a>
                 </div>
               </div>
-
-              <figure class="plate plate--panel">
-                <picture>
-                  <source type="image/webp" srcset="assets/images/photos/sterilizationArea-960.webp" />
-                  <img src="assets/images/photos/sterilizationArea-960.jpg" width="960" height="717" data-parallax="0.05" loading="lazy" decoding="async" alt="A clean preparation area with wooden cabinets and sterilization equipment" />
-                </picture>
-                <figcaption>Preparation and sterilization</figcaption>
-              </figure>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- 8. FAQ (matches the FAQPage schema) -->
+      <!-- 7. FAQ (matches the FAQPage schema) -->
       <section class="ap-section ap-section--band" id="faq" aria-labelledby="faqTitle" data-reveal>
         <div class="ap-wrap faq">
           <div class="faq-head">
@@ -443,7 +424,7 @@
         </div>
       </section>
 
-      <!-- 9. CLOSE -->
+      <!-- 8. CLOSE -->
       <section class="close" aria-labelledby="closeTitle">
         <div class="ap-wrap close-inner">
           <h2 class="close-title" id="closeTitle">Ready to book your <em class="gold">next visit?</em></h2>
@@ -462,7 +443,6 @@
     <dialog class="modal" id="serviceModal" aria-labelledby="modalTitle">
       <div class="modal-inner">
         <button class="modal-close" type="button" data-close aria-label="Close">&times;</button>
-        <div class="modal-photo" id="modalPhoto"></div>
         <div class="modal-body">
           <h3 id="modalTitle"></h3>
           <div class="modal-meta" id="modalMeta"></div>

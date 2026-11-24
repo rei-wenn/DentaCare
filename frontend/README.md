@@ -17,7 +17,7 @@ npm run dev          # from the repo root (serves this folder on port 8080)
 
 ```text
 frontend/
-  index.html             Home (hero video, services, how it works)
+  index.html             Home (3D tooth hero, services, how it works)
   account/
     signup.html          Create an account (username, email, password, or Google)
     complete-profile.html Google users choose a username
@@ -53,7 +53,7 @@ frontend/
       header-auth.js     Swaps Sign Up / Log In for "Hi, username" + Log Out
       service-modal.js   Service details pop-up (index, services)
     pages/               One script per page
-      home.js            index.html hero video
+      home.js            index.html hero tooth, services, dentists
       signup.js          account/signup.html
       complete-profile.js account/complete-profile.html
       welcome.js         account/welcome.html
