@@ -93,9 +93,9 @@ test('patient prompt: services questions list services; booking keeps the named 
   const prompt = buildPatientSystemPrompt({ role: 'guest', now: new Date('2026-11-24T02:00:00Z') });
   assert.match(prompt, /call list_services and answer with the list\. Do not check open times for this/);
   assert.match(prompt, /"Available" in "available services" does not mean booking/);
-  assert.match(prompt, /pass that name as the dentist to check_available_slots\. Never swap in a different dentist/);
+  assert.match(prompt, /pass that exact name\. Never swap in a different dentist/);
   assert.match(prompt, /always finish with a reply in your own words/);
-  assert.match(prompt, /Never ask for their name, email or phone to book/);
+  assert.match(prompt, /Do not list open times or ask for their name, email or phone to book/);
 });
 
 test('agent loop: an empty model turn is asked once more instead of ending in a canned summary', async () => {

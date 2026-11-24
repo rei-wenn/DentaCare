@@ -161,6 +161,61 @@ export async function checkSlots(userClient: any, args: Record<string, unknown>,
   return result;
 }
 
+/** The clinic's booking page; ?dentist= / ?service= / ?date= are preselected there. */
+export const BOOKING_PAGE = 'pages/appointment.html';
+
+/**
+ * A link to the booking page with the named dentist (and treatment, if given)
+ * already picked. Dr. Quack hands people this instead of booking in the chat.
+ */
+export async function bookingPageLink(userClient: any, args: Record<string, unknown>) {
+  const dentistRef = String(args.dentistId ?? args.dentist ?? '').trim();
+  const serviceRef = String(args.serviceId ?? args.service ?? '').trim();
+
+  let dentist: any = null;
+  if (dentistRef) {
+    const dentists = await loadActive(userClient, 'dentists', 'id, full_name, specialization');
+    const matches = UUID_RE.test(dentistRef)
+      ? dentists.filter((d) => d.id === dentistRef)
+      : dentists.filter((d) => nameMatches(d.full_name, dentistRef));
+    if (matches.length !== 1) {
+      return {
+        ok: false,
+        error: matches.length
+          ? `More than one dentist matches "${dentistRef}". Ask which one they mean.`
+          : `No active dentist matches "${dentistRef}".`,
+        availableDentists: (matches.length ? matches : dentists).map((d) => d.full_name),
+      };
+    }
+    dentist = matches[0];
+  }
+
+  let service: any = null;
+  if (serviceRef) {
+    const services = await loadActive(userClient, 'services', 'id, name, duration_minutes, price');
+    // An unknown treatment isn't worth stopping for: the page lets them pick one.
+    service = UUID_RE.test(serviceRef)
+      ? services.find((s) => s.id === serviceRef) ?? null
+      : services.find((s) => nameMatches(s.name, serviceRef)) ?? null;
+  }
+
+  const date = normalizeDate(args.date);
+  const query = new URLSearchParams();
+  if (dentist) query.set('dentist', dentist.id);
+  if (service) query.set('service', service.id);
+  if (date) query.set('date', date);
+  const qs = query.toString();
+  return {
+    ok: true,
+    url: qs ? `${BOOKING_PAGE}?${qs}` : BOOKING_PAGE,
+    dentist: dentist ? { id: dentist.id, full_name: dentist.full_name } : null,
+    service: service ? { id: service.id, name: service.name } : null,
+    date,
+    instruction:
+      'A button to this booking page is shown under your reply. Tell the person you are taking them to the booking page where they pick the time and confirm. Do not book it for them and do not list times.',
+  };
+}
+
 type DentistSlots = { dentist: { id: string; full_name: string }; slots: any[]; error?: string };
 
 /** Open times on one date for each chosen dentist, asked for all of them at once. */

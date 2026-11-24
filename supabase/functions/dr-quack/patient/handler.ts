@@ -23,10 +23,10 @@ import {
 } from '../conversations.ts';
 import type { AssistantContext, AssistantResult } from '../roles.ts';
 import { MAX_VOICE_TRANSCRIPT_CHARS, voicePromptAddendum } from '../voice.ts';
-import { manilaLabel } from './lookups.ts';
+import { BOOKING_PAGE, manilaLabel } from './lookups.ts';
 import { greetingWord } from '../admin/summary.ts';
 import { buildPatientSystemPrompt, detectPromptInjection } from './prompt.ts';
-import { MUTATING_TOOLS, PATIENT_TOOL_SPECS, executePatientTool } from './tools.ts';
+import { MODEL_HIDDEN_TOOLS, MUTATING_TOOLS, PATIENT_TOOL_SPECS, executePatientTool } from './tools.ts';
 
 const peso = (value: unknown) =>
   `₱${Number(value ?? 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
@@ -43,21 +43,24 @@ const CONFIRM_VERB: Record<string, string> = {
   submit_clinic_inquiry: 'send your message to the clinic',
 };
 
-/** A slots card the chat can render as tappable times (first dentist with openings). */
-function slotsCard(result: Record<string, any>): RichCard | null {
-  const groups: any[] = Array.isArray(result.byDentist) ? result.byDentist : [];
+/** A button to the booking page, with the dentist / treatment / date picked. */
+function bookingCard(result: Record<string, any>): RichCard | null {
+  if (!result?.ok || typeof result.url !== 'string') return null;
+  const name = result.dentist?.full_name;
+  return { type: 'cta', label: name ? `Book with ${name}` : 'Open the booking page', href: result.url };
+}
+
+/**
+ * After an open-times check, a button to see those times on the booking page
+ * (first dentist with openings). Booking itself happens there, not in the chat.
+ */
+function slotsBookingCard(result: Record<string, any>): RichCard | null {
+  const groups: any[] = Array.isArray(result?.byDentist) ? result.byDentist : [];
   const withSlots = groups.find((g) => Array.isArray(g.slots) && g.slots.length);
   if (!withSlots || !result.service) return null;
-  return {
-    type: 'slots',
-    service: { id: result.service.id, name: result.service.name },
-    dentist: withSlots.dentist,
-    date: result.date,
-    slots: withSlots.slots.slice(0, 8).map((s: any) => ({ slot_start: s.startsAt, slot_end: s.endsAt })),
-    alternatives: groups
-      .filter((g) => g !== withSlots && g.slots?.length)
-      .map((g) => ({ full_name: g.dentist.full_name })),
-  };
+  const query = new URLSearchParams({ dentist: withSlots.dentist.id, service: result.service.id });
+  if (result.date) query.set('date', result.date);
+  return { type: 'cta', label: `Book with ${withSlots.dentist.full_name}`, href: `${BOOKING_PAGE}?${query}` };
 }
 
 /**
@@ -159,7 +162,7 @@ export function formatToolSummary(
     }
     case 'check_available_slots': {
       const slots: any[] = result.slots ?? [];
-      const card = slotsCard(result);
+      const card = slotsBookingCard(result);
       if (result.note) return { reply: `${result.note} Which upcoming date works for you?`, richCards: [] };
       if (!slots.length) {
         const alts: any[] = result.alternatives ?? [];
@@ -168,11 +171,25 @@ export function formatToolSummary(
           richCards: [],
         };
       }
-      const first = card as any;
-      const times = first.slots.slice(0, 5).map((s: any) => manilaLabel(s.slot_start)?.split(', ').pop()).join(', ');
+      const group = (result.byDentist ?? []).find((g: any) => g.slots?.length) ?? { dentist: { full_name: 'We' }, slots };
+      const times = group.slots.slice(0, 5).map((s: any) => s.time ?? manilaLabel(s.startsAt)?.split(', ').pop()).join(', ');
       return {
-        reply: `Good news! ${first.dentist.full_name} has openings for ${result.service.name} on ${result.date}: ${times}. Tap a time below to review it before anything is booked.`,
+        reply: `Good news! ${group.dentist.full_name} has openings for ${result.service.name} on ${result.date}: ${times}. Tap the button below to pick one on the booking page.`,
         richCards: card ? [card] : [],
+      };
+    }
+    case 'open_booking_page': {
+      if (!result.ok) {
+        const names: string[] = result.availableDentists ?? [];
+        return {
+          reply: `${result.error ?? "I couldn't find that dentist."}${names.length ? ` Our dentists are ${names.join(', ')}. Which one would you like?` : ''}`,
+          richCards: [],
+        };
+      }
+      const who = result.dentist?.full_name;
+      return {
+        reply: `Sure! I'm taking you to the booking page${who ? ` with ${who} already selected` : ''}. Pick a time there and confirm it.`,
+        richCards: [bookingCard(result)].filter(Boolean) as RichCard[],
       };
     }
     case 'book_appointment':
@@ -191,6 +208,13 @@ export function formatToolSummary(
   return { reply: result.executed ? 'Done!' : "Here's what I found.", richCards: [] };
 }
 
+/** Clearly not a dental front-desk question: prescriptions, money, code, homework. */
+const OUT_OF_SCOPE_RE =
+  /\b(prescribe|prescription|what (medicine|medication|antibiotic|painkiller)s? should i|dosage|how many mg|crypto|bitcoin|investing|forex|stock market|write (me )?(a |some )?code|python|javascript|programming|debug|homework|essay|poem|recipe|weather|lottery)\b/;
+
+export const OUT_OF_SCOPE_REPLY =
+  "Sorry, that's outside my responsibilities. I'm DentaCare's front desk assistant, so I can only help with our clinic: treatments and prices, our dentists, opening hours, booking a visit, and your own appointments and bills. For medicine or a diagnosis, please talk to a dentist or doctor directly. Is there anything about your dental visit I can help with?";
+
 const PAIN_RE = /pain|ache|hurt|swell|swollen|fever|bleed|trauma|knocked|can'?t (breathe|swallow)|emergency/;
 
 /** Offline replies (no model configured or reachable), still answered from live data where possible. */
@@ -198,14 +222,14 @@ async function offlineReply(
   message: string,
   role: 'guest' | 'patient',
   firstName: string | null,
-  runTool: (name: string) => Promise<Record<string, unknown>>,
+  runTool: (name: string, args?: Record<string, unknown>) => Promise<Record<string, unknown>>,
   /** True once the assistant has already replied in this conversation. */
   alreadyTalking = false
 ): Promise<{ reply: string; richCards: RichCard[]; toolName?: string; toolResult?: Record<string, unknown> }> {
   const q = message.toLowerCase();
   const hi = firstName ? `, ${firstName}` : '';
-  const answerWith = async (toolName: string) => {
-    const toolResult = await runTool(toolName);
+  const answerWith = async (toolName: string, args: Record<string, unknown> = {}) => {
+    const toolResult = await runTool(toolName, args);
     return { ...formatToolSummary(toolName, toolResult as Record<string, any>), toolName, toolResult };
   };
 
@@ -245,6 +269,17 @@ async function offlineReply(
   }
   if (/bye|goodbye|see you/.test(q)) {
     return { reply: 'Take care, and keep smiling!', richCards: [] };
+  }
+
+  if (OUT_OF_SCOPE_RE.test(q)) return { reply: OUT_OF_SCOPE_REPLY, richCards: [] };
+
+  // "Book with Dr. De Guzman": straight to the booking page with that dentist picked.
+  if (/\b(book|booking|reserve|set an appointment|make an appointment)\b/.test(q)) {
+    const named = q.match(/\bwith\s+(?:dr\.?|dra\.?|doctor)?\s*([a-z][a-z .'-]{1,40}?)(?=[?.!,]|\s+(?:on|for|at|tomorrow|today|next|this)\b|$)/);
+    const result = await runTool('open_booking_page', named ? { dentist: named[1].trim() } : {});
+    if ((result as any).ok || named) {
+      return { ...formatToolSummary('open_booking_page', result as Record<string, any>), toolName: 'open_booking_page', toolResult: result };
+    }
   }
 
   const personal = /\bmy\b|\bi have\b|\bdo i\b|\bam i\b/.test(q);
@@ -366,7 +401,10 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
     );
     ({ reply: replyText, richCards } = formatToolSummary(explicitToolCall.name, toolResult as Record<string, any>));
   } else {
-    const visibleToolSpecs = PATIENT_TOOL_SPECS.filter((t) => persona.tools.includes(t.name));
+    // Booking happens on the booking page: the model gets open_booking_page, not book_appointment.
+    const visibleToolSpecs = PATIENT_TOOL_SPECS.filter(
+      (t) => persona.tools.includes(t.name) && !(MODEL_HIDDEN_TOOLS as readonly string[]).includes(t.name)
+    );
     const messages = [
       ...normalizeConversationHistory(body?.history),
       { role: 'user' as const, content: rawMessage },
@@ -379,6 +417,9 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
       if (!persona.tools.includes(call.name)) {
         // The model asked for something this role can never do: refuse the whole request.
         throw new AppError('FORBIDDEN', 'That assistant action is not available for your account.', 403);
+      }
+      if ((MODEL_HIDDEN_TOOLS as readonly string[]).includes(call.name)) {
+        return { result: { ok: false, error: 'Booking is done on the booking page. Call open_booking_page instead.' } };
       }
       const isMutation = (MUTATING_TOOLS as readonly string[]).includes(call.name);
       if (isMutation && (pendingConfirmation || mutationClaimed)) {
@@ -422,10 +463,14 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
 
     const runs: ToolRun[] = loop.toolRuns;
     for (const run of runs) {
-      if (run.name === 'check_available_slots' && !pendingConfirmation) {
-        const card = slotsCard(run.result as Record<string, any>);
-        if (card) richCards = [card];
-      }
+      if (pendingConfirmation) break;
+      const card =
+        run.name === 'open_booking_page'
+          ? bookingCard(run.result as Record<string, any>)
+          : run.name === 'check_available_slots'
+            ? slotsBookingCard(run.result as Record<string, any>)
+            : null;
+      if (card) richCards = [card];
     }
 
     if (pendingConfirmation) {
@@ -444,7 +489,7 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
       toolResult = last.result;
     } else {
       const alreadyTalking = messages.some((m) => m.role === 'assistant');
-      const offline = await offlineReply(rawMessage, role, firstName, (name) => runTool(name), alreadyTalking).catch(() => ({
+      const offline = await offlineReply(rawMessage, role, firstName, (name, args) => runTool(name, args), alreadyTalking).catch(() => ({
         reply:
           "I'm having a little trouble reaching the clinic system right now. Could you try again in a moment? If it's urgent, the front desk can help directly.",
         richCards: [{ type: 'cta', label: 'Contact the front desk', href: 'pages/contact.html' }] as RichCard[],

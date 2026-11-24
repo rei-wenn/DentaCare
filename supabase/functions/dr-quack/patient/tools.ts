@@ -2,15 +2,22 @@ import type { CallerContext } from '../../_shared/auth.ts';
 import { AppError } from '../../_shared/errors.ts';
 import type { LlmToolSpec } from '../../_shared/llm.ts';
 import { getEnv } from '../../_shared/supabase.ts';
-import { checkSlots, describePendingAction, manilaLabel } from './lookups.ts';
+import { bookingPageLink, checkSlots, describePendingAction, manilaLabel } from './lookups.ts';
 
 export const PUBLIC_TOOLS = [
   'list_services',
   'list_dentists',
   'get_clinic_info',
   'check_available_slots',
+  'open_booking_page',
   'submit_clinic_inquiry',
 ] as const;
+
+/**
+ * Kept for on-screen taps (and older chats), but never offered to the model:
+ * Dr. Quack sends people to the booking page instead of booking in the chat.
+ */
+export const MODEL_HIDDEN_TOOLS = ['book_appointment', 'propose_booking', 'execute_booking'] as const;
 
 export const PATIENT_TOOLS = [
   'get_my_appointments',
@@ -64,7 +71,7 @@ export const PATIENT_TOOL_SPECS: LlmToolSpec[] = [
   {
     name: 'check_available_slots',
     description:
-      'Check real open appointment times. Only call this when the person wants to book or asks when someone is free, not to answer what the clinic offers. Give the treatment by name or id. Pass the dentist exactly as the person named them (e.g. "De Guzman"); without one, every active dentist is checked. Without a date, the next day with openings in the coming two weeks is found. Returns times in Asia/Manila plus the ids needed to book.',
+      'Check real open appointment times, only when the person asks when someone is free ("is Dr. De Guzman free Friday?"). To book, use open_booking_page instead. Give the treatment by name or id. Pass the dentist exactly as the person named them; without one, every active dentist is checked. Without a date, the next day with openings in the coming two weeks is found. Times are Asia/Manila.',
     parameters: {
       type: 'object',
       properties: {
@@ -73,6 +80,19 @@ export const PATIENT_TOOL_SPECS: LlmToolSpec[] = [
         date: { type: 'string', description: 'Date to check, YYYY-MM-DD (Asia/Manila). Leave out to find the next open day.' },
       },
       required: ['service'],
+    },
+  },
+  {
+    name: 'open_booking_page',
+    description:
+      'Use this whenever the person wants to book an appointment. Gives a button that takes them to the booking page with the dentist (and treatment or date, if known) already picked; they choose the time and confirm there. Pass the dentist exactly as the person named them (e.g. "De Guzman"). Never book in the chat.',
+    parameters: {
+      type: 'object',
+      properties: {
+        dentist: { type: 'string', description: 'Dentist the person wants, by name or id. Leave out if they did not name one.' },
+        service: { type: 'string', description: 'Treatment, if they said which (e.g. "cleaning").' },
+        date: { type: 'string', description: 'Preferred date, YYYY-MM-DD (Asia/Manila), if they gave one.' },
+      },
     },
   },
   {
@@ -357,6 +377,10 @@ export async function executePatientTool({
 
     case 'check_available_slots': {
       return checkSlots(userClient, args);
+    }
+
+    case 'open_booking_page': {
+      return bookingPageLink(userClient, args);
     }
 
     case 'submit_clinic_inquiry': {
