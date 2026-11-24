@@ -24,14 +24,35 @@
   <body class="ap-page services-page">
     <div id="header-slot"></div>
     <main id="main-content">
-      <!-- 1. Page head -->
-      <section class="ap-page-head" aria-labelledby="servicesTitle" data-reveal>
+      <!-- 1. Services hero: title and introduction beside a treatment-room photograph -->
+      <section class="ap-page-head services-hero" aria-labelledby="servicesTitle" data-reveal>
         <div class="ap-wrap">
           <div class="ap-page-head-inner">
-            <div>
+            <div class="services-hero-copy">
               <h1 class="ap-h1" id="servicesTitle">Treatments at DentaCare</h1>
               <p class="ap-lead">Every visit starts with an exam and a plan explained in plain words, so you know what will happen before any treatment begins.</p>
             </div>
+            <figure class="ap-plate services-hero-plate">
+              <picture>
+                <source
+                  type="image/webp"
+                  srcset="assets/images/photos/treatmentRoom-480.webp 480w, assets/images/photos/treatmentRoom-960.webp 960w, assets/images/photos/treatmentRoom-1440.webp 1440w"
+                  sizes="(max-width: 900px) 92vw, 46vw"
+                />
+                <img
+                  src="assets/images/photos/treatmentRoom-960.jpg"
+                  srcset="assets/images/photos/treatmentRoom-480.jpg 480w, assets/images/photos/treatmentRoom-960.jpg 960w, assets/images/photos/treatmentRoom-1440.jpg 1440w"
+                  sizes="(max-width: 900px) 92vw, 46vw"
+                  width="960"
+                  height="717"
+                  decoding="async"
+                  fetchpriority="high"
+                  alt="A DentaCare treatment room with dental chairs, overhead lamps and a garden view"
+                  data-parallax="0.04"
+                />
+              </picture>
+              <figcaption>A treatment room at the clinic</figcaption>
+            </figure>
           </div>
         </div>
       </section>
@@ -251,7 +272,7 @@
           <h3 id="modalTitle"></h3>
           <div class="modal-meta" id="modalMeta"></div>
           <p id="modalDesc"></p>
-          <ol class="modal-steps" id="modalSteps"></ol>
+          <div class="modal-details" id="modalDetails"></div>
           <div class="modal-slots-box">
             <p class="modal-slots-title">Next open slots</p>
             <div class="modal-slots-list" id="modalSlots" aria-live="polite"></div>

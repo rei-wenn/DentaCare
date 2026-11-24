@@ -51,11 +51,20 @@
               </div>
               <div class="ap-ledger-row">
                 <dt>Phone</dt>
-                <dd id="clinicPhone">+63 900 000 0000</dd>
+                <dd><a id="clinicPhone" href="tel:+639000000000">+63 900 000 0000</a></dd>
               </div>
               <div class="ap-ledger-row">
                 <dt>Email</dt>
-                <dd id="clinicEmail">hello@dentacare.example</dd>
+                <dd><a id="clinicEmail" href="mailto:hello@dentacare.example">hello@dentacare.example</a></dd>
+              </div>
+              <div class="ap-ledger-row">
+                <dt>Follow us <span class="sample-badge">Sample links</span></dt>
+                <dd>
+                  <ul class="contact-social" id="clinicSocial">
+                    <li><a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer">Facebook<span class="sr-only"> (opens in a new tab)</span></a></li>
+                    <li><a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">Instagram<span class="sr-only"> (opens in a new tab)</span></a></li>
+                  </ul>
+                </dd>
               </div>
               <div class="ap-ledger-row">
                 <dt>Clinic hours <span class="sample-badge">Sample clinic hours</span></dt>
@@ -63,6 +72,10 @@
                   <div>Mon-Sat: 9:00 AM - 5:00 PM</div>
                   <div>Sun: Closed</div>
                 </dd>
+              </div>
+              <div class="ap-ledger-row">
+                <dt>Public holidays</dt>
+                <dd id="clinicHolidays">Closed on regular Philippine public holidays. Any change to the holiday schedule is posted on this page first.</dd>
               </div>
             </dl>
 
@@ -77,29 +90,83 @@
           <figure class="map contact-map-plate">
             <div class="contact-map-frame">
               <iframe
+                id="clinicMap"
                 title="Clinic location map"
-                src="https://www.google.com/maps?q=Batangas+Philippines&amp;output=embed"
+                src="https://www.google.com/maps?q=13.7565,121.0583&amp;z=16&amp;output=embed"
                 loading="lazy"
               ></iframe>
             </div>
-            <figcaption>Map centred on Batangas, Philippines. A sample location until the clinic address is confirmed.</figcaption>
+            <figcaption>
+              <span>Map pinned in Batangas, Philippines. A sample location until the clinic address is confirmed.</span>
+              <a class="ap-link contact-directions" id="clinicDirections" href="https://www.google.com/maps/dir/?api=1&amp;destination=13.7565,121.0583" target="_blank" rel="noopener noreferrer">Get directions<span class="sr-only"> in Google Maps (opens in a new tab)</span></a>
+            </figcaption>
           </figure>
         </div>
       </section>
 
-      <!-- 3. Inquiry: guidance beside a flat form -->
+      <!-- 3. Urgent dental problems: who to contact, and when to go to a hospital -->
+      <section class="contact-urgent" id="urgent" aria-labelledby="urgentTitle" data-reveal>
+        <div class="ap-wrap">
+          <div class="urgent-head">
+            <h2 class="ap-h2" id="urgentTitle">Urgent dental problems</h2>
+            <p class="urgent-lead">Bad tooth pain, a broken or knocked-out tooth, or swelling should not wait for an email reply. Here is who to contact and when.</p>
+          </div>
+
+          <ol class="urgent-list">
+            <li>
+              <h3>During clinic hours</h3>
+              <p>Call the front desk and say it is urgent. They will find the earliest time a dentist can see you.</p>
+              <a class="urgent-call" id="urgentPhone" href="tel:+639000000000">Call +63 900 000 0000</a>
+            </li>
+            <li>
+              <h3>After hours and on Sundays</h3>
+              <p>Send an inquiry below with the subject “Urgent dental problem” and your phone number, so the front desk can call you as soon as the clinic opens.</p>
+              <a class="ap-link ap-link--light" href="pages/contact.html#inquiryTitle" data-subject="Urgent dental problem">Send an urgent inquiry</a>
+            </li>
+            <li>
+              <h3>Go to a hospital now if you have</h3>
+              <ul>
+                <li>Swelling of the face or neck that is spreading</li>
+                <li>A high fever with tooth pain</li>
+                <li>Bleeding that does not stop after 15 minutes of firm pressure</li>
+                <li>Trouble breathing or swallowing</li>
+                <li>An injury to the jaw or face</li>
+              </ul>
+              <p class="urgent-911">Go to the nearest emergency room, or call <a href="tel:911">911</a>.</p>
+            </li>
+          </ol>
+
+          <p class="urgent-tip"><strong>Knocked-out adult tooth:</strong> pick it up by the white top, not the root, keep it in a cup of milk, and call the clinic straight away. A tooth has the best chance of being saved within the first hour.</p>
+        </div>
+      </section>
+
+      <!-- 4. Inquiry: guidance beside a flat form -->
       <section class="ap-section ap-section--mist contact-inquiry" aria-labelledby="inquiryTitle" data-reveal>
         <div class="ap-wrap inquiry-grid">
           <div class="inquiry-copy">
             <h2 class="ap-h2" id="inquiryTitle">Send us an inquiry</h2>
-            <p class="ap-lead">Ask about a treatment, what to bring to a first visit, or moving a booking. The front desk replies by email.</p>
-            <p class="inquiry-aside">For anything urgent, please call the clinic during opening hours.</p>
+            <p class="ap-lead">Ask about a treatment, what to bring to a first visit, or moving a booking. The front desk replies by email, or by phone if you leave a number.</p>
+            <p class="inquiry-aside">Messages are read during clinic hours. For bad pain or swelling, see <a href="pages/contact.html#urgent">urgent dental problems</a>.</p>
           </div>
 
           <div class="inquiry-panel">
             <form id="inquiryForm" novalidate>
               <label>Name <input type="text" id="inqName" autocomplete="name" /></label>
-              <label>Email address <input type="email" id="inqEmail" autocomplete="email" /></label>
+              <div class="inquiry-pair">
+                <label>Email address <input type="email" id="inqEmail" autocomplete="email" /></label>
+                <label>Phone number <span class="field-optional">(optional)</span> <input type="tel" id="inqPhone" autocomplete="tel" inputmode="tel" maxlength="32" /></label>
+              </div>
+              <label>Subject
+                <select id="inqSubject">
+                  <option value="">Choose a topic</option>
+                  <option>Booking an appointment</option>
+                  <option>Changing or cancelling a booking</option>
+                  <option>Treatments and services</option>
+                  <option>Payments and billing</option>
+                  <option>Urgent dental problem</option>
+                  <option>Something else</option>
+                </select>
+              </label>
               <label>Message <textarea id="inqText" rows="5"></textarea></label>
               <p class="form-msg" id="inqMsg" role="alert"></p>
               <button class="ap-btn ap-btn--primary" type="submit">Send inquiry</button>
@@ -118,6 +185,14 @@
                   <dt>From</dt>
                   <dd id="receiptFrom"></dd>
                 </div>
+                <div class="ap-ledger-row" id="receiptPhoneRow" hidden>
+                  <dt>Phone</dt>
+                  <dd id="receiptPhone"></dd>
+                </div>
+                <div class="ap-ledger-row">
+                  <dt>Subject</dt>
+                  <dd id="receiptSubject"></dd>
+                </div>
                 <div class="ap-ledger-row">
                   <dt>Your message</dt>
                   <dd id="receiptCopy"></dd>
@@ -125,6 +200,40 @@
               </dl>
               <button type="button" class="ap-link" id="sendAnotherBtn">Send another message</button>
             </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Common questions: appointments, payments and treatments -->
+      <section class="ap-section contact-faq" id="faq" aria-labelledby="contactFaqTitle" data-reveal>
+        <div class="ap-wrap contact-faq-grid">
+          <div class="contact-faq-head">
+            <h2 class="ap-h2" id="contactFaqTitle">Common questions</h2>
+            <p class="ap-lead">Quick answers about booking, paying and treatments. If yours is not here, send an inquiry above.</p>
+          </div>
+
+          <div class="contact-faq-groups">
+            <div class="contact-faq-group">
+              <h3>Appointments</h3>
+              <details class="contact-faq-item"><summary><span>How do I book an appointment?</span><span class="contact-faq-mark" aria-hidden="true"></span></summary><p>Book online on the <a href="pages/appointment.html">booking page</a> by choosing a treatment, dentist, date and open time, then logging in to send the request. You can also call the front desk during clinic hours.</p></details>
+              <details class="contact-faq-item"><summary><span>Can I change or cancel my booking?</span><span class="contact-faq-mark" aria-hidden="true"></span></summary><p>Yes. Open your Patient Portal to move your visit to another open time or cancel it. You can also call or send an inquiry with the subject “Changing or cancelling a booking”.</p></details>
+              <details class="contact-faq-item"><summary><span>Do you see patients without a booking?</span><span class="contact-faq-mark" aria-hidden="true"></span></summary><p>Yes. Walk-in patients join the same clinic queue. Booking online holds a set time with the dentist you choose, so you wait less.</p></details>
+            </div>
+
+            <div class="contact-faq-group">
+              <h3>Payments</h3>
+              <details class="contact-faq-item"><summary><span>How much will my treatment cost?</span><span class="contact-faq-mark" aria-hidden="true"></span></summary><p>It depends on what your dentist finds during the exam. Your dentist explains the treatment and its cost before anything starts, and nothing begins until you agree.</p></details>
+              <details class="contact-faq-item"><summary><span>How can I pay?</span><span class="contact-faq-mark" aria-hidden="true"></span></summary><p>Pay at the front desk by cash, GCash, card or bank transfer. Your receipt is saved in your Patient Portal.</p></details>
+              <details class="contact-faq-item"><summary><span>Can I pay over more than one visit?</span><span class="contact-faq-mark" aria-hidden="true"></span></summary><p>For longer treatments, ask the front desk about paying in parts. Any remaining balance is shown in your Patient Portal after each visit.</p></details>
+              <details class="contact-faq-item"><summary><span>Do you accept HMO or insurance cards?</span><span class="contact-faq-mark" aria-hidden="true"></span></summary><p>Please check with the front desk before your visit. Send an inquiry with the subject “Payments and billing” and the name of your provider.</p></details>
+            </div>
+
+            <div class="contact-faq-group">
+              <h3>Treatments</h3>
+              <details class="contact-faq-item"><summary><span>What treatments does the clinic offer?</span><span class="contact-faq-mark" aria-hidden="true"></span></summary><p>Check-ups and cleaning, fillings, braces, whitening, extractions, dental X-rays, root canal treatment, and dentures and crowns. <a href="pages/services.html">See all treatments</a>.</p></details>
+              <details class="contact-faq-item"><summary><span>Do you treat children?</span><span class="contact-faq-mark" aria-hidden="true"></span></summary><p>Yes. DentaCare is a family clinic and sees children, teens and adults.</p></details>
+              <details class="contact-faq-item"><summary><span>What should I bring to my first visit?</span><span class="contact-faq-mark" aria-hidden="true"></span></summary><p>It helps to bring a list of any medicines you take and any recent dental X-rays or records from another clinic.</p></details>
+            </div>
           </div>
         </div>
       </section>

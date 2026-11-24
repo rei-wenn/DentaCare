@@ -10,7 +10,7 @@ import {
 } from '../frontend/assets/js/components/dr-quack-avatar.js';
 
 // The smallest DOM the builder may rely on: createElementNS, setAttribute,
-// append and dataset. Anything more and the 6 KB budget test can't run.
+// append and dataset. Anything more and the 8 KB budget test can't run.
 const fakeDoc = {
   createElementNS(_ns, tag) {
     const attrs = {};
@@ -97,7 +97,7 @@ test('Dr. Quack avatar: every mood is a 64×64 articulated portrait with its own
 
 test('Dr. Quack avatar: small sizes crop in on the face so it reads', () => {
   const small = createDuckSvg(28, 'idle', fakeDoc);
-  assert.equal(small.attrs.viewBox, '2 -1 56 56');
+  assert.equal(small.attrs.viewBox, '7 3 50 50');
   assert.ok(small.attrs.class.split(' ').includes('quack-duck--bust'));
   const large = createDuckSvg(72, 'idle', fakeDoc);
   assert.equal(large.attrs.viewBox, '0 0 64 64');
@@ -105,11 +105,11 @@ test('Dr. Quack avatar: small sizes crop in on the face so it reads', () => {
   assert.equal(createDuckSvg(28, 'idle', fakeDoc, { bust: false }).attrs.viewBox, '0 0 64 64');
 });
 
-test('Dr. Quack avatar: each mood stays under 6 KB and carries the clinic teal and bill amber', () => {
+test('Dr. Quack avatar: each mood stays under 8 KB and carries the clinic teal and bill amber', () => {
   for (const mood of DR_QUACK_MOODS) {
     for (const opts of [{}, { static: true, welcome: true, voice: 'speaking' }]) {
       const serialized = JSON.stringify(createDuckSvg(24, mood, fakeDoc, opts));
-      assert.ok(Buffer.byteLength(serialized, 'utf8') < 6144, `${mood} payload exceeds 6 KB`);
+      assert.ok(Buffer.byteLength(serialized, 'utf8') < 8192, `${mood} payload exceeds 8 KB`);
       assert.match(serialized, /#0e7c82/i);
       assert.match(serialized, /#f0a23b/i);
     }

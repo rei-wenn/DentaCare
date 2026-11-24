@@ -505,6 +505,46 @@ body.has-nav-open {
   color: var(--ft-ink);
 }
 
+.footer-info dd a,
+.footer-social a,
+.site-footer .footer-urgent {
+  color: var(--ft-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: rgba(233, 241, 238, 0.4);
+  text-underline-offset: 4px;
+  transition:
+    color var(--dur-hover) var(--ease-base),
+    text-decoration-color var(--dur-hover) var(--ease-base);
+}
+
+.footer-info dd a:hover,
+.footer-social a:hover,
+.site-footer .footer-urgent:hover {
+  color: #FFFFFF;
+  text-decoration-color: #FFFFFF;
+}
+
+.footer-social {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.footer-social a,
+.site-footer .footer-urgent {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+}
+
+.site-footer .footer-urgent {
+  font-weight: 600;
+}
+
 .copyright {
   grid-column: 1 / -1;
   display: flex;
@@ -916,6 +956,9 @@ body.has-drawer-open {
   .footer-col a,
   .footer-legal a,
   .footer-cta,
+  .footer-info dd a,
+  .footer-social a,
+  .footer-urgent,
   .site-header .brand,
   .site-header .brand svg {
     transition: none !important;

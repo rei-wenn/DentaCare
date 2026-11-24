@@ -1541,10 +1541,10 @@ body.dq-has-trigger .dq-fab {
 }
 
 .quack-duck-svg .dq-duck-body { transform-origin: 32px 64px; }
-.quack-duck-svg .dq-duck-head { transform-origin: 37px 40px; }
-.quack-duck-svg .dq-duck-eyes { transform-origin: 36.5px 22px; }
-.quack-duck-svg .dq-duck-bill-lower { transform-origin: 41px 30.8px; }
-.quack-duck-svg .dq-duck-glint { transform-origin: 35.6px 9.6px; }
+.quack-duck-svg .dq-duck-head { transform-origin: 32px 44px; }
+.quack-duck-svg .dq-duck-eyes { transform-origin: 32px 26px; }
+.quack-duck-svg .dq-duck-bill-lower { transform-origin: 32px 36.2px; }
+.quack-duck-svg .dq-duck-glint { transform-origin: 45.6px 11.4px; }
 .quack-duck-svg .dq-duck-wing-r { transform-origin: 54px 60px; }
 
 /* Props, the mirror's lamp and the sound waves turn about their own boxes. */
@@ -1593,21 +1593,38 @@ body.dq-has-trigger .dq-fab {
   animation: dqBlink 4.6s linear infinite;
 }
 
-/* Hello: a wing rises to wave and light catches the head mirror, once per
-   hover or keyboard focus. */
-:is(.dq-fab:hover, .dq-fab:focus-visible, .quack-trigger:hover, .quack-trigger:focus-visible, .dq-welcome-mark:hover)
+/* Hello: the badge lifts and leans in, a wing rises to wave and light
+   catches the head mirror, once per hover or keyboard focus. */
+:is(.dq-fab, .quack-trigger) :is(.dq-fab-mark, .quack-avatar),
+.dq-head-avatar,
+.dq-welcome-mark {
+  transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+:is(.dq-fab:hover, .dq-fab:focus-visible, .quack-trigger:hover, .quack-trigger:focus-visible) :is(.dq-fab-mark, .quack-avatar),
+.dq-head-avatar:hover,
+.dq-welcome-mark:hover {
+  transform: scale(1.08) rotate(-4deg);
+}
+
+:is(.dq-fab:hover, .dq-fab:focus-visible, .quack-trigger:hover, .quack-trigger:focus-visible, .dq-welcome-mark:hover, .dq-head-avatar:hover)
   .quack-duck--idle:not([data-voice]) .dq-duck-wing-r {
   animation: dqHoverWave 1.3s ease-in-out both;
 }
 
-:is(.dq-fab:hover, .dq-fab:focus-visible, .quack-trigger:hover, .quack-trigger:focus-visible, .dq-welcome-mark:hover)
+:is(.dq-fab:hover, .dq-fab:focus-visible, .quack-trigger:hover, .quack-trigger:focus-visible, .dq-welcome-mark:hover, .dq-head-avatar:hover)
   .quack-duck--idle:not([data-voice]) .dq-duck-head {
   animation: dqHelloHead 1.3s var(--ease-base) both;
 }
 
-:is(.dq-fab:hover, .dq-fab:focus-visible, .quack-trigger:hover, .quack-trigger:focus-visible, .dq-welcome-mark:hover)
+:is(.dq-fab:hover, .dq-fab:focus-visible, .quack-trigger:hover, .quack-trigger:focus-visible, .dq-welcome-mark:hover, .dq-head-avatar:hover)
   .quack-duck--idle .dq-duck-glint {
   animation: dqMirrorGlint 700ms var(--ease-base) both;
+}
+
+.dq-head-avatar,
+.dq-welcome-mark {
+  cursor: pointer;
 }
 
 /* Welcome: one greeting wave as the panel opens, then idle. */
@@ -1704,6 +1721,43 @@ body.dq-has-trigger .dq-fab {
 
 .quack-duck-svg:is([data-voice='listening'], [data-voice='speaking']) .dq-duck-voice-waves path {
   animation: dqVoiceWave 1.2s ease-in-out infinite;
+}
+
+/* Poke: a click on any live badge (pokeDuck in dr-quack-avatar.js) gets a
+   quack back: the badge squashes and springs, Dr. Quack hops with a
+   squeeze of the eyes and a wide-open bill, and a ripple rings out. */
+.is-poked:is(.dq-fab-mark, .dq-head-avatar, .dq-welcome-mark, .quack-avatar) {
+  animation: dqPokeMark 600ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+:is(.dq-fab-mark, .dq-head-avatar, .dq-welcome-mark, .quack-avatar)::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border: 2px solid var(--color-accent-bright);
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.is-poked:is(.dq-fab-mark, .dq-head-avatar, .dq-welcome-mark, .quack-avatar)::before {
+  animation: dqPokeRipple 650ms var(--ease-base) both;
+}
+
+.is-poked .quack-duck-svg .dq-duck-body {
+  animation: dqPokeHop 600ms var(--ease-base);
+}
+
+.is-poked .quack-duck-svg .dq-duck-head {
+  animation: dqPokeHead 600ms var(--ease-base);
+}
+
+.is-poked .quack-duck-svg .dq-duck-eyes {
+  animation: dqPokeSqueeze 600ms ease-in-out;
+}
+
+.is-poked .quack-duck-svg .dq-duck-bill-lower {
+  animation: dqPokeQuack 600ms ease-in-out;
 }
 
 /* History stays still: past replies never animate. */
@@ -2045,19 +2099,98 @@ body.dq-has-trigger .dq-fab {
   }
 }
 
+/* The bill faces front, so talking drops the lower bill rather than swinging it. */
 @keyframes dqTalkBill {
+  0%,
+  100% {
+    transform: translateY(0) scaleY(1);
+  }
+  30% {
+    transform: translateY(1.8px) scaleY(1.05);
+  }
+  55% {
+    transform: translateY(0.4px);
+  }
+  80% {
+    transform: translateY(1.3px) scaleY(1.04);
+  }
+}
+
+@keyframes dqPokeMark {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  18% {
+    transform: scale(0.88);
+  }
+  48% {
+    transform: scale(1.12);
+  }
+  72% {
+    transform: scale(0.97);
+  }
+}
+
+@keyframes dqPokeRipple {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+@keyframes dqPokeHop {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  16% {
+    transform: translateY(1px) scale(1.06, 0.92);
+  }
+  44% {
+    transform: translateY(-4px) scale(0.96, 1.05);
+  }
+  70% {
+    transform: translateY(0.6px) scale(1.03, 0.97);
+  }
+}
+
+@keyframes dqPokeHead {
   0%,
   100% {
     transform: rotate(0deg);
   }
-  30% {
-    transform: rotate(-9deg);
+  40% {
+    transform: rotate(-7deg);
   }
+  70% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes dqPokeSqueeze {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  20%,
   55% {
-    transform: rotate(-2deg);
+    transform: scaleY(0.15);
   }
-  80% {
-    transform: rotate(-6deg);
+}
+
+@keyframes dqPokeQuack {
+  0%,
+  100% {
+    transform: translateY(0) scaleY(1);
+  }
+  22%,
+  60% {
+    transform: translateY(3px) scaleY(1.08);
   }
 }
 
@@ -2103,9 +2236,17 @@ body.dq-has-trigger .dq-fab {
   .dq-fab-mark::after,
   .dq-head-avatar::after,
   .quack-avatar::after,
-  .dq-status .dq-live-dot {
+  .dq-status .dq-live-dot,
+  :is(.dq-fab-mark, .dq-head-avatar, .dq-welcome-mark, .quack-avatar),
+  :is(.dq-fab-mark, .dq-head-avatar, .dq-welcome-mark, .quack-avatar)::before {
     animation: none !important;
     transition: none !important;
+  }
+
+  :is(.dq-fab:hover, .dq-fab:focus-visible, .quack-trigger:hover, .quack-trigger:focus-visible) :is(.dq-fab-mark, .quack-avatar),
+  .dq-head-avatar:hover,
+  .dq-welcome-mark:hover {
+    transform: none;
   }
 
   .quack-duck-svg:is([data-voice='listening'], [data-voice='speaking']) .dq-duck-voice-waves {

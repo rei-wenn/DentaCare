@@ -22,14 +22,14 @@
 import { getProfile, getSession } from '../core/auth.js';
 import { supabase } from '../core/supabase.js';
 import { callDrQuack, synthesizeSpeech, transcribeSpeech } from './dr-quack-client.js';
-import { DR_QUACK_MOODS, createDuckSvg, setDuckVoiceState } from './dr-quack-avatar.js';
+import { DR_QUACK_MOODS, createDuckSvg, pokeDuck, setDuckVoiceState } from './dr-quack-avatar.js';
 import { createPatientMode } from './dr-quack-patient.js';
 import { renderReply } from './dr-quack-format.js';
 import { prepareWordReveal } from './dr-quack-reveal.js';
 import { createStaffMode } from './dr-quack-staff.js';
 import { createVoiceIO, getSpeechSupport } from './dr-quack-voice.js';
 
-export { DR_QUACK_MOODS, createDuckSvg, setDuckVoiceState };
+export { DR_QUACK_MOODS, createDuckSvg, pokeDuck, setDuckVoiceState };
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const MAX_HISTORY_TURNS = 12;
@@ -628,6 +628,7 @@ export function mountDrQuack() {
     mark.setAttribute('aria-hidden', 'true');
     // Waves hello each time the panel opens on a fresh conversation.
     mark.append(createDuckSvg(72, 'idle', document, { welcome: true }));
+    mark.addEventListener('click', () => pokeDuck(mark));
     const copy = node('div', 'dq-welcome-copy');
     copy.append(
       node('p', 'dq-welcome-title', mode.copy.welcomeTitle),
@@ -833,7 +834,11 @@ export function mountDrQuack() {
     }
   }
 
-  fab.addEventListener('click', () => setOpen(!isOpen()));
+  fab.addEventListener('click', () => {
+    pokeDuck(fabMark);
+    setOpen(!isOpen());
+  });
+  headAvatar.addEventListener('click', () => pokeDuck(headAvatar));
   closeBtn.addEventListener('click', () => setOpen(false));
 
   panel.addEventListener('keydown', (event) => {
@@ -988,7 +993,10 @@ export function attachStaffWorkspace({
     document.body.classList.add('dq-has-trigger');
     trigger.dataset.drQuackTrigger = '';
     trigger.setAttribute('aria-controls', 'drQuackPanel');
-    trigger.addEventListener('click', () => dq.toggle());
+    trigger.addEventListener('click', () => {
+      pokeDuck(triggerIcon);
+      dq.toggle();
+    });
   }
   if (triggerIcon) {
     dq.onMoodChange((mood) => {

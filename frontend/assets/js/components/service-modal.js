@@ -1,53 +1,227 @@
 // Enriched Service details modal (index.html, pages/services.html).
-// Shows semantic photo, typical steps, duration, live next 3 open slots across
-// active dentists via get_available_slots, and an "Ask Dr. Quack" CTA.
+// Shows semantic photo, duration, live next 3 open slots across active
+// dentists via get_available_slots, and an "Ask Dr. Quack" CTA.
+// With #modalDetails (services page) it also shows what the treatment is for,
+// what happens, its benefits and general information; with only #modalSteps
+// (home page) it shows the steps alone.
 import { supabase } from '../core/supabase.js';
 import { getClinicData } from '../core/clinic-data.js';
 import { fmtDate, fmtTime, todayInManila, dayOfWeek } from '../core/format.js';
 import { ROUTES, route } from '../core/routes.js';
 
-const SERVICE_STEPS = {
-  'Check-up and Cleaning': [
-    'Comprehensive oral exam of teeth, gums, and bite',
-    'Ultrasonic scaling and polishing to remove plaque and tartar',
-    'Personalized home-care tips and optional treatment plan',
-  ],
-  'Fillings and Restoration': [
-    'Gentle local numbing (when needed) and cavity preparation',
-    'Layering of tooth-colored composite resin matched to your enamel',
-    'Light curing, shaping, and bite polish in a single visit',
-  ],
-  'Braces and Alignment': [
-    'Orthodontic assessment, bite review, and record taking',
-    'Custom alignment plan with timeline and adjustment schedule',
-    'Routine monthly adjustments to guide teeth comfortably',
-  ],
-  'Teeth Whitening': [
-    'Quick enamel and gum health check before whitening',
-    'Protective gum barrier followed by dentist-supervised whitening gel',
-    'Shade review and aftercare guidance for lasting brightness',
-  ],
-  'Tooth Extraction': [
-    'Thorough numbing so the area stays comfortable throughout',
-    'Gentle removal of the affected tooth with minimal tissue stress',
-    'Clear gauze, healing, and aftercare instructions before you leave',
-  ],
-  'Dental X-ray': [
-    'Quick protective positioning with minimal radiation exposure',
-    'High-clarity imaging between teeth and beneath the gum line',
-    'Immediate dentist review so you see and understand any findings',
-  ],
-  'Root Canal Treatment': [
-    'Local anesthesia for a calm, pain-free procedure',
-    'Careful removal of infected nerve tissue and canal disinfection',
-    'Protective sealing and restoration plan to save your natural tooth',
-  ],
-  'Dentures and Crowns': [
-    'Precise tooth preparation and comfortable dental impressions',
-    'Custom fabrication matched for natural look and balanced bite',
-    'Fitting and fine adjustments for everyday chewing comfort',
-  ],
+// General patient information, not a diagnosis: the dentist confirms what
+// applies after an exam (the modal says so under the details).
+const SERVICE_DETAILS = {
+  'Check-up and Cleaning': {
+    purpose:
+      'Finds small problems early, before they turn into pain or bigger treatment, and removes the hardened tartar that brushing at home cannot reach.',
+    steps: [
+      'Comprehensive oral exam of teeth, gums, and bite',
+      'Ultrasonic scaling and polishing to remove plaque and tartar',
+      'Personalized home-care tips and optional treatment plan',
+    ],
+    benefits: [
+      'Catches cavities and gum problems while they are small',
+      'Cleaner, smoother teeth and fresher breath',
+      'A clear picture of your oral health and what to watch',
+    ],
+    info: {
+      Visits: 'One visit. Your dentist will suggest how often to come back, often every six months.',
+      Comfort: 'No numbing needed. Scaling can feel a little sensitive.',
+      Afterwards: 'You can eat and drink straight away.',
+    },
+  },
+  'Fillings and Restoration': {
+    purpose:
+      'Repairs a tooth with a cavity, a chip or a small crack, so decay stops spreading and the tooth works normally again.',
+    steps: [
+      'Gentle local numbing (when needed) and cavity preparation',
+      'Layering of tooth-colored composite resin matched to your enamel',
+      'Light curing, shaping, and bite polish in a single visit',
+    ],
+    benefits: [
+      'Stops decay before it reaches the nerve',
+      'Tooth-colored material that blends with your teeth',
+      'Usually done in a single visit',
+    ],
+    info: {
+      Visits: 'Usually one visit per tooth.',
+      Comfort: 'The area is numbed when needed.',
+      Afterwards: 'Wait for the numbness to wear off before eating. Mild sensitivity for a few days is normal.',
+    },
+  },
+  'Braces and Alignment': {
+    purpose:
+      'Moves crooked, crowded or gapped teeth into better positions, and corrects how the upper and lower teeth meet.',
+    steps: [
+      'Orthodontic assessment, bite review, and record taking',
+      'Custom alignment plan with timeline and adjustment schedule',
+      'Routine monthly adjustments to guide teeth comfortably',
+    ],
+    benefits: [
+      'Teeth that are easier to brush and floss',
+      'A more even bite for comfortable chewing',
+      'A straighter smile',
+    ],
+    info: {
+      Visits: 'An assessment first, then regular adjustment visits. Your plan gives the expected timeline.',
+      Comfort: 'No numbing needed. Teeth may feel sore for a few days after fitting and adjustments.',
+      Afterwards: 'You get a cleaning routine and a list of foods to avoid while braces are on.',
+    },
+  },
+  'Teeth Whitening': {
+    purpose: 'Lightens stains and yellowing on natural teeth from coffee, tea, smoking or age.',
+    steps: [
+      'Quick enamel and gum health check before whitening',
+      'Protective gum barrier followed by dentist-supervised whitening gel',
+      'Shade review and aftercare guidance for lasting brightness',
+    ],
+    benefits: [
+      'A brighter smile in one visit',
+      'Done under a dentist’s supervision, with your gums protected',
+      'Your shade checked before and after',
+    ],
+    info: {
+      Visits: 'One visit.',
+      Comfort: 'No numbing needed. Some short-lived sensitivity is common.',
+      Afterwards:
+        'Avoid dark drinks and food such as coffee, tea and red wine for a day or two. Fillings and crowns do not change color.',
+    },
+  },
+  'Tooth Extraction': {
+    purpose: 'Removes a tooth that is too damaged or decayed to save, or one that is crowding other teeth.',
+    steps: [
+      'Thorough numbing so the area stays comfortable throughout',
+      'Gentle removal of the affected tooth with minimal tissue stress',
+      'Clear gauze, healing, and aftercare instructions before you leave',
+    ],
+    benefits: [
+      'Ends pain from a badly damaged tooth',
+      'Stops infection from spreading',
+      'Makes room when teeth are crowded',
+    ],
+    info: {
+      Visits: 'One visit. Your dentist will talk you through ways to replace the tooth if needed.',
+      Comfort: 'The area is fully numbed first.',
+      Afterwards:
+        'Bite on the gauze and rest for the day. Avoid smoking, spitting and drinking through a straw while it heals.',
+    },
+  },
+  'Dental X-ray': {
+    purpose:
+      'Shows what an exam cannot: decay between teeth, problems under the gum line and in the jawbone, and the roots of your teeth.',
+    steps: [
+      'Quick protective positioning with minimal radiation exposure',
+      'High-clarity imaging between teeth and beneath the gum line',
+      'Immediate dentist review so you see and understand any findings',
+    ],
+    benefits: [
+      'Finds hidden problems early',
+      'Helps your dentist plan treatment accurately',
+      'Quick and painless',
+    ],
+    info: {
+      Visits: 'A few minutes, often during a check-up.',
+      Comfort: 'No numbing needed. Tell the team if you are or might be pregnant.',
+      Afterwards: 'Nothing to do. Your dentist goes over the images with you.',
+    },
+  },
+  'Root Canal Treatment': {
+    purpose:
+      'Saves a tooth whose nerve is infected or inflamed, usually after deep decay or a crack, instead of removing it.',
+    steps: [
+      'Local anesthesia for a calm, pain-free procedure',
+      'Careful removal of infected nerve tissue and canal disinfection',
+      'Protective sealing and restoration plan to save your natural tooth',
+    ],
+    benefits: [
+      'Relieves toothache from an infected nerve',
+      'Keeps your natural tooth',
+      'Stops the infection from spreading',
+    ],
+    info: {
+      Visits: 'Often one or two visits. A crown is sometimes needed afterwards.',
+      Comfort: 'The tooth is numbed first. Most people say it feels like a long filling.',
+      Afterwards: 'The tooth may be tender for a few days. Avoid chewing hard food on it until it is fully restored.',
+    },
+  },
+  'Dentures and Crowns': {
+    purpose: 'A crown covers and protects a weak or broken tooth. Dentures replace missing teeth.',
+    steps: [
+      'Precise tooth preparation and comfortable dental impressions',
+      'Custom fabrication matched for natural look and balanced bite',
+      'Fitting and fine adjustments for everyday chewing comfort',
+    ],
+    benefits: [
+      'Brings back comfortable chewing and speaking',
+      'Protects weak teeth from breaking',
+      'Natural-looking teeth matched to yours',
+    ],
+    info: {
+      Visits: 'Usually two or more: one to prepare and take impressions, one to fit.',
+      Comfort: 'Numbing is used when a tooth needs preparing.',
+      Afterwards: 'New dentures take a few weeks to get used to. Come back for an adjustment if anything rubs.',
+    },
+  },
 };
+
+const FALLBACK_STEPS = [
+  'Gentle assessment with your dentist',
+  'Clear explanation of options and costs',
+  'Comfortable treatment and aftercare tips',
+];
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+function listOf(tag, className, items) {
+  const list = el(tag, className);
+  items.forEach((item) => list.append(el('li', null, item)));
+  return list;
+}
+
+// Purpose, what happens, benefits and general information for one service.
+function renderServiceDetails(container, title) {
+  container.textContent = '';
+  const details = SERVICE_DETAILS[title];
+
+  if (details?.purpose) {
+    const purpose = el('section', 'modal-detail modal-detail--purpose');
+    purpose.append(el('h4', null, 'What it’s for'), el('p', null, details.purpose));
+    container.append(purpose);
+  }
+
+  const pair = el('div', 'modal-detail-pair');
+  const steps = el('section', 'modal-detail');
+  steps.append(el('h4', null, 'What happens'), listOf('ol', 'modal-steps', details?.steps || FALLBACK_STEPS));
+  pair.append(steps);
+  if (details?.benefits) {
+    const benefits = el('section', 'modal-detail');
+    benefits.append(el('h4', null, 'Benefits'), listOf('ul', 'modal-benefits', details.benefits));
+    pair.append(benefits);
+  }
+  container.append(pair);
+
+  if (details?.info) {
+    const info = el('section', 'modal-detail');
+    const ledger = el('dl', 'ap-ledger modal-ledger');
+    Object.entries(details.info).forEach(([label, value]) => {
+      const row = el('div', 'ap-ledger-row');
+      row.append(el('dt', null, label), el('dd', null, value));
+      ledger.append(row);
+    });
+    info.append(el('h4', null, 'Good to know'), ledger);
+    container.append(info);
+  }
+
+  container.append(
+    el('p', 'modal-detail-note', 'General information only. Your dentist confirms what applies to you after an exam.')
+  );
+}
 
 function nextBookableDays(count = 4) {
   const start = new Date(`${todayInManila()}T12:00:00+08:00`);
@@ -111,6 +285,7 @@ if (modal) {
   const descEl = document.getElementById('modalDesc');
   const metaEl = document.getElementById('modalMeta');
   const stepsEl = document.getElementById('modalSteps');
+  const detailsEl = document.getElementById('modalDetails');
   const slotsEl = document.getElementById('modalSlots');
   const bookBtn = document.getElementById('modalBookBtn');
   const askDrQuackBtn = document.getElementById('modalAskDrQuackBtn');
@@ -157,18 +332,11 @@ if (modal) {
       }
     }
 
-    if (stepsEl) {
+    if (detailsEl) {
+      renderServiceDetails(detailsEl, title);
+    } else if (stepsEl) {
       stepsEl.textContent = '';
-      const steps = SERVICE_STEPS[title] || [
-        'Gentle assessment with your dentist',
-        'Clear explanation of options and costs',
-        'Comfortable treatment and aftercare tips',
-      ];
-      steps.forEach((step) => {
-        const li = document.createElement('li');
-        li.textContent = step;
-        stepsEl.append(li);
-      });
+      (SERVICE_DETAILS[title]?.steps || FALLBACK_STEPS).forEach((step) => stepsEl.append(el('li', null, step)));
     }
 
     if (bookBtn) {
