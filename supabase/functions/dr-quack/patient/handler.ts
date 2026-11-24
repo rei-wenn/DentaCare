@@ -32,6 +32,7 @@ import {
   unknownDentistReply,
 } from './lookups.ts';
 import { greetingWord } from '../admin/summary.ts';
+import { loadClinicFacts } from './facts.ts';
 import { buildPatientSystemPrompt, detectPromptInjection } from './prompt.ts';
 import { MODEL_HIDDEN_TOOLS, MUTATING_TOOLS, PATIENT_TOOL_SPECS, executePatientTool } from './tools.ts';
 
@@ -415,6 +416,13 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
   };
   // Checked while the rate limit and the model run, instead of after the reply.
   const ownedConversationId = lookupOwnedConversation(conversationDb, body?.conversationId, conversationOwner);
+  // Services, dentists and hours go into the prompt so the model can answer in one round.
+  // Read now, side by side with the rate limit, rather than after it.
+  const clinicFacts = explicitToolCall?.name
+    ? Promise.resolve('')
+    : loadClinicFacts((toolName, args = {}) =>
+        executePatientTool({ toolName, args, userClient, caller, confirmationToken: null, secret: ctx.confirmationSecret })
+      );
 
   // Over the per-minute limit, Dr. Quack keeps answering from the offline
   // replies (live clinic data, no model) instead of refusing. Only far past
@@ -547,11 +555,19 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
           complete: ctx.llmCompletion,
           model: getEnv('LLM_MODEL_PATIENT') ?? getEnv('LLM_MODEL_DEN') ?? getEnv('LLM_MODEL') ?? 'gemini-3.8-flash',
           systemPrompt:
-            buildPatientSystemPrompt({ role, firstName, now: ctx.now }) + voicePromptAddendum(role, ctx.channel),
+            buildPatientSystemPrompt({ role, firstName, now: ctx.now, clinicFacts: await clinicFacts }) +
+            voicePromptAddendum(role, ctx.channel),
           messages,
           tools: visibleToolSpecs,
           executeTool,
           parallelTools: true,
+          // The booking button and the Confirm card already say what happens next: no second model
+          // round to word it. Anything else in the round that failed still goes back to the model to explain.
+          stopAfterRound: (runs) =>
+            runs.length > 0 &&
+            (pendingConfirmation
+              ? runs.every((r) => (r.result as any)?.ok !== false)
+              : runs.every((r) => r.name === 'open_booking_page' && (r.result as any)?.ok)),
         });
 
     const runs: ToolRun[] = loop.toolRuns;

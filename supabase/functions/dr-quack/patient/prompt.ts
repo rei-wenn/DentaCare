@@ -43,16 +43,22 @@ export function buildPatientSystemPrompt({
   role,
   firstName = null,
   now = new Date(),
+  clinicFacts = '',
 }: {
   role: 'guest' | 'patient';
   firstName?: string | null;
   now?: Date;
+  /** Live services, dentists and hours (facts.ts), so common questions need no tool round trip. */
+  clinicFacts?: string;
 }): string {
   const who =
     role === 'patient'
       ? `You are talking with a signed-in patient${firstName ? ` named ${firstName}` : ''}. You can look up their own appointments, bills and treatment records, send them to the booking page to book, and prepare reschedules and cancellations for them to confirm.`
       : `You are talking with a website visitor who is not signed in. You can answer anything about the clinic, check open times and send them to the booking page. Their own appointments, bills and records need them to log in first; if they ask, say so kindly and offer what you can do now (for example, checking open times).`;
-  return [PERSONALITY, who, GROUNDING, INTENT, SCOPE, SAFETY, describeNow(now)].join('\n\n');
+  const facts = clinicFacts?.trim()
+    ? `Clinic facts (live from the clinic system as of this message):\n${clinicFacts.trim()}\n\nAnswer questions about services, prices, durations, dentists, their working days, hours and contact details directly from these facts, in your first reply, without calling list_services, list_dentists or get_clinic_info. Use those tools only for something the facts leave out (for example a dentist's full bio). Open times, booking and the patient's own data still need their tools.`
+    : '';
+  return [PERSONALITY, who, GROUNDING, INTENT, SCOPE, SAFETY, facts, describeNow(now)].filter(Boolean).join('\n\n');
 }
 
 /** Kept for callers that only need the static guest prompt. */

@@ -34,10 +34,11 @@ function chain(table, resolve, log) {
   return builder;
 }
 
-function createClient({ user = null, role = 'patient' } = {}) {
+function createClient({ user = null, role = 'patient', tables = {} } = {}) {
   const writes = [];
   const rpcCalls = [];
   const resolve = (op) => {
+    if (op.kind === 'select' && tables[op.table]) return { data: tables[op.table], error: null };
     if (op.table === 'profiles') {
       return user
         ? { data: { id: user.id, role, username: 'ana_r', full_name: 'Ana Reyes', email: user.email }, error: null }
@@ -171,10 +172,7 @@ test('conversation: offline patient questions are answered from live data, not r
 test('conversation: the model can prepare a cancellation but only an on-screen tap confirms it', async () => {
   resetRateLimitMemory();
   const client = createClient({ user: PATIENT });
-  const llm = scriptedLlm([
-    { toolCalls: [{ name: 'cancel_my_appointment', args: { appointmentId: 'appt-1' } }] },
-    { text: 'I have that ready. Tap Confirm to cancel your cleaning.' },
-  ]);
+  const llm = scriptedLlm([{ toolCalls: [{ name: 'cancel_my_appointment', args: { appointmentId: 'appt-1' } }] }]);
   const res = await handler(
     post('', { message: 'cancel it', confirmationToken: 'forged' }, { Authorization: 'Bearer patient-jwt' }),
     { userClient: client, serviceClient: null, llmCompletion: llm.fn }
@@ -184,8 +182,9 @@ test('conversation: the model can prepare a cancellation but only an on-screen t
   assert.equal(typeof body.confirmationToken, 'string');
   assert.ok(Array.isArray(body.toolResult.details));
   assert.equal(client.rpcCalls.filter((c) => c.name === 'cancel_appointment').length, 0, 'nothing is cancelled yet');
-  const toolMsg = llm.calls[1].messages.find((m) => m.role === 'tool');
-  assert.match(toolMsg.content, /awaiting_patient_confirmation/);
+  // The Confirm card says what happens next, so no second model round is spent wording it.
+  assert.equal(llm.calls.length, 1);
+  assert.match(body.reply, /tap Confirm/);
 });
 
 test('conversation: tool errors reach the model so it can explain instead of failing the request', async () => {
@@ -436,4 +435,45 @@ test('conversation: a bare "hi" is answered at once, without waiting on the mode
     await handler(post('', { message }), { userClient: createClient(), serviceClient: null, llmCompletion: llm.fn });
     assert.equal(llm.calls.length, 1, message);
   }
+});
+
+const CLINIC_TABLES = {
+  services: [{ id: 'svc-1', name: 'Teeth Cleaning', description: 'Scaling and polishing.', duration_minutes: 45, price: 1200 }],
+  dentists: [{ id: 'den-1', full_name: 'Dr. Maria Santos', specialization: 'Orthodontics' }],
+  dentist_schedules: [{ dentist_id: 'den-1', day_of_week: 1, start_time: '09:00:00', end_time: '17:00:00', is_active: true }],
+  clinic_info: { id: 1, name: 'DentaCare Clinic', phone: '0917 000 0000', clinic_hours: [{ day: 'Mon-Sat', hours: '9:00 AM-6:00 PM' }] },
+};
+
+test('speed: services, dentists and hours are in the prompt, so "what do you offer?" takes one model call', async () => {
+  resetRateLimitMemory();
+  const llm = scriptedLlm([{ text: 'We offer Teeth Cleaning for ₱1,200.' }]);
+  const res = await handler(post('', { message: 'what services do you offer?' }), {
+    userClient: createClient({ tables: CLINIC_TABLES }),
+    serviceClient: null,
+    llmCompletion: llm.fn,
+  });
+  const body = await res.json();
+  assert.equal(body.reply, 'We offer Teeth Cleaning for ₱1,200.');
+  assert.equal(llm.calls.length, 1);
+  const prompt = llm.calls[0].systemPrompt;
+  assert.match(prompt, /Teeth Cleaning: ₱1,200, 45 min/);
+  assert.match(prompt, /Dr\. Maria Santos \(Orthodontics\): Mon 09:00–17:00/);
+  assert.match(prompt, /Hours: Mon-Sat 9:00 AM-6:00 PM/);
+});
+
+test('speed: a booking request ends after open_booking_page, with no second model call', async () => {
+  resetRateLimitMemory();
+  const llm = scriptedLlm([
+    { toolCalls: [{ name: 'open_booking_page', args: { dentist: 'Santos' } }] },
+    { text: 'should not be asked' },
+  ]);
+  const res = await handler(post('', { message: 'book me with Dr. Santos' }), {
+    userClient: createClient({ tables: CLINIC_TABLES }),
+    serviceClient: null,
+    llmCompletion: llm.fn,
+  });
+  const body = await res.json();
+  assert.equal(llm.calls.length, 1);
+  assert.match(body.reply, /booking page with Dr\. Maria Santos already selected/);
+  assert.ok(body.richCards.length >= 1, 'the booking button is shown');
 });

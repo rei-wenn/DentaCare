@@ -65,6 +65,7 @@ export async function runAgentLoop({
   executeTool,
   maxRounds = MAX_AGENT_ROUNDS,
   parallelTools = false,
+  stopAfterRound,
 }: {
   complete?: typeof runLlmCompletion;
   model: string;
@@ -79,6 +80,13 @@ export async function runAgentLoop({
    * safe to call in parallel (results are still reported in call order).
    */
   parallelTools?: boolean;
+  /**
+   * Checked after each round's tools ran, with that round's runs. True ends the
+   * loop without another model call: for results whose reply the caller can
+   * write itself (a booking button, a Confirm card), each skipped round is a
+   * full model round trip saved. The loop then returns text: null.
+   */
+  stopAfterRound?: (runs: ToolRun[]) => boolean;
 }): Promise<AgentLoopResult> {
   const transcript: LlmMessage[] = [...messages];
   const toolRuns: ToolRun[] = [];
@@ -134,8 +142,13 @@ export async function runAgentLoop({
       outcomes = [];
       for (const call of prepared) outcomes.push(await executeTool(call));
     }
+    const roundRuns: ToolRun[] = prepared.map((call, i) => ({
+      name: call.name,
+      args: call.args,
+      result: outcomes[i].result,
+    }));
     prepared.forEach((call, i) => {
-      toolRuns.push({ name: call.name, args: call.args, result: outcomes[i].result });
+      toolRuns.push(roundRuns[i]);
       transcript.push({
         role: 'tool',
         name: call.name,
@@ -143,6 +156,10 @@ export async function runAgentLoop({
         content: serializeToolResult(outcomes[i].result),
       });
     });
+    if (stopAfterRound?.(roundRuns)) {
+      // Whatever the model said before seeing the results is not an answer; the caller words it from the runs.
+      return { text: null, toolRuns, provider, llmFailed: false };
+    }
   }
 
   // Still calling tools after the round cap: the handler summarizes from the data.

@@ -29,7 +29,8 @@ const ask = (fetchImpl, extra = {}) =>
     ...extra,
   });
 
-test('llm: Gemini is asked for low thinking by default, per model family', async () => {
+test('llm: Gemini is asked for minimal thinking by default, per model family', async () => {
+  resetLlmQuotaMemory();
   assert.deepEqual(geminiThinkingConfig('gemini-3.8-flash', 'low'), { thinkingLevel: 'low' });
   assert.deepEqual(geminiThinkingConfig('gemini-flash-latest', 'minimal'), { thinkingLevel: 'minimal' });
   assert.deepEqual(geminiThinkingConfig('gemini-2.5-flash', 'low'), { thinkingBudget: 0 });
@@ -38,21 +39,97 @@ test('llm: Gemini is asked for low thinking by default, per model family', async
 
   let body = null;
   await ask(async (_url, init) => ((body = JSON.parse(init.body)), reply(200, ok)));
-  assert.deepEqual(body.generationConfig.thinkingConfig, { thinkingLevel: 'low' });
+  assert.deepEqual(body.generationConfig.thinkingConfig, { thinkingLevel: 'minimal' });
 });
 
-test('llm: a model that rejects the thinking setting is asked again without it', async () => {
+test('llm: a model that rejects a thinking level steps down (minimal, low, none) and remembers it', async () => {
+  resetLlmQuotaMemory();
   const bodies = [];
-  const res = await ask(async (_url, init) => {
+  const strictModel = async (_url, init) => {
     const body = JSON.parse(init.body);
     bodies.push(body);
     return body.generationConfig.thinkingConfig
       ? reply(400, { error: { message: 'Thinking level is not supported for this model.' } })
       : reply(200, ok);
-  });
+  };
+  const res = await ask(strictModel);
   assert.equal(res.text, 'Hi!');
-  assert.equal(bodies.length, 2);
-  assert.equal(bodies[1].generationConfig.thinkingConfig, undefined);
+  assert.deepEqual(
+    bodies.map((b) => b.generationConfig.thinkingConfig),
+    [{ thinkingLevel: 'minimal' }, { thinkingLevel: 'low' }, undefined]
+  );
+
+  bodies.length = 0;
+  await ask(strictModel);
+  assert.equal(bodies.length, 1, 'the next message goes straight to the setting that works');
+
+  bodies.length = 0;
+  resetLlmQuotaMemory();
+  await ask(async (_url, init) => {
+    const body = JSON.parse(init.body);
+    bodies.push(body);
+    return body.generationConfig.thinkingConfig?.thinkingLevel === 'minimal'
+      ? reply(400, { error: { message: 'thinking_level minimal is not supported' } })
+      : reply(200, ok);
+  });
+  assert.deepEqual(bodies.at(-1).generationConfig.thinkingConfig, { thinkingLevel: 'low' }, 'low is kept when only minimal is refused');
+});
+
+test('llm: a stalled main model gets a backup raced against it, and the first answer wins', async () => {
+  resetLlmQuotaMemory();
+  const asked = [];
+  let mainAborted = false;
+  const started = Date.now();
+  const res = await ask(
+    async (url, init) => {
+      asked.push(url);
+      if (url.includes('gemini-3.8-flash')) {
+        return new Promise((_resolve, reject) => {
+          init.signal.addEventListener('abort', () => {
+            mainAborted = true;
+            reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+          });
+        });
+      }
+      return reply(200, { candidates: [{ content: { parts: [{ text: 'From the backup.' }] } }] });
+    },
+    { hedgeAfterMs: 20, timeoutMs: 10_000 }
+  );
+  assert.equal(res.text, 'From the backup.');
+  assert.equal(res.model, 'gemini-flash-lite-latest');
+  assert.equal(asked.length, 2);
+  assert.ok(Date.now() - started < 1000, 'did not wait for the main model to time out');
+  assert.equal(mainAborted, true, 'the slow request is cancelled');
+});
+
+test('llm: a main model that answers before the hedge delay never touches the backup', async () => {
+  resetLlmQuotaMemory();
+  const asked = [];
+  await ask(async (url) => (asked.push(url), reply(200, ok)), { hedgeAfterMs: 50 });
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(asked.length, 1);
+});
+
+test('llm: if the main model and the hedged backup both fail, the usual retries still run', async () => {
+  resetLlmQuotaMemory();
+  const asked = [];
+  let mainCalls = 0;
+  const res = await ask(
+    async (url) => {
+      asked.push(url.match(/models\/([^:]+)/)[1]);
+      if (url.includes('gemini-3.8-flash')) {
+        if (mainCalls++ === 0) {
+          await new Promise((r) => setTimeout(r, 40));
+          return reply(503, { error: { message: 'overloaded' } });
+        }
+        return reply(200, ok);
+      }
+      return reply(503, { error: { message: 'overloaded' } });
+    },
+    { hedgeAfterMs: 10 }
+  );
+  assert.equal(res.text, 'Hi!');
+  assert.deepEqual(asked, ['gemini-3.8-flash', 'gemini-flash-lite-latest', 'gemini-3.8-flash']);
 });
 
 test('llm: retries and backups stop at the overall time budget', async () => {

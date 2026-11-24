@@ -64,9 +64,29 @@ const DEFAULT_GEMINI_FALLBACKS = 'gemini-flash-lite-latest,gemini-flash-latest';
  */
 const quotaPausedUntil = new Map<string, number>();
 
+/**
+ * Models that refused a thinking setting, and the level that works for them.
+ * Remembered per instance so the refusal costs one round trip, not one per message.
+ */
+const thinkingOverride = new Map<string, string>();
+
 export function resetLlmQuotaMemory(): void {
   quotaPausedUntil.clear();
+  thinkingOverride.clear();
 }
+
+/** Next thinking level to try after a model refused one: minimal -> low -> no setting at all. */
+function lowerThinking(level: string): string {
+  return level === 'minimal' ? 'low' : 'default';
+}
+
+/**
+ * After this long without an answer from the main model, a backup model is
+ * asked too and the first answer wins. A stalled free-tier request used to
+ * hold a reply for up to the full 25 s timeout before anything else was tried.
+ * LLM_HEDGE_MS overrides it; 0 turns it off.
+ */
+const DEFAULT_HEDGE_MS = 6000;
 
 /**
  * How long to skip a model after a 429. A daily cap (the free tier's
@@ -82,10 +102,12 @@ export function quotaPauseMs(status: number, detail = ''): number {
 
 /**
  * Reasoning depth for Gemini. Flash models "think" before answering by default,
- * which was most of each reply's wait. A front-desk chat needs little of it.
- * LLM_THINKING: minimal | low (default) | medium | high | default (send nothing).
+ * which was most of each reply's wait. A front-desk chat needs almost none:
+ * the clinic facts are in the prompt and the tools do the lookups.
+ * LLM_THINKING: minimal (default) | low | medium | high | default (send nothing).
+ * A model that refuses "minimal" is stepped down to "low", then to no setting.
  */
-export function geminiThinkingConfig(model: string, level = getEnv('LLM_THINKING') ?? 'low') {
+export function geminiThinkingConfig(model: string, level = getEnv('LLM_THINKING') ?? 'minimal') {
   const wanted = level.trim().toLowerCase();
   if (!wanted || wanted === 'default') return undefined;
   // Gemini 2.x takes a token budget; Flash/Flash-Lite can switch thinking off, Pro cannot.
@@ -206,10 +228,13 @@ async function postJson(
   url: string,
   init: RequestInit,
   label: string,
-  timeoutMs: number
+  timeoutMs: number,
+  cancel?: AbortSignal
 ): Promise<any> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onCancel = () => controller.abort();
+  cancel?.addEventListener('abort', onCancel);
   try {
     const res = await fetchImpl(url, { ...init, signal: controller.signal });
     if (!res.ok) {
@@ -225,6 +250,7 @@ async function postJson(
     throw new LlmUnavailableError(`${label} ${aborted ? 'timed out' : 'unreachable'}`);
   } finally {
     clearTimeout(timer);
+    cancel?.removeEventListener('abort', onCancel);
   }
 }
 
@@ -239,6 +265,7 @@ export async function runLlmCompletion({
   timeoutMs = DEFAULT_TIMEOUT_MS,
   totalBudgetMs = DEFAULT_TOTAL_BUDGET_MS,
   retryDelayMs = 700,
+  hedgeAfterMs = Number(getEnv('LLM_HEDGE_MS') ?? DEFAULT_HEDGE_MS),
 }: {
   model: string;
   systemPrompt: string;
@@ -250,6 +277,8 @@ export async function runLlmCompletion({
   timeoutMs?: number;
   totalBudgetMs?: number;
   retryDelayMs?: number;
+  /** Ask a backup model too when the main one is this slow (ms); 0 = never. */
+  hedgeAfterMs?: number;
 }): Promise<LlmCompletionResult> {
   const key = apiKey ?? getEnv('LLM_API_KEY') ?? getEnv('GEMINI_API_KEY') ?? getEnv('OPENAI_API_KEY');
   if (!key) {
@@ -310,10 +339,10 @@ export async function runLlmCompletion({
   if (tools.length) {
     basePayload.tools = [{ functionDeclarations: toGeminiFunctionDeclarations(tools) }];
   }
-  // Models that refused the thinking setting are asked again without it.
-  const noThinking = new Set<string>();
+  // A model that refused a thinking level is asked again one level lower (remembered per model).
+  const thinkingLevel = (m: string) => thinkingOverride.get(m) ?? getEnv('LLM_THINKING') ?? 'minimal';
   const initFor = (m: string): RequestInit => {
-    const thinkingConfig = noThinking.has(m) ? undefined : geminiThinkingConfig(m);
+    const thinkingConfig = geminiThinkingConfig(m, thinkingLevel(m));
     return {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
@@ -324,6 +353,8 @@ export async function runLlmCompletion({
     };
   };
   const deadline = Date.now() + totalBudgetMs;
+  const send = (m: string, cancel?: AbortSignal) =>
+    postJson(fetchImpl, geminiUrl(m), initFor(m), 'Gemini', Math.max(1, Math.min(timeoutMs, deadline - Date.now())), cancel);
   // Backups: LLM_FALLBACK_MODEL (comma-separated; "none" turns them off), else
   // Google's own aliases for its current Flash-Lite and Flash models.
   const fallbackSetting = getEnv('LLM_FALLBACK_MODEL') ?? DEFAULT_GEMINI_FALLBACKS;
@@ -336,14 +367,89 @@ export async function runLlmCompletion({
     { model, delayMs: retryDelayMs, primary: true },
     ...fallbacks.map((m) => ({ model: m, delayMs: 0, primary: false })),
   ];
+  const isPaused = (m: string) => (quotaPausedUntil.get(m) ?? 0) > Date.now();
+
+  /** Learns from a failed request. Returns 'thinking' when the same model should be asked again lower. */
+  const learn = (m: string, err: unknown): 'thinking' | 'quota' | 'busy' | 'other' => {
+    const status = (err as LlmUnavailableError)?.status;
+    const detail = (err as LlmUnavailableError)?.detail ?? '';
+    const level = thinkingLevel(m);
+    if (status === 400 && /thinking/i.test(detail) && level !== 'default') {
+      thinkingOverride.set(m, lowerThinking(level));
+      return 'thinking';
+    }
+    const quotaPause = quotaPauseMs(status, detail);
+    if (quotaPause) {
+      // A spent quota won't come back in 700 ms: pause this model and go straight to a backup.
+      quotaPausedUntil.set(m, Date.now() + quotaPause);
+      return 'quota';
+    }
+    return status === 429 || status === 500 || status === 503 ? 'busy' : 'other';
+  };
+
+  // Backups already asked alongside the main model (and failed), not worth a second try.
+  const spent = new Set<string>();
+
+  /**
+   * Asks `m`; if it hasn't answered after hedgeAfterMs, asks `backup` too and
+   * takes whichever answers first, cancelling the other. Rejects with the main
+   * model's error when neither answers, so the usual retry rules apply.
+   */
+  const sendHedged = (m: string, backup: string) =>
+    new Promise<{ data: any; model: string }>((resolve, reject) => {
+      const mainCancel = new AbortController();
+      const backupCancel = new AbortController();
+      let settled = false;
+      let mainError: unknown;
+      let mainDone = false;
+      let backupState: 'idle' | 'running' | 'failed' = 'idle';
+      const win = (data: any, winner: string) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        (winner === m ? backupCancel : mainCancel).abort();
+        resolve({ data, model: winner });
+      };
+      const loseIfAllFailed = () => {
+        if (settled || !mainDone || backupState === 'running') return;
+        settled = true;
+        clearTimeout(timer);
+        reject(mainError);
+      };
+      const timer = setTimeout(() => {
+        if (settled || mainDone || isPaused(backup) || deadline - Date.now() <= 0) return;
+        backupState = 'running';
+        console.warn(`[llm] ${m} slow after ${hedgeAfterMs} ms, also asking ${backup}`);
+        send(backup, backupCancel.signal).then(
+          (data) => win(data, backup),
+          (err) => {
+            if (settled) return;
+            backupState = 'failed';
+            if (learn(backup, err) !== 'thinking') spent.add(backup);
+            loseIfAllFailed();
+          }
+        );
+      }, hedgeAfterMs);
+      send(m, mainCancel.signal).then(
+        (data) => win(data, m),
+        (err) => {
+          if (settled) return;
+          mainDone = true;
+          mainError = err;
+          // Failed fast, before the backup was asked: normal retry rules decide what's next.
+          if (backupState === 'idle') clearTimeout(timer);
+          loseIfAllFailed();
+        }
+      );
+    });
 
   let data: any;
   let usedModel = model;
   let lastError: unknown;
   for (let i = 0; i < attempts.length; i++) {
     const attempt = attempts[i];
-    const pausedUntil = quotaPausedUntil.get(attempt.model) ?? 0;
-    if (pausedUntil > Date.now()) {
+    if (spent.has(attempt.model)) continue;
+    if (isPaused(attempt.model)) {
       // Out of quota a moment ago: don't spend a round trip finding out again.
       lastError ??= new LlmUnavailableError(`Gemini quota exhausted for ${attempt.model}`, 429);
       continue;
@@ -354,31 +460,34 @@ export async function runLlmCompletion({
       lastError ??= new LlmUnavailableError('Gemini timed out');
       break;
     }
+    // Only the first ask of the main model is hedged; retries are already short.
+    const backup =
+      i === 0 && hedgeAfterMs > 0 && hedgeAfterMs < remaining
+        ? fallbacks.find((m) => !isPaused(m) && !spent.has(m))
+        : undefined;
     try {
-      data = await postJson(fetchImpl, geminiUrl(attempt.model), initFor(attempt.model), 'Gemini', Math.min(timeoutMs, remaining));
-      usedModel = attempt.model;
+      if (backup) {
+        ({ data, model: usedModel } = await sendHedged(attempt.model, backup));
+      } else {
+        data = await send(attempt.model);
+        usedModel = attempt.model;
+      }
       lastError = undefined;
       break;
     } catch (err) {
       lastError = err;
-      const status = (err as LlmUnavailableError).status;
-      const detail = (err as LlmUnavailableError).detail ?? '';
-      if (status === 400 && /thinking/i.test(detail) && !noThinking.has(attempt.model)) {
-        // This model doesn't take that thinking setting: same model again, without it.
-        noThinking.add(attempt.model);
+      const kind = learn(attempt.model, err);
+      if (kind === 'thinking') {
+        // This model doesn't take that thinking setting: same model again, one level lower.
         i--;
         continue;
       }
-      const quotaPause = quotaPauseMs(status, detail);
-      if (quotaPause) {
-        // A spent quota won't come back in 700 ms: pause this model and go straight to a backup.
-        quotaPausedUntil.set(attempt.model, Date.now() + quotaPause);
+      if (kind === 'quota') {
         while (attempts[i + 1]?.model === attempt.model) i++;
         continue;
       }
       // Only a busy main model is worth retrying; anything else skips to the backups.
-      const busy = status === 429 || status === 500 || status === 503;
-      if (attempt.primary && !busy) {
+      if (attempt.primary && kind !== 'busy') {
         while (attempts[i + 1]?.primary) i++;
       }
     }
