@@ -239,6 +239,7 @@ export async function runLlmCompletion({
   timeoutMs = DEFAULT_TIMEOUT_MS,
   totalBudgetMs = DEFAULT_TOTAL_BUDGET_MS,
   retryDelayMs = 700,
+  thinking,
 }: {
   model: string;
   systemPrompt: string;
@@ -250,6 +251,8 @@ export async function runLlmCompletion({
   timeoutMs?: number;
   totalBudgetMs?: number;
   retryDelayMs?: number;
+  /** Overrides LLM_THINKING for this call (voice replies ask for 'minimal'). */
+  thinking?: string;
 }): Promise<LlmCompletionResult> {
   const key = apiKey ?? getEnv('LLM_API_KEY') ?? getEnv('GEMINI_API_KEY') ?? getEnv('OPENAI_API_KEY');
   if (!key) {
@@ -313,7 +316,7 @@ export async function runLlmCompletion({
   // Models that refused the thinking setting are asked again without it.
   const noThinking = new Set<string>();
   const initFor = (m: string): RequestInit => {
-    const thinkingConfig = noThinking.has(m) ? undefined : geminiThinkingConfig(m);
+    const thinkingConfig = noThinking.has(m) ? undefined : geminiThinkingConfig(m, thinking);
     return {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },

@@ -104,6 +104,68 @@ export function toSpeakable(input, maxChars = 600) {
 
 /** How long a sentence waits for word timings before it is shown whole. */
 const SENTENCE_FALLBACK_MS = 600;
+/**
+ * The server voice must start within this long, or the device's own voice
+ * says the reply instead: a reply is never left waiting on audio.
+ */
+const FIRST_CLIP_DEADLINE_MS = 2500;
+/** How long the rest of a reply may keep the listener waiting after its first sentence. */
+const NEXT_CLIP_DEADLINE_MS = 3000;
+/** Slow starts in a row before the device voice is used for the rest of the visit. */
+const MAX_SLOW_STARTS = 2;
+const TIMED_OUT = Symbol('timed out');
+
+function withDeadline(promise, ms) {
+  if (!Number.isFinite(ms)) return promise;
+  let timer = 0;
+  return Promise.race([promise, new Promise((resolve) => (timer = setTimeout(() => resolve(TIMED_OUT), ms)))]).finally(
+    () => clearTimeout(timer)
+  );
+}
+
+/**
+ * Splits a reply into a short lead (the first sentence or two, at least
+ * `minLead` characters) and the rest. The lead is voiced first, so sound
+ * starts quickly, while the rest is generated as the lead plays.
+ */
+export function splitLead(text, minLead = 40) {
+  const sentences = splitForSpeech(text, 1);
+  if (sentences.length < 2) return sentences.length ? [String(text).trim()] : [];
+  let lead = '';
+  let i = 0;
+  while (i < sentences.length && lead.length < minLead) lead = lead ? `${lead} ${sentences[i++]}` : sentences[i++];
+  const rest = sentences.slice(i).join(' ');
+  return rest ? [lead, rest] : [lead];
+}
+
+// ---------- Transcripts ----------
+
+// How "Dr." and "Dr. Quack" come out of speech recognisers when people say them.
+const DOCTOR_HEARD = String.raw`(?:doctor|docter|doktor|dokter|daktor|dakter|dok|doc|dock|dark|dr)`;
+const QUACK_HEARD = String.raw`(?:qu?ack|quak|quac|kwa+c?k|kuak|cuak|quake|quark|wh?ack|crack|duck|quack)s?`;
+const DR_QUACK_RE = new RegExp(String.raw`\b${DOCTOR_HEARD}\.?\s*-?\s*${QUACK_HEARD}\b`, 'gi');
+
+/**
+ * Tidies what the recogniser heard so the chat shows what the person said:
+ * "doctor quack", "dr quack" or "dock quack" is "Dr. Quack", "dr casalme" is
+ * "Dr. Casalme", "doctor" before a name is "Dr.", and "doctor" on its own stays
+ * "doctor". Never adds words of its own.
+ */
+export function tidyTranscript(input) {
+  let text = String(input ?? '').replace(/\s+/g, ' ').trim();
+  if (!text) return '';
+  text = text
+    .replace(DR_QUACK_RE, 'Dr. Quack')
+    // "Doctor Casalme" / "doktor Casalme": the title before a capitalised name.
+    // (No `i` flag: it would let \p{Lu} match lower case too.)
+    .replace(/\b[Dd](?:octor|octer|oktor|okter|aktor|akter)\s+(?=\p{Lu})/gu, 'Dr. ')
+    // The bare abbreviation is always the title, and a name follows it: "dr kasal me" is "Dr. Kasal me".
+    .replace(/\bdr\b\.?\s*(\p{L})/giu, (_m, first) => `Dr. ${first.toUpperCase()}`)
+    // Any other mis-spelling of the plain word: "docter", "dakter".
+    .replace(/\b(?:docter|dokter|daktor|dakter)\b/gi, (m) => (/^\p{Lu}/u.test(m) ? 'Doctor' : 'doctor'))
+    .replace(/\s+([,.!?])/g, '$1');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 /** Length of the word starting at `index` (for engines that omit charLength). */
 export function wordLengthAt(text, index) {
@@ -239,6 +301,7 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
   let serverSttOff = !server?.transcribe;
   let serverTtsOff = !server?.synthesize;
   let ttsFailures = 0;
+  let slowStarts = 0;
   const audioCache = new Map();
 
   const emit = () => onState?.({ listening, speaking, transcribing });
@@ -290,7 +353,7 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
         if (event.results[i].isFinal) finalText += piece;
         else interim += piece;
       }
-      onInterim?.(`${finalText}${interim}`.trim());
+      onInterim?.(tidyTranscript(`${finalText}${interim}`));
     };
     recognition.onerror = (event) => {
       if (event.error === 'aborted') return;
@@ -312,7 +375,7 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
         listenWithRecorder();
         return;
       }
-      const text = finalText.trim();
+      const text = tidyTranscript(finalText);
       if (text && !failed) onFinal?.(text);
       else if (!failed) onInterim?.('');
     };
@@ -362,7 +425,7 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
         if (token !== listenToken) return;
         transcribing = false;
         emit();
-        const text = String(res?.text || '').trim();
+        const text = tidyTranscript(res?.text);
         if (res?.ok && text) {
           onFinal?.(text);
         } else if (res?.ok) {
@@ -594,16 +657,16 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
    * where it doesn't, each sentence counts as said the moment it starts, so
    * the text still appears sentence by sentence in step with the voice.
    */
-  function speakWithDevice(spoken, style, token, started, progress) {
+  function speakWithDevice(spoken, style, token, started, progress, from = 0) {
     if (!synth) return Promise.resolve(false);
     refreshVoice();
     const { pitch, rate } = VOICE_STYLES[style] || VOICE_STYLES.cheerful;
-    const chunks = splitForSpeech(spoken, 1);
+    const chunks = splitForSpeech(spoken.slice(from), 1);
     const total = spoken.length || 1;
     let boundaries = false;
     return new Promise((resolve) => {
       let index = 0;
-      let offset = 0;
+      let offset = from;
       const next = () => {
         if (token !== speakToken) return resolve(false);
         if (index >= chunks.length) return resolve(true);
@@ -640,6 +703,36 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
       };
       next();
     });
+  }
+
+  /**
+   * The server's voice, lead sentence first: both clips are requested at
+   * once, the short lead comes back fastest and plays while the rest is
+   * still being made. Returns true (said), false (stopped), or
+   * { from } when the device voice must take over from character `from`
+   * (server too slow, failed, or playback refused).
+   */
+  async function speakWithServer(spoken, style, token, started, progress) {
+    const parts = splitLead(spoken);
+    const total = spoken.length || 1;
+    const clips = parts.map((part) => fetchServerAudio(part, style));
+    let offset = 0;
+    for (let i = 0; i < parts.length; i++) {
+      const start = Math.max(spoken.indexOf(parts[i], offset), offset);
+      const end = start + parts[i].length;
+      offset = end;
+      // Without a device voice to fall back on, waiting is the only option.
+      const deadline = synth ? (i === 0 ? FIRST_CLIP_DEADLINE_MS : NEXT_CLIP_DEADLINE_MS) : Infinity;
+      const url = await withDeadline(clips[i], deadline);
+      if (token !== speakToken) return false;
+      if (url === TIMED_OUT && i === 0 && ++slowStarts >= MAX_SLOW_STARTS) serverTtsOff = true;
+      if (!url || url === TIMED_OUT) return { from: start };
+      if (i === 0) slowStarts = 0;
+      const played = await playUrl(url, token, started, (f) => progress((start + f * (end - start)) / total));
+      if (played === null) return { from: start };
+      if (!played) return false;
+    }
+    return true;
   }
 
   /**
@@ -686,13 +779,16 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
     };
 
     let ok = null;
+    let from = 0;
     if (!serverTtsOff) {
-      const url = await fetchServerAudio(spoken, style);
+      const res = await speakWithServer(spoken, style, token, markSpeaking, report);
       if (token !== speakToken) return started(), false;
-      if (url) ok = await playUrl(url, token, markSpeaking, report);
+      if (typeof res === 'boolean') ok = res;
+      else from = res.from;
     }
-    // No server voice (not configured, failed, or autoplay refused): use the device's.
-    if (ok === null && token === speakToken) ok = await speakWithDevice(spoken, style, token, markSpeaking, report);
+    // No server voice in time (not configured, slow, failed, or autoplay
+    // refused): the device's voice says the rest, so the reply never stalls.
+    if (ok === null && token === speakToken) ok = await speakWithDevice(spoken, style, token, markSpeaking, report, from);
 
     started();
     if (token !== speakToken) return false;

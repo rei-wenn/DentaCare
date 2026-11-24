@@ -9,7 +9,7 @@
 // tools, sees their results and answers in its own words. Without a model
 // (no key, outage) the same tools still answer common questions from live data.
 import { AppError } from '../../_shared/errors.ts';
-import type { LlmToolCall } from '../../_shared/llm.ts';
+import { runLlmCompletion, type LlmToolCall } from '../../_shared/llm.ts';
 import { checkRateLimit, hashIdentifier } from '../../_shared/rate-limit.ts';
 import { getEnv } from '../../_shared/supabase.ts';
 import { runAgentLoop, type AgentLoopResult, type ToolRun } from '../agent.ts';
@@ -544,7 +544,11 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
     const loop: AgentLoopResult = overLimit
       ? { text: null, toolRuns: [], provider: 'fallback', llmFailed: false }
       : await runAgentLoop({
-          complete: ctx.llmCompletion,
+          // Spoken replies are short: less thinking gets the voice going sooner.
+          complete:
+            ctx.channel === 'voice'
+              ? (opts) => (ctx.llmCompletion ?? runLlmCompletion)({ ...opts, thinking: 'minimal' })
+              : ctx.llmCompletion,
           model: getEnv('LLM_MODEL_PATIENT') ?? getEnv('LLM_MODEL_DEN') ?? getEnv('LLM_MODEL') ?? 'gemini-3.8-flash',
           systemPrompt:
             buildPatientSystemPrompt({ role, firstName, now: ctx.now }) + voicePromptAddendum(role, ctx.channel),

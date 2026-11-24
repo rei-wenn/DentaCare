@@ -138,6 +138,10 @@ async function request(
 const TRANSCRIBE_PROMPT =
   'Transcribe this short voice message to a dental clinic assistant exactly as spoken. ' +
   'It is usually English, sometimes Filipino or Taglish; keep the language used. ' +
+  'The assistant is called Dr. Quack: write "doctor quack" (or anything close, like "doc quack") as "Dr. Quack". ' +
+  'Write the spoken title "doctor" before a name as "Dr." (Dr. Casalme, Dr. De Guzman) and the plain word as "doctor". ' +
+  'Expect dental words: dentist, appointment, cleaning, braces, root canal, extraction, filling, whitening, check-up. ' +
+  'Use normal capitalisation and punctuation. ' +
   'Return only the transcript text, with no quotes, labels or commentary. ' +
   'If there is no intelligible speech, return an empty response.';
 

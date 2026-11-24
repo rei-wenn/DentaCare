@@ -548,21 +548,41 @@
   display: none !important;
 }
 
+/* Each word types in left to right, and a caret follows the last one. */
 .dq-revealing .dq-w.is-on {
-  animation: dqWordIn 160ms var(--ease-base, ease-out) both;
+  animation: dqWordType 120ms steps(4, end) both;
 }
 
-@keyframes dqWordIn {
+.dq-revealing .dq-w.is-caret::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: -0.17em;
+  border-radius: 1px;
+  background: var(--dq-teal);
+  animation: dqCaret 900ms steps(1, end) infinite;
+}
+
+@keyframes dqWordType {
   from {
-    opacity: 0;
+    clip-path: inset(0 100% 0 0);
   }
   to {
-    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes dqCaret {
+  50% {
+    opacity: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dq-revealing .dq-w.is-on {
+  .dq-revealing .dq-w.is-on,
+  .dq-revealing .dq-w.is-caret::after {
     animation: none;
   }
 }
