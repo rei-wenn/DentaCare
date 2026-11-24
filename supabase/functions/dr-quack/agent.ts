@@ -3,7 +3,7 @@
 //   user message -> model -> (tool calls -> run them -> results back to the model)* -> answer
 //
 // The model sees real tool results and answers in its own words, so a
-// question like "do I owe anything?" gets "Yes, ₱1,200 for your cleaning on
+// question like "do I owe anything?" gets "Yes, 1,200 pesos for your cleaning on
 // Nov 3" instead of a canned "Here is what I found". Each role decides what a
 // tool call means (run it, ask for a confirmation tap, queue it for approval);
 // this loop only carries messages back and forth.

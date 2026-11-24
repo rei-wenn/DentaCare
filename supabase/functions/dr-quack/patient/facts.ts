@@ -16,7 +16,7 @@ const MAX_DESCRIPTION_CHARS = 140;
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 const peso = (value: unknown) =>
-  `₱${Number(value ?? 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+  `${Number(value ?? 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} pesos`;
 
 const clip = (text: unknown, max: number) => {
   const s = String(text ?? '').replace(/\s+/g, ' ').trim();

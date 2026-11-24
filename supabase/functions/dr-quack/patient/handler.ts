@@ -37,7 +37,7 @@ import { buildPatientSystemPrompt, detectPromptInjection } from './prompt.ts';
 import { MODEL_HIDDEN_TOOLS, MUTATING_TOOLS, PATIENT_TOOL_SPECS, executePatientTool } from './tools.ts';
 
 const peso = (value: unknown) =>
-  `₱${Number(value ?? 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+  `${Number(value ?? 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} pesos`;
 
 const firstNameOf = (fullName: unknown): string | null => {
   const first = String(fullName ?? '').trim().split(/\s+/)[0];

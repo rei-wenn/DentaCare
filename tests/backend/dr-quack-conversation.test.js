@@ -151,7 +151,8 @@ test('conversation: offline patient questions are answered from live data, not r
     serviceClient: null,
   });
   const body = await res.json();
-  assert.match(body.reply, /₱1,200/);
+  assert.match(body.reply, /1,200 pesos/);
+  assert.doesNotMatch(body.reply, /₱/);
 
   resetRateLimitMemory();
   const appts = await handler(post('', { message: 'When is my next appointment?' }, { Authorization: 'Bearer patient-jwt' }), {
@@ -456,7 +457,7 @@ test('speed: services, dentists and hours are in the prompt, so "what do you off
   assert.equal(body.reply, 'We offer Teeth Cleaning for ₱1,200.');
   assert.equal(llm.calls.length, 1);
   const prompt = llm.calls[0].systemPrompt;
-  assert.match(prompt, /Teeth Cleaning: ₱1,200, 45 min/);
+  assert.match(prompt, /Teeth Cleaning: 1,200 pesos, 45 min/);
   assert.match(prompt, /Dr\. Maria Santos \(Orthodontics\): Mon 09:00–17:00/);
   assert.match(prompt, /Hours: Mon-Sat 9:00 AM-6:00 PM/);
 });
@@ -476,4 +477,17 @@ test('speed: a booking request ends after open_booking_page, with no second mode
   assert.equal(llm.calls.length, 1);
   assert.match(body.reply, /booking page with Dr\. Maria Santos already selected/);
   assert.ok(body.richCards.length >= 1, 'the booking button is shown');
+});
+
+test('numbers: prices and times are digits with "pesos", in text and in voice mode', async () => {
+  const { buildPatientSystemPrompt } = await import('../../supabase/functions/dr-quack/patient/prompt.ts');
+  const { voicePromptAddendum } = await import('../../supabase/functions/dr-quack/voice.ts');
+  const prompt = buildPatientSystemPrompt({ role: 'guest' });
+  assert.match(prompt, /Always use numeric digits for prices, quantities, durations and times\. Never spell out numbers in words\./);
+  assert.match(prompt, /Correct: "The check-up is 800 pesos\." Incorrect: "The check-up is eight hundred pesos\."/);
+  for (const role of ['patient', 'admin']) {
+    const voice = voicePromptAddendum(role, 'voice');
+    assert.doesNotMatch(voice, /Say amounts as "(five|twelve)/, 'voice mode no longer asks for numbers in words');
+    assert.match(voice, /digits/);
+  }
 });
