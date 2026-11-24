@@ -679,7 +679,7 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
       if (token !== speakToken || !(fraction > said)) return;
       said = Math.min(1, fraction);
       try {
-        onProgress?.(said);
+        onProgress?.(said, spoken);
       } catch {
         // the caller's problem, never the voice's
       }

@@ -42,9 +42,55 @@ function wrapWords(root, doc) {
   return words;
 }
 
+const normalize = (word) => String(word).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+/** How far ahead on screen a spoken word may be looked for. */
+const MATCH_WINDOW = 8;
+
+/**
+ * Lines the spoken text up with the words on screen. The voice says a
+ * slightly different text ("Monday to Saturday" for "Mon–Sat", "800 pesos"
+ * for "₱800", no bullets or links, sometimes a shorter version), so each
+ * spoken word is matched to the same word a little further along the screen.
+ * Returns, for every spoken word, where it starts in `spoken` and how many
+ * screen words to show once it is being said.
+ */
+export function alignSpokenWords(displayWords, spoken) {
+  const shownWords = displayWords.map(normalize);
+  const starts = [];
+  const shown = [];
+  let next = 0;
+  let matched = 0;
+  for (const m of String(spoken).matchAll(/\S+/g)) {
+    const word = normalize(m[0]);
+    if (!word) continue;
+    starts.push(m.index);
+    const limit = Math.min(shownWords.length, next + MATCH_WINDOW);
+    let found = -1;
+    for (let k = next; k < limit; k++) {
+      if (shownWords[k] === word) {
+        found = k;
+        break;
+      }
+    }
+    if (found >= 0) {
+      next = found + 1;
+      matched++;
+    }
+    shown.push(next);
+  }
+  // Too little in common (a reworded spoken copy): spread evenly by words.
+  if (starts.length && matched < starts.length / 2) {
+    for (let i = 0; i < shown.length; i++) {
+      shown[i] = Math.round(((i + 1) / shown.length) * displayWords.length);
+    }
+  }
+  return { starts, shown };
+}
+
 /**
  * Prepares `bubble` for a spoken reveal. Returns
- *   progress(fraction)  show the words said so far (0..1, never goes back)
+ *   progress(fraction, spoken)  show the words said so far: `fraction` (0..1,
+ *                       never goes back) of the `spoken` text has been said
  *   finish()            show everything (voice ended, stopped or failed)
  *   done                true once finished
  * `onGrow` runs whenever more text became visible (to keep it scrolled into view).
@@ -76,10 +122,22 @@ export function prepareWordReveal(bubble, { doc = document, onGrow = null } = {}
     onGrow?.();
   }
 
-  function progress(fraction) {
+  let aligned = null;
+  function progress(fraction, spoken) {
     if (state.done) return;
     const f = Math.max(0, Math.min(1, Number(fraction) || 0));
-    showUpTo(Math.min(words.length, Math.ceil(f * words.length)));
+    if (typeof spoken === 'string' && spoken) {
+      if (aligned?.spoken !== spoken) {
+        aligned = { spoken, ...alignSpokenWords(words.map((w) => w.textContent), spoken) };
+      }
+      // Every spoken word that has begun by this point, mapped to the screen.
+      const at = f * spoken.length;
+      let said = 0;
+      while (said < aligned.starts.length && aligned.starts[said] < at) said++;
+      showUpTo(said ? aligned.shown[said - 1] : 0);
+      return;
+    }
+    showUpTo(Math.min(words.length, Math.round(f * words.length)));
   }
 
   function finish() {

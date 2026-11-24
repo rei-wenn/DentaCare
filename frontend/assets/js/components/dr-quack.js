@@ -384,7 +384,7 @@ export function mountDrQuack() {
   /**
    * Reads a reply aloud in voice mode. Replies queue so none cut another off.
    * `onStart` runs when the voice actually starts (or speaking is skipped),
-   * `onProgress(fraction)` as it gets through the reply, and `onEnd` once it
+   * `onProgress(fraction, spoken)` as it gets through the spoken text, and `onEnd` once it
    * has finished, been stopped or failed.
    */
   function speakReply(text, { force = false, onStart = null, onProgress = null, onEnd = null } = {}) {
@@ -438,9 +438,9 @@ export function mountDrQuack() {
       words.finish();
       turn.querySelector('.dq-confirm .btn, .dq-plan .btn')?.focus({ preventScroll: true });
     };
-    const progress = (fraction) => {
+    const progress = (fraction, spoken) => {
       if (!started) start();
-      words.progress(fraction);
+      words.progress(fraction, spoken);
     };
 
     pendingReveals.add(finish);
