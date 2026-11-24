@@ -255,7 +255,14 @@ function initSpecialists(dentists) {
   if (!stage || !card || !dentists?.length) return;
 
   const byId = (id) => document.getElementById(id);
-  const people = dentists.slice(0, 6).map((d, i) => {
+  // Show the dentists in photo order (De Guzman, Montalbo, Casalme), then anyone else.
+  const surnameOrder = Object.keys(PHOTO_BY_SURNAME);
+  const rank = (d) => {
+    const r = surnameOrder.indexOf(shortName(d.full_name).toLowerCase());
+    return r === -1 ? surnameOrder.length : r;
+  };
+  const ordered = [...dentists].sort((a, b) => rank(a) - rank(b));
+  const people = ordered.slice(0, 6).map((d, i) => {
     const surname = shortName(d.full_name);
     const isSample = String(d.id).startsWith('sample-');
     return {

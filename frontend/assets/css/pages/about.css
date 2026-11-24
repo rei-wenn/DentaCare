@@ -18,11 +18,78 @@
   line-height: 1.65;
   color: var(--ap-ink-2);
 }
-.about-plate picture {
-  aspect-ratio: 4 / 5;
+
+/* ---------- About hero: wide clinic plate under the title rule ---------- */
+.about-hero-plate {
+  margin-top: clamp(32px, 4vw, 48px);
 }
-.about-plate img {
-  object-position: 50% 40%;
+.about-hero-plate picture {
+  aspect-ratio: 21 / 9;
+}
+.about-hero-plate img {
+  object-position: 50% 35%;
+}
+
+/* ---------- Clinic overview: the clinic at a glance ---------- */
+.about-facts {
+  padding: clamp(24px, 3vw, 40px);
+  border: 1px solid var(--ap-rule);
+  border-radius: 4px;
+  background: var(--ap-white);
+}
+.about-facts-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.about-facts h3,
+.equipment-head h3 {
+  font-family: var(--ap-serif);
+  font-weight: 400;
+  font-size: 1.5rem;
+  line-height: 2rem;
+  color: var(--ap-ink);
+}
+.about-facts dl {
+  margin: 0;
+}
+.about-facts dl > div {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--ap-rule);
+}
+.about-facts dt {
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+  color: var(--ap-ink);
+}
+.about-facts dd {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  color: var(--ap-ink-2);
+  text-wrap: pretty;
+}
+/* Facts we do not have yet read as quiet placeholders, never as real data. */
+.is-pending {
+  color: var(--ap-field) !important;
+  font-style: normal;
+}
+.is-pending::before {
+  content: "";
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.5rem;
+  border: 1px dashed currentColor;
+  border-radius: 999px;
+  vertical-align: 0.05em;
 }
 
 /* ---------- Mission and vision: ruled two-column band ---------- */
@@ -49,6 +116,85 @@
   color: var(--ap-ink-2);
 }
 
+.about-commitment {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 1rem clamp(32px, 5vw, 80px);
+  margin-top: clamp(40px, 5vw, 64px);
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--ap-rule);
+}
+.about-commitment-title {
+  font-family: var(--ap-serif);
+  font-weight: 400;
+  font-size: 1.5rem;
+  line-height: 2rem;
+  color: var(--ap-ink);
+}
+.about-commitment p {
+  max-width: 60ch;
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  color: var(--ap-ink-2);
+  text-wrap: pretty;
+}
+
+/* ---------- Philosophy: one statement, three ideas ---------- */
+.about-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ap-teal-deep);
+  font: 600 0.75rem/1rem var(--ap-sans);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.about-eyebrow::before {
+  content: "";
+  width: 24px;
+  height: 1px;
+  background: currentColor;
+}
+.about-philosophy-statement {
+  max-width: 24ch;
+  margin-top: 1.5rem;
+  font-family: var(--ap-serif);
+  font-weight: 400;
+  font-size: clamp(1.875rem, 1.2rem + 2.4vw, 3rem);
+  line-height: 1.15;
+  color: var(--ap-ink);
+  text-wrap: balance;
+}
+.philosophy-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2rem clamp(24px, 3vw, 48px);
+  margin-top: clamp(40px, 5vw, 64px);
+}
+.philosophy-grid > div {
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--ap-ink);
+}
+.philosophy-grid h3,
+.equipment-list h4,
+.creds-list h3 {
+  font-family: var(--ap-sans);
+  font-weight: 600;
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  color: var(--ap-ink);
+}
+.philosophy-grid p,
+.equipment-list p,
+.creds-list p {
+  max-width: 40ch;
+  margin-top: 0.5rem;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  color: var(--ap-ink-2);
+  text-wrap: pretty;
+}
+
 /* ---------- Dentists: portrait plates ---------- */
 .about-sample {
   margin-top: 1rem;
@@ -61,6 +207,14 @@
 .dentist {
   display: flex;
   flex-direction: column;
+}
+.dentist-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.dentist-num {
+  display: none;
 }
 .dentist-photo {
   aspect-ratio: 3 / 4;
@@ -106,17 +260,273 @@
   font-size: 0.8125rem;
   font-weight: 600;
 }
-.dentist p {
+.dentist-bio {
   font-size: 1rem;
   line-height: 1.6;
+  color: var(--ap-ink-2);
+}
+.dentist-creds {
+  margin: 1rem 0 0;
+  border-top: 1px solid var(--ap-rule);
+}
+.dentist-creds > div {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--ap-rule);
+}
+.dentist-creds dt {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  color: var(--ap-ink);
+}
+.dentist-creds dd {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   color: var(--ap-ink-2);
 }
 .dentist .ap-link {
   align-self: flex-start;
   margin-top: auto;
 }
-.dentist p + .ap-link {
-  margin-top: 0.75rem;
+.dentist p + .ap-link,
+.dentist-creds + .ap-link {
+  margin-top: 1rem;
+}
+
+/* ---------- Dentists: pinned scroll sequence (about.js adds .is-pinned) ---------- */
+/* Each dentist gets ~75svh of scroll while the stage stays pinned under the header. */
+.team-scroller.is-pinned {
+  --stage-h: calc(100svh - var(--header-h));
+  --step: 75svh;
+  height: calc(var(--stage-h) + var(--count, 3) * var(--step));
+  margin-top: calc(clamp(40px, 5vw, 72px) * -0.5);
+}
+.is-pinned .team-stage {
+  position: sticky;
+  top: var(--header-h);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: clamp(20px, 3svh, 36px);
+  height: var(--stage-h);
+  padding-block: clamp(20px, 4svh, 48px);
+}
+
+/* Rail: one segment per dentist, filling as you scroll through that step. */
+.team-rail {
+  display: grid;
+  grid-template-columns: repeat(var(--count, 3), minmax(0, 1fr));
+  gap: clamp(12px, 2vw, 28px);
+}
+.team-rail-step {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ap-ink-2);
+  font: 600 0.8125rem/1.2 var(--ap-sans);
+  letter-spacing: 0.02em;
+  text-align: left;
+  cursor: pointer;
+  transition: color 300ms var(--ap-ease);
+}
+.team-rail-step[aria-current],
+.team-rail-step:hover {
+  color: var(--ap-ink);
+}
+.team-rail-step:focus-visible {
+  outline: 2px solid var(--ap-teal);
+  outline-offset: 6px;
+}
+.team-rail-bar {
+  position: relative;
+  display: block;
+  height: 2px;
+  background: var(--ap-rule);
+  overflow: hidden;
+}
+.team-rail-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--ap-ink);
+  transform: scaleX(var(--fill, 0));
+  transform-origin: left center;
+}
+
+/* Cards stack in one cell; only the active one is visible. */
+.is-pinned .team-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "stack";
+  min-height: 0;
+}
+.is-pinned .dentist {
+  grid-area: stack;
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(32px, 6vw, 112px);
+  min-height: 0;
+  visibility: hidden;
+  transition: visibility 0s linear 700ms;
+}
+.is-pinned .dentist[data-state="active"] {
+  visibility: visible;
+  transition-delay: 0s;
+}
+.is-pinned .dentist-photo {
+  justify-self: end;
+  width: auto;
+  height: min(640px, calc(var(--stage-h) - 150px));
+  max-width: 100%;
+  margin: 0;
+}
+.is-pinned .dentist:hover .dentist-photo img {
+  transform: none;
+}
+.is-pinned .dentist-body {
+  flex: none;
+  max-width: 34rem;
+}
+.is-pinned .dentist-num {
+  display: block;
+  margin-bottom: 0.75rem;
+  font-family: var(--ap-serif);
+  font-size: clamp(3.5rem, 2.5rem + 3vw, 6rem);
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 1px var(--ap-field);
+}
+.is-pinned .dentist h3 {
+  font-size: clamp(1.75rem, 1.2rem + 1.6vw, 2.75rem);
+}
+.is-pinned .dentist-bio {
+  font-size: 1.0625rem;
+}
+.is-pinned .dentist-creds {
+  margin-top: 1.5rem;
+}
+.is-pinned .dentist-creds > div {
+  grid-template-columns: 8rem minmax(0, 1fr);
+  padding: 0.7rem 0;
+}
+.is-pinned .dentist-creds dt,
+.is-pinned .dentist-creds dd {
+  font-size: 0.9375rem;
+}
+.is-pinned .dentist .ap-link {
+  margin-top: 1.5rem;
+}
+
+/* ---------- Dentists: reveal choreography (pinned and sequenced modes) ---------- */
+/* Portrait wipes up from the bottom, the image settles from a slight zoom. */
+.is-pinned .dentist-photo,
+.is-sequenced .dentist-photo {
+  clip-path: inset(100% 0 0 0);
+  transition: clip-path 900ms var(--ap-ease);
+}
+.is-pinned .dentist-photo img,
+.is-sequenced .dentist-photo img {
+  transform: scale(1.18);
+  transition: transform 1200ms var(--ap-ease);
+}
+.is-pinned [data-state="active"] .dentist-photo,
+.is-sequenced [data-state="active"] .dentist-photo {
+  clip-path: inset(0 0 0 0);
+}
+.is-pinned [data-state="active"] .dentist-photo img,
+.is-sequenced [data-state="active"] .dentist-photo img {
+  transform: scale(1);
+}
+/* Outgoing portrait wipes away upward. */
+.is-pinned [data-state="after"] .dentist-photo {
+  clip-path: inset(0 0 100% 0);
+  transition-duration: 600ms;
+}
+
+/* Text lines rise in one after another (about.js sets --i per line). */
+.is-pinned .dentist-body > *,
+.is-sequenced .dentist-body > * {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0);
+  transition:
+    opacity 500ms var(--ap-ease),
+    transform 700ms var(--ap-ease);
+}
+.is-pinned [data-state="active"] .dentist-body > *,
+.is-sequenced [data-state="active"] .dentist-body > * {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(200ms + var(--i, 0) * 70ms);
+}
+.is-pinned [data-state="after"] .dentist-body > * {
+  transform: translate3d(0, -20px, 0);
+  transition-duration: 300ms;
+}
+
+/* Credentials: each rule draws left to right, then its row fades in. */
+.is-pinned .dentist-creds,
+.is-sequenced .dentist-creds {
+  border-top-color: transparent;
+}
+.is-pinned .dentist-creds > div,
+.is-sequenced .dentist-creds > div {
+  position: relative;
+  border-bottom-color: transparent;
+}
+.is-pinned .dentist-creds > div::before,
+.is-sequenced .dentist-creds > div::before,
+.is-pinned .dentist-creds > div:first-child::after,
+.is-sequenced .dentist-creds > div:first-child::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: var(--ap-rule);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 700ms var(--ap-ease);
+}
+.is-pinned .dentist-creds > div:first-child::after,
+.is-sequenced .dentist-creds > div:first-child::after {
+  top: -1px;
+  bottom: auto;
+}
+.is-pinned .dentist-creds dt,
+.is-pinned .dentist-creds dd,
+.is-sequenced .dentist-creds dt,
+.is-sequenced .dentist-creds dd {
+  opacity: 0;
+  transform: translate3d(-10px, 0, 0);
+  transition:
+    opacity 400ms var(--ap-ease),
+    transform 500ms var(--ap-ease);
+}
+.is-pinned [data-state="active"] .dentist-creds > div::before,
+.is-pinned [data-state="active"] .dentist-creds > div:first-child::after,
+.is-sequenced [data-state="active"] .dentist-creds > div::before,
+.is-sequenced [data-state="active"] .dentist-creds > div:first-child::after {
+  transform: scaleX(1);
+  transition-delay: calc(520ms + var(--r, 0) * 140ms);
+}
+.is-pinned [data-state="active"] .dentist-creds dt,
+.is-pinned [data-state="active"] .dentist-creds dd,
+.is-sequenced [data-state="active"] .dentist-creds dt,
+.is-sequenced [data-state="active"] .dentist-creds dd {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(680ms + var(--r, 0) * 140ms);
+}
+.is-pinned [data-state="active"] .dentist-creds dd,
+.is-sequenced [data-state="active"] .dentist-creds dd {
+  transition-delay: calc(760ms + var(--r, 0) * 140ms);
 }
 
 /* ---------- Clinic spaces: captioned plates ---------- */
@@ -177,49 +587,108 @@
   transform: translate3d(0, 0, 0);
 }
 .gallery-grid figcaption {
-  margin-top: 0.85rem;
-  font-size: 0.8125rem;
-  letter-spacing: 0.04em;
+  margin-top: 1rem;
+}
+.gallery-title {
+  display: block;
+  font-family: var(--ap-serif);
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  color: var(--ap-ink);
+}
+.gallery-desc {
+  display: block;
+  max-width: 40ch;
+  margin-top: 0.25rem;
+  font-size: 1rem;
+  line-height: 1.5rem;
   color: var(--ap-ink-2);
+  text-wrap: pretty;
 }
 
-/* ---------- What we stand for: numbered ledger ---------- */
-.values-ledger {
+/* ---------- Equipment list ---------- */
+.equipment {
+  margin-top: clamp(48px, 6vw, 80px);
+}
+.equipment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.5rem;
+}
+.equipment-list {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2rem clamp(24px, 3vw, 40px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.equipment-list li {
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--ap-ink);
+}
+
+/* ---------- Licenses and credentials ---------- */
+.creds-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(16px, 2vw, 24px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.creds-list li {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(24px, 3vw, 32px);
+  border: 1px solid var(--ap-rule);
+  border-radius: 4px;
+  background: var(--ap-white);
+}
+.creds-list .creds-status {
+  margin-top: auto;
+  padding-top: 1.25rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+}
+
+/* ---------- Core values: numbered ledger, one row per value ---------- */
+.values-ledger {
   margin: 0;
   padding: 0;
   list-style: none;
   border-top: 1px solid var(--ap-ink);
 }
 .values-ledger li {
-  padding: 2rem clamp(24px, 3vw, 48px) 0.5rem 0;
-}
-.values-ledger li + li {
-  padding-left: clamp(24px, 3vw, 48px);
-  border-left: 1px solid var(--ap-rule);
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 0.9fr) minmax(0, 1.4fr);
+  align-items: baseline;
+  gap: 0.5rem clamp(24px, 4vw, 64px);
+  padding: 1.5rem 0;
+  border-bottom: 1px solid var(--ap-rule);
 }
 .values-num {
-  display: block;
-  margin-bottom: 1.5rem;
   font-family: var(--ap-serif);
-  font-size: clamp(2.75rem, 2rem + 2vw, 4rem);
+  font-size: 1.875rem;
   line-height: 1;
-  color: var(--ap-ink);
+  color: var(--ap-teal-deep);
 }
 .values-ledger h3 {
   font-family: var(--ap-serif);
   font-weight: 400;
-  font-size: 1.5rem;
+  font-size: clamp(1.5rem, 1.2rem + 0.8vw, 1.875rem);
   line-height: 1.2;
   color: var(--ap-ink);
 }
 .values-ledger p {
-  max-width: 34ch;
-  margin-top: 0.75rem;
-  font-size: 1.0625rem;
-  line-height: 1.6;
+  max-width: 52ch;
+  font-size: 1.125rem;
+  line-height: 1.75rem;
   color: var(--ap-ink-2);
+  text-wrap: pretty;
 }
 
 /* ---------- Gallery lightbox: Deep Spruce with hairline controls ---------- */
@@ -306,35 +775,51 @@
 /* ---------- Responsive ---------- */
 @media (max-width: 1000px) {
   .team-grid,
-  .gallery-grid {
+  .gallery-grid,
+  .equipment-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .values-ledger {
+  .philosophy-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .values-ledger li,
-  .values-ledger li + li {
-    padding: 1.75rem 0;
-    border-left: 0;
-    border-bottom: 1px solid var(--ap-rule);
+  .values-ledger li {
+    grid-template-columns: 4rem minmax(0, 1fr);
   }
-  .values-num {
-    margin-bottom: 1rem;
+  .values-ledger p {
+    grid-column: 2;
   }
 }
 @media (max-width: 900px) {
   .about-story-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .about-plate picture {
-    aspect-ratio: 4 / 3;
+  .about-hero-plate picture {
+    aspect-ratio: 16 / 9;
+  }
+  .about-commitment {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 760px) {
   .about-mv-grid,
   .team-grid,
-  .gallery-grid {
+  .gallery-grid,
+  .equipment-list,
+  .creds-list {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .about-hero-plate picture {
+    aspect-ratio: 4 / 3;
+  }
+  .about-facts dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.125rem;
+  }
+  .values-ledger li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .values-ledger p {
+    grid-column: auto;
   }
   .about-mv-item:first-child,
   .about-mv-item + .about-mv-item {
