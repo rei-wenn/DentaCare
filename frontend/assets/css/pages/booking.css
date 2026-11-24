@@ -139,13 +139,24 @@
   color: var(--ink);
   font: inherit;
   cursor: pointer;
-  transition: border-color var(--dur-fast) ease, background var(--dur-fast) ease, transform var(--dur-fast) ease;
+  transition:
+    border-color var(--dur-fast) var(--ease-base),
+    background-color var(--dur-fast) var(--ease-base),
+    color var(--dur-fast) var(--ease-base),
+    box-shadow var(--dur-hover) var(--ease-base),
+    transform var(--dur-hover) var(--ease-base);
 }
 .date-chip:hover:not(:disabled) {
   border-color: var(--teal);
   background: var(--bg-tinted);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
 }
-.date-chip.is-selected {
+.date-chip:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.date-chip.is-selected,
+.date-chip.is-selected:hover:not(:disabled) {
   border-color: var(--teal);
   background: var(--teal);
   color: var(--white);
@@ -318,7 +329,15 @@
   font-weight: 600;
   color: var(--teal-dark);
   text-decoration: underline;
+  text-underline-offset: 0.24em;
   padding: 0.35rem 0.4rem;
+  transition:
+    color var(--dur-fast) var(--ease-base),
+    text-underline-offset var(--dur-fast) var(--ease-base);
+}
+.appt-resched:hover {
+  color: var(--ink);
+  text-underline-offset: 0.12em;
 }
 .appt-cancel {
   margin: 0 !important;
@@ -333,6 +352,9 @@
   font-weight: 600;
   text-decoration: underline;
   cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-base),
+    color var(--dur-fast) var(--ease-base);
 }
 .appt-cancel:hover {
   background: #fdeceb;
@@ -373,7 +395,13 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .date-chip {
+  .date-chip,
+  .appt-resched,
+  .appt-cancel {
     transition: none;
+  }
+  .date-chip:hover:not(:disabled),
+  .date-chip:active:not(:disabled) {
+    transform: none;
   }
 }

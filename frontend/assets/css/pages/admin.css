@@ -1762,13 +1762,6 @@ button.email-status--failed:hover {
   border-color: var(--teal);
   background: var(--color-calm-mist, var(--bg-tinted));
 }
-.quack-trigger .quack-avatar {
-  display: inline-grid;
-  place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  flex: none;
-}
 .quack-kbd {
   padding: 0.05rem 0.4rem;
   border: 1px solid var(--border-subtle);

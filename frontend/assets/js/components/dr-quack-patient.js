@@ -53,13 +53,17 @@ async function fetchLiveSlotsForPreview(data, preferredService = null) {
   return null;
 }
 
+// Pain, swelling, bleeding and the like: Dr. Quack shows a heads-up.
+const URGENT_PATTERN = /pain|toothache|ache|hurt|swell|swollen|fever|bleed|trauma|emergency/;
+
 /** Offline answers from public clinic data, used when the server can't be reached. */
 async function generateFallbackReply(question) {
   const q = String(question || '').toLowerCase();
   const data = await getClinicData();
 
-  if (/pain|toothache|ache|hurt|swell|swollen|fever|bleed|trauma|emergency/.test(q)) {
+  if (URGENT_PATTERN.test(q)) {
     return {
+      mood: 'alert',
       reply:
         "I'm sorry you're uncomfortable. I'm Dr. Quack, an AI assistant (not a dentist), so I cannot diagnose conditions or prescribe medication. For severe facial swelling, high fever, heavy bleeding, or trouble breathing or swallowing, please seek urgent emergency care immediately. Otherwise, book an urgent check-up or contact our front desk.",
       richCards: [
@@ -248,11 +252,14 @@ export function createPatientMode(ui) {
         await confirmFn(box);
       });
       actions.append(okBtn);
+      // Dr. Quack holds up the clipboard until the person decides.
+      ui.setMood('awaiting_approval');
     }
     const cancelBtn = el('button', 'btn btn-ghost', 'Not now');
     cancelBtn.type = 'button';
     cancelBtn.addEventListener('click', () => {
       box.remove();
+      ui.setMood('idle');
       ui.addMessage('bot', 'Okay — nothing was changed.');
     });
     actions.append(cancelBtn);
@@ -288,6 +295,7 @@ export function createPatientMode(ui) {
       details,
       confirmLabel: 'Confirm',
       confirmFn: async (box) => {
+        ui.setMood('working');
         const res = await ui.call({
           toolCall: {
             name: confirmation.toolResult.toolName,
@@ -297,6 +305,7 @@ export function createPatientMode(ui) {
         });
         box.remove();
         if (res.roleChanged) return;
+        ui.setMood(res.ok ? 'celebrating' : 'alert');
         addBotReply(
           res.ok ? res.data.reply : res.error?.message || 'That change could not be completed. Please try again.',
           res.ok ? res.data.richCards : []
@@ -361,6 +370,7 @@ export function createPatientMode(ui) {
       detailText: 'Nothing changes until you confirm.',
       details,
       confirmFn: async (box) => {
+        ui.setMood('working');
         // Step 1 asks the server for a confirmation token bound to these exact args.
         const proposed = await ui.call({ toolCall: { name: 'propose_booking', args } });
         if (proposed.roleChanged) return box.remove();
@@ -374,6 +384,7 @@ export function createPatientMode(ui) {
           });
           box.remove();
           if (executed.roleChanged) return;
+          ui.setMood(executed.ok ? 'celebrating' : 'alert');
           addBotReply(
             executed.ok
               ? executed.data.reply
@@ -386,6 +397,7 @@ export function createPatientMode(ui) {
         }
         if (proposed.status !== 0) {
           box.remove();
+          ui.setMood('alert');
           addBotReply(proposed.error?.message || 'Could not confirm that time. Please try another one.');
           return;
         }
@@ -399,9 +411,11 @@ export function createPatientMode(ui) {
         });
         box.remove();
         if (rpcRes?.error) {
+          ui.setMood('alert');
           addBotReply(rpcRes.error.message || 'Could not confirm that time. Please try another one.');
           return;
         }
+        ui.setMood('celebrating');
         addBotReply(
           `Booked — ${card.service.name} on ${formatSlotDate(card.date)} at ${fmtTime(startsAt)}. ` +
             'Your visit is pending clinic confirmation and will appear in your portal.',
@@ -491,6 +505,7 @@ export function createPatientMode(ui) {
 
       if (res.ok) {
         const d = res.data;
+        if (URGENT_PATTERN.test(text.toLowerCase())) ui.setMood('alert');
         addBotReply(d.reply, d.richCards, d.requiresConfirmation ? d : null);
         return d.reply;
       }
@@ -503,17 +518,20 @@ export function createPatientMode(ui) {
         return res.error.message;
       }
       if (code === 'RATE_LIMITED') {
+        ui.setMood('alert');
         addBotReply('You’ve sent a lot of messages in a short time. Please wait a little before asking again.', [
           { type: 'cta', label: 'Book an appointment', href: ROUTES.book },
         ]);
         return null;
       }
       if (res.status >= 400 && res.status < 500 && res.error?.message) {
+        ui.setMood('alert');
         addBotReply(res.error.message);
         return null;
       }
 
       const fallback = await generateFallbackReply(text);
+      if (fallback.mood) ui.setMood(fallback.mood);
       addBotReply(fallback.reply, fallback.richCards);
       return fallback.reply;
     },

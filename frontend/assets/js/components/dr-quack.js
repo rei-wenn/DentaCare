@@ -22,17 +22,29 @@
 import { getProfile, getSession } from '../core/auth.js';
 import { supabase } from '../core/supabase.js';
 import { callDrQuack, synthesizeSpeech, transcribeSpeech } from './dr-quack-client.js';
-import { DR_QUACK_MOODS, createDuckSvg } from './dr-quack-avatar.js';
+import { DR_QUACK_MOODS, createDuckSvg, setDuckVoiceState } from './dr-quack-avatar.js';
 import { createPatientMode } from './dr-quack-patient.js';
 import { createStaffMode } from './dr-quack-staff.js';
 import { createVoiceIO, getSpeechSupport } from './dr-quack-voice.js';
 
-export { DR_QUACK_MOODS, createDuckSvg };
+export { DR_QUACK_MOODS, createDuckSvg, setDuckVoiceState };
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const MAX_HISTORY_TURNS = 12;
 const NARROW_QUERY = '(max-width: 640px)';
 const IO_PREFS_KEY = 'dentacare:dr-quack-io';
+// How long the celebration plays before Dr. Quack settles back to idle.
+const CELEBRATE_SETTLE_MS = 3600;
+// The header label says in words what the duck shows, so no state is motion-only.
+const MOOD_LABELS = {
+  idle: 'Online',
+  thinking: 'Thinking…',
+  working: 'Working…',
+  awaiting_approval: 'Needs review',
+  celebrating: 'Done',
+  alert: 'Heads up',
+};
+const VOICE_LABELS = { listening: 'Listening', speaking: 'Speaking' };
 
 function loadIoPrefs() {
   try {
@@ -167,6 +179,7 @@ export function mountDrQuack() {
   newChatBtn.type = 'button';
   newChatBtn.append(createIcon('compose', 16), node('span', '', 'New chat'));
   newChatBtn.setAttribute('aria-label', 'Start a new chat with Dr. Quack');
+  newChatBtn.title = 'New chat';
   const closeBtn = node('button', 'dq-close');
   closeBtn.type = 'button';
   closeBtn.setAttribute('aria-label', 'Minimize Dr. Quack');
@@ -245,8 +258,11 @@ export function mountDrQuack() {
   let isBusy = false;
   let welcomeEl = null;
   let docked = false;
-  let currentMood = 'idle';
+  let currentMood = null;
+  let currentVoice = '';
+  let settleTimer = 0;
   const moodListeners = new Set();
+  const voiceListeners = new Set();
   const workspace = { getStore: null, onNavigate: null, onRefresh: null };
 
   // Voice state. `ioMode` is the user's choice; `speechOverride` is the
@@ -308,8 +324,7 @@ export function mountDrQuack() {
     composer.classList.toggle('is-listening', listening || transcribing);
     input.readOnly = listening || transcribing;
     stopVoiceBtn.hidden = !speaking;
-    panel.dataset.voice = listening || transcribing ? 'listening' : speaking ? 'speaking' : '';
-    headAvatar.dataset.voice = panel.dataset.voice;
+    setVoiceState(listening || transcribing ? 'listening' : speaking ? 'speaking' : '');
     if (listening) setVoiceStatus('Listening… I’ll send it when you pause.', 'live');
     else if (transcribing) setVoiceStatus('Got it. Working out what you said…', 'live');
     else if (speaking) setVoiceStatus('Dr. Quack is talking. Tap Stop to interrupt.', 'live');
@@ -428,13 +443,53 @@ export function mountDrQuack() {
     if (greet && ioMode === 'voice' && mode?.copy.voiceGreeting) speakReply(mode.copy.voiceGreeting);
   }
 
-  function setMood(mood) {
+  // ---------- Dr. Quack's mood and voice ----------
+  function syncStatus() {
+    statusText.data = VOICE_LABELS[currentVoice] || MOOD_LABELS[currentMood] || MOOD_LABELS.idle;
+    status.dataset.mood = currentMood || 'idle';
+    status.dataset.voice = currentVoice;
+  }
+
+  /** Draws a fresh duck in a live avatar slot, keeping the current voice state. */
+  function mountDuck(slot, size, mood) {
+    slot.dataset.mood = mood;
+    slot.textContent = '';
+    slot.append(createDuckSvg(size, mood, document, { voice: currentVoice }));
+  }
+
+  /**
+   * Sets the mood on every live duck (header, launcher, staff trigger) and the
+   * status label. A celebration settles back to idle by itself.
+   */
+  function setMood(mood, { autoSettleMs = mood === 'celebrating' ? CELEBRATE_SETTLE_MS : 0 } = {}) {
     const safe = DR_QUACK_MOODS.includes(mood) ? mood : 'idle';
-    currentMood = safe;
-    headAvatar.dataset.mood = safe;
-    headAvatar.textContent = '';
-    headAvatar.append(createDuckSvg(30, safe));
-    moodListeners.forEach((fn) => fn(safe));
+    clearTimeout(settleTimer);
+    // Redrawing restarts the pose: one-shot moods replay, steady ones carry on.
+    const replay = safe === 'celebrating' || safe === 'alert';
+    if (safe !== currentMood || replay) {
+      currentMood = safe;
+      mountDuck(headAvatar, 38, safe);
+      mountDuck(fabMark, 40, safe);
+      moodListeners.forEach((fn) => fn(safe));
+    }
+    syncStatus();
+    if (autoSettleMs > 0) {
+      settleTimer = setTimeout(() => {
+        if (currentMood === safe) setMood('idle');
+      }, autoSettleMs);
+    }
+  }
+
+  /** 'listening' | 'speaking' | '': switched in place, so the duck never redraws mid-word. */
+  function setVoiceState(next) {
+    if (next !== currentVoice) {
+      currentVoice = next;
+      panel.dataset.voice = next;
+      setDuckVoiceState(headAvatar, next);
+      setDuckVoiceState(fabMark, next);
+      voiceListeners.forEach((fn) => fn(next));
+    }
+    syncStatus();
   }
 
   // ---------- Messages ----------
@@ -444,9 +499,12 @@ export function mountDrQuack() {
       turn.classList.add('dq-turn--grouped');
     }
     if (who === 'bot') {
+      // History stays still. A reply keeps the outcome it came with (a
+      // success or a heads-up); every other reply shows the resting duck.
+      const turnMood = currentMood === 'celebrating' || currentMood === 'alert' ? currentMood : 'idle';
       const avatar = node('span', 'dq-turn-avatar');
       avatar.setAttribute('aria-hidden', 'true');
-      avatar.append(createDuckSvg(18, 'idle'));
+      avatar.append(createDuckSvg(28, turnMood, document, { static: true }));
       turn.append(avatar);
     }
     const bubble = node('div', `dq-bubble dq-bubble--${who}`, text);
@@ -482,18 +540,21 @@ export function mountDrQuack() {
     return bubble;
   }
 
+  /** Dr. Quack, thinking, beside the typing dots. Returns the row to remove. */
   function showTypingIndicator() {
+    const row = node('div', 'dq-typing-row');
+    row.setAttribute('role', 'status');
+    row.setAttribute('aria-label', 'Dr. Quack is thinking');
+    const avatar = node('span', 'dq-turn-avatar');
+    avatar.setAttribute('aria-hidden', 'true');
+    avatar.append(createDuckSvg(28, 'thinking'));
     const typing = node('div', 'dq-typing');
-    typing.setAttribute('role', 'status');
-    typing.setAttribute('aria-label', 'Dr. Quack is typing');
-    for (let i = 0; i < 3; i++) {
-      const dot = node('span', 'dq-typing-dot');
-      dot.setAttribute('aria-hidden', 'true');
-      typing.append(dot);
-    }
-    messages.append(typing);
+    typing.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 3; i++) typing.append(node('span', 'dq-typing-dot'));
+    row.append(avatar, typing);
+    messages.append(row);
     scrollToEnd();
-    return typing;
+    return row;
   }
 
   // ---------- Welcome ----------
@@ -516,17 +577,20 @@ export function mountDrQuack() {
   function renderWelcome() {
     messages.textContent = '';
     welcomeEl = node('div', 'dq-welcome');
+    const hero = node('div', 'dq-welcome-hero');
     const mark = node('span', 'dq-welcome-mark');
     mark.setAttribute('aria-hidden', 'true');
-    mark.append(createDuckSvg(36, 'idle'));
+    // Waves hello each time the panel opens on a fresh conversation.
+    mark.append(createDuckSvg(72, 'idle', document, { welcome: true }));
     const copy = node('div', 'dq-welcome-copy');
     copy.append(
       node('p', 'dq-welcome-title', mode.copy.welcomeTitle),
       node('p', 'dq-welcome-text', mode.copy.welcomeText)
     );
+    hero.append(mark, copy);
     const starters = node('div', 'dq-starters');
     mode.getStarters({ role, path: location.pathname }).forEach((s) => starters.append(createStarterButton(s)));
-    welcomeEl.append(mark, copy, starters, node('p', 'dq-welcome-note', mode.copy.welcomeNote));
+    welcomeEl.append(hero, starters, node('p', 'dq-welcome-note', mode.copy.welcomeNote));
     messages.append(welcomeEl);
   }
 
@@ -542,8 +606,6 @@ export function mountDrQuack() {
     fab.dataset.mode = mode.key;
     fabSubText.textContent = copy.fabSub;
     fab.setAttribute('aria-label', `Ask Dr. Quack, ${copy.subtitle}`);
-    fabMark.textContent = '';
-    fabMark.append(createDuckSvg(30, 'idle'));
     headSub.textContent = copy.subtitle;
     input.placeholder = ioMode === 'voice' ? copy.voicePlaceholder : copy.placeholder;
     input.maxLength = copy.maxChars;
@@ -693,7 +755,9 @@ export function mountDrQuack() {
     if (open) {
       if (isNarrow()) panel.focus({ preventScroll: true });
       else input.focus({ preventScroll: true });
-      scrollToEnd('auto');
+      // A fresh conversation opens on Dr. Quack's greeting; an ongoing one on its latest turn.
+      if (welcomeEl) messages.scrollTop = 0;
+      else scrollToEnd('auto');
     } else {
       silenceVoice();
     }
@@ -839,6 +903,15 @@ export function mountDrQuack() {
       fn(currentMood);
       return () => moodListeners.delete(fn);
     },
+    /** Fires with 'listening' | 'speaking' | '' as the voice state changes. */
+    onVoiceChange(fn) {
+      voiceListeners.add(fn);
+      fn(currentVoice);
+      return () => voiceListeners.delete(fn);
+    },
+    get voiceState() {
+      return currentVoice;
+    },
     /** Lets a staff page lend its live data and navigation to staff mode. */
     attachWorkspace({ getStore = null, onNavigate = null, onRefresh = null } = {}) {
       Object.assign(workspace, { getStore, onNavigate, onRefresh });
@@ -875,8 +948,9 @@ export function attachStaffWorkspace({
     dq.onMoodChange((mood) => {
       triggerIcon.dataset.mood = mood;
       triggerIcon.textContent = '';
-      triggerIcon.append(createDuckSvg(20, mood));
+      triggerIcon.append(createDuckSvg(28, mood, document, { voice: dq.voiceState }));
     });
+    dq.onVoiceChange((voiceState) => setDuckVoiceState(triggerIcon, voiceState));
   }
 
   return {

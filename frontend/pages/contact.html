@@ -8,87 +8,125 @@
     <meta name="description" content="DentaCare Clinic: gentle, organized dental care with easy appointment scheduling." />
 
     <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="preload" href="assets/fonts/marcellus-400-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
+
     <link rel="stylesheet" href="assets/css/base.css" />
     <link rel="stylesheet" href="assets/css/layout.css" />
     <link rel="stylesheet" href="assets/css/components.css" />
+    <link rel="stylesheet" href="assets/css/editorial.css" />
     <link rel="stylesheet" href="assets/css/pages/contact.css" />
 
     <script type="importmap">
       { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
     </script>
   </head>
-  <body>
+  <body class="ap-page contact-page">
     <div id="header-slot"></div>
     <main id="main-content">
-      <section class="page-hero" data-reveal>
-        <h1>Contact Us</h1>
-        <p>Visit, call or send us a message. We are happy to help.</p>
+      <!-- 1. Page head with the live Asia/Manila open status -->
+      <section class="ap-page-head" aria-labelledby="contactTitle" data-reveal>
+        <div class="ap-wrap">
+          <div class="ap-page-head-inner">
+            <div>
+              <h1 class="ap-h1" id="contactTitle">Contact the clinic</h1>
+              <p class="ap-lead">Visit, call or send a message. The front desk answers questions about treatments, first visits and changes to a booking.</p>
+            </div>
+            <p class="contact-status">
+              <span class="status-pill status-pill--no_show" id="clinicOpenStatus" aria-live="polite">Checking hours…</span>
+            </p>
+          </div>
+        </div>
       </section>
 
-      <section class="contact-wrap" data-reveal>
-        <div class="contact-info">
-          <div class="contact-head">
-            <h2>Clinic information</h2>
-            <span class="status-pill status-pill--no_show" id="clinicOpenStatus" aria-live="polite">Checking hours…</span>
+      <!-- 2. Clinic ledger beside a framed map -->
+      <section class="ap-section contact-main" aria-labelledby="clinicInfoTitle" data-reveal>
+        <div class="ap-wrap contact-wrap">
+          <div class="contact-info">
+            <h2 class="ap-h3" id="clinicInfoTitle">Clinic details</h2>
+            <dl class="ap-ledger contact-ledger">
+              <div class="ap-ledger-row">
+                <dt>Address <span class="sample-badge">Sample details</span></dt>
+                <dd id="clinicAddress">Batangas, Philippines</dd>
+              </div>
+              <div class="ap-ledger-row">
+                <dt>Phone</dt>
+                <dd id="clinicPhone">+63 900 000 0000</dd>
+              </div>
+              <div class="ap-ledger-row">
+                <dt>Email</dt>
+                <dd id="clinicEmail">hello@dentacare.example</dd>
+              </div>
+              <div class="ap-ledger-row">
+                <dt>Clinic hours <span class="sample-badge">Sample clinic hours</span></dt>
+                <dd id="clinicHoursList">
+                  <div>Mon-Sat: 9:00 AM - 5:00 PM</div>
+                  <div>Sun: Closed</div>
+                </dd>
+              </div>
+            </dl>
+
+            <div class="ap-actions contact-actions">
+              <a class="ap-btn ap-btn--primary" href="pages/appointment.html">
+                <span>Book an appointment</span>
+                <svg width="18" height="18" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg>
+              </a>
+            </div>
           </div>
 
-          <dl>
-            <dt>Address <span class="sample-badge">Sample details</span></dt>
-            <dd id="clinicAddress">Batangas, Philippines</dd>
-
-            <dt>Contact number</dt>
-            <dd id="clinicPhone">+63 900 000 0000</dd>
-
-            <dt>Email</dt>
-            <dd id="clinicEmail">hello@dentacare.example</dd>
-
-            <dt>Clinic hours <span class="sample-badge">Sample clinic hours</span></dt>
-            <dd id="clinicHoursList">
-              <div>Mon-Sat: 9:00 AM - 5:00 PM</div>
-              <div>Sun: Closed</div>
-            </dd>
-          </dl>
-
-          <a class="btn btn-solid" href="pages/appointment.html">Book an appointment</a>
-        </div>
-
-        <div class="map">
-          <iframe
-            title="Clinic location map"
-            src="https://www.google.com/maps?q=Batangas+Philippines&amp;output=embed"
-            loading="lazy"
-          ></iframe>
+          <figure class="map contact-map-plate">
+            <div class="contact-map-frame">
+              <iframe
+                title="Clinic location map"
+                src="https://www.google.com/maps?q=Batangas+Philippines&amp;output=embed"
+                loading="lazy"
+              ></iframe>
+            </div>
+            <figcaption>Map centred on Batangas, Philippines. A sample location until the clinic address is confirmed.</figcaption>
+          </figure>
         </div>
       </section>
 
-      <section class="inquiry" data-reveal>
-        <h2>Send us an inquiry</h2>
+      <!-- 3. Inquiry: guidance beside a flat form -->
+      <section class="ap-section ap-section--mist contact-inquiry" aria-labelledby="inquiryTitle" data-reveal>
+        <div class="ap-wrap inquiry-grid">
+          <div class="inquiry-copy">
+            <h2 class="ap-h2" id="inquiryTitle">Send us an inquiry</h2>
+            <p class="ap-lead">Ask about a treatment, what to bring to a first visit, or moving a booking. The front desk replies by email.</p>
+            <p class="inquiry-aside">For anything urgent, please call the clinic during opening hours.</p>
+          </div>
 
-        <form id="inquiryForm" novalidate>
-          <label>Name <input type="text" id="inqName" autocomplete="name" /></label>
-          <label>Email address <input type="email" id="inqEmail" autocomplete="email" /></label>
-          <label>Message <textarea id="inqText" rows="4"></textarea></label>
-          <p class="form-msg" id="inqMsg" role="alert"></p>
-          <button class="btn btn-solid" type="submit">Send inquiry</button>
-        </form>
+          <div class="inquiry-panel">
+            <form id="inquiryForm" novalidate>
+              <label>Name <input type="text" id="inqName" autocomplete="name" /></label>
+              <label>Email address <input type="email" id="inqEmail" autocomplete="email" /></label>
+              <label>Message <textarea id="inqText" rows="5"></textarea></label>
+              <p class="form-msg" id="inqMsg" role="alert"></p>
+              <button class="ap-btn ap-btn--primary" type="submit">Send inquiry</button>
+            </form>
 
-        <article class="inquiry-receipt" id="inquiryReceipt" hidden aria-live="polite">
-          <span class="status-pill status-pill--completed">Message received</span>
-          <h3 tabindex="-1">Thank you — we’ve logged your inquiry</h3>
-          <p class="note">Our front desk team will reply to your email shortly.</p>
-          <dl>
-            <dt>Reference number</dt>
-            <dd id="receiptRef"></dd>
-            <dt>From</dt>
-            <dd id="receiptFrom"></dd>
-            <dt>Your message</dt>
-            <dd id="receiptCopy"></dd>
-          </dl>
-          <button type="button" class="btn btn-ghost" id="sendAnotherBtn">Send another message</button>
-        </article>
+            <article class="inquiry-receipt" id="inquiryReceipt" hidden aria-live="polite">
+              <span class="status-pill status-pill--completed">Message received</span>
+              <h3 tabindex="-1">Thank you. Your inquiry is logged.</h3>
+              <p class="note">The front desk will reply to your email shortly.</p>
+              <dl class="ap-ledger">
+                <div class="ap-ledger-row">
+                  <dt>Reference number</dt>
+                  <dd id="receiptRef"></dd>
+                </div>
+                <div class="ap-ledger-row">
+                  <dt>From</dt>
+                  <dd id="receiptFrom"></dd>
+                </div>
+                <div class="ap-ledger-row">
+                  <dt>Your message</dt>
+                  <dd id="receiptCopy"></dd>
+                </div>
+              </dl>
+              <button type="button" class="ap-link" id="sendAnotherBtn">Send another message</button>
+            </article>
+          </div>
+        </div>
       </section>
     </main>
 

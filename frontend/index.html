@@ -3,8 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#131209" />
 
-    <title>DentaCare Clinic</title>
+    <title>DentaCare Clinic | Gentle family dental care you can book online</title>
     <meta
       name="description"
       content="Book a dental visit online with DentaCare Clinic. Choose your dentist and an open time Monday to Saturday, with a confirmation and reminder before every appointment."
@@ -15,12 +16,13 @@
       content="See real dentist openings Monday to Saturday, with confirmation and reminders before every visit."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="assets/video/talk-poster.jpg" />
+    <meta property="og:image" content="assets/video/clinic-poster.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
 
     <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="assets/fonts/marcellus-400-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/video/clinic-poster.jpg" as="image" />
 
     <link rel="stylesheet" href="assets/css/base.css" />
     <link rel="stylesheet" href="assets/css/layout.css" />
@@ -37,7 +39,7 @@
             "name": "How do I book an appointment online?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Choose your dentist, treatment, date, and open time on the booking page. Sign in with your patient account to submit your request in under a minute."
+              "text": "Choose your treatment, dentist, date and an open time on the booking page, then log in with your patient account to send the request. It takes about a minute."
             }
           },
           {
@@ -45,7 +47,7 @@
             "name": "Do I need an account before picking a slot?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "You can browse services and open times right away. Creating a free account with email or Google lets you reserve a slot, get reminders, and view your records."
+              "text": "You can browse treatments and open times right away. A free account, made with your email or Google, lets you reserve a time, get reminders and see your records."
             }
           },
           {
@@ -53,7 +55,7 @@
             "name": "When is my booking confirmed?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "New requests appear as pending immediately while reception confirms your slot. You can follow its status in your Patient Portal."
+              "text": "Your request shows as pending straight away while reception checks it. Once it is confirmed, the status changes in your Patient Portal and your reminder is set."
             }
           },
           {
@@ -61,7 +63,7 @@
             "name": "Can I cancel or reschedule online?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. Open your Patient Portal or the booking page to pick another open time or cancel your booking."
+              "text": "Yes. Open your Patient Portal to move your visit to another open time or cancel it."
             }
           },
           {
@@ -69,7 +71,7 @@
             "name": "How much will my treatment cost?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Treatment costs depend on what your dentist finds during the examination. Ask your dentist or the clinic desk about the cost before you agree to any treatment."
+              "text": "It depends on what your dentist finds during the exam. Your dentist explains the treatment and its cost before anything starts, and nothing begins until you agree."
             }
           },
           {
@@ -77,15 +79,15 @@
             "name": "Which days is the clinic open?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Appointments are available Monday to Saturday. The clinic is closed on Sundays."
+              "text": "Appointments run Monday to Saturday. The clinic is closed on Sundays."
             }
           },
           {
             "@type": "Question",
-            "name": "Do you accept walk in patients?",
+            "name": "Do you see patients without a booking?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. Walk in visits are tracked in the same clinic queue, though booking online reserves a dedicated time with your preferred dentist."
+              "text": "Yes. Patients who walk in join the same clinic queue. Booking online holds a set time with the dentist you choose, so you wait less."
             }
           },
           {
@@ -93,7 +95,7 @@
             "name": "Where do I view my visit notes and balance?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "After your appointment, your dentist notes, receipts, and any remaining balance appear automatically inside your Patient Portal."
+              "text": "After your visit, your dentist's notes, your receipt and any remaining balance are saved in your Patient Portal."
             }
           }
         ]
@@ -109,64 +111,54 @@
     <div id="header-slot"></div>
 
     <main id="main-content">
-      <!-- 1. HERO: the film framed in the clinic's own arch, which opens to full width as you scroll -->
+      <!-- 1. HERO: full bleed film of the treatment room under a dark veil -->
       <section class="hero" id="home" aria-labelledby="heroTitle">
-        <div class="hero-track">
-          <div class="hero-sticky">
-            <div class="hero-stage">
-              <div class="hero-copy">
-                <h1 class="hero-title" id="heroTitle">
-                  <span class="hero-line">Gentle dental care</span>
-                  <span class="hero-line">for your family,</span>
-                  <span class="hero-line">booked online.</span>
-                </h1>
-                <p class="hero-sub">
-                  Pick a dentist and an open time from the clinic’s own schedule, Monday to Saturday. We remind you 24 hours before your visit.
-                </p>
-                <div class="hero-ctas">
-                  <a class="ap-btn ap-btn--primary" href="pages/appointment.html">
-                    <span>Book an appointment</span>
-                    <svg width="18" height="18" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg>
-                  </a>
-                  <a class="ap-link" href="#services">Explore treatments</a>
-                </div>
+        <div class="hero-media" aria-hidden="true">
+          <video class="hero-video" muted loop playsinline preload="metadata" disablepictureinpicture poster="assets/video/clinic-poster.jpg">
+            <source src="assets/video/clinic-540.mp4" type="video/mp4" media="(max-width: 760px)" />
+            <source src="assets/video/clinic-1080.mp4" type="video/mp4" />
+          </video>
+          <div class="hero-veil"></div>
+        </div>
 
-                <dl class="hero-ledger">
-                  <div class="hero-ledger-row hero-ledger-row--live">
-                    <dt>Next open time</dt>
-                    <dd id="heroNextOpen" aria-live="polite">Times come straight from the clinic schedule.</dd>
-                  </div>
-                  <div class="hero-ledger-row">
-                    <dt>Open</dt>
-                    <dd>Monday to Saturday</dd>
-                  </div>
-                  <div class="hero-ledger-row">
-                    <dt>Reminder</dt>
-                    <dd>24 hours before your visit</dd>
-                  </div>
-                </dl>
-              </div>
-
-              <div class="arch-slot">
-                <figure class="arch" id="heroArch">
-                  <div class="arch-media">
-                  <video class="hero-video" muted loop playsinline preload="metadata" disablepictureinpicture poster="assets/video/talk-poster.jpg" aria-label="A patient talks with her dentist before treatment">
-                    <source src="assets/video/talk-540.mp4" type="video/mp4" media="(max-width: 760px)" />
-                    <source src="assets/video/talk-1080.mp4" type="video/mp4" />
-                  </video>
-                  <div class="arch-veil" aria-hidden="true"></div>
-                  <p class="arch-line" aria-hidden="true">Nothing starts until you have agreed to the plan.</p>
-                  <button class="film-toggle" type="button" id="filmToggle" aria-pressed="false" aria-label="Pause the background video">
-                    <svg class="i-pause" width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><rect x="60" y="44" width="44" height="168" rx="6" /><rect x="152" y="44" width="44" height="168" rx="6" /></svg>
-                    <svg class="i-play" width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M76 44v168l132-84Z" /></svg>
-                  </button>
-                  </div>
-                  <figcaption class="arch-caption">A first visit begins with a conversation.</figcaption>
-                </figure>
-              </div>
+        <div class="ap-wrap hero-inner">
+          <div class="hero-copy">
+            <p class="eyebrow">DentaCare Clinic · Family dentistry</p>
+            <h1 class="hero-title" id="heroTitle">
+              <span class="hero-line hero-line--ink">Dental care for your family,</span>
+              <span class="hero-line hero-line--gold">done gently.</span>
+            </h1>
+            <p class="hero-sub">
+              Pick your dentist and an open time from the clinic’s live schedule, Monday to Saturday. Reception confirms your visit and sends a reminder 24 hours ahead.
+            </p>
+            <div class="hero-ctas">
+              <a class="ap-btn ap-btn--primary" href="pages/appointment.html">
+                <span>Book an appointment</span>
+                <svg width="18" height="18" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg>
+              </a>
+              <a class="ap-link" href="#specialists">Meet our dentists</a>
             </div>
+          </div>
 
-
+          <div class="hero-foot">
+            <dl class="hero-ledger">
+              <div class="hero-ledger-row hero-ledger-row--live">
+                <dt>Next open time</dt>
+                <dd id="heroNextOpen" aria-live="polite">Times come straight from the clinic schedule.</dd>
+              </div>
+              <div class="hero-ledger-row">
+                <dt>Clinic days</dt>
+                <dd>Monday to Saturday · Sunday closed</dd>
+              </div>
+              <div class="hero-ledger-row">
+                <dt>Reminder</dt>
+                <dd>24 hours before every confirmed visit</dd>
+              </div>
+            </dl>
+            <button class="film-toggle" type="button" id="filmToggle" aria-pressed="false" aria-label="Pause the background video">
+              <svg class="i-pause" width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><rect x="60" y="44" width="44" height="168" rx="6" /><rect x="152" y="44" width="44" height="168" rx="6" /></svg>
+              <svg class="i-play" width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M76 44v168l132-84Z" /></svg>
+            </button>
           </div>
         </div>
       </section>
@@ -184,13 +176,69 @@
         </div>
       </section>
 
-      <!-- 3. WHY: a tall plate beside four plain promises -->
-      <section class="ap-section" id="benefits" aria-labelledby="benefitsTitle">
+      <!-- 3. SPECIALISTS: choose your dentist (hydrated from the clinic's dentist list) -->
+      <section class="ap-section specialists" id="specialists" aria-labelledby="specialistsTitle" data-reveal>
+        <div class="ap-wrap">
+          <div class="section-head section-head--center">
+            <h2 class="ap-h2" id="specialistsTitle">Choose your dentist</h2>
+            <p class="ap-lead">Every dentist keeps their own schedule online, so you can book the person you trust.</p>
+          </div>
+
+          <div class="spec" id="specialistStage">
+            <article class="spec-card" id="specialistCard" aria-live="polite">
+              <p class="spec-role" id="specRole">General Dentist</p>
+              <h3 class="spec-name" id="specName">Dr. Rheywen M. De Guzman</h3>
+              <p class="spec-bio" id="specBio">Leads our check-ups, cleanings and fillings with a calm, patient approach that puts nervous patients at ease.</p>
+              <dl class="spec-facts">
+                <div>
+                  <dt>Clinic days</dt>
+                  <dd id="specDays">Monday, Wednesday, Friday</dd>
+                </div>
+                <div>
+                  <dt>Hours</dt>
+                  <dd id="specHours">9:00 AM to 5:00 PM</dd>
+                </div>
+              </dl>
+              <a class="ap-btn ap-btn--primary" id="specBook" href="pages/appointment.html">
+                <span id="specBookLabel">Book with Dr. De Guzman</span>
+                <svg width="18" height="18" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg>
+              </a>
+            </article>
+
+            <div class="spec-stage" role="tablist" aria-label="Our dentists" id="specialistTabs">
+              <button type="button" class="spec-pick is-active" role="tab" aria-selected="true" aria-controls="specialistCard" data-index="0">
+                <picture>
+                  <source type="image/webp" srcset="assets/images/photos/dentist1-480.webp 480w, assets/images/photos/dentist1-960.webp 960w" sizes="(max-width: 760px) 30vw, 20vw" />
+                  <img src="assets/images/photos/dentist1-480.jpg" width="480" height="643" loading="lazy" decoding="async" alt="Portrait of Dr. Rheywen M. De Guzman" />
+                </picture>
+                <span class="spec-pick-name">Dr. De Guzman</span>
+              </button>
+              <button type="button" class="spec-pick" role="tab" aria-selected="false" aria-controls="specialistCard" data-index="1" tabindex="-1">
+                <picture>
+                  <source type="image/webp" srcset="assets/images/photos/dentist2-480.webp 480w, assets/images/photos/dentist2-960.webp 960w" sizes="(max-width: 760px) 30vw, 20vw" />
+                  <img src="assets/images/photos/dentist2-480.jpg" width="480" height="643" loading="lazy" decoding="async" alt="Portrait of Dr. Bianca A. Montalbo" />
+                </picture>
+                <span class="spec-pick-name">Dr. Montalbo</span>
+              </button>
+              <button type="button" class="spec-pick" role="tab" aria-selected="false" aria-controls="specialistCard" data-index="2" tabindex="-1">
+                <picture>
+                  <source type="image/webp" srcset="assets/images/photos/dentist3-480.webp 480w, assets/images/photos/dentist3-960.webp 960w" sizes="(max-width: 760px) 30vw, 20vw" />
+                  <img src="assets/images/photos/dentist3-480.jpg" width="480" height="643" loading="lazy" decoding="async" alt="Portrait of Dr. Jade Jagger M. Casalme" />
+                </picture>
+                <span class="spec-pick-name">Dr. Casalme</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. WHY: a tall plate beside four plain promises -->
+      <section class="ap-section ap-section--band" id="benefits" aria-labelledby="benefitsTitle" data-reveal>
         <div class="ap-wrap split">
           <figure class="plate plate--tall">
             <picture>
               <source type="image/webp" srcset="assets/images/photos/treatmentRoom-960.webp 960w, assets/images/photos/treatmentRoom-1440.webp 1440w" sizes="(max-width: 900px) 92vw, 44vw" />
-              <img src="assets/images/photos/treatmentRoom-960.jpg" srcset="assets/images/photos/treatmentRoom-960.jpg 960w, assets/images/photos/treatmentRoom-1440.jpg 1440w" sizes="(max-width: 900px) 92vw, 44vw" width="960" height="717" loading="lazy" decoding="async" alt="A calm treatment room with soft lighting and two dental chairs" />
+              <img src="assets/images/photos/treatmentRoom-960.jpg" srcset="assets/images/photos/treatmentRoom-960.jpg 960w, assets/images/photos/treatmentRoom-1440.jpg 1440w" sizes="(max-width: 900px) 92vw, 44vw" width="960" height="717" data-parallax="0.06" loading="lazy" decoding="async" alt="A calm treatment room with soft lighting and two dental chairs" />
             </picture>
             <figcaption>The treatment room</figcaption>
           </figure>
@@ -200,97 +248,110 @@
             <p class="ap-lead">
               No more phone tag or guessing when a chair opens. Your booking goes straight into the same schedule our front desk and dentists work from.
             </p>
-            <ul class="promises">
+            <ol class="promises">
               <li>
+                <span class="promise-num" aria-hidden="true">01</span>
                 <h3>See open times before you call</h3>
                 <p>Every dentist’s free times are online, and each booking is checked so two patients never get the same chair.</p>
               </li>
               <li>
+                <span class="promise-num" aria-hidden="true">02</span>
                 <h3>A plan you understand first</h3>
-                <p>Your dentist explains what they found and what they recommend, in plain words, before any treatment begins.</p>
+                <p>Your dentist explains what they found, the treatment options and what each one costs, in plain words, before anything starts.</p>
               </li>
               <li>
+                <span class="promise-num" aria-hidden="true">03</span>
                 <h3>A reminder 24 hours ahead</h3>
                 <p>Once the clinic confirms your booking, you get a reminder the day before your visit.</p>
               </li>
               <li>
+                <span class="promise-num" aria-hidden="true">04</span>
                 <h3>Your records in one place</h3>
-                <p>Reschedule or cancel online, and find your treatment notes, receipts and balance in your Patient Portal.</p>
+                <p>Reschedule or cancel online. After each visit, your treatment notes, receipts and any balance are saved in your Patient Portal.</p>
               </li>
-            </ul>
+            </ol>
           </div>
         </div>
       </section>
 
-      <!-- 4. TREATMENTS: an index, like a house's list of preparations (live hydration on #homeServiceGrid) -->
-      <section class="ap-section ap-section--mist services" id="services" aria-labelledby="servicesTitle">
+      <!-- 5. TREATMENTS: photo cards (live hydration on #homeServiceGrid) -->
+      <section class="ap-section services" id="services" aria-labelledby="servicesTitle" data-reveal>
         <div class="ap-wrap">
-          <div class="section-head">
-            <h2 class="ap-h2" id="servicesTitle">Treatments at DentaCare</h2>
+          <div class="section-head section-head--center">
+            <h2 class="ap-h2" id="servicesTitle">Care for every smile</h2>
             <p class="ap-lead">Open a treatment to see what happens, how long it takes and the next open times.</p>
           </div>
 
-          <ol class="index" id="homeServiceGrid">
-            <li class="service index-row">
-              <button type="button" class="media" data-photo="checkup" data-title="Check-up and Cleaning" data-duration="30" data-desc="Our dentist examines your teeth, gums and bite, then performs a gentle cleaning to remove plaque and tartar that brushing misses." aria-label="View details: Check-up and Cleaning">
-                <span class="index-name">Check-up and Cleaning</span>
-                <span class="index-desc">Routine exams and thorough cleaning to stop minor concerns early.</span>
-                <span class="index-time">30 min</span>
-                <span class="index-go" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg></span>
+          <ol class="svc-grid" id="homeServiceGrid">
+            <li class="service svc-card">
+              <button type="button" class="media svc-btn" data-photo="checkup" data-title="Check-up and Cleaning" data-duration="30" data-desc="Our dentist examines your teeth, gums and bite, then performs a gentle cleaning to remove plaque and tartar that brushing misses." aria-label="View details: Check-up and Cleaning">
+                <span class="svc-photo"><picture><source type="image/webp" srcset="assets/images/photos/checkup-480.webp 480w, assets/images/photos/checkup-960.webp 960w" sizes="(max-width: 760px) 92vw, 25vw" /><img src="assets/images/photos/checkup-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="" /></picture></span>
+                <span class="svc-body">
+                  <span class="svc-name">Check-up and Cleaning</span>
+                  <span class="svc-desc">Routine exams and thorough cleaning to stop minor concerns early.</span>
+                  <span class="svc-meta"><span class="svc-time">30 min</span><span class="svc-go" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg></span></span>
+                </span>
               </button>
             </li>
-            <li class="service index-row">
-              <button type="button" class="media" data-photo="fillings" data-title="Fillings and Restoration" data-duration="45" data-desc="Tooth colored composite material restores cavities or small chips so your tooth blends naturally and feels comfortable." aria-label="View details: Fillings and Restoration">
-                <span class="index-name">Fillings and Restoration</span>
-                <span class="index-desc">Repair cavities and chipped teeth with natural enamel shading.</span>
-                <span class="index-time">45 min</span>
-                <span class="index-go" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg></span>
+            <li class="service svc-card">
+              <button type="button" class="media svc-btn" data-photo="fillings" data-title="Fillings and Restoration" data-duration="45" data-desc="Tooth colored composite material restores cavities or small chips so your tooth blends naturally and feels comfortable." aria-label="View details: Fillings and Restoration">
+                <span class="svc-photo"><picture><source type="image/webp" srcset="assets/images/photos/fillings-480.webp 480w, assets/images/photos/fillings-960.webp 960w" sizes="(max-width: 760px) 92vw, 25vw" /><img src="assets/images/photos/fillings-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="" /></picture></span>
+                <span class="svc-body">
+                  <span class="svc-name">Fillings and Restoration</span>
+                  <span class="svc-desc">Repair cavities and chipped teeth with natural enamel shading.</span>
+                  <span class="svc-meta"><span class="svc-time">45 min</span><span class="svc-go" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg></span></span>
+                </span>
               </button>
             </li>
-            <li class="service index-row">
-              <button type="button" class="media" data-photo="braces" data-title="Braces and Alignment" data-duration="30" data-desc="Gradual orthodontic adjustments guide your teeth and bite into alignment on a personalized schedule." aria-label="View details: Braces and Alignment">
-                <span class="index-name">Braces and Alignment</span>
-                <span class="index-desc">Guided bite and smile alignment planned around your monthly schedule.</span>
-                <span class="index-time">30 min</span>
-                <span class="index-go" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg></span>
+            <li class="service svc-card">
+              <button type="button" class="media svc-btn" data-photo="braces" data-title="Braces and Alignment" data-duration="30" data-desc="Gradual orthodontic adjustments guide your teeth and bite into alignment on a personalized schedule." aria-label="View details: Braces and Alignment">
+                <span class="svc-photo"><picture><source type="image/webp" srcset="assets/images/photos/braces-480.webp 480w, assets/images/photos/braces-960.webp 960w" sizes="(max-width: 760px) 92vw, 25vw" /><img src="assets/images/photos/braces-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="" /></picture></span>
+                <span class="svc-body">
+                  <span class="svc-name">Braces and Alignment</span>
+                  <span class="svc-desc">Guided bite and smile alignment planned around your monthly schedule.</span>
+                  <span class="svc-meta"><span class="svc-time">30 min</span><span class="svc-go" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg></span></span>
+                </span>
               </button>
             </li>
-            <li class="service index-row">
-              <button type="button" class="media" data-photo="whitening" data-title="Teeth Whitening" data-duration="60" data-desc="Your dentist checks enamel and gum health first, then applies supervised whitening for safe brightening." aria-label="View details: Teeth Whitening">
-                <span class="index-name">Teeth Whitening</span>
-                <span class="index-desc">Safe, dentist supervised shade brightening after an enamel check.</span>
-                <span class="index-time">60 min</span>
-                <span class="index-go" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg></span>
+            <li class="service svc-card">
+              <button type="button" class="media svc-btn" data-photo="whitening" data-title="Teeth Whitening" data-duration="60" data-desc="Your dentist checks enamel and gum health first, then applies supervised whitening for safe brightening." aria-label="View details: Teeth Whitening">
+                <span class="svc-photo"><picture><source type="image/webp" srcset="assets/images/photos/whitening-480.webp 480w, assets/images/photos/whitening-960.webp 960w" sizes="(max-width: 760px) 92vw, 25vw" /><img src="assets/images/photos/whitening-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="" /></picture></span>
+                <span class="svc-body">
+                  <span class="svc-name">Teeth Whitening</span>
+                  <span class="svc-desc">Safe, dentist supervised shade brightening after an enamel check.</span>
+                  <span class="svc-meta"><span class="svc-time">60 min</span><span class="svc-go" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg></span></span>
+                </span>
               </button>
             </li>
           </ol>
 
-          <a class="ap-link" href="pages/services.html">Explore all services</a>
+          <div class="section-foot">
+            <a class="ap-link" href="pages/services.html">See all treatments</a>
+          </div>
         </div>
       </section>
 
-      <!-- 5. PLATE: the reception, full width -->
+      <!-- 6. PLATE: the reception, full width -->
       <figure class="plate plate--wide" aria-label="Reception">
         <picture>
           <source type="image/webp" srcset="assets/images/photos/receptionArea-960.webp 960w, assets/images/photos/receptionArea-1440.webp 1440w" sizes="100vw" />
-          <img src="assets/images/photos/receptionArea-1440.jpg" srcset="assets/images/photos/receptionArea-960.jpg 960w, assets/images/photos/receptionArea-1440.jpg 1440w" sizes="100vw" width="1440" height="1075" loading="lazy" decoding="async" alt="The clinic reception with a stone desk, armchairs and plants" />
+          <img src="assets/images/photos/receptionArea-1440.jpg" srcset="assets/images/photos/receptionArea-960.jpg 960w, assets/images/photos/receptionArea-1440.jpg 1440w" sizes="100vw" width="1440" height="1075" data-parallax="0.08" loading="lazy" decoding="async" alt="The clinic reception with a stone desk, armchairs and plants" />
         </picture>
         <figcaption class="ap-wrap">Reception. Your details are already in our system, so checking in takes seconds.</figcaption>
       </figure>
 
-      <!-- 6. HOW IT WORKS + FIRST VISIT -->
-      <section class="ap-section" id="howItWorks" aria-labelledby="howTitle">
+      <!-- 7. HOW IT WORKS + FIRST VISIT -->
+      <section class="ap-section" id="howItWorks" aria-labelledby="howTitle" data-reveal>
         <div class="ap-wrap">
-          <div class="section-head">
-            <h2 class="ap-h2" id="howTitle">How online booking works</h2>
-            <p class="ap-lead">From sign up to your visit in three steps.</p>
+          <div class="section-head section-head--center">
+            <h2 class="ap-h2" id="howTitle">From sign up to your visit in three steps</h2>
           </div>
 
           <ol class="how-steps">
             <li>
               <span class="how-step-num" aria-hidden="true">1</span>
               <h3>Create your account</h3>
-              <p>Sign up with your email or Google and pick a patient username in under a minute.</p>
+              <p>Sign up with your email or Google and choose a patient username. It takes under a minute.</p>
             </li>
             <li>
               <span class="how-step-num" aria-hidden="true">2</span>
@@ -329,30 +390,30 @@
               <div class="visit-panels">
                 <div class="timeline-panel" role="tabpanel" id="tv-panel-0" aria-labelledby="tv-tab-0">
                   <h3>Bring your dental history</h3>
-                  <p>Gather any recent dental X-rays and a list of the medicines you take. You will get a reminder 24 hours before your visit.</p>
+                  <p>Gather any recent dental X rays and a list of the medicines you take. You will get a reminder 24 hours before your visit.</p>
                   <a class="ap-link" href="pages/appointment.html">Check available times</a>
                 </div>
                 <div class="timeline-panel" role="tabpanel" id="tv-panel-1" aria-labelledby="tv-tab-1" hidden>
                   <h3>A quick check in</h3>
                   <p>Your details are already in our system from when you signed up, so reception only needs to confirm who you are.</p>
-                  <a class="ap-link" href="pages/appointment.html">Check available times</a>
+                  <a class="ap-link" href="account/signup.html">Create your account</a>
                 </div>
                 <div class="timeline-panel" role="tabpanel" id="tv-panel-2" aria-labelledby="tv-tab-2" hidden>
                   <h3>Your dentist explains before anything begins</h3>
                   <p>We examine your teeth and gums gently and tell you what we see in plain language. Nothing starts until you have agreed to the plan.</p>
-                  <a class="ap-link" href="pages/appointment.html">Check available times</a>
+                  <a class="ap-link" href="pages/services.html">Explore all services</a>
                 </div>
                 <div class="timeline-panel" role="tabpanel" id="tv-panel-3" aria-labelledby="tv-tab-3" hidden>
                   <h3>Everything saved to your portal</h3>
                   <p>After your visit, your treatment notes, receipt and any remaining balance appear in your Patient Portal.</p>
-                  <a class="ap-link" href="pages/appointment.html">Check available times</a>
+                  <a class="ap-link" href="account/portal.html">Open Patient Portal</a>
                 </div>
               </div>
 
               <figure class="plate plate--panel">
                 <picture>
                   <source type="image/webp" srcset="assets/images/photos/sterilizationArea-960.webp" />
-                  <img src="assets/images/photos/sterilizationArea-960.jpg" width="960" height="717" loading="lazy" decoding="async" alt="A clean preparation area with wooden cabinets and sterilization equipment" />
+                  <img src="assets/images/photos/sterilizationArea-960.jpg" width="960" height="717" data-parallax="0.05" loading="lazy" decoding="async" alt="A clean preparation area with wooden cabinets and sterilization equipment" />
                 </picture>
                 <figcaption>Preparation and sterilization</figcaption>
               </figure>
@@ -361,38 +422,37 @@
         </div>
       </section>
 
-      <!-- 7. FAQ (matches the FAQPage schema) -->
-      <section class="ap-section ap-section--mist" id="faq" aria-labelledby="faqTitle">
+      <!-- 8. FAQ (matches the FAQPage schema) -->
+      <section class="ap-section ap-section--band" id="faq" aria-labelledby="faqTitle" data-reveal>
         <div class="ap-wrap faq">
           <div class="faq-head">
-            <h2 class="ap-h2" id="faqTitle">Frequently asked questions</h2>
+            <h2 class="ap-h2" id="faqTitle">Before you book</h2>
             <p class="ap-lead">Booking, cancelling and what to expect at your visit.</p>
             <a class="ap-link" href="pages/contact.html">Contact the clinic desk</a>
           </div>
           <div class="faq-list">
-            <details class="faq-item"><summary><span>How do I book an appointment online?</span><span class="faq-mark" aria-hidden="true"></span></summary><p>Choose your dentist, treatment, date, and open time on the booking page. Sign in with your patient account to submit your request in under a minute.</p></details>
-            <details class="faq-item"><summary><span>Do I need an account before picking a slot?</span><span class="faq-mark" aria-hidden="true"></span></summary><p>You can browse treatments and open times right away. Signing up with email or Google lets you reserve a time, receive reminders, and view your records.</p></details>
-            <details class="faq-item"><summary><span>When is my booking confirmed?</span><span class="faq-mark" aria-hidden="true"></span></summary><p>New bookings appear immediately as pending while clinic reception confirms the request. You can follow its status in your Patient Portal.</p></details>
-            <details class="faq-item"><summary><span>Can I cancel or reschedule online?</span><span class="faq-mark" aria-hidden="true"></span></summary><p>Yes. Open your Patient Portal or the booking page to pick another open time or cancel your booking.</p></details>
-            <details class="faq-item"><summary><span>How much will my treatment cost?</span><span class="faq-mark" aria-hidden="true"></span></summary><p>Treatment costs depend on what your dentist finds during the examination. Ask your dentist or the clinic desk about the cost before you agree to any treatment.</p></details>
-            <details class="faq-item"><summary><span>Which days is the clinic open?</span><span class="faq-mark" aria-hidden="true"></span></summary><p>DentaCare Clinic schedules appointments Monday to Saturday. The clinic is closed on Sundays.</p></details>
-            <details class="faq-item"><summary><span>Do you accept walk in patients?</span><span class="faq-mark" aria-hidden="true"></span></summary><p>Yes. Walk in visits are logged into the same clinic queue, though booking online reserves a dedicated time with your preferred dentist.</p></details>
-            <details class="faq-item"><summary><span>Where do I view my visit notes and balance?</span><span class="faq-mark" aria-hidden="true"></span></summary><p>After your visit, treatment summaries, payment receipts, and any remaining balance appear directly inside your Patient Portal.</p></details>
+            <details class="faq-item"><summary><span>How do I book an appointment online?</span><span class="faq-mark" aria-hidden="true"></span></summary><p>Choose your treatment, dentist, date and an open time on the booking page, then log in with your patient account to send the request. It takes about a minute.</p></details>
+            <details class="faq-item"><summary><span>Do I need an account before picking a slot?</span><span class="faq-mark" aria-hidden="true"></span></summary><p>You can browse treatments and open times right away. A free account, made with your email or Google, lets you reserve a time, get reminders and see your records.</p></details>
+            <details class="faq-item"><summary><span>When is my booking confirmed?</span><span class="faq-mark" aria-hidden="true"></span></summary><p>Your request shows as pending straight away while reception checks it. Once it is confirmed, the status changes in your Patient Portal and your reminder is set.</p></details>
+            <details class="faq-item"><summary><span>Can I cancel or reschedule online?</span><span class="faq-mark" aria-hidden="true"></span></summary><p>Yes. Open your Patient Portal to move your visit to another open time or cancel it.</p></details>
+            <details class="faq-item"><summary><span>How much will my treatment cost?</span><span class="faq-mark" aria-hidden="true"></span></summary><p>It depends on what your dentist finds during the exam. Your dentist explains the treatment and its cost before anything starts, and nothing begins until you agree.</p></details>
+            <details class="faq-item"><summary><span>Which days is the clinic open?</span><span class="faq-mark" aria-hidden="true"></span></summary><p>Appointments run Monday to Saturday. The clinic is closed on Sundays.</p></details>
+            <details class="faq-item"><summary><span>Do you see patients without a booking?</span><span class="faq-mark" aria-hidden="true"></span></summary><p>Yes. Patients who walk in join the same clinic queue. Booking online holds a set time with the dentist you choose, so you wait less.</p></details>
+            <details class="faq-item"><summary><span>Where do I view my visit notes and balance?</span><span class="faq-mark" aria-hidden="true"></span></summary><p>After your visit, your dentist's notes, your receipt and any remaining balance are saved in your Patient Portal.</p></details>
           </div>
         </div>
       </section>
 
-      <!-- 8. CLOSE -->
+      <!-- 9. CLOSE -->
       <section class="close" aria-labelledby="closeTitle">
         <div class="ap-wrap close-inner">
-          <h2 class="close-title" id="closeTitle">Ready to book your next dental visit?</h2>
+          <h2 class="close-title" id="closeTitle">Ready to book your <em class="gold">next visit?</em></h2>
           <p class="close-text">Pick a time that suits your family. If plans change, reschedule or cancel online.</p>
-          <div class="hero-ctas">
+          <div class="hero-ctas hero-ctas--center">
             <a class="ap-btn ap-btn--primary" href="pages/appointment.html">
               <span>Book an appointment</span>
               <svg width="18" height="18" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg>
             </a>
-            <a class="ap-link ap-link--light" href="pages/services.html">Explore all services</a>
           </div>
           <p class="close-motto">Where Healthy Smiles Begin</p>
         </div>

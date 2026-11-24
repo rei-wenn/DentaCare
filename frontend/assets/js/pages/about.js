@@ -14,9 +14,15 @@ function formatScheduleBadge(schedules = []) {
   return days.map((d) => DAY_NAMES[d] || '').filter(Boolean).join(' · ');
 }
 
+// Surname particles stay with the surname: "Rheywen M. De Guzman" -> "Dr. De Guzman".
+const SURNAME_PARTICLES = new Set(['de', 'del', 'dela', 'delos', 'san', 'santa', 'sta', 'van', 'von', 'la']);
+
 function shortSurname(fullName) {
-  const parts = String(fullName || '').trim().split(/\s+/);
-  return parts.length > 1 ? `Dr. ${parts[parts.length - 1]}` : fullName;
+  const parts = String(fullName || '').replace(/^Dr\.?\s+/i, '').trim().split(/\s+/);
+  if (parts.length < 2) return fullName;
+  let start = parts.length - 1;
+  while (start > 1 && SURNAME_PARTICLES.has(parts[start - 1].toLowerCase())) start -= 1;
+  return `Dr. ${parts.slice(start).join(' ')}`;
 }
 
 async function hydrateDentists() {
@@ -75,7 +81,7 @@ async function hydrateDentists() {
     bio.textContent = dentist.bio || '';
 
     const cta = document.createElement('a');
-    cta.className = 'btn btn-ghost';
+    cta.className = 'ap-link';
     cta.href = route(ROUTES.book, { dentist: dentist.id });
     cta.textContent = `Book with ${shortSurname(dentist.full_name)}`;
 

@@ -1,61 +1,189 @@
-/* DentaCare - Services page (pages/services.html) */
+/* DentaCare - Services page (pages/services.html), Apothecary Editorial.
+   Shared primitives (.ap-*) live in assets/css/editorial.css. */
+
+.services-catalog {
+  padding-top: clamp(40px, 5vw, 72px);
+}
+
+/* ---------- Filter and guidance bar: a flat ruled strip ---------- */
 .services-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 2rem;
-  padding: 1rem 1.25rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--bg-canvas);
+  gap: 1rem 2rem;
+  margin-bottom: clamp(40px, 5vw, 64px);
+  padding: 1.25rem 0 1.5rem;
+  border-bottom: 1px solid var(--ap-rule);
 }
-
 .services-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 0.85rem;
-  flex: 1 1 22rem;
+  gap: 1rem;
+  flex: 1 1 28rem;
 }
-
 .services-controls label {
+  flex: 1 1 13rem;
   margin: 0;
-  flex: 1 1 12rem;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
+  color: var(--ap-ink-2);
 }
-
 .services-controls input,
 .services-controls select {
-  min-height: var(--touch-min);
-  font-size: 0.9rem;
+  margin-top: 0.4rem;
 }
-
 .services-toolbar-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.75rem 1.5rem;
+}
+.services-count {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--ap-ink-2);
+}
+.services-empty {
+  grid-column: 1 / -1;
+  padding: 2rem 0;
+  border-top: 1px solid var(--ap-rule);
+  font-size: 1.0625rem;
+  color: var(--ap-ink-2);
 }
 
-.services-subbar {
+/* ---------- Catalog: two columns of flat, ruled treatment entries ---------- */
+body.services-page .service-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(48px, 5vw, 80px) clamp(32px, 4vw, 64px);
+  margin: 0;
+}
+body.services-page .service {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--ap-rule);
+}
+body.services-page .service:hover {
+  transform: none;
+}
+body.services-page .service .media {
+  margin-bottom: 1.5rem;
+  border-radius: 2px;
+  background: var(--ap-mist);
+}
+/* The text "View details" action sits under each entry, so the pill cue is not repeated. */
+body.services-page .service .media::after {
+  content: none;
+}
+body.services-page .service .media img {
+  transition: transform 700ms var(--ap-ease);
+}
+body.services-page .service .media:hover img,
+body.services-page .service .media:focus-visible img {
+  transform: scale(1.04);
+}
+.service-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+body.services-page .service h2 {
+  margin: 0;
+  font-family: var(--ap-serif);
+  font-weight: 400;
+  font-size: clamp(1.625rem, 1.25rem + 1vw, 2.125rem);
+  line-height: 1.12;
+  letter-spacing: 0;
+  color: var(--ap-ink);
+}
+body.services-page .service:hover h2 {
+  color: var(--ap-ink);
+}
+.service-duration {
+  flex: none;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ap-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+body.services-page .service p {
+  max-width: 46ch;
+  margin-top: 0.75rem;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--ap-ink-2);
+}
+.service-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 1.5rem;
-}
-
-.service-card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0 1.75rem;
   margin-top: auto;
-  padding-top: 0.9rem;
+  padding-top: 0.75rem;
 }
 
-.services-subbar .note {
+/* ---------- Before treatment begins: three ruled reassurances ---------- */
+.note-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--ap-ink);
+}
+.note-list li {
+  padding: 1.75rem clamp(24px, 3vw, 48px) 0.5rem 0;
+}
+.note-list li + li {
+  padding-left: clamp(24px, 3vw, 48px);
+  border-left: 1px solid var(--ap-rule);
+}
+.note-list h3 {
+  font-family: var(--ap-serif);
+  font-weight: 400;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  color: var(--ap-ink);
+}
+.note-list p {
+  max-width: 34ch;
+  margin-top: 0.75rem;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--ap-ink-2);
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 900px) {
+  body.services-page .service-grid,
+  .note-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .note-list li,
+  .note-list li + li {
+    padding: 1.5rem 0;
+    border-left: 0;
+    border-bottom: 1px solid var(--ap-rule);
+  }
+}
+@media (max-width: 600px) {
+  .services-toolbar-actions {
+    width: 100%;
+  }
+  .services-toolbar-actions .ap-btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.services-page .service .media img {
+    transition: none;
+  }
+  body.services-page .service .media:hover img,
+  body.services-page .service .media:focus-visible img {
+    transform: none;
+  }
 }

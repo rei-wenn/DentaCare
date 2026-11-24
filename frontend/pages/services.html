@@ -8,140 +8,238 @@
     <meta name="description" content="DentaCare Clinic: gentle, organized dental care with easy appointment scheduling." />
 
     <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="preload" href="assets/fonts/marcellus-400-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
+
     <link rel="stylesheet" href="assets/css/base.css" />
     <link rel="stylesheet" href="assets/css/layout.css" />
     <link rel="stylesheet" href="assets/css/components.css" />
+    <link rel="stylesheet" href="assets/css/editorial.css" />
     <link rel="stylesheet" href="assets/css/pages/services.css" />
 
     <script type="importmap">
       { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
     </script>
   </head>
-  <body>
+  <body class="ap-page services-page">
     <div id="header-slot"></div>
     <main id="main-content">
-      <section class="page-hero" data-reveal>
-        <h1>Our Clinical Services</h1>
-        <p>Complete care for you and your family, all under one roof.</p>
-      </section>
-
-      <section class="page-content" data-reveal>
-        <div class="services-toolbar">
-          <div class="services-controls">
-            <label for="serviceSearch">
-              Filter treatments
-              <input type="search" id="serviceSearch" placeholder="e.g. cleaning, braces, whitening" />
-            </label>
-            <label for="serviceSort">
-              Sort by
-              <select id="serviceSort">
-                <option value="popular">Popular</option>
-                <option value="duration-asc">Duration (shortest first)</option>
-              </select>
-            </label>
+      <!-- 1. Page head -->
+      <section class="ap-page-head" aria-labelledby="servicesTitle" data-reveal>
+        <div class="ap-wrap">
+          <div class="ap-page-head-inner">
+            <div>
+              <h1 class="ap-h1" id="servicesTitle">Treatments at DentaCare</h1>
+              <p class="ap-lead">Every visit starts with an exam and a plan explained in plain words, so you know what will happen before any treatment begins.</p>
+            </div>
           </div>
-          <div class="services-toolbar-actions">
-            <button type="button" class="btn btn-solid" id="askDrQuackServicesBtn" data-dr-quack-open>
-              Not sure? Ask Dr. Quack
-            </button>
-          </div>
-        </div>
-
-        <div class="services-subbar">
-          <p class="note" id="serviceCount" aria-live="polite">Showing 8 clinical services</p>
-        </div>
-
-        <div class="service-grid" id="servicesGrid">
-          <article class="service">
-            <button type="button" class="media" data-photo="checkup" data-title="Check-up and Cleaning" data-duration="30" data-desc="Routine exams and professional cleaning to keep problems from starting." aria-label="View details: Check-up and Cleaning">
-              <picture>
-                <source type="image/webp" srcset="assets/images/photos/checkup-480.webp 480w, assets/images/photos/checkup-960.webp 960w" sizes="(max-width: 760px) 90vw, 24vw" />
-                <img src="assets/images/photos/checkup-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="Check-up and Cleaning" />
-              </picture>
-            </button>
-            <h2>Check-up and Cleaning</h2>
-            <p>Routine exams and professional cleaning to keep problems from starting.</p>
-          </article>
-          <article class="service">
-            <button type="button" class="media" data-photo="fillings" data-title="Fillings and Restoration" data-duration="45" data-desc="Repair cavities and damaged teeth so you can chew and smile comfortably." aria-label="View details: Fillings and Restoration">
-              <picture>
-                <source type="image/webp" srcset="assets/images/photos/fillings-480.webp 480w, assets/images/photos/fillings-960.webp 960w" sizes="(max-width: 760px) 90vw, 24vw" />
-                <img src="assets/images/photos/fillings-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="Fillings and Restoration" />
-              </picture>
-            </button>
-            <h2>Fillings and Restoration</h2>
-            <p>Repair cavities and damaged teeth so you can chew and smile comfortably.</p>
-          </article>
-          <article class="service">
-            <button type="button" class="media" data-photo="braces" data-title="Braces and Alignment" data-duration="30" data-desc="Straighten your teeth with a plan that fits your age and schedule." aria-label="View details: Braces and Alignment">
-              <picture>
-                <source type="image/webp" srcset="assets/images/photos/braces-480.webp 480w, assets/images/photos/braces-960.webp 960w" sizes="(max-width: 760px) 90vw, 24vw" />
-                <img src="assets/images/photos/braces-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="Braces and Alignment" />
-              </picture>
-            </button>
-            <h2>Braces and Alignment</h2>
-            <p>Straighten your teeth with a plan that fits your age and schedule.</p>
-          </article>
-          <article class="service">
-            <button type="button" class="media" data-photo="whitening" data-title="Teeth Whitening" data-duration="60" data-desc="Brighten your smile safely with treatment done by our dentists." aria-label="View details: Teeth Whitening">
-              <picture>
-                <source type="image/webp" srcset="assets/images/photos/whitening-480.webp 480w, assets/images/photos/whitening-960.webp 960w" sizes="(max-width: 760px) 90vw, 24vw" />
-                <img src="assets/images/photos/whitening-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="Teeth Whitening" />
-              </picture>
-            </button>
-            <h2>Teeth Whitening</h2>
-            <p>Brighten your smile safely with treatment done by our dentists.</p>
-          </article>
-          <article class="service">
-            <button type="button" class="media" data-photo="extraction" data-title="Tooth Extraction" data-duration="45" data-desc="Gentle removal of teeth that are damaged, decayed or crowded." aria-label="View details: Tooth Extraction">
-              <picture>
-                <source type="image/webp" srcset="assets/images/photos/extraction-480.webp 480w, assets/images/photos/extraction-960.webp 960w" sizes="(max-width: 760px) 90vw, 24vw" />
-                <img src="assets/images/photos/extraction-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="Tooth Extraction" />
-              </picture>
-            </button>
-            <h2>Tooth Extraction</h2>
-            <p>Gentle removal of teeth that are damaged, decayed or crowded.</p>
-          </article>
-          <article class="service">
-            <button type="button" class="media" data-photo="xray" data-title="Dental X-ray" data-duration="30" data-desc="Clear images that show what cannot be seen during an exam." aria-label="View details: Dental X-ray">
-              <picture>
-                <source type="image/webp" srcset="assets/images/photos/xray-480.webp 480w, assets/images/photos/xray-960.webp 960w" sizes="(max-width: 760px) 90vw, 24vw" />
-                <img src="assets/images/photos/xray-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="Dental X-ray" />
-              </picture>
-            </button>
-            <h2>Dental X-ray</h2>
-            <p>Clear images that show what cannot be seen during an exam.</p>
-          </article>
-          <article class="service">
-            <button type="button" class="media" data-photo="rootcanal" data-title="Root Canal Treatment" data-duration="60" data-desc="Relieve pain and save a tooth with an infected or damaged nerve." aria-label="View details: Root Canal Treatment">
-              <picture>
-                <source type="image/webp" srcset="assets/images/photos/rootcanal-480.webp 480w, assets/images/photos/rootcanal-960.webp 960w" sizes="(max-width: 760px) 90vw, 24vw" />
-                <img src="assets/images/photos/rootcanal-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="Root Canal Treatment" />
-              </picture>
-            </button>
-            <h2>Root Canal Treatment</h2>
-            <p>Relieve pain and save a tooth with an infected or damaged nerve.</p>
-          </article>
-          <article class="service">
-            <button type="button" class="media" data-photo="dentures" data-title="Dentures and Crowns" data-duration="60" data-desc="Replace or protect teeth to restore your bite and your smile." aria-label="View details: Dentures and Crowns">
-              <picture>
-                <source type="image/webp" srcset="assets/images/photos/dentures-480.webp 480w, assets/images/photos/dentures-960.webp 960w" sizes="(max-width: 760px) 90vw, 24vw" />
-                <img src="assets/images/photos/dentures-480.jpg" width="480" height="360" loading="lazy" decoding="async" alt="Dentures and Crowns" />
-              </picture>
-            </button>
-            <h2>Dentures and Crowns</h2>
-            <p>Replace or protect teeth to restore your bite and your smile.</p>
-          </article>
         </div>
       </section>
 
-      <section class="cta-band" data-reveal>
-        <h2>Not sure which service you need?</h2>
-        <p>Book a check-up and our dentist will recommend the right treatment.</p>
-        <a class="btn btn-cta" href="pages/appointment.html">BOOK AN APPOINTMENT</a>
+      <!-- 2. Catalog: hairline filter bar over a two-column list of treatments -->
+      <section class="ap-section services-catalog" aria-label="Treatment catalog" data-reveal>
+        <div class="ap-wrap">
+          <div class="services-toolbar">
+            <div class="services-controls">
+              <label for="serviceSearch">
+                Filter treatments
+                <input type="search" id="serviceSearch" placeholder="e.g. cleaning, braces, whitening" />
+              </label>
+              <label for="serviceSort">
+                Sort by
+                <select id="serviceSort">
+                  <option value="popular">Popular</option>
+                  <option value="duration-asc">Duration (shortest first)</option>
+                </select>
+              </label>
+            </div>
+            <div class="services-toolbar-actions">
+              <p class="services-count" id="serviceCount" aria-live="polite">Showing 8 treatments</p>
+              <button type="button" class="ap-btn ap-btn--outline" id="askDrQuackServicesBtn" data-dr-quack-open>
+                Not sure? Ask Dr. Quack
+              </button>
+            </div>
+          </div>
+
+          <div class="service-grid" id="servicesGrid">
+            <article class="service">
+              <button type="button" class="media" data-photo="checkup" data-title="Check-up and Cleaning" data-duration="30" data-desc="Routine exams and professional cleaning to keep problems from starting." aria-label="View details: Check-up and Cleaning">
+                <picture>
+                  <source type="image/webp" srcset="assets/images/photos/checkup-480.webp 480w, assets/images/photos/checkup-960.webp 960w" sizes="(max-width: 900px) 92vw, 44vw" />
+                  <img src="assets/images/photos/checkup-480.jpg" srcset="assets/images/photos/checkup-480.jpg 480w, assets/images/photos/checkup-960.jpg 960w" sizes="(max-width: 900px) 92vw, 44vw" width="480" height="360" loading="lazy" decoding="async" alt="Check-up and Cleaning" />
+                </picture>
+              </button>
+              <div class="service-head">
+                <h2>Check-up and Cleaning</h2>
+                <span class="service-duration">30 min</span>
+              </div>
+              <p>Routine exams and professional cleaning to keep problems from starting.</p>
+              <div class="service-foot">
+                <button type="button" class="ap-link service-details" aria-label="View details: Check-up and Cleaning">View details</button>
+                <a class="ap-link" href="pages/appointment.html" aria-label="Book Check-up and Cleaning">Book</a>
+              </div>
+            </article>
+            <article class="service">
+              <button type="button" class="media" data-photo="fillings" data-title="Fillings and Restoration" data-duration="45" data-desc="Repair cavities and damaged teeth so you can chew and smile comfortably." aria-label="View details: Fillings and Restoration">
+                <picture>
+                  <source type="image/webp" srcset="assets/images/photos/fillings-480.webp 480w, assets/images/photos/fillings-960.webp 960w" sizes="(max-width: 900px) 92vw, 44vw" />
+                  <img src="assets/images/photos/fillings-480.jpg" srcset="assets/images/photos/fillings-480.jpg 480w, assets/images/photos/fillings-960.jpg 960w" sizes="(max-width: 900px) 92vw, 44vw" width="480" height="360" loading="lazy" decoding="async" alt="Fillings and Restoration" />
+                </picture>
+              </button>
+              <div class="service-head">
+                <h2>Fillings and Restoration</h2>
+                <span class="service-duration">45 min</span>
+              </div>
+              <p>Repair cavities and damaged teeth so you can chew and smile comfortably.</p>
+              <div class="service-foot">
+                <button type="button" class="ap-link service-details" aria-label="View details: Fillings and Restoration">View details</button>
+                <a class="ap-link" href="pages/appointment.html" aria-label="Book Fillings and Restoration">Book</a>
+              </div>
+            </article>
+            <article class="service">
+              <button type="button" class="media" data-photo="braces" data-title="Braces and Alignment" data-duration="30" data-desc="Straighten your teeth with a plan that fits your age and schedule." aria-label="View details: Braces and Alignment">
+                <picture>
+                  <source type="image/webp" srcset="assets/images/photos/braces-480.webp 480w, assets/images/photos/braces-960.webp 960w" sizes="(max-width: 900px) 92vw, 44vw" />
+                  <img src="assets/images/photos/braces-480.jpg" srcset="assets/images/photos/braces-480.jpg 480w, assets/images/photos/braces-960.jpg 960w" sizes="(max-width: 900px) 92vw, 44vw" width="480" height="360" loading="lazy" decoding="async" alt="Braces and Alignment" />
+                </picture>
+              </button>
+              <div class="service-head">
+                <h2>Braces and Alignment</h2>
+                <span class="service-duration">30 min</span>
+              </div>
+              <p>Straighten your teeth with a plan that fits your age and schedule.</p>
+              <div class="service-foot">
+                <button type="button" class="ap-link service-details" aria-label="View details: Braces and Alignment">View details</button>
+                <a class="ap-link" href="pages/appointment.html" aria-label="Book Braces and Alignment">Book</a>
+              </div>
+            </article>
+            <article class="service">
+              <button type="button" class="media" data-photo="whitening" data-title="Teeth Whitening" data-duration="60" data-desc="Brighten your smile safely with treatment done by our dentists." aria-label="View details: Teeth Whitening">
+                <picture>
+                  <source type="image/webp" srcset="assets/images/photos/whitening-480.webp 480w, assets/images/photos/whitening-960.webp 960w" sizes="(max-width: 900px) 92vw, 44vw" />
+                  <img src="assets/images/photos/whitening-480.jpg" srcset="assets/images/photos/whitening-480.jpg 480w, assets/images/photos/whitening-960.jpg 960w" sizes="(max-width: 900px) 92vw, 44vw" width="480" height="360" loading="lazy" decoding="async" alt="Teeth Whitening" />
+                </picture>
+              </button>
+              <div class="service-head">
+                <h2>Teeth Whitening</h2>
+                <span class="service-duration">60 min</span>
+              </div>
+              <p>Brighten your smile safely with treatment done by our dentists.</p>
+              <div class="service-foot">
+                <button type="button" class="ap-link service-details" aria-label="View details: Teeth Whitening">View details</button>
+                <a class="ap-link" href="pages/appointment.html" aria-label="Book Teeth Whitening">Book</a>
+              </div>
+            </article>
+            <article class="service">
+              <button type="button" class="media" data-photo="extraction" data-title="Tooth Extraction" data-duration="45" data-desc="Gentle removal of teeth that are damaged, decayed or crowded." aria-label="View details: Tooth Extraction">
+                <picture>
+                  <source type="image/webp" srcset="assets/images/photos/extraction-480.webp 480w, assets/images/photos/extraction-960.webp 960w" sizes="(max-width: 900px) 92vw, 44vw" />
+                  <img src="assets/images/photos/extraction-480.jpg" srcset="assets/images/photos/extraction-480.jpg 480w, assets/images/photos/extraction-960.jpg 960w" sizes="(max-width: 900px) 92vw, 44vw" width="480" height="360" loading="lazy" decoding="async" alt="Tooth Extraction" />
+                </picture>
+              </button>
+              <div class="service-head">
+                <h2>Tooth Extraction</h2>
+                <span class="service-duration">45 min</span>
+              </div>
+              <p>Gentle removal of teeth that are damaged, decayed or crowded.</p>
+              <div class="service-foot">
+                <button type="button" class="ap-link service-details" aria-label="View details: Tooth Extraction">View details</button>
+                <a class="ap-link" href="pages/appointment.html" aria-label="Book Tooth Extraction">Book</a>
+              </div>
+            </article>
+            <article class="service">
+              <button type="button" class="media" data-photo="xray" data-title="Dental X-ray" data-duration="30" data-desc="Clear images that show what cannot be seen during an exam." aria-label="View details: Dental X-ray">
+                <picture>
+                  <source type="image/webp" srcset="assets/images/photos/xray-480.webp 480w, assets/images/photos/xray-960.webp 960w" sizes="(max-width: 900px) 92vw, 44vw" />
+                  <img src="assets/images/photos/xray-480.jpg" srcset="assets/images/photos/xray-480.jpg 480w, assets/images/photos/xray-960.jpg 960w" sizes="(max-width: 900px) 92vw, 44vw" width="480" height="360" loading="lazy" decoding="async" alt="Dental X-ray" />
+                </picture>
+              </button>
+              <div class="service-head">
+                <h2>Dental X-ray</h2>
+                <span class="service-duration">30 min</span>
+              </div>
+              <p>Clear images that show what cannot be seen during an exam.</p>
+              <div class="service-foot">
+                <button type="button" class="ap-link service-details" aria-label="View details: Dental X-ray">View details</button>
+                <a class="ap-link" href="pages/appointment.html" aria-label="Book Dental X-ray">Book</a>
+              </div>
+            </article>
+            <article class="service">
+              <button type="button" class="media" data-photo="rootcanal" data-title="Root Canal Treatment" data-duration="60" data-desc="Relieve pain and save a tooth with an infected or damaged nerve." aria-label="View details: Root Canal Treatment">
+                <picture>
+                  <source type="image/webp" srcset="assets/images/photos/rootcanal-480.webp 480w, assets/images/photos/rootcanal-960.webp 960w" sizes="(max-width: 900px) 92vw, 44vw" />
+                  <img src="assets/images/photos/rootcanal-480.jpg" srcset="assets/images/photos/rootcanal-480.jpg 480w, assets/images/photos/rootcanal-960.jpg 960w" sizes="(max-width: 900px) 92vw, 44vw" width="480" height="360" loading="lazy" decoding="async" alt="Root Canal Treatment" />
+                </picture>
+              </button>
+              <div class="service-head">
+                <h2>Root Canal Treatment</h2>
+                <span class="service-duration">60 min</span>
+              </div>
+              <p>Relieve pain and save a tooth with an infected or damaged nerve.</p>
+              <div class="service-foot">
+                <button type="button" class="ap-link service-details" aria-label="View details: Root Canal Treatment">View details</button>
+                <a class="ap-link" href="pages/appointment.html" aria-label="Book Root Canal Treatment">Book</a>
+              </div>
+            </article>
+            <article class="service">
+              <button type="button" class="media" data-photo="dentures" data-title="Dentures and Crowns" data-duration="60" data-desc="Replace or protect teeth to restore your bite and your smile." aria-label="View details: Dentures and Crowns">
+                <picture>
+                  <source type="image/webp" srcset="assets/images/photos/dentures-480.webp 480w, assets/images/photos/dentures-960.webp 960w" sizes="(max-width: 900px) 92vw, 44vw" />
+                  <img src="assets/images/photos/dentures-480.jpg" srcset="assets/images/photos/dentures-480.jpg 480w, assets/images/photos/dentures-960.jpg 960w" sizes="(max-width: 900px) 92vw, 44vw" width="480" height="360" loading="lazy" decoding="async" alt="Dentures and Crowns" />
+                </picture>
+              </button>
+              <div class="service-head">
+                <h2>Dentures and Crowns</h2>
+                <span class="service-duration">60 min</span>
+              </div>
+              <p>Replace or protect teeth to restore your bite and your smile.</p>
+              <div class="service-foot">
+                <button type="button" class="ap-link service-details" aria-label="View details: Dentures and Crowns">View details</button>
+                <a class="ap-link" href="pages/appointment.html" aria-label="Book Dentures and Crowns">Book</a>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Before treatment begins: three plain reassurances -->
+      <section class="ap-section ap-section--mist services-note" aria-labelledby="noteTitle" data-reveal>
+        <div class="ap-wrap">
+          <div class="ap-section-head">
+            <h2 class="ap-h2" id="noteTitle">Before treatment begins</h2>
+            <p class="ap-lead">The same three things happen at every visit, whichever treatment you book.</p>
+          </div>
+          <ol class="note-list">
+            <li>
+              <h3>An exam first</h3>
+              <p>Your dentist checks your teeth and gums before recommending anything.</p>
+            </li>
+            <li>
+              <h3>The cost, explained plainly</h3>
+              <p>You hear what the treatment involves and what it costs, and nothing starts until you agree.</p>
+            </li>
+            <li>
+              <h3>Records saved in your portal</h3>
+              <p>Treatment notes, receipts and any balance are saved to your Patient Portal after the visit.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- 4. Close -->
+      <section class="ap-close" aria-labelledby="servicesCloseTitle" data-reveal>
+        <div class="ap-wrap ap-close-inner">
+          <h2 class="ap-close-title" id="servicesCloseTitle">Not sure which treatment you need?</h2>
+          <p class="ap-close-text">Book a check-up. Your dentist will look first and recommend what fits, in plain words.</p>
+          <div class="ap-actions">
+            <a class="ap-btn ap-btn--primary" href="pages/appointment.html">
+              <span>Book an appointment</span>
+              <svg width="18" height="18" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg>
+            </a>
+            <a class="ap-link ap-link--light" href="pages/contact.html">Contact the clinic desk</a>
+          </div>
+          <p class="ap-close-motto">Where Healthy Smiles Begin</p>
+        </div>
       </section>
     </main>
 

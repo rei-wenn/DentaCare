@@ -30,13 +30,17 @@
   border-bottom: 1px solid transparent;
   background: var(--hdr-ground);
   font-family: "Manrope", system-ui, sans-serif;
+  /* Held steady across cross-page view transitions while <main> cross-fades. */
+  view-transition-name: site-header;
   transition:
     background-color var(--dur-hover) var(--ease-base),
     border-color var(--dur-hover) var(--ease-base);
 }
 
-/* Homepage: the bar's edges sit on the page's 1360px editorial column. */
-body.home-ap .site-header {
+/* Homepage and editorial pages (About, Services, Contact, Log in, Sign up):
+   stone ground, sage hairline, edges on the 1360px editorial column. */
+body.home-ap .site-header,
+body.ap-page .site-header {
   --hdr-ground: #EEF2F0;
   --hdr-rule: #C6D3CE;
   padding-inline: max(var(--ap-gutter), calc((100% - 1360px) / 2 + var(--ap-gutter)));
@@ -89,7 +93,21 @@ body.home-ap.hero-under .site-header:not(.is-open) .auth .btn-solid:hover {
 
 .site-header .brand {
   color: var(--hdr-ink);
-  transition: color var(--dur-hover) var(--ease-base);
+  transition:
+    color var(--dur-hover) var(--ease-base),
+    opacity var(--dur-hover) var(--ease-base);
+}
+
+.site-header .brand svg {
+  transition: transform var(--dur-slow) var(--ease-base);
+}
+
+.site-header .brand:hover {
+  opacity: 0.86;
+}
+
+.site-header .brand:hover svg {
+  transform: rotate(-6deg);
 }
 
 .site-header .brand svg path {
@@ -327,53 +345,164 @@ body.has-nav-open {
   color: var(--mint);
 }
 
-/* ---------- Footer ---------- */
+/* ---------- Footer ----------
+   One Deep Spruce footer on every public page: brand and motto, the clinic
+   pages, the patient account, then visit details (marked Sample until the
+   clinic confirms them). Legal links live once, in the bottom bar. */
 .site-footer {
+  --ft-ink: #E9F1EE;
+  --ft-ink-2: #B5CBC6;
+  --ft-rule: rgba(233, 241, 238, 0.14);
+
+  padding: clamp(56px, 7vw, 96px) 0 0;
+  background: #0F2629;
+  border-top: 1px solid var(--ft-rule);
+  color: var(--ft-ink-2);
+  font-family: "Manrope", system-ui, sans-serif;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+.footer-inner {
   display: grid;
-  grid-template-columns: 1.3fr 1.3fr 1fr;
-  gap: 1.25rem 3rem;
-  padding: 2rem 5vw 1rem;
-  background: var(--ink);
-  color: #B7E0D9;
-  font-size: 0.9rem;
-  line-height: 1.45;
+  grid-template-columns: 1.5fr 0.9fr 1fr 1.2fr;
+  gap: 3rem clamp(24px, 4vw, 64px);
+  width: 100%;
+  max-width: 1360px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 5vw, 72px);
 }
 
-.site-footer h3 {
-  font-size: 1rem;
-  color: var(--white);
-  margin-bottom: 0.5rem;
-}
-
-.footer-info p {
-  margin-bottom: 0.5rem;
-}
-
-.footer-info strong {
-  color: var(--white);
+.site-footer h2 {
+  margin-bottom: 1rem;
+  font-family: "Manrope", system-ui, sans-serif;
+  font-size: 0.8125rem;
   font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+  color: var(--ft-ink);
 }
 
-.footer-menu {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.25rem;
-}
-
-.footer-menu h3 {
-  margin-bottom: 0.35rem;
-}
-
-.footer-menu a {
+.site-footer a {
+  color: var(--ft-ink-2);
   text-decoration: none;
-  padding: 0.2rem 0;
-  border-bottom: 1px solid transparent;
 }
 
-.footer-menu a:hover {
-  color: var(--white);
-  border-bottom-color: var(--white);
+.site-footer a:focus-visible {
+  outline: 2px solid #FFFFFF;
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.footer-brand .brand {
+  color: var(--ft-ink);
+}
+
+.footer-motto {
+  margin-top: 1.25rem;
+  font-family: var(--ap-serif, "Manrope", system-ui, sans-serif);
+  font-size: 1.375rem;
+  line-height: 1.3;
+  color: var(--ft-ink);
+}
+
+.footer-summary {
+  max-width: 32ch;
+  margin-top: 0.75rem;
+  color: var(--ft-ink-2);
+}
+
+.site-footer .footer-cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  margin-top: 0.5rem;
+  font-weight: 600;
+  color: var(--ft-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: rgba(233, 241, 238, 0.5);
+  text-underline-offset: 6px;
+  transition:
+    text-underline-offset var(--dur-hover) var(--ease-base),
+    text-decoration-color var(--dur-hover) var(--ease-base);
+}
+
+.site-footer .footer-cta:hover {
+  text-decoration-color: #FFFFFF;
+  text-underline-offset: 3px;
+}
+
+.footer-col ul {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.footer-col a,
+.footer-legal a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  border-bottom: 1px solid transparent;
+  transition:
+    color var(--dur-hover) var(--ease-base),
+    border-bottom-color var(--dur-hover) var(--ease-base);
+}
+
+.footer-col a {
+  min-height: 2.25rem;
+}
+
+.footer-col a:hover,
+.footer-legal a:hover {
+  color: #FFFFFF;
+  border-bottom-color: rgba(233, 241, 238, 0.6);
+}
+
+.footer-info-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.footer-info-head h2 {
+  margin-bottom: 1rem;
+}
+
+.footer-sample {
+  display: inline-flex;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid rgba(233, 241, 238, 0.28);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ft-ink-2);
+}
+
+.footer-info dl {
+  margin: 0;
+  border-top: 1px solid rgba(233, 241, 238, 0.28);
+}
+
+.footer-info dl > div {
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--ft-rule);
+}
+
+.footer-info dt {
+  font-size: 0.8125rem;
+  color: var(--ft-ink-2);
+}
+
+.footer-info dd {
+  margin: 0.125rem 0 0;
+  color: var(--ft-ink);
 }
 
 .copyright {
@@ -382,29 +511,22 @@ body.has-nav-open {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-100) var(--space-300);
-  padding-top: var(--space-200);
-  margin-top: 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  gap: 0.5rem var(--space-300);
+  margin-top: clamp(16px, 3vw, 40px);
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--ft-rule);
   font-size: 0.875rem;
   line-height: 1.25rem;
+}
+
+.copyright p {
+  margin: 0;
 }
 
 .footer-legal {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-300);
-}
-
-.footer-legal a {
-  text-decoration: none;
-  border-bottom: 1px solid transparent;
-  transition: color var(--dur-hover) var(--ease-base), border-color var(--dur-hover) var(--ease-base);
-}
-
-.footer-legal a:hover {
-  color: var(--white);
-  border-bottom-color: var(--white);
+  gap: 0 var(--space-300);
 }
 
 /* ---------- App page header & gate ---------- */
@@ -424,7 +546,9 @@ body.has-nav-open {
   border-radius: 999px;
   background: var(--bg-tinted);
   text-decoration: none;
-  transition: border-color var(--dur-fast) ease, background var(--dur-fast) ease;
+  transition:
+    border-color var(--dur-fast) var(--ease-base),
+    background-color var(--dur-fast) var(--ease-base);
 }
 
 .user-pill:hover {
@@ -457,9 +581,6 @@ body.app-page .hello {
   font-size: 0.875rem;
 }
 
-body.app-page .site-footer {
-  font-size: 0.92rem;
-}
 
 /* Staff-only / login gate */
 .gate {
@@ -559,12 +680,20 @@ body.app-page .site-footer {
   font-size: 1.45rem;
   line-height: 1;
   cursor: pointer;
-  transition: background var(--dur-fast) ease, border-color var(--dur-fast) ease;
+  transition:
+    background-color var(--dur-hover) var(--ease-base),
+    border-color var(--dur-hover) var(--ease-base),
+    transform var(--dur-hover) var(--ease-base);
 }
 
 .drawer-close:hover {
   background: var(--mint);
   border-color: var(--border-strong);
+  transform: rotate(90deg);
+}
+
+.drawer-close:active {
+  transform: rotate(90deg) scale(0.94);
 }
 
 .drawer-body {
@@ -638,7 +767,10 @@ body.has-drawer-open {
   font-size: 0.92rem;
   font-weight: 600;
   cursor: pointer;
-  transition: color var(--dur-fast) ease, background var(--dur-fast) ease, border-color var(--dur-fast) ease;
+  transition:
+    color var(--dur-fast) var(--ease-base),
+    background-color var(--dur-fast) var(--ease-base),
+    border-color var(--dur-fast) var(--ease-base);
 }
 
 .portal-tab:hover {
@@ -755,9 +887,16 @@ body.has-drawer-open {
   }
 }
 
-@media (max-width: 760px) {
-  .site-footer {
-    grid-template-columns: 1fr;
+@media (max-width: 980px) {
+  .footer-inner {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 2.5rem 2rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .footer-inner {
+    grid-template-columns: minmax(0, 1fr);
     gap: 2rem;
   }
 }
@@ -772,12 +911,21 @@ body.has-drawer-open {
   .drawer-backdrop,
   .drawer,
   .drawer-close,
-  .portal-tab {
+  .portal-tab,
+  .user-pill,
+  .footer-col a,
+  .footer-legal a,
+  .footer-cta,
+  .site-header .brand,
+  .site-header .brand svg {
     transition: none !important;
   }
 
   .nav-panel nav a,
-  .nav-panel .auth > * {
+  .nav-panel .auth > *,
+  .drawer-close:hover,
+  .drawer-close:active,
+  .site-header .brand:hover svg {
     transform: none !important;
   }
 }

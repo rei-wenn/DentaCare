@@ -2,6 +2,8 @@
 // - Hydrates all active services via clinic-data.js (with static HTML fallback)
 // - Sort controls (Popular, Duration) + keyword filter
 // - Deep link to Dr. Quack ("Not sure? Ask Dr. Quack")
+// - Editorial treatment entries: plate, Marcellus title + duration, description,
+//   "View details" (opens #serviceModal through the plate button) and "Book"
 import { getClinicData } from '../core/clinic-data.js';
 import { ROUTES, route } from '../core/routes.js';
 
@@ -51,14 +53,14 @@ function renderServices() {
   );
 
   if (countLabel) {
-    countLabel.textContent = `Showing ${filtered.length} of ${allServices.length} clinical services`;
+    countLabel.textContent = `Showing ${filtered.length} of ${allServices.length} treatments`;
   }
 
   grid.textContent = '';
   if (!filtered.length) {
     const empty = document.createElement('p');
-    empty.className = 'note';
-    empty.textContent = 'No services match that search. Try another keyword or clear the filter.';
+    empty.className = 'services-empty';
+    empty.textContent = 'No treatments match that search. Try another word or clear the filter.';
     grid.append(empty);
     return;
   }
@@ -84,12 +86,12 @@ function renderServices() {
     const source = document.createElement('source');
     source.type = 'image/webp';
     source.srcset = `assets/images/photos/${key}-480.webp 480w, assets/images/photos/${key}-960.webp 960w`;
-    source.sizes = '(max-width: 760px) 90vw, 24vw';
+    source.sizes = '(max-width: 900px) 92vw, 44vw';
 
     const img = document.createElement('img');
     img.src = `assets/images/photos/${key}-480.jpg`;
     img.srcset = `assets/images/photos/${key}-480.jpg 480w, assets/images/photos/${key}-960.jpg 960w`;
-    img.sizes = '(max-width: 760px) 90vw, 24vw';
+    img.sizes = '(max-width: 900px) 92vw, 44vw';
     img.alt = svc.name;
     img.width = 480;
     img.height = 360;
@@ -99,28 +101,35 @@ function renderServices() {
     picture.append(source, img);
     btn.append(picture);
 
+    const head = document.createElement('div');
+    head.className = 'service-head';
     const heading = document.createElement('h2');
     heading.textContent = svc.name;
+    const dur = document.createElement('span');
+    dur.className = 'service-duration';
+    dur.textContent = `${svc.duration_minutes ?? 30} min`;
+    head.append(heading, dur);
 
     const p = document.createElement('p');
     p.textContent = svc.description || '';
 
-    const meta = document.createElement('div');
-    meta.className = 'service-meta';
-    const dur = document.createElement('span');
-    dur.textContent = `${svc.duration_minutes ?? 30} mins`;
-    meta.append(dur);
+    const foot = document.createElement('div');
+    foot.className = 'service-foot';
 
-    const actions = document.createElement('div');
-    actions.className = 'service-card-actions';
+    const details = document.createElement('button');
+    details.type = 'button';
+    details.className = 'ap-link service-details';
+    details.textContent = 'View details';
+    details.setAttribute('aria-label', `View details: ${svc.name}`);
 
     const bookLink = document.createElement('a');
-    bookLink.className = 'btn btn-solid btn-sm';
+    bookLink.className = 'ap-link';
     bookLink.href = route(ROUTES.book, { service: svc.id });
     bookLink.textContent = 'Book';
+    bookLink.setAttribute('aria-label', `Book ${svc.name}`);
 
-    actions.append(bookLink);
-    article.append(btn, heading, p, meta, actions);
+    foot.append(details, bookLink);
+    article.append(btn, head, p, foot);
     grid.append(article);
   });
 }
@@ -129,6 +138,13 @@ async function initServicesPage() {
   const data = await getClinicData();
   allServices = data.services || [];
   renderServices();
+
+  // "View details" opens the same modal as the plate (service-modal.js listens on .media).
+  grid?.addEventListener('click', (event) => {
+    const details = event.target.closest?.('.service-details');
+    if (!details) return;
+    details.closest('.service')?.querySelector('.media[data-title]')?.click();
+  });
 
   sortSelect?.addEventListener('change', renderServices);
   searchInput?.addEventListener('input', renderServices);

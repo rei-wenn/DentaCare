@@ -4,8 +4,8 @@
     {
       "name": "dentacare-web",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["--yes", "serve", "frontend", "-l", "8090"],
-      "port": 8090
+      "runtimeArgs": ["--yes", "serve", "frontend", "-l", "8080"],
+      "port": 8080
     }
   ]
 }

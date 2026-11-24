@@ -181,6 +181,19 @@ html {
   scroll-padding-top: var(--header-h);
 }
 
+/* ---------- Cross-page View Transitions (progressive enhancement) ----------
+   Same-origin navigations cross-fade instead of flashing white in browsers
+   that support cross-document view transitions; others navigate normally. */
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-med);
+  animation-timing-function: var(--ease-base);
+}
+
 body {
   margin: 0;
   font-family: var(--font-sans);
@@ -321,7 +334,8 @@ button:focus-visible,
     transform var(--dur-reveal) var(--ease-base),
     opacity var(--dur-reveal) var(--ease-base),
     clip-path var(--dur-reveal) var(--ease-base);
-  transition-delay: calc(var(--line-i, 0) * 80ms);
+  /* Capped so long sequences stay crisp rather than trailing. */
+  transition-delay: min(calc(var(--line-i, 0) * 80ms), 500ms);
 }
 
 [data-reveal="armed"] .scroll-line,
@@ -329,6 +343,11 @@ button:focus-visible,
   opacity: 0;
   transform: translate3d(0, 106%, 0);
   clip-path: inset(0 -4% 100% -4%);
+  will-change: transform, opacity;
+}
+
+/* Promote only while waiting to enter; released once the group is visible. */
+[data-line-group="armed"]:not([data-line-only="true"]) {
   will-change: transform, opacity;
 }
 
@@ -343,7 +362,7 @@ button:focus-visible,
   transition:
     opacity var(--dur-reveal) var(--ease-base),
     transform var(--dur-reveal) var(--ease-base);
-  transition-delay: calc(var(--group-i, 0) * 65ms);
+  transition-delay: min(calc(var(--group-i, 0) * 65ms), 500ms);
 }
 
 [data-line-group="armed"] {
@@ -576,7 +595,10 @@ textarea {
   background: var(--bg-card);
   border: 1.5px solid var(--border-subtle);
   border-radius: 8px;
-  transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+  transition:
+    border-color var(--dur-fast) var(--ease-base),
+    box-shadow var(--dur-fast) var(--ease-base),
+    background-color var(--dur-fast) var(--ease-base);
 }
 
 input:focus-visible,
@@ -624,8 +646,16 @@ textarea[aria-invalid="true"] {
   font-weight: 600;
   color: var(--blue);
   text-decoration: underline;
-  text-underline-offset: 0.2em;
+  text-underline-offset: 0.24em;
   cursor: pointer;
+  transition:
+    color var(--dur-hover) var(--ease-base),
+    text-underline-offset var(--dur-hover) var(--ease-base);
+}
+
+.link-btn:hover {
+  color: var(--ink);
+  text-underline-offset: 0.12em;
 }
 
 .btn-block {
@@ -646,10 +676,17 @@ textarea[aria-invalid="true"] {
   .btn,
   .btn svg,
   .skip-link,
+  .link-btn,
   input,
   select,
   textarea {
     transition: none;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 
   .btn:hover:not(:disabled),

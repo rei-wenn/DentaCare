@@ -372,7 +372,9 @@ The palette is organised by proportion, and the code says so in its own comments
 
 The staff dashboard does not use the public header or footer: `body.staff-app` hides both, and the rail carries brand, sections with counts, the staff name and Log out. It is an operating tool, so it is denser (base size 15px), flatter (cards carry no shadow), and organised around one time-ordered board of today's visits rather than a wall of equal KPI cards.
 
-The homepage is the shop window and runs its own scoped world, **"The Apothecary Window"**, under `body.home-ap` (tokens prefixed `ap-`, defined in `home.css`). It presents the clinic like a premium apothecary or skincare house: a cool porcelain stone ground, deep spruce ink, sage-mist plates, hairline rules instead of cards, a carved-label serif (Marcellus) at large sizes, and the clinic's own rooms cropped as captioned editorial plates. It shares the site's spruce, teal and Manrope, so it reads as the same house, but it does not use the cards, shadows, amber focus ring or one-family rule of the site-wide system. Every other page, the patient account and the staff dashboard still use the site-wide system described in the rest of this file; homepage rules are marked as such in each section.
+The homepage is the shop window and runs its own scoped world, **"The Apothecary Window"**, under `body.home-ap` (tokens prefixed `ap-`, defined in `home.css`). It presents the clinic like a premium apothecary or skincare house: a cool porcelain stone ground, deep spruce ink, sage-mist plates, hairline rules instead of cards, a carved-label serif (Marcellus) at large sizes, and the clinic's own rooms cropped as captioned editorial plates. It shares the site's spruce, teal and Manrope, so it reads as the same house, but it does not use the cards, shadows, amber focus ring or one-family rule of the site-wide system.
+
+The same Apothecary Editorial system extends to the rest of the public site and the sign-in pages under `body.ap-page`: **About, Services, Contact, Log in and Sign up**. Their tokens and primitives (`--ap-*`, `.ap-wrap`, `.ap-page-head`, `.ap-h1/h2/h3`, `.ap-lead`, `.ap-section`, `.ap-btn--primary/--outline`, `.ap-link`, `.ap-plate`, `.ap-ledger`, `.ap-close`) live in `assets/css/editorial.css`, with the same values as the homepage. The operational views keep the site-wide porcelain/Manrope system: the booking flow (`appointment.html`), the Patient Portal (`portal.html`), the other account steps (welcome, complete profile, reset password), privacy, terms, 404 and the staff dashboard (`body.staff-app`). Homepage and editorial-page rules are marked as such in each section.
 
 **Key Characteristics:**
 - Porcelain ground, white working surfaces, 1px sage hairlines (`support-border`).
@@ -456,7 +458,7 @@ The named styles live in base.css as `heading-1` to `heading-6`, `title-1` to `t
 ### Named Rules
 **The Tabular Numbers Rule.** Every number a person compares (board times, need counts, day totals, table cells, chart axes, money) is set in tabular figures.
 
-**The One Family Rule.** Outside the homepage, Manrope is the only typeface; hierarchy comes from size and weight, not from a second family.
+**The One Family Rule.** Outside the homepage and the editorial pages (`body.ap-page`), Manrope is the only typeface; hierarchy comes from size and weight, not from a second family.
 
 ### Homepage (`body.home-ap`)
 **Display Font:** Marcellus 400 (with Times New Roman, serif), self-hosted from `assets/fonts/marcellus-400-latin*.woff2`.
@@ -478,13 +480,18 @@ The named styles live in base.css as `heading-1` to `heading-6`, `title-1` to `t
 
 Figures are tabular across the homepage (`font-variant-numeric: tabular-nums` on the body).
 
-**The Carved Label Rule (homepage).** Marcellus is set only at 1.125rem and above, only in weight 400, and only for headings, names, numerals, questions, the next-open-time value and the close motto. Running text, links, buttons and captions are always Manrope.
+**The Carved Label Rule (homepage and editorial pages).** Marcellus is set only at 1.125rem and above, only in weight 400, and only for headings, names, numerals, questions, the next-open-time value and the close motto. Running text, links, buttons and captions are always Manrope.
+
+### Editorial pages (`body.ap-page`)
+The homepage faces and scale, self-hosted through `editorial.css` (no Google Fonts). The page title (`ap-h1`) is Marcellus, fluid from 2.75rem to 4.75rem, max 16ch, left-aligned over a 1px Spruce Ink rule. Section heads use `ap-h2` (2.25 to 3.75rem) and `ap-h3` (1.75 to 2.5rem); dentist, treatment and value names are Marcellus at 1.375 to 2.125rem; the values ledger numerals (01 to 03) run 2.75 to 4rem. Eyebrow and caption text is never below 0.8125rem.
 
 ## Layout
 
 The spacing scale is fixed in base.css ("only these values"): 2, 4, 8, 12, 16, 24, 32, 40, 48, 64, 80, 96px (`--space-25` to `--space-900`). Touch targets are at least 44px (`--touch-min`), which every button, nav link, rail link, slot pill and row action honours.
 
-**Public pages.** Inner pages use 5vw side padding. The header is a flat, full-width bar (68px, 5vw side padding, solid page ground, no blur or shadow) that gains a hairline rule when scrolled; on the homepage its ground is stone and its edges sit on the 1360px editorial column. Grids collapse 4 → 2 → 1 columns at 1000px and 760px. Breakpoints in use: 1100, 1024, 1000, 980, 900, 820, 760, 600, 560px.
+**Public pages.** Operational inner pages use 5vw side padding. The header is a flat, full-width bar (68px, 5vw side padding, solid page ground, no blur or shadow) that gains a hairline rule when scrolled; on the homepage and the editorial pages its ground is stone and its edges sit on the 1360px editorial column. Grids collapse 4 → 2 → 1 columns at 1000px and 760px.
+
+**Editorial pages (`body.ap-page`).** The homepage column (1360px, `clamp(16px, 5vw, 72px)` gutter) and section rhythm (`clamp(72px, 9vw, 144px)`), alternating stone and mist bands and ending on the spruce close. About: page head; story beside a 4:5 plate (1.05 : 1); mission and vision as a ruled two-column band; dentists as 3:4 portrait plates in three columns; clinic spaces as three captioned plates; values as a ruled three-column ledger. Services: page head; a flat ruled filter strip; a two-column catalog of treatment entries; a three-column "Before treatment begins" strip; the close. Contact: page head with the live Manila status pill at its right; the clinic ledger beside a hairline-framed map (0.95 : 1.05); the inquiry (sticky guidance 0.75 : form 1.25) on mist. Log in and Sign up: a 1120px split shell, the spruce panel (cropped plate, Marcellus line, three ruled highlights, motto) beside a flat white form card; under 900px the form comes first and the panel follows as a compact band without its photo. Splits stack at 900px; three-column grids go to two at 1000px and one at 760px. Breakpoints in use: 1100, 1024, 1000, 980, 900, 820, 760, 600, 560px.
 
 **Homepage (`body.home-ap`).** An editorial column of up to 1360px with a fluid gutter (`clamp(16px, 5vw, 72px)`); the promise sentence narrows to 1200px. Sections breathe in fluid padding rather than the fixed scale: `clamp(80px, 10vw, 160px)` for ordinary sections, `clamp(96px, 14vw, 200px)` for the promise and `clamp(96px, 13vw, 200px)` for the close. The order is: arch hero (full viewport up to 62.5rem, pulled up under the header): headline, sub copy, actions and the ruled ledger in a 1.5fr column, the film in a tall arch in a 0.72fr column standing on the floor of the viewport; from 1024px with motion allowed the hero holds through 230svh of scroll while the arch opens to the full viewport; the promise sentence; a tall plate beside the ruled promises (split 1 : 1.05); the treatments index on a mist band; a full-bleed wide plate (`clamp(420px, 72vh, 820px)` tall); three ruled steps and the visit timeline (tabs | panel | plate); FAQ with a sticky head on the left; the spruce close. Section heads pair the headline with its lead on one baseline (1 : 0.8). It collapses at 1100px (index loses its description column, the timeline drops its plate), 900px (hero, splits, section heads and FAQ stack; the tall plate goes 4:3) and 760px (steps stack with rules between, ledger labels narrow to 7.5rem and the film control sits at the arch's lower left, the wide plate is 56vh).
 
@@ -562,6 +569,9 @@ A row that is new, or whose status changed, since the staff member last marked i
 ### Needs-You Tiles (staff)
 Four clickable count tiles above the board (bookings to confirm, walk-ins waiting, unpaid bills, stock needing attention). At rest they are white with muted text; when the count is non-zero they light up in amber paper with an amber border and amber ink. Hover borders teal (deeper amber when lit).
 
+### Footer
+One Deep Spruce (`#0F2629`) footer on every public page, inside the 1360px column: brand with the Marcellus motto ("Where Healthy Smiles Begin", falling back to Manrope on pages without Marcellus), a one-line summary and an underline "Book an appointment"; a Clinic column (Home, About, Services, Contact); a Patient account column (Log in, Sign up, Patient Portal, Reset password); and Visit and hours as hairline-ruled rows (location, phone, hours) carrying a "Sample details" pill. A bottom bar under a 14% on-dark rule holds the copyright and the only Privacy Policy and Terms of Care links. Text is `#E9F1EE` and `#B5CBC6` (9:1); focus is a 2px white outline. Columns go 1.5 : 0.9 : 1 : 1.2, two columns at 980px and one at 640px. The staff app hides it.
+
 ### Toasts, Dialogs, Drawer
 Toasts are porcelain glass (90% with 12px blur) with a coloured left edge per type and a 3px teal countdown bar; undo actions sit inline. Dialogs are 16px white with the Dialog shadow and pop in from 95% scale. The slide-over drawer (walk-in registration) uses a sage head and porcelain foot.
 
@@ -580,6 +590,16 @@ Unhurried and exact: one pill, underline links, ruled lists, captioned plates.
 - **FAQ:** native `details` rows under a Spruce Ink rule, Marcellus questions, 4.5rem minimum row, and a 14px plus mark whose vertical stroke rotates flat (400ms) when open.
 - **Close band:** full spruce, the largest Marcellus line after the hero, quiet lead, the primary button and an underline link, then the motto in Marcellus 1.125rem; the homepage footer continues the same spruce under a 14% on-dark rule.
 
+### Editorial page components (`body.ap-page`)
+The homepage's pill, underline link, plates and close band (shared through `editorial.css`), plus:
+- **Outline pill:** 52px spruce-outlined pill that fills with ink on hover; for secondary guidance that must not compete with booking ("Not sure? Ask Dr. Quack"). Teal stays on "Book an appointment" and the form submit.
+- **Ledger:** `dl` rows (label 10rem | value) under a Spruce Ink rule, split by Rule hairlines; Sample pills sit beside the label. One column under 600px.
+- **Treatment entry (Services):** 4:3 plate button (opens the service modal), Marcellus name with a right-aligned tabular duration, description, then "View details" and "Book" as underline links; entries are separated by a bottom hairline, no card.
+- **Sample pill:** a quiet hairline pill (Rule border, Quiet Ink, 0.75rem/600) so placeholder clinic details stay honest without shouting.
+- **Fields:** white, 1px `#7A938E` outline (3.2:1 on white), 4px radius, 48px tall, 2px teal focus ring. The inquiry form sits in a flat white panel with a Rule border; the sign-in card is the same at 12px radius, no shadow.
+- **Google button:** hairline pill with the Google mark drawn in CSS so it survives busy-label swaps.
+- **Lightbox (About):** Deep Spruce with a Marcellus caption and hairline pill controls.
+
 ### Homepage motion
 One curve, `cubic-bezier(0.22, 1, 0.36, 1)` (`--ap-ease`), as site-wide. The only entrance is the hero: each of the three headline lines rises 0.35em and fades in over 1100ms (110ms apart), then sub copy, actions, ledger and arch fade in over 900ms after 380ms. On wide screens with motion allowed, scroll then drives the arch opening (see Hero arch). The promise sentence reveals word by word as it scrolls through the viewport, each word moving from 24% to full ink over 600ms; the script arms this, so without script the sentence is fully visible. Hovers run 300 to 500ms. Under reduced motion every animation is removed, transitions drop to 1ms, every word is lit and the film does not play.
 
@@ -597,7 +617,7 @@ Every photograph and the film are served from the site itself; nothing is hotlin
 - **Do** reserve amber for focus (outside the homepage) and, in the staff app, for "needs you" and New/Changed.
 - **Do** use the single motion curve `cubic-bezier(0.22, 1, 0.36, 1)` at the duration tokens, and provide a reduced-motion fallback for every transition and animation.
 - **Do** mark placeholder content with the Sample badge rather than presenting it as fact.
-- **Do** scope homepage styling to `body.home-ap` and its `--ap-*` tokens; other pages keep the site-wide system.
+- **Do** scope homepage styling to `body.home-ap`, and editorial-page styling to `body.ap-page` through `editorial.css`; operational pages keep the site-wide system.
 - **Do** set homepage headings, names, numerals and questions in Marcellus 400 at 1.125rem and above, and everything read or pressed in Manrope.
 - **Do** give every homepage photograph a caption and record every homepage photo or video in `frontend/assets/images/photos/README.md`, served locally.
 - **Do** separate homepage rows with 1px hairlines, opening each list with a Spruce Ink rule.
@@ -607,8 +627,9 @@ Every photograph and the film are served from the site itself; nothing is hotlin
 - **Don't** add shadows to staff working cards; the dashboard is flat by rule.
 - **Don't** bring the public header or footer into the staff app; the spruce rail is its chrome.
 - **Don't** convey status by colour alone.
-- **Don't** introduce a second typeface outside the homepage, or browser-default easing anywhere.
-- **Don't** use Marcellus outside `body.home-ap`, or in bold, small sizes, body copy or controls.
+- **Don't** introduce a second typeface outside the homepage and editorial pages, or browser-default easing anywhere.
+- **Don't** use Marcellus outside `body.home-ap` and `body.ap-page` (the footer motto falls back to Manrope elsewhere), or in bold, small sizes, body copy or controls.
+- **Don't** repeat legal links in the footer menu, or use ALL-CAPS button labels on public pages.
 - **Don't** fill anything teal on the homepage except the "Book an appointment" pill (and the treatment arrow on hover).
 - **Don't** add cards, shadows, gradients or glass panels to the homepage; the veil is flat and the ledger is ruled.
 - **Don't** hotlink homepage media or autoplay the film under reduced motion or Save-Data.

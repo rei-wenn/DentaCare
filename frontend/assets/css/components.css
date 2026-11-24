@@ -35,6 +35,16 @@
   min-height: 22rem;
   object-fit: cover;
 }
+/* Bounded scroll depth (--parallax-y from site-layout.js) composed with a calm
+   hover zoom; the base scale keeps the photo edges covered while it drifts. */
+.about-photo img {
+  --photo-scale: 1.06;
+  transform: translate3d(0, var(--parallax-y, 0px), 0) scale(var(--photo-scale));
+  transition: transform var(--dur-slow) var(--ease-base);
+}
+.about-photo:hover img {
+  --photo-scale: 1.09;
+}
 .section-sub {
   margin: 0.75rem auto 3rem;
   color: var(--muted);
@@ -189,7 +199,7 @@
   display: block;
   width: 100%;
   height: 100%;
-  transition: transform 0.45s var(--ease-out-expo);
+  transition: transform var(--dur-slow) var(--ease-base);
 }
 .media:hover .photo,
 .media:focus-visible .photo {
@@ -207,11 +217,15 @@
   font-size: 0.8rem;
   font-weight: 600;
   opacity: 0;
-  transition: opacity var(--dur-fast) ease;
+  transform: translate3d(0, 4px, 0);
+  transition:
+    opacity var(--dur-hover) var(--ease-base),
+    transform var(--dur-hover) var(--ease-base);
 }
 .media:hover::after,
 .media:focus-visible::after {
   opacity: 1;
+  transform: translate3d(0, 0, 0);
 }
 
 .modal,
@@ -278,8 +292,17 @@
   font-size: 1.5rem;
   line-height: 1;
   cursor: pointer;
+  transition:
+    background-color var(--dur-hover) var(--ease-base),
+    border-color var(--dur-hover) var(--ease-base),
+    transform var(--dur-hover) var(--ease-base);
 }
-.modal-close:hover { background: var(--mint); }
+.modal-close:hover {
+  background: var(--mint);
+  border-color: var(--border-strong);
+  transform: rotate(90deg);
+}
+.modal-close:active { transform: rotate(90deg) scale(0.94); }
 body:has(.modal[open]),
 body:has(.confirm-dialog[open]) {
   overflow: hidden;
@@ -479,7 +502,10 @@ body:has(.confirm-dialog[open]) {
   font-size: 0.78rem;
   font-weight: 700;
   color: var(--muted);
-  transition: background var(--dur-fast) ease, color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+  transition:
+    background-color var(--dur-fast) var(--ease-base),
+    color var(--dur-fast) var(--ease-base),
+    border-color var(--dur-fast) var(--ease-base);
 }
 .stepper-step.is-active {
   color: var(--ink);
@@ -519,7 +545,9 @@ body:has(.confirm-dialog[open]) {
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
-  transition: background var(--dur-fast) ease, border-color var(--dur-fast) ease;
+  transition:
+    background-color var(--dur-fast) var(--ease-base),
+    border-color var(--dur-fast) var(--ease-base);
 }
 .overflow-trigger:hover,
 .overflow-trigger[aria-expanded="true"] {
@@ -557,9 +585,14 @@ body:has(.confirm-dialog[open]) {
   font-weight: 500;
   text-align: left;
   cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-base),
+    color var(--dur-fast) var(--ease-base),
+    transform var(--dur-hover) var(--ease-base);
 }
 .overflow-item:hover {
   background: var(--bg-tinted);
+  transform: translateX(2px);
 }
 .overflow-item--danger {
   color: #b3261e;
@@ -603,7 +636,7 @@ body:has(.confirm-dialog[open]) {
 .toast--error { border-left-color: #b3261e; }
 .toast--info { border-left-color: var(--teal); }
 .toast.is-leaving {
-  animation: toast-out var(--dur-fast) ease forwards;
+  animation: toast-out var(--dur-fast) var(--ease-base) forwards;
 }
 .toast-msg {
   flex: 1 1 auto;
@@ -623,6 +656,10 @@ body:has(.confirm-dialog[open]) {
   font-size: 0.85rem;
   font-weight: 700;
   cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-base),
+    color var(--dur-fast) var(--ease-base),
+    border-color var(--dur-fast) var(--ease-base);
 }
 .toast-action:hover {
   background: var(--teal);
@@ -643,6 +680,9 @@ body:has(.confirm-dialog[open]) {
   font-size: 1.25rem;
   line-height: 1;
   cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-base),
+    color var(--dur-fast) var(--ease-base);
 }
 .toast-close:hover {
   background: var(--bg-tinted);
@@ -699,6 +739,9 @@ body:has(.confirm-dialog[open]) {
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-base),
+    color var(--dur-fast) var(--ease-base);
 }
 .retry-banner__btn:hover {
   background: #8c1d18;
@@ -743,9 +786,28 @@ body:has(.confirm-dialog[open]) {
   .stepper-fill,
   .stepper-num,
   .overflow-trigger,
+  .overflow-item,
+  .modal-close,
+  .toast-action,
+  .toast-close,
+  .retry-banner__btn,
+  .about-photo img,
   .service,
   .panel {
     transition: none;
+  }
+  .modal-close:hover,
+  .modal-close:active,
+  .overflow-item:hover,
+  .media::after,
+  .media:hover::after,
+  .media:focus-visible::after {
+    transform: none;
+  }
+  .about-photo img,
+  .about-photo:hover img {
+    --parallax-y: 0px;
+    --photo-scale: 1;
   }
   .modal[open],
   .confirm-dialog[open],

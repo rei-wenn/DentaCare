@@ -6,7 +6,7 @@
 //           -> the link opens account/welcome.html
 //   Google: Google -> account/complete-profile.html (choose a username) -> account/welcome.html
 import { supabase } from '../core/supabase.js';
-import { getProfile, pageUrl, pathAfterLogin, nextParam, safeNext } from '../core/auth.js';
+import { getProfile, pageUrl, pathAfterLogin, nextParam, startGoogleSignIn } from '../core/auth.js';
 import { MSG, friendlyError, errorCode, isSetupError } from '../core/errors.js';
 import {
   checkUsername, checkEmail, checkNewPassword, suggestEmailFix, emailDomainAcceptsMail,
@@ -14,7 +14,7 @@ import {
 import {
   $, setFieldError, setFieldOk, showFieldErrors, setStatus, setBusy, wirePasswordToggles,
 } from '../core/form.js';
-import { ROUTES, route } from '../core/routes.js';
+import { ROUTES } from '../core/routes.js';
 
 const form = $('signupForm');
 const username = $('username');
@@ -204,26 +204,9 @@ $('startOverBtn').addEventListener('click', () => {
 $('googleBtn').addEventListener('click', async () => {
   setStatus(status, '');
   setBusy($('googleBtn'), true, 'Opening Google…');
-  const next = safeNext(nextParam(), '');
-  try {
-    if (typeof sessionStorage !== 'undefined') {
-      if (next) sessionStorage.setItem('dentacare:oauth-next', next);
-      else sessionStorage.removeItem('dentacare:oauth-next');
-    }
-    const target = route(ROUTES.completeProfile, next ? { next } : {});
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: pageUrl(target),
-        queryParams: { prompt: 'select_account' },
-      },
-    });
-    if (error) {
-      setBusy($('googleBtn'), false);
-      setStatus(status, friendlyError(error, MSG.GOOGLE_FAILED));
-    }
-  } catch (err) {
+  const problem = await startGoogleSignIn(nextParam());
+  if (problem) {
     setBusy($('googleBtn'), false);
-    setStatus(status, friendlyError(err, MSG.GOOGLE_FAILED));
+    setStatus(status, problem);
   }
 });

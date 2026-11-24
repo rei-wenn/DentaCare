@@ -56,23 +56,10 @@
   outline-offset: 3px;
 }
 
+/* Dr. Quack's badge; shared medallion styles live with the mascot below. */
 .dq-fab-mark {
-  display: inline-grid;
-  place-items: center;
   width: 44px;
   height: 44px;
-  flex: none;
-  border-radius: var(--rounded-full);
-  background: var(--dq-ink);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-}
-
-.dq-fab-mark svg {
-  transition: transform var(--dur-slow) var(--ease-base);
-}
-
-.dq-fab:hover .dq-fab-mark svg {
-  transform: rotate(-6deg) scale(1.04);
 }
 
 .dq-fab-text {
@@ -161,14 +148,8 @@
 }
 
 .dq-head-avatar {
-  display: inline-grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex: none;
-  border-radius: var(--rounded-full);
-  background: #f7fbfa;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+  width: 42px;
+  height: 42px;
 }
 
 .dq-head-text {
@@ -190,6 +171,7 @@
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.01em;
+  white-space: nowrap;
 }
 
 .dq-status {
@@ -205,10 +187,44 @@
   font-weight: 600;
   line-height: 1.35;
   white-space: nowrap;
+  transition:
+    color var(--dur-fast) var(--ease-base),
+    background-color var(--dur-fast) var(--ease-base),
+    border-color var(--dur-fast) var(--ease-base);
 }
 
 .dq-status .dq-live-dot {
   box-shadow: 0 0 0 2px rgba(34, 166, 179, 0.2);
+  transition: background-color var(--dur-fast) var(--ease-base);
+}
+
+/* Something needs the person: amber, per the Amber Is Attention rule. */
+.dq-status[data-mood='awaiting_approval'],
+.dq-status[data-mood='alert'] {
+  border-color: rgba(240, 162, 59, 0.5);
+  background: rgba(240, 162, 59, 0.16);
+  color: #ffd9a3;
+}
+
+.dq-status[data-mood='awaiting_approval'] .dq-live-dot,
+.dq-status[data-mood='alert'] .dq-live-dot {
+  background: var(--dq-amber);
+  box-shadow: 0 0 0 2px rgba(240, 162, 59, 0.22);
+}
+
+/* Busy or talking: the dot breathes so the label reads as live. */
+.dq-status[data-mood='thinking'] .dq-live-dot,
+.dq-status[data-mood='working'] .dq-live-dot,
+.dq-status[data-voice='listening'] .dq-live-dot,
+.dq-status[data-voice='speaking'] .dq-live-dot {
+  animation: dqDotPulse 1.2s ease-in-out infinite;
+}
+
+.dq-status[data-voice='listening'],
+.dq-status[data-voice='speaking'] {
+  border-color: rgba(34, 166, 179, 0.6);
+  background: rgba(34, 166, 179, 0.24);
+  color: #ffffff;
 }
 
 .dq-head-sub {
@@ -258,6 +274,18 @@
   padding: 0;
 }
 
+/* The floating panel keeps its header room for Dr. Quack's status label
+   ("Needs review" is the longest), so New chat is icon-only there, as on
+   phones. The docked workspace has room for the word. */
+.dq-panel:not(.is-docked) .dq-new-chat {
+  width: 44px;
+  padding: 0;
+}
+
+.dq-panel:not(.is-docked) .dq-new-chat span {
+  display: none;
+}
+
 .dq-new-chat:hover,
 .dq-close:hover {
   border-color: rgba(255, 255, 255, 0.4);
@@ -301,14 +329,22 @@
   animation: dqTurnIn var(--dur-med) var(--ease-base) both;
 }
 
+/* Dr. Quack greets beside the welcome copy, so the starters stay in view. */
+.dq-welcome-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* The full portrait, shoulders running off the badge's rim. */
 .dq-welcome-mark {
-  display: inline-grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border: 1px solid rgba(14, 124, 130, 0.18);
-  border-radius: var(--dq-radius-inner);
-  background: var(--dq-wash);
+  width: 80px;
+  height: 80px;
+}
+
+.dq-panel.is-docked .dq-welcome-mark {
+  width: 88px;
+  height: 88px;
 }
 
 .dq-welcome-copy {
@@ -421,7 +457,7 @@
 .dq-turn {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
   animation: dqTurnIn var(--dur-fast) var(--ease-base) both;
 }
@@ -433,10 +469,10 @@
 .dq-turn-avatar {
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   flex: none;
-  margin-top: 1px;
+  margin-top: -2px;
   border: 1px solid rgba(14, 124, 130, 0.18);
   border-radius: var(--rounded-full);
   background: var(--dq-wash);
@@ -476,14 +512,19 @@
   white-space: pre-line;
 }
 
-/* ---------- Typing ---------- */
+/* ---------- Typing: Dr. Quack, thinking, beside the dots ---------- */
+.dq-typing-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  animation: dqTurnIn var(--dur-fast) var(--ease-base) both;
+}
+
 .dq-typing {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  align-self: flex-start;
   width: max-content;
-  margin-left: 38px;
   padding: 9px 14px;
   border: 1px solid var(--dq-line);
   border-radius: var(--rounded-full);
@@ -1085,14 +1126,6 @@
   background: var(--dq-wash);
 }
 
-/* The duck's avatar shows a soft ring while it listens or talks. */
-.dq-head-avatar[data-voice='listening'] {
-  box-shadow: 0 0 0 3px var(--dq-live);
-}
-
-.dq-head-avatar[data-voice='speaking'] {
-  animation: dqSpeakRing 1.1s var(--ease-base) infinite;
-}
 
 @keyframes dqMicPulse {
   0%,
@@ -1104,15 +1137,6 @@
   }
 }
 
-@keyframes dqSpeakRing {
-  0%,
-  100% {
-    box-shadow: 0 0 0 2px var(--dq-live);
-  }
-  50% {
-    box-shadow: 0 0 0 5px var(--dq-live);
-  }
-}
 
 @media (max-width: 400px) {
   .dq-io-option {
@@ -1137,13 +1161,8 @@
     transition: none;
   }
 
-  .dq-mic[aria-pressed='true'],
-  .dq-head-avatar[data-voice='speaking'] {
+  .dq-mic[aria-pressed='true'] {
     animation: none;
-  }
-
-  .dq-head-avatar[data-voice='speaking'] {
-    box-shadow: 0 0 0 3px var(--dq-live);
   }
 
   .dq-mic:active:not(:disabled) {
@@ -1266,8 +1285,8 @@ body:has(.dq-fab) .toast-region {
 
 @media (max-width: 400px) {
   .dq-head-avatar {
-    width: 36px;
-    height: 36px;
+    width: 38px;
+    height: 38px;
   }
 
   .dq-status {
@@ -1285,9 +1304,9 @@ body:has(.dq-fab) .toast-region {
 
 @media (prefers-reduced-motion: reduce) {
   .dq-fab,
-  .dq-fab-mark svg,
   .dq-panel,
   .dq-welcome,
+  .dq-typing-row,
   .dq-turn,
   .dq-starter,
   .dq-starter-go,
@@ -1308,7 +1327,6 @@ body:has(.dq-fab) .toast-region {
     transform: none;
   }
 
-  .dq-fab:hover .dq-fab-mark svg,
   .dq-starter:hover .dq-starter-go,
   .dq-slip-cta:hover svg,
   .dq-link:hover svg {
@@ -1350,89 +1368,603 @@ body.dq-has-trigger .dq-fab {
   }
 }
 
-/* ---------- Header status reflects the duck's mood ---------- */
-.dq-head-avatar[data-mood='awaiting_approval'],
-.dq-head-avatar[data-mood='alert'] {
-  box-shadow: 0 0 0 2px var(--dq-amber);
+/* ---------- Dr. Quack mascot ----------
+   One articulated SVG (dr-quack-avatar.js): a head-and-shoulders portrait
+   of a cream duck in glasses, head mirror and lab coat. Poses are drawn
+   into the SVG; motion lives here, each part turning about its own joint in
+   the 64×64 drawing. Only transform and opacity animate. Loops run on the
+   live ducks (launcher, header, staff trigger, typing row); history ducks
+   carry .quack-duck--static and never move. */
+.quack-duck-svg {
+  display: block;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--rounded-full);
 }
 
-.dq-head-avatar[data-mood='celebrating'] {
-  box-shadow: 0 0 0 2px var(--dq-live);
+.quack-duck-svg :is(
+  .dq-duck-body,
+  .dq-duck-head,
+  .dq-duck-eyes,
+  .dq-duck-bill-lower,
+  .dq-duck-glint,
+  .dq-duck-wing-r
+) {
+  transform-box: view-box;
 }
 
-/* ---------- Duck avatar moods ---------- */
+.quack-duck-svg .dq-duck-body { transform-origin: 32px 64px; }
+.quack-duck-svg .dq-duck-head { transform-origin: 37px 40px; }
+.quack-duck-svg .dq-duck-eyes { transform-origin: 36.5px 22px; }
+.quack-duck-svg .dq-duck-bill-lower { transform-origin: 41px 30.8px; }
+.quack-duck-svg .dq-duck-glint { transform-origin: 35.6px 9.6px; }
+.quack-duck-svg .dq-duck-wing-r { transform-origin: 54px 60px; }
+
+/* Props, the mirror's lamp and the sound waves turn about their own boxes. */
+.quack-duck-svg :is(.dq-duck-props, .dq-duck-props > *, .dq-duck-beam, .dq-duck-voice-waves path) {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* The waves sit off the bill and pulse outward from it. */
+.quack-duck-svg .dq-duck-voice-waves path {
+  transform-origin: right center;
+}
+
+/* Sound waves only while listening or speaking. */
+.quack-duck-svg .dq-duck-voice-waves {
+  transition: opacity var(--dur-fast) var(--ease-base);
+}
+
+.quack-duck-svg:is([data-voice='listening'], [data-voice='speaking']) .dq-duck-voice-waves {
+  opacity: 1;
+}
+
+/* The wing waits below the shoulder, out of frame, until it waves. */
+.quack-duck-svg .dq-duck-wing-r {
+  opacity: 0;
+  transform: rotate(48deg);
+}
+
+/* Held poses. These stay when motion is reduced. */
+.quack-duck--thinking .dq-duck-head { transform: rotate(4deg); }
+.quack-duck--working .dq-duck-head { transform: rotate(-4deg); }
+.quack-duck--awaiting_approval .dq-duck-head { transform: rotate(-3deg); }
+.quack-duck-svg[data-voice='listening'] .dq-duck-head { transform: rotate(-6deg); }
+
+.quack-duck--celebrating .dq-duck-wing-r {
+  opacity: 1;
+  transform: none;
+}
+
+/* Idle: breathing and a blink every few seconds. */
+.quack-duck-svg .dq-duck-body {
+  animation: dqBreath 3.8s ease-in-out infinite;
+}
+
+.quack-duck-svg:not(.quack-duck--celebrating) .dq-duck-eyes {
+  animation: dqBlink 4.6s linear infinite;
+}
+
+/* Hello: a wing rises to wave and light catches the head mirror, once per
+   hover or keyboard focus. */
+:is(.dq-fab:hover, .dq-fab:focus-visible, .quack-trigger:hover, .quack-trigger:focus-visible, .dq-welcome-mark:hover)
+  .quack-duck--idle:not([data-voice]) .dq-duck-wing-r {
+  animation: dqHoverWave 1.3s ease-in-out both;
+}
+
+:is(.dq-fab:hover, .dq-fab:focus-visible, .quack-trigger:hover, .quack-trigger:focus-visible, .dq-welcome-mark:hover)
+  .quack-duck--idle:not([data-voice]) .dq-duck-head {
+  animation: dqHelloHead 1.3s var(--ease-base) both;
+}
+
+:is(.dq-fab:hover, .dq-fab:focus-visible, .quack-trigger:hover, .quack-trigger:focus-visible, .dq-welcome-mark:hover)
+  .quack-duck--idle .dq-duck-glint {
+  animation: dqMirrorGlint 700ms var(--ease-base) both;
+}
+
+/* Welcome: one greeting wave as the panel opens, then idle. */
+.quack-duck--welcome .dq-duck-wing-r {
+  animation: dqWelcomeWave 1.3s ease-in-out 220ms both;
+}
+
+.quack-duck--welcome .dq-duck-head {
+  animation: dqHelloHead 1.3s var(--ease-base) 220ms both;
+}
+
+.quack-duck--welcome .dq-duck-glint {
+  animation: dqMirrorGlint 700ms var(--ease-base) 320ms both;
+}
+
+/* Thinking: brow up, eyes on the thoughts rising beside him. */
+.quack-duck--thinking .dq-duck-head {
+  animation: dqThinkHead 3.6s ease-in-out infinite;
+}
+
+.quack-duck--thinking .dq-duck-props > * {
+  animation: dqThinkBubble 1.8s ease-in-out infinite;
+}
+
+.quack-duck--thinking .dq-duck-props > :last-child {
+  animation-delay: 0.3s;
+}
+
+/* Working: head down over the job, the mirror's lamp pulsing. */
+.quack-duck--working .dq-duck-body {
+  animation: dqWorkBob 0.95s ease-in-out infinite;
+}
+
+.quack-duck--working .dq-duck-head {
+  animation: dqWorkNod 0.95s ease-in-out infinite;
+}
+
+.quack-duck--working .dq-duck-beam {
+  animation: dqLampPulse 1.9s ease-in-out infinite;
+}
+
+.quack-duck--working .dq-duck-glint {
+  animation: dqGlintPulse 1.9s ease-in-out infinite;
+}
+
+/* Awaiting approval: an expectant look; the amber dot asks for a tap. */
+.quack-duck--awaiting_approval .dq-duck-head {
+  animation: dqAwaitTilt 2s ease-in-out infinite;
+}
+
+.quack-duck--awaiting_approval .dq-duck-badge {
+  animation: dqAmberPulse 2s ease-in-out infinite;
+}
+
+/* Celebrating: two hops, a raised wing pumping, sparkles. Settles to idle
+   on its own (dr-quack.js). */
+.quack-duck--celebrating .dq-duck-body {
+  animation: dqCelebrateHop 0.85s var(--ease-base) 2;
+}
+
+.quack-duck--celebrating .dq-duck-wing-r {
+  animation: dqCheer 0.42s ease-in-out 6 alternate;
+}
+
+.quack-duck--celebrating .dq-duck-sparkle {
+  animation: dqSparkleTwinkle 1.2s ease-in-out infinite;
+}
+
+.quack-duck--celebrating .dq-duck-sparkle + .dq-duck-sparkle {
+  animation-delay: 0.5s;
+}
+
+/* Alert: a two-beat nudge, then the caution sign holds steady. */
+.quack-duck--alert .dq-duck-body {
+  animation: dqAlertNudge 420ms ease-in-out 2;
+}
+
+.quack-duck--alert .dq-duck-props {
+  animation: dqCautionIn 420ms var(--ease-base) both;
+}
+
+/* Voice overlays any mood. Listening leans in; speaking works the lower bill. */
+.quack-duck-svg[data-voice='listening'] .dq-duck-head {
+  animation: dqListenTilt 2.4s ease-in-out infinite;
+}
+
+.quack-duck-svg[data-voice='speaking'] .dq-duck-head {
+  animation: dqTalkNod 840ms ease-in-out infinite;
+}
+
+.quack-duck-svg[data-voice='speaking'] .dq-duck-bill-lower {
+  animation: dqTalkBill 420ms ease-in-out infinite;
+}
+
+.quack-duck-svg:is([data-voice='listening'], [data-voice='speaking']) .dq-duck-voice-waves path {
+  animation: dqVoiceWave 1.2s ease-in-out infinite;
+}
+
+/* History stays still: past replies never animate. */
+.quack-duck-svg.quack-duck--static,
+.quack-duck-svg.quack-duck--static * {
+  animation: none !important;
+}
+
+/* ---------- Medallions ----------
+   Dr. Quack's badge: a clinic-teal disc with a pale rim, on the launcher,
+   the panel header, the welcome card and the staff trigger. Message
+   history uses the quiet wash disc instead. */
+.dq-fab-mark,
+.dq-head-avatar,
+.dq-welcome-mark,
 .quack-avatar {
-  display: inline-grid;
+  position: relative;
+  display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
-  background: #ffffff;
-  border: 2px solid #0e7c82;
-  flex-shrink: 0;
-  transition: border-color var(--dur-fast, 160ms) ease,
-    box-shadow var(--dur-fast, 160ms) ease;
+  flex: none;
+  box-sizing: border-box;
+  border: 2px solid var(--color-accent-wash);
+  border-radius: var(--rounded-full);
+  background: radial-gradient(circle at 50% 32%, var(--color-accent-bright), var(--color-accent-primary) 64%, var(--color-accent-deep));
 }
 
-.quack-avatar[data-mood='idle'],
-#quackBtnIcon[data-mood='idle'] {
-  border-color: #0e7c82;
+.dq-fab-mark > svg,
+.dq-head-avatar > svg,
+.dq-welcome-mark > svg,
+.quack-avatar > svg,
+.dq-turn-avatar > svg {
+  width: 100%;
+  height: 100%;
 }
 
-.quack-avatar[data-mood='thinking'],
-#quackBtnIcon[data-mood='thinking'] {
-  border-color: #4FB3BE;
-  box-shadow: 0 0 0 3px rgba(79, 179, 190, 0.25);
+.quack-avatar {
+  width: 2rem;
+  height: 2rem;
 }
 
-.quack-avatar[data-mood='working'],
-#quackBtnIcon[data-mood='working'] {
-  border-color: #0e7c82;
-  box-shadow: 0 0 0 3px rgba(14, 124, 130, 0.24);
+/* ---------- Status ring around the live avatars ----------
+   One ring per avatar: voice wins over mood. Cyan for live states, amber
+   only when the person is needed (approval, a heads-up). */
+.dq-fab-mark::after,
+.dq-head-avatar::after,
+.quack-avatar::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 2px solid var(--color-accent-bright);
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-base);
 }
 
-.quack-avatar[data-mood='awaiting_approval'],
-#quackBtnIcon[data-mood='awaiting_approval'] {
-  border-color: #f0a23b;
-  box-shadow: 0 0 0 3px rgba(240, 162, 59, 0.25);
+.dq-fab-mark::after,
+.quack-avatar::after {
+  inset: -4px;
 }
 
-.quack-avatar[data-mood='celebrating'],
-#quackBtnIcon[data-mood='celebrating'] {
-  border-color: #16a34a;
-  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.24);
+:is(.dq-fab-mark, .dq-head-avatar, .quack-avatar):is([data-mood='thinking'], [data-mood='working'], [data-mood='celebrating'])::after {
+  opacity: 0.7;
 }
 
-.quack-avatar[data-mood='alert'],
-#quackBtnIcon[data-mood='alert'] {
-  border-color: #d97706;
-  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.26);
+:is(.dq-fab-mark, .dq-head-avatar, .quack-avatar):is([data-mood='awaiting_approval'], [data-mood='alert'])::after {
+  border-color: var(--color-accent-focus);
+  opacity: 1;
 }
 
-.quack-duck--idle {
-  animation: quackIdleBob 3.4s ease-in-out infinite;
+:is(.dq-fab-mark, .dq-head-avatar, .quack-avatar)[data-mood='awaiting_approval']::after {
+  animation: dqRingPulse 2s ease-in-out infinite;
 }
 
-.quack-duck--thinking {
-  animation: quackThinkPulse 1.4s ease-in-out infinite;
+:is(.dq-fab-mark, .dq-head-avatar, .quack-avatar):is([data-voice='listening'], [data-voice='speaking'])::after {
+  border-color: var(--color-accent-bright);
+  opacity: 1;
 }
 
-.quack-duck--working {
-  animation: quackWorkBounce 0.8s ease-in-out infinite;
+:is(.dq-fab-mark, .dq-head-avatar, .quack-avatar)[data-voice='speaking']::after {
+  animation: dqRingPulse 1.1s ease-in-out infinite;
 }
 
-.quack-duck--awaiting_approval {
-  animation: quackAwaitNod 1.8s ease-in-out infinite;
+@keyframes dqBreath {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-0.8px);
+  }
 }
 
-.quack-duck--celebrating {
-  animation: quackCelebrate 0.9s var(--ease-out-expo, ease) 2;
+@keyframes dqBlink {
+  0%,
+  91%,
+  97%,
+  100% {
+    transform: scaleY(1);
+  }
+  94% {
+    transform: scaleY(0.1);
+  }
 }
 
-.quack-duck--alert {
-  animation: quackAlertNudge 0.45s ease-in-out 2;
+/* Rise into frame, wave twice, drop back out of sight. */
+@keyframes dqHoverWave {
+  0%,
+  100% {
+    transform: rotate(48deg);
+    opacity: 0;
+  }
+  18%,
+  82% {
+    transform: rotate(0deg);
+    opacity: 1;
+  }
+  32%,
+  60% {
+    transform: rotate(-12deg);
+    opacity: 1;
+  }
+  46%,
+  72% {
+    transform: rotate(6deg);
+    opacity: 1;
+  }
 }
 
+@keyframes dqWelcomeWave {
+  0%,
+  100% {
+    transform: rotate(48deg);
+    opacity: 0;
+  }
+  18%,
+  82% {
+    transform: rotate(0deg);
+    opacity: 1;
+  }
+  32%,
+  60% {
+    transform: rotate(-12deg);
+    opacity: 1;
+  }
+  46%,
+  72% {
+    transform: rotate(6deg);
+    opacity: 1;
+  }
+}
+
+@keyframes dqHelloHead {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  30%,
+  70% {
+    transform: rotate(-4deg);
+  }
+}
+
+@keyframes dqMirrorGlint {
+  from {
+    transform: rotate(-90deg);
+    opacity: 0;
+  }
+  55% {
+    opacity: 1;
+  }
+  to {
+    transform: rotate(0deg);
+    opacity: 1;
+  }
+}
+
+@keyframes dqThinkHead {
+  0%,
+  100% {
+    transform: rotate(3deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes dqThinkBubble {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translateY(-1.6px);
+    opacity: 1;
+  }
+}
+
+@keyframes dqWorkBob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.2px);
+  }
+}
+
+@keyframes dqWorkNod {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(-6deg);
+  }
+}
+
+@keyframes dqLampPulse {
+  0%,
+  100% {
+    transform: scale(0.8);
+    opacity: 0.5;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+
+@keyframes dqGlintPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes dqAwaitTilt {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(-5deg);
+  }
+}
+
+@keyframes dqAmberPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 0.8;
+  }
+}
+
+@keyframes dqCelebrateHop {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  35% {
+    transform: translateY(-3px) scale(1.02);
+  }
+  65% {
+    transform: translateY(0) scale(1.02, 0.98);
+  }
+}
+
+@keyframes dqCheer {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-14deg);
+  }
+}
+
+@keyframes dqSparkleTwinkle {
+  0%,
+  100% {
+    transform: scale(0.7) rotate(0deg);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.1) rotate(20deg);
+    opacity: 1;
+  }
+}
+
+@keyframes dqAlertNudge {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-2px);
+  }
+  75% {
+    transform: translateX(2px);
+  }
+}
+
+@keyframes dqCautionIn {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes dqListenTilt {
+  0%,
+  100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(-7.5deg);
+  }
+}
+
+@keyframes dqTalkNod {
+  0%,
+  100% {
+    transform: rotate(0deg) translateY(0);
+  }
+  50% {
+    transform: rotate(-2deg) translateY(0.4px);
+  }
+}
+
+@keyframes dqTalkBill {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  30% {
+    transform: rotate(-9deg);
+  }
+  55% {
+    transform: rotate(-2deg);
+  }
+  80% {
+    transform: rotate(-6deg);
+  }
+}
+
+@keyframes dqVoiceWave {
+  0%,
+  100% {
+    transform: scale(0.88);
+    opacity: 0.4;
+  }
+  50% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes dqRingPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.45;
+  }
+}
+
+@keyframes dqDotPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Reduced motion: the duck holds still in each mood's pose. Props, rings,
+   sound waves and the status label still say what is happening. */
+@media (prefers-reduced-motion: reduce) {
+  .quack-duck-svg,
+  .quack-duck-svg *,
+  .dq-fab-mark::after,
+  .dq-head-avatar::after,
+  .quack-avatar::after,
+  .dq-status .dq-live-dot {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .quack-duck-svg:is([data-voice='listening'], [data-voice='speaking']) .dq-duck-voice-waves {
+    opacity: 0.75;
+  }
+}
 
 /* ---------- Staff mode: plan stepper and approval cards ---------- */
 ul.quack-stepper {
@@ -1565,82 +2097,6 @@ ul.quack-stepper {
   flex-wrap: wrap;
   gap: 0.45rem;
   margin-top: 0.2rem;
-}
-
-@keyframes quackIdleBob {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-1px) rotate(-2deg);
-  }
-}
-
-@keyframes quackThinkPulse {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.06);
-  }
-}
-
-@keyframes quackWorkBounce {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-2.5px);
-  }
-}
-
-@keyframes quackAwaitNod {
-  0%,
-  100% {
-    transform: rotate(0deg);
-  }
-  50% {
-    transform: rotate(4deg);
-  }
-}
-
-@keyframes quackCelebrate {
-  0%,
-  100% {
-    transform: translateY(0) scale(1);
-  }
-  45% {
-    transform: translateY(-3px) scale(1.08);
-  }
-}
-
-@keyframes quackAlertNudge {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  25% {
-    transform: translateX(-2px);
-  }
-  75% {
-    transform: translateX(2px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .quack-avatar,
-  .quack-duck--idle,
-  .quack-duck--thinking,
-  .quack-duck--working,
-  .quack-duck--awaiting_approval,
-  .quack-duck--celebrating,
-  .quack-duck--alert {
-    animation: none;
-    transition: none;
-  }
 }
 
 /* A reply held back until its voice starts (voice mode). */

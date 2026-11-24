@@ -75,6 +75,9 @@
   border-radius: 50%;
   border: 2px solid var(--border-strong);
   background: var(--bg-card);
+  transition:
+    background-color var(--dur-hover) var(--ease-base),
+    border-color var(--dur-hover) var(--ease-base);
 }
 .visit-tracker li.is-done {
   color: var(--teal-dark);
@@ -118,7 +121,9 @@
 @media (prefers-reduced-motion: reduce) {
   .portal-card,
   .record-card,
-  .bill-kpi {
+  .bill-kpi,
+  .portal-table tbody tr,
+  .visit-tracker li::before {
     transition: none;
   }
   .portal-card:hover,
@@ -190,6 +195,12 @@
   padding: 0.7rem 0.85rem;
   border-bottom: 1px solid var(--border-subtle);
   text-align: left;
+}
+.portal-table tbody tr {
+  transition: background-color var(--dur-fast) var(--ease-base);
+}
+.portal-table tbody tr:hover {
+  background: var(--color-calm-mist);
 }
 .portal-table th {
   font-size: 0.78rem;

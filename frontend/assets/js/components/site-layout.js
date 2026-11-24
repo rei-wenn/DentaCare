@@ -2,7 +2,8 @@
 // and needs no backend, so the navigation works even when Supabase is down
 // (components/header-auth.js then swaps in "Hi, name" when signed in).
 // Also wires the skip-to-content link, sticky header scroll elevation,
-// [data-reveal] scroll transitions, and a polite aria-live announcer.
+// [data-reveal] scroll transitions, bounded [data-parallax] depth, and a
+// polite aria-live announcer.
 
 import { ROUTES } from '../core/routes.js';
 
@@ -65,19 +66,34 @@ function renderLayout() {
 
   const footerSlot = document.getElementById('footer-slot');
   if (footerSlot) {
-    const menu = NAV.map(([href, label]) => `<a href="${href}">${label}</a>`).join('');
+    const list = (items) => `<ul>${items.map(([href, label]) => `<li><a href="${href}">${label}</a></li>`).join('')}</ul>`;
     footerSlot.innerHTML =
-      '<footer class="site-footer" id="contact">' +
-      '<div class="footer-brand"><div class="brand brand-light">' +
-      `${TOOTH_WHITE}<span>DentaCare Clinic</span>` +
-      '</div></div>' +
-      '<div class="footer-info"><h3>Information</h3>' +
-      '<p><strong>Location</strong><br>Batangas, Philippines</p>' +
-      '<p><strong>Contact number</strong><br>+63 900 000 0000</p></div>' +
-      `<nav class="footer-menu" aria-label="Footer"><h3>Menu</h3>${menu}<a href="${ROUTES.privacy}">Privacy Policy</a><a href="${ROUTES.terms}">Terms of Care</a></nav>` +
+      '<footer class="site-footer" id="contact"><div class="footer-inner">' +
+      '<div class="footer-brand">' +
+      `<a class="brand brand-light" href="${ROUTES.home}" aria-label="DentaCare Clinic home">${TOOTH_WHITE}<span>DentaCare Clinic</span></a>` +
+      '<p class="footer-motto">Where Healthy Smiles Begin</p>' +
+      '<p class="footer-summary">Gentle family dental care with live online booking Monday to Saturday.</p>' +
+      `<a class="footer-cta" href="${ROUTES.book}">Book an appointment</a>` +
+      '</div>' +
+      `<nav class="footer-col" aria-labelledby="footerClinicTitle"><h2 id="footerClinicTitle">Clinic</h2>${list(NAV)}</nav>` +
+      '<nav class="footer-col" aria-labelledby="footerAccountTitle"><h2 id="footerAccountTitle">Patient account</h2>' +
+      list([
+        [ROUTES.login, 'Log in'],
+        [ROUTES.signup, 'Sign up'],
+        [ROUTES.portal, 'Patient Portal'],
+        [ROUTES.resetPassword, 'Reset password'],
+      ]) +
+      '</nav>' +
+      '<div class="footer-info">' +
+      '<div class="footer-info-head"><h2>Visit and hours</h2><span class="footer-sample">Sample details</span></div>' +
+      '<dl>' +
+      '<div><dt>Location</dt><dd>Batangas, Philippines</dd></div>' +
+      '<div><dt>Phone</dt><dd>+63 900 000 0000</dd></div>' +
+      '<div><dt>Hours</dt><dd>Mon to Sat, 9:00 AM to 5:00 PM · Sun closed</dd></div>' +
+      '</dl></div>' +
       '<div class="copyright"><p>&copy; 2026 DentaCare Clinic. All rights reserved.</p>' +
-      `<div class="footer-legal"><a href="${ROUTES.privacy}">Privacy Policy</a><a href="${ROUTES.terms}">Terms of Care</a></div>` +
-      '</div></footer>';
+      `<nav class="footer-legal" aria-label="Legal"><a href="${ROUTES.privacy}">Privacy Policy</a><a href="${ROUTES.terms}">Terms of Care</a></nav>` +
+      '</div></div></footer>';
   }
 
   if (!document.getElementById('siteLiveRegion')) {
@@ -90,6 +106,7 @@ function renderLayout() {
   }
 
   wireScrollReveal();
+  wireParallax();
 }
 
 function wireHeaderElevation(header) {
@@ -144,13 +161,21 @@ function wireMobileMenu(header) {
   });
 }
 
+// Homepage (body.home-ap) editorial sections join the same line-by-line reveal.
+// The bespoke hero (.hero-title) and the word-by-word promise
+// (#taglineRevealText) keep their own choreography in home.js.
 const LINE_TEXT_SELECTOR =
-  'h1:not(.hero-title), h2:not(#taglineRevealText), h3, .lp-lead, .section-sub, .page-hero p, .about-text p, .mv p, .problem-item p, .benefit-item p, .proof-row p, .values-grid p, .final-cta-inner p, .cta-band p, .service p, .lp-card p, .dentist p, .gallery-grid figcaption';
+  'h1:not(.hero-title), h2:not(#taglineRevealText), h3, .lp-lead, .section-sub, .page-hero p, .about-text p, .mv p, .problem-item p, .benefit-item p, .proof-row p, .values-grid p, .final-cta-inner p, .cta-band p, .service p, .lp-card p, .dentist p, .gallery-grid figcaption, ' +
+  '.ap-h1, .ap-h2, .ap-h3, .ap-lead, .promises h3, .promises p, .how-steps h3, .how-steps p, .close-title, .close-text, .ap-close-text, .values-ledger p, .note-list p, .auth-aside-list li';
 
 const LINE_GROUP_SELECTOR =
-  '.lp-head, .problem-item, .benefit-item, .editorial-media-stage, .service, .how-steps > li, .timeline-box, .proof-row, .faq-head, .faq-item, .final-cta-card, .about-text, .about-photo, .mv > div, .dentist, .gallery-grid > figure, .values-grid > div, .services-toolbar, .contact-info, .map, #inquiryForm';
+  '.lp-head, .problem-item, .benefit-item, .editorial-media-stage, .service, .how-steps > li, .timeline-box, .proof-row, .faq-head, .faq-item, .final-cta-card, .about-text, .about-photo, .mv > div, .dentist, .gallery-grid > figure, .values-grid > div, .services-toolbar, .contact-info, .map, #inquiryForm, ' +
+  '.section-head, .split-copy, .promises > li, .index-row, .plate, .visit-head, .timeline-tabs, .visit-panels, .close-inner, ' +
+  '.ap-section-head, .ap-plate, .ap-close-inner, .about-story-copy, .values-ledger > li, .note-list > li, .inquiry-copy';
 
-const TEXT_ONLY_GROUP_SELECTOR = '.lp-head, .faq-head, .about-text, .mv > div, .values-grid > div';
+// Groups whose lines carry the motion on their own (no extra group fade/lift).
+const TEXT_ONLY_GROUP_SELECTOR =
+  '.lp-head, .faq-head, .about-text, .mv > div, .values-grid > div, .section-head, .split-copy, .visit-head, .ap-section-head, .about-story-copy, .inquiry-copy';
 
 let isSplittingLines = false;
 
@@ -457,6 +482,77 @@ export function wireScrollReveal() {
     },
     { passive: true }
   );
+}
+
+// ---------- Bounded depth parallax ([data-parallax="0.06"]) ----------
+// Viewport-gated (IntersectionObserver) and rAF-throttled. Writes only the
+// --parallax-y custom property so CSS composes it with hover transforms; the
+// image's own CSS scale supplies the headroom that keeps its frame covered.
+const PARALLAX_MAX_PX = 22;
+// Must stay below half the CSS headroom scale (1.06 => 3% per edge).
+const PARALLAX_HEADROOM = 0.025;
+
+export function wireParallax() {
+  const nodes = [...document.querySelectorAll('[data-parallax]')];
+  if (!nodes.length) return;
+  const reduced = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  const compact = () => Boolean(window.matchMedia?.('(max-width: 760px)').matches);
+  const active = new Set();
+  let queued = false;
+  let cleared = false;
+
+  const clear = () => {
+    if (cleared) return;
+    cleared = true;
+    nodes.forEach((n) => n.style.setProperty('--parallax-y', '0px'));
+  };
+
+  const update = () => {
+    queued = false;
+    if (reduced() || compact()) {
+      clear();
+      return;
+    }
+    cleared = false;
+    const centerY = (window.innerHeight || 900) / 2;
+    for (const el of active) {
+      const speed = Number.parseFloat(el.dataset.parallax || '0');
+      if (!Number.isFinite(speed) || speed === 0) continue;
+      // Measure the untransformed frame so the offset never feeds back into itself.
+      const rect = (el.parentElement || el).getBoundingClientRect();
+      const limit = Math.min(PARALLAX_MAX_PX, rect.height * PARALLAX_HEADROOM);
+      const offset = (rect.top + rect.height / 2 - centerY) * speed;
+      const clamped = Math.max(-limit, Math.min(limit, offset));
+      el.style.setProperty('--parallax-y', `${clamped.toFixed(1)}px`);
+    }
+  };
+
+  const schedule = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(update);
+  };
+
+  if (typeof IntersectionObserver !== 'undefined') {
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) active.add(entry.target);
+          else active.delete(entry.target);
+        }
+        schedule();
+      },
+      { rootMargin: '120px 0px' }
+    );
+    nodes.forEach((n) => io.observe(n));
+  } else {
+    nodes.forEach((n) => active.add(n));
+  }
+
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule, { passive: true });
+  window.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('change', schedule);
+  schedule();
 }
 
 export function announcePolite(message) {

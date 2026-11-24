@@ -9,53 +9,72 @@
     <meta name="description" content="DentaCare Clinic: gentle, organized dental care with easy appointment scheduling." />
 
     <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="preload" href="assets/fonts/marcellus-400-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="assets/css/base.css" />
     <link rel="stylesheet" href="assets/css/layout.css" />
     <link rel="stylesheet" href="assets/css/components.css" />
+    <link rel="stylesheet" href="assets/css/editorial.css" />
     <link rel="stylesheet" href="assets/css/pages/account.css" />
 
     <script type="importmap">
       { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
     </script>
   </head>
-  <body>
+  <body class="ap-page auth-editorial">
     <!-- PART 1: Site header (injected by assets/js/components/site-layout.js) -->
     <div id="header-slot"></div>
-    <main class="auth-page">
-      <section class="auth-card">
-        <h1>Log in</h1>
-        <p class="auth-sub">Log in to book and view your appointments.</p>
-        <div class="form-status" id="notice" role="status"></div>
-
-        <form id="loginForm" novalidate>
-          <div class="field">
-            <label for="email">Email address</label>
-            <input type="email" id="email" autocomplete="email" spellcheck="false" />
-            <p class="field-msg" id="email-msg" aria-live="polite"></p>
+    <main class="auth-page" id="main-content">
+      <div class="auth-shell">
+        <aside class="auth-aside" aria-label="About your patient account">
+          <figure class="auth-aside-plate">
+            <picture>
+              <source type="image/webp" srcset="assets/images/photos/receptionArea-480.webp 480w, assets/images/photos/receptionArea-960.webp 960w" sizes="(max-width: 900px) 0px, 40vw" />
+              <img src="assets/images/photos/receptionArea-960.jpg" width="960" height="717" decoding="async" loading="lazy" alt="The clinic reception with a stone desk and armchairs" />
+            </picture>
+          </figure>
+          <div class="auth-aside-body">
+            <p class="auth-aside-title">Welcome back to DentaCare.</p>
+            <ul class="auth-aside-list">
+              <li>See your upcoming visits and their status</li>
+              <li>Reschedule or cancel online</li>
+              <li>Read your dentist's notes and receipts</li>
+            </ul>
+            <p class="auth-aside-motto">Where Healthy Smiles Begin</p>
           </div>
-          <div class="field">
-            <label for="password">Password</label>
-            <div class="pw-wrap">
-              <input type="password" id="password" autocomplete="current-password" />
-              <button type="button" class="pw-toggle" data-toggle-password="password" aria-pressed="false">Show</button>
+        </aside>
+        <section class="auth-card">
+          <h1>Log in</h1>
+          <p class="auth-sub">Log in to book a visit and manage your appointments.</p>
+          <div class="form-status" id="notice" role="status"></div>
+
+          <form id="loginForm" novalidate>
+            <div class="field">
+              <label for="email">Email address</label>
+              <input type="email" id="email" autocomplete="email" spellcheck="false" />
+              <p class="field-msg" id="email-msg" aria-live="polite"></p>
             </div>
-            <p class="field-msg" id="password-msg" aria-live="polite"></p>
-            <p class="note" style="text-align: right; margin-top: -0.25rem;">
-              <a href="account/reset-password.html" id="forgotPasswordLink">Forgot password?</a>
-            </p>
-          </div>
+            <div class="field">
+              <label for="password">Password</label>
+              <div class="pw-wrap">
+                <input type="password" id="password" autocomplete="current-password" />
+                <button type="button" class="pw-toggle" data-toggle-password="password" aria-pressed="false">Show</button>
+              </div>
+              <p class="field-msg" id="password-msg" aria-live="polite"></p>
+              <p class="forgot-link-row">
+                <a href="account/reset-password.html" id="forgotPasswordLink">Forgot password?</a>
+              </p>
+            </div>
 
-          <div class="form-status" id="status" role="alert"></div>
-          <button class="btn btn-solid btn-block" type="submit" id="submitBtn">Log in</button>
-        </form>
+            <div class="form-status" id="status" role="alert"></div>
+            <button class="ap-btn ap-btn--primary auth-submit" type="submit" id="submitBtn">Log in</button>
+          </form>
 
-        <p class="or"><span>or</span></p>
-        <button type="button" class="btn btn-google" id="googleBtn">Continue with Google</button>
-        <p class="auth-alt">New here? <a href="account/signup.html">Create an account</a></p>
-      </section>
+          <p class="or"><span>or</span></p>
+          <button type="button" class="btn btn-google" id="googleBtn">Continue with Google</button>
+          <p class="auth-alt">New to DentaCare? <a href="account/signup.html">Create an account</a></p>
+        </section>
+      </div>
     </main>
 
     <!-- PART 2: Site footer (injected by assets/js/components/site-layout.js) -->

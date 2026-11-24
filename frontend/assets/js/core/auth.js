@@ -1,6 +1,9 @@
 // Session + profile helpers, OAuth session settling, provider helpers, and
 // "where does this user go next?" rules.
 import { supabase } from './supabase.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+import { MSG, friendlyError } from './errors.js';
+import { ROUTES, route } from './routes.js';
 import {
   waitForOAuthSession as waitOAuthCore,
   getAuthProviders,
@@ -81,6 +84,54 @@ export async function getProfile() {
       role: 'patient',
     }
   );
+}
+
+// Is the Google provider switched on in the Supabase project? If it is off,
+// Supabase answers the sign-in link with a bare JSON error page, so check
+// first. If the check itself fails, assume it is on and let the redirect try.
+async function googleProviderEnabled() {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_ANON_KEY } });
+    if (!res.ok) return true;
+    const settings = await res.json();
+    return settings?.external?.google !== false;
+  } catch {
+    return true;
+  }
+}
+
+// "Continue with Google" (login and sign-up pages). Sends the browser to
+// Google and on to complete-profile.html, keeping a safe ?next= page.
+// Returns null once the redirect starts, or a message to show the user.
+export async function startGoogleSignIn(next = '') {
+  const safe = safeNext(next, '');
+  try {
+    if (safe) sessionStorage.setItem('dentacare:oauth-next', safe);
+    else sessionStorage.removeItem('dentacare:oauth-next');
+  } catch {
+    // storage blocked: complete-profile still reads ?next= from the URL
+  }
+  try {
+    if (!(await googleProviderEnabled())) {
+      console.warn('[DentaCare] Google sign-in is off. Enable it in Supabase: Authentication -> Sign In / Providers -> Google.');
+      return MSG.GOOGLE_DISABLED;
+    }
+    const target = route(ROUTES.completeProfile, safe ? { next: safe } : {});
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: pageUrl(target),
+        queryParams: { prompt: 'select_account' },
+        skipBrowserRedirect: true,
+      },
+    });
+    if (error) return friendlyError(error, MSG.GOOGLE_FAILED);
+    if (!data?.url) return MSG.GOOGLE_FAILED;
+    location.assign(data.url);
+    return null;
+  } catch (error) {
+    return friendlyError(error, MSG.GOOGLE_FAILED);
+  }
 }
 
 export async function signOut() {

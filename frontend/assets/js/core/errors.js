@@ -30,6 +30,7 @@ export const MSG = {
   EMAIL_SEND_LIMIT: 'We just sent you an email. Please wait a minute before asking for another.',
   LINK_EXPIRED: 'This link has expired or was already used. Log in to get a new one.',
   GOOGLE_FAILED: 'Google sign-in didn’t finish. Please try again.',
+  GOOGLE_DISABLED: 'Google sign-in isn’t available right now. Please use your email and password instead.',
   NOT_AUTHENTICATED: 'Your session has ended. Please log in again.',
   PROFILE_INCOMPLETE: 'Please choose a username to finish setting up your account.',
 

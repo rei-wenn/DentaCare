@@ -1,10 +1,12 @@
 // Home page (index.html):
-// 1. Keeps the hero background video playing on a loop (respecting reduced motion).
+// 1. Keeps the full bleed hero film playing on a loop (respecting reduced motion).
 // 2. Wires the interactive "Before Your First Visit" timeline tabs.
 // 3. Hydrates featured services from clinic-data.js (with static HTML fallback).
-// 4. Drives one authored scroll sequence (tagline, word by word), a booking-step
-//    progress cue, the hero handoff, and layered parallax depth through a single rAF loop.
+// 4. Drives one authored scroll sequence (tagline, word by word) and the booking-step
+//    progress hairline through a single rAF loop. Plate parallax ([data-parallax])
+//    is shared site-wide and lives in components/site-layout.js.
 // 5. Hero proof signal: the real next open time from get_available_slots.
+// 6. "Choose your dentist": a portrait stage that swaps the dentist card.
 import { getClinicData } from '../core/clinic-data.js';
 import { supabase } from '../core/supabase.js';
 import { fmtDate, fmtTime, todayInManila, dayOfWeek } from '../core/format.js';
@@ -106,6 +108,7 @@ function photoKeyFor(name) {
 async function initHomeData() {
   const data = await getClinicData();
   hydrateFeaturedServices(data.services);
+  initSpecialists(data.dentists);
   showNextOpenTime(data).catch(() => {});
 }
 
@@ -203,11 +206,11 @@ function hydrateFeaturedServices(services) {
   items.forEach((svc) => {
     const key = svc.photo_key || photoKeyFor(svc.name);
     const li = document.createElement('li');
-    li.className = 'service index-row';
+    li.className = 'service svc-card';
 
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'media';
+    btn.className = 'media svc-btn';
     btn.dataset.photo = key;
     btn.dataset.title = svc.name;
     btn.dataset.desc = svc.description || '';
@@ -215,87 +218,169 @@ function hydrateFeaturedServices(services) {
     btn.dataset.serviceId = String(svc.id ?? '');
     btn.setAttribute('aria-label', `View details: ${svc.name}`);
 
-    const go = span('index-go');
+    const photo = span('svc-photo');
+    photo.append(createPicture(key, '(max-width: 760px) 92vw, 25vw', 480, 360, ''));
+
+    const go = span('svc-go');
     go.setAttribute('aria-hidden', 'true');
     go.append(createArrowIcon());
+    const meta = span('svc-meta');
+    meta.append(span('svc-time', `${svc.duration_minutes ?? 30} min`), go);
 
-    btn.append(
-      span('index-name', svc.name),
-      span('index-desc', svc.description || ''),
-      span('index-time', `${svc.duration_minutes ?? 30} min`),
-      go
-    );
+    const body = span('svc-body');
+    body.append(span('svc-name', svc.name), span('svc-desc', svc.description || ''), meta);
+
+    btn.append(photo, body);
     li.append(btn);
     list.append(li);
   });
 }
 
-// ---------- Signature: the arch opens to full width as you scroll ----------
-// Wide screens with motion welcome only. Everything else keeps the static arch
-// that the CSS draws, so the film is always framed and readable.
-function initArchOpening() {
-  const hero = document.querySelector('.hero');
-  const track = hero?.querySelector('.hero-track');
-  const sticky = hero?.querySelector('.hero-sticky');
-  const slot = hero?.querySelector('.arch-slot');
-  const media = hero?.querySelector('.arch-media');
-  if (!hero || !track || !sticky || !slot || !media || !window.matchMedia) return;
+// Local photo set: <key>-480 / <key>-960 in WebP with a JPEG fallback.
+function createPicture(key, sizes, width, height, alt) {
+  const base = `assets/images/photos/${key}`;
+  const picture = document.createElement('picture');
+  const source = document.createElement('source');
+  source.type = 'image/webp';
+  source.srcset = `${base}-480.webp 480w, ${base}-960.webp 960w`;
+  source.sizes = sizes;
+  const img = document.createElement('img');
+  img.src = `${base}-480.jpg`;
+  img.width = width;
+  img.height = height;
+  img.loading = 'lazy';
+  img.decoding = 'async';
+  img.alt = alt;
+  picture.append(source, img);
+  return picture;
+}
 
-  const query = window.matchMedia('(min-width: 1024px) and (prefers-reduced-motion: no-preference)');
-  let queued = false;
+// ---------- PART 6: Choose your dentist ----------
+// The static HTML already shows the clinic's three dentists; live data replaces
+// the names, roles, bios and schedules. The database returns dentists sorted by
+// name, so portraits are matched by surname, never by list position.
+const DENTIST_PHOTOS = ['dentist1', 'dentist2', 'dentist3'];
+const PHOTO_BY_SURNAME = { 'de guzman': 'dentist1', montalbo: 'dentist2', casalme: 'dentist3' };
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-  const update = () => {
-    queued = false;
-    if (!hero.classList.contains('is-live')) return;
-    const vh = window.innerHeight || 900;
-    const t = track.getBoundingClientRect();
-    const travel = Math.max(1, (t.height - vh) * 0.82);
-    const p = Math.max(0, Math.min(1, -t.top / travel));
-    const st = sticky.getBoundingClientRect();
-    const sr = slot.getBoundingClientRect();
-    const k = 1 - p;
-    const top = (sr.top - st.top) * k;
-    const left = (sr.left - st.left) * k;
-    const right = (st.right - sr.right) * k;
-    const bottom = (st.bottom - sr.bottom) * k;
-    const radius = (sr.width / 2) * k;
-    media.style.clipPath = `inset(${top.toFixed(1)}px ${right.toFixed(1)}px ${bottom.toFixed(1)}px ${left.toFixed(1)}px round ${radius.toFixed(1)}px ${radius.toFixed(1)}px 0 0)`;
-    hero.style.setProperty('--p', p.toFixed(3));
-    // Once the opened film reaches the top of the viewport, the header turns light-on-veil.
-    document.body.classList.toggle('hero-under', top < 2 && t.bottom > 80);
-    media.style.setProperty('--ir', `${right.toFixed(1)}px`);
-    media.style.setProperty('--ib', `${bottom.toFixed(1)}px`);
-    media.style.setProperty('--il', `${left.toFixed(1)}px`);
-    // Keep the patient's face inside the closed arch; drift back to the true frame as it opens.
-    const faceShift = (sr.left + sr.width / 2) - st.width * 0.55;
-    media.style.setProperty('--vx', `${(faceShift * k).toFixed(1)}px`);
+// "Dr. Rheywen M. De Guzman" -> "De Guzman": everything after the middle initial.
+function shortName(fullName) {
+  const tokens = String(fullName || '').replace(/^Dr\.?\s+/i, '').trim().split(/\s+/);
+  const initial = tokens.map((t) => /^[A-Z]\.$/.test(t)).lastIndexOf(true);
+  const surname = initial >= 0 && initial < tokens.length - 1 ? tokens.slice(initial + 1) : tokens.slice(-1);
+  return surname.join(' ');
+}
+
+function clock(hhmm) {
+  const [h, m] = String(hhmm || '').split(':').map(Number);
+  if (Number.isNaN(h)) return '';
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  return `${((h + 11) % 12) + 1}:${String(m || 0).padStart(2, '0')} ${suffix}`;
+}
+
+function scheduleText(schedules = []) {
+  const rows = [...schedules].sort((a, b) => a.day_of_week - b.day_of_week);
+  if (!rows.length) return { days: 'Ask the clinic desk', hours: 'Varies by day' };
+  const days = rows.map((r) => DAY_NAMES[r.day_of_week]).filter(Boolean).join(', ');
+  const spans = [...new Set(rows.map((r) => `${clock(r.start_time)} to ${clock(r.end_time)}`))];
+  return { days, hours: spans.length === 1 ? spans[0] : 'Varies by day' };
+}
+
+function initSpecialists(dentists) {
+  const stage = document.getElementById('specialistTabs');
+  const card = document.getElementById('specialistCard');
+  if (!stage || !card || !dentists?.length) return;
+
+  const byId = (id) => document.getElementById(id);
+  const people = dentists.slice(0, 6).map((d, i) => {
+    const surname = shortName(d.full_name);
+    const isSample = String(d.id).startsWith('sample-');
+    return {
+      name: d.full_name,
+      surname,
+      role: d.specialization || 'Dentist',
+      bio: d.bio || '',
+      photo: PHOTO_BY_SURNAME[surname.toLowerCase()] || DENTIST_PHOTOS[i % DENTIST_PHOTOS.length],
+      // The booking page matches a real id, or a name for the sample roster.
+      href: `pages/appointment.html?dentist=${encodeURIComponent(isSample ? surname : d.id)}`,
+      ...scheduleText(d.schedules),
+    };
+  });
+
+  stage.textContent = '';
+  const buttons = people.map((p, i) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'spec-pick';
+    btn.setAttribute('role', 'tab');
+    btn.setAttribute('aria-controls', 'specialistCard');
+    const label = document.createElement('span');
+    label.className = 'spec-pick-name';
+    label.textContent = `Dr. ${p.surname}`;
+    btn.append(createPicture(p.photo, '(max-width: 760px) 30vw, 20vw', 480, 643, `Portrait of ${p.name}`), label);
+    stage.append(btn);
+    return btn;
+  });
+
+  const fill = (p) => {
+    byId('specRole').textContent = p.role;
+    byId('specName').textContent = p.name;
+    byId('specBio').textContent = p.bio;
+    byId('specDays').textContent = p.days;
+    byId('specHours').textContent = p.hours;
+    byId('specBookLabel').textContent = `Book with Dr. ${p.surname}`;
+    byId('specBook').href = p.href;
   };
-  const schedule = () => {
-    if (!queued) {
-      queued = true;
-      requestAnimationFrame(update);
+
+  const mark = (index) => {
+    buttons.forEach((b, i) => {
+      const active = i === index;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-selected', String(active));
+      b.tabIndex = active ? 0 : -1;
+    });
+  };
+
+  let current = 0;
+  let swapTimer = 0;
+  const select = (index, focus = false) => {
+    if (focus) buttons[index].focus();
+    if (index === current) return;
+    current = index;
+    mark(index);
+    window.clearTimeout(swapTimer);
+    if (reduceMotion()) {
+      fill(people[index]);
+      return;
     }
-  };
-  const apply = () => {
-    const live = query.matches;
-    hero.classList.toggle('is-live', live);
-    if (!live) {
-      media.style.clipPath = '';
-      hero.style.removeProperty('--p');
-      document.body.classList.remove('hero-under');
-    }
-    schedule();
+    // Fade the card out, swap its words, fade back in.
+    card.classList.add('is-swapping');
+    swapTimer = window.setTimeout(() => {
+      fill(people[index]);
+      card.classList.remove('is-swapping');
+    }, 220);
   };
 
-  window.addEventListener('scroll', schedule, { passive: true });
-  window.addEventListener('resize', schedule, { passive: true });
-  query.addEventListener?.('change', apply);
-  apply();
+  buttons.forEach((btn, i) => {
+    btn.addEventListener('click', () => select(i));
+    btn.addEventListener('keydown', (event) => {
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+      if (event.key === 'Home' || event.key === 'End') {
+        event.preventDefault();
+        select(event.key === 'Home' ? 0 : buttons.length - 1, true);
+      } else if (step) {
+        event.preventDefault();
+        select((i + step + buttons.length) % buttons.length, true);
+      }
+    });
+  });
+
+  mark(0);
+  fill(people[0]);
 }
 
 // ---------- PART 4: One scroll loop for home motion ----------
 const reduceMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-const compactMotion = () => Boolean(window.matchMedia?.('(max-width: 760px)').matches);
 const clamp01 = (value) => Math.max(0, Math.min(1, value));
 
 const scrollTasks = [];
@@ -381,28 +466,15 @@ function initTaglineReveal() {
   });
 }
 
-// ---------- Continuity: the hero hands off to the content ----------
-function initHeroHandoff() {
-  const hero = document.querySelector('.hero');
-  if (!hero) return;
-
-  scrollTasks.push(() => {
-    if (reduceMotion() || compactMotion()) {
-      hero.style.setProperty('--hero-out', '0');
-      return;
-    }
-    const rect = hero.getBoundingClientRect();
-    const progress = rect.height > 0 ? clamp01(-rect.top / rect.height) : 0;
-    hero.style.setProperty('--hero-out', progress.toFixed(3));
-  });
-}
-
 // ---------- Continuity: the three booking steps draw as they pass ----------
 function initStepperProgress() {
   const steps = document.querySelector('#howItWorks .how-steps');
   if (!steps) return;
   const badges = [...steps.querySelectorAll('.how-step-num')];
   if (!badges.length) return;
+
+  // Script arms the muted-until-passed numerals, so without it every step reads at full ink.
+  steps.classList.add('is-armed');
 
   scrollTasks.push(() => {
     if (reduceMotion()) {
@@ -426,58 +498,8 @@ function initStepperProgress() {
   });
 }
 
-// ---------- Layered depth parallax (bounded, viewport-gated) ----------
-function initLayeredParallax() {
-  const nodes = [...document.querySelectorAll('[data-parallax]')];
-  if (!nodes.length) return;
-
-  const active = new Set();
-  const clearAll = () => {
-    nodes.forEach((n) => {
-      n.style.transform = '';
-    });
-  };
-
-  if (typeof IntersectionObserver !== 'undefined') {
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) active.add(entry.target);
-          else active.delete(entry.target);
-        }
-        scheduleScrollUpdate();
-      },
-      { rootMargin: '120px 0px' }
-    );
-    nodes.forEach((n) => io.observe(n));
-  } else {
-    nodes.forEach((n) => active.add(n));
-  }
-
-  scrollTasks.push(() => {
-    if (reduceMotion() || compactMotion()) {
-      clearAll();
-      return;
-    }
-    const vh = window.innerHeight || 900;
-    const centerY = vh / 2;
-    const targets = active.size ? active : nodes;
-    for (const el of targets) {
-      const speed = Number.parseFloat(el.dataset.parallax || '0');
-      if (!Number.isFinite(speed) || speed === 0) continue;
-      const rect = el.getBoundingClientRect();
-      const offset = (rect.top + rect.height / 2 - centerY) * speed;
-      const clamped = Math.max(-28, Math.min(28, offset));
-      el.style.transform = `translate3d(0, ${clamped.toFixed(1)}px, 0)`;
-    }
-  });
-}
-
 wireServiceCardClicks();
-initArchOpening();
 initTaglineReveal();
-initHeroHandoff();
 initStepperProgress();
-initLayeredParallax();
 initHomeData();
 scheduleScrollUpdate();

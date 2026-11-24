@@ -1,0 +1,442 @@
+/* DentaCare - Apothecary Editorial, shared by the public inner pages and auth
+   pages (body.ap-page): About, Services, Contact, Log in and Sign up.
+   The same world as the homepage (home.css, body.home-ap): cool porcelain stone
+   ground, deep spruce ink and bands, sage-mist plates, hairline rules instead of
+   cards, Marcellus at size over Manrope, and one clinical-teal action colour.
+   Fonts are self-hosted under assets/fonts; these pages load no Google Fonts. */
+
+@font-face {
+  font-family: "Marcellus";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/marcellus-400-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Marcellus";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/marcellus-400-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../fonts/manrope-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../fonts/manrope-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* ---------- World tokens (same values as body.home-ap) ---------- */
+body.ap-page {
+  --ap-stone: #EEF2F0;      /* cool porcelain stone ground */
+  --ap-white: #FFFFFF;
+  --ap-mist: #E1EAE6;       /* sage-mist plates */
+  --ap-rule: #C6D3CE;       /* hairline */
+  --ap-field: #7A938E;      /* field outline, 3.2:1 on white */
+  --ap-ink: #132E31;        /* deep spruce: text and rules */
+  --ap-ink-2: #3D5654;      /* secondary text, 7.4:1 on stone */
+  --ap-spruce: #0F2629;     /* band ground */
+  --ap-on-dark: #E9F1EE;
+  --ap-on-dark-2: #B5CBC6;  /* secondary on spruce, 9:1 */
+  --ap-teal: #0E7C82;       /* the one action colour */
+  --ap-teal-deep: #095D62;
+  --ap-serif: "Marcellus", "Times New Roman", serif;
+  --ap-sans: "Manrope", system-ui, sans-serif;
+  --ap-ease: var(--ease-base, cubic-bezier(0.22, 1, 0.36, 1));
+  --ap-gutter: clamp(16px, 5vw, 72px);
+
+  background: var(--ap-stone);
+  color: var(--ap-ink);
+  font-family: var(--ap-sans);
+  font-variant-numeric: tabular-nums;
+  caret-color: var(--ap-teal);
+  accent-color: var(--ap-teal);
+  scrollbar-color: #9DB2AD var(--ap-stone);
+}
+body.ap-page ::selection {
+  background: var(--ap-ink);
+  color: var(--ap-on-dark);
+}
+body.ap-page :focus-visible {
+  outline: 2px solid var(--ap-teal);
+  outline-offset: 3px;
+}
+
+.ap-wrap {
+  width: 100%;
+  max-width: 1360px;
+  margin-inline: auto;
+  padding-inline: var(--ap-gutter);
+}
+
+/* ---------- Type ---------- */
+.ap-h1 {
+  font-family: var(--ap-serif);
+  font-weight: 400;
+  font-size: clamp(2.75rem, 1.6rem + 3.6vw, 4.75rem);
+  line-height: 1;
+  letter-spacing: -0.015em;
+  color: var(--ap-ink);
+  text-wrap: balance;
+  max-width: 16ch;
+}
+.ap-h2 {
+  font-family: var(--ap-serif);
+  font-weight: 400;
+  font-size: clamp(2.25rem, 1.5rem + 2.6vw, 3.75rem);
+  line-height: 1.04;
+  letter-spacing: -0.01em;
+  color: var(--ap-ink);
+  text-wrap: balance;
+  max-width: 16ch;
+}
+.ap-h3 {
+  font-family: var(--ap-serif);
+  font-weight: 400;
+  font-size: clamp(1.75rem, 1.3rem + 1.4vw, 2.5rem);
+  line-height: 1.1;
+  color: var(--ap-ink);
+  text-wrap: balance;
+}
+.ap-lead {
+  max-width: 46ch;
+  margin-top: 1.25rem;
+  font-size: 1.125rem;
+  line-height: 1.6;
+  color: var(--ap-ink-2);
+  text-wrap: pretty;
+}
+.ap-eyebrow {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ap-ink-2);
+}
+body.ap-page p {
+  text-wrap: pretty;
+}
+
+/* ---------- Page header: left-aligned, closed by a spruce rule ---------- */
+.ap-page-head {
+  padding-top: clamp(56px, 7vw, 112px);
+}
+.ap-page-head-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 1.5rem 3rem;
+  padding-bottom: clamp(32px, 4vw, 56px);
+  border-bottom: 1px solid var(--ap-ink);
+}
+.ap-page-head .ap-lead {
+  margin-top: 1.5rem;
+}
+
+/* ---------- Sections ---------- */
+.ap-section {
+  padding-block: clamp(72px, 9vw, 144px);
+}
+.ap-section--mist {
+  background: var(--ap-mist);
+}
+.ap-section-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+  align-items: end;
+  gap: 1rem 4rem;
+  margin-bottom: clamp(40px, 5vw, 72px);
+}
+.ap-section-head .ap-lead {
+  margin-top: 0;
+}
+
+/* ---------- Actions ---------- */
+.ap-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-height: 52px;
+  padding: 0 1.75rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font: 600 1rem/1 var(--ap-sans);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 300ms var(--ap-ease),
+    border-color 300ms var(--ap-ease),
+    color 300ms var(--ap-ease),
+    transform 200ms var(--ap-ease);
+}
+.ap-btn svg {
+  flex: none;
+  transition: transform 500ms var(--ap-ease);
+}
+.ap-btn:hover svg {
+  transform: translateX(4px);
+}
+.ap-btn:active {
+  transform: scale(0.98);
+}
+.ap-btn--primary {
+  background: var(--ap-teal);
+  color: #FFFFFF;
+}
+.ap-btn--primary:hover {
+  background: var(--ap-teal-deep);
+}
+.ap-btn--outline {
+  background: transparent;
+  border-color: var(--ap-ink);
+  color: var(--ap-ink);
+}
+.ap-btn--outline:hover {
+  background: var(--ap-ink);
+  color: var(--ap-on-dark);
+}
+.ap-btn:disabled,
+.ap-btn[aria-busy="true"] {
+  opacity: 0.7;
+  cursor: progress;
+  transform: none;
+}
+.ap-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ap-ink);
+  font: 600 1rem/1.3 var(--ap-sans);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: currentColor;
+  text-underline-offset: 6px;
+  cursor: pointer;
+  transition:
+    text-underline-offset 300ms var(--ap-ease),
+    color 300ms var(--ap-ease);
+}
+.ap-link:hover {
+  color: var(--ap-teal-deep);
+  text-underline-offset: 3px;
+}
+.ap-link--light {
+  color: var(--ap-on-dark);
+  text-decoration-color: rgba(233, 241, 238, 0.5);
+}
+.ap-link--light:hover {
+  color: #FFFFFF;
+  text-decoration-color: #FFFFFF;
+}
+.ap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.75rem;
+}
+
+/* ---------- Honest "Sample" marks: quiet hairline pill ---------- */
+body.ap-page .sample-badge {
+  padding: 0.125rem 0.6rem;
+  border: 1px solid var(--ap-rule);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ap-ink-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+/* ---------- Plates: square-edged photographs with a quiet caption ---------- */
+.ap-plate {
+  margin: 0;
+}
+.ap-plate picture {
+  display: block;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--ap-mist);
+}
+.ap-plate img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Bounded scroll depth (--parallax-y from site-layout.js) with a calm hover
+   zoom; the resting 1.06 scale keeps the frame covered while it drifts. */
+.ap-plate picture img {
+  --plate-scale: 1.06;
+  transform: translate3d(0, var(--parallax-y, 0px), 0) scale(var(--plate-scale));
+  transition: transform 700ms var(--ap-ease);
+}
+.ap-plate:hover picture img {
+  --plate-scale: 1.085;
+}
+.ap-plate figcaption {
+  margin-top: 0.85rem;
+  font-size: 0.8125rem;
+  letter-spacing: 0.04em;
+  color: var(--ap-ink-2);
+}
+
+/* ---------- Ruled ledger (label | value rows) ---------- */
+.ap-ledger {
+  margin: 0;
+  border-top: 1px solid var(--ap-ink);
+}
+.ap-ledger-row {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  gap: 0.5rem 1.25rem;
+  align-items: baseline;
+  padding: 1.1rem 0;
+  border-bottom: 1px solid var(--ap-rule);
+}
+.ap-ledger dt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ap-ink-2);
+}
+.ap-ledger dd {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  color: var(--ap-ink);
+}
+
+/* ---------- Closing band: Deep Spruce ---------- */
+.ap-close {
+  padding-block: clamp(88px, 11vw, 176px);
+  background: var(--ap-spruce);
+  color: var(--ap-on-dark);
+}
+.ap-close-inner {
+  display: grid;
+  justify-items: start;
+}
+.ap-close-title {
+  max-width: 14ch;
+  font-family: var(--ap-serif);
+  font-weight: 400;
+  font-size: clamp(2.5rem, 1.4rem + 4vw, 4.75rem);
+  line-height: 1.04;
+  letter-spacing: -0.015em;
+  color: #FFFFFF;
+  text-wrap: balance;
+}
+.ap-close-text {
+  max-width: 44ch;
+  margin-top: 1.5rem;
+  font-size: 1.125rem;
+  line-height: 1.6;
+  color: var(--ap-on-dark-2);
+}
+.ap-close .ap-actions {
+  margin-top: 2rem;
+}
+.ap-close .ap-btn--primary:focus-visible,
+.ap-close .ap-link:focus-visible {
+  outline-color: #FFFFFF;
+}
+.ap-close-motto {
+  margin-top: clamp(56px, 7vw, 104px);
+  font-family: var(--ap-serif);
+  font-size: 1.125rem;
+  color: var(--ap-on-dark-2);
+}
+
+/* ---------- Fields: flat white, hairline outline, teal focus ---------- */
+body.ap-page input,
+body.ap-page select,
+body.ap-page textarea {
+  min-height: 48px;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--ap-field);
+  border-radius: 4px;
+  background: var(--ap-white);
+  color: var(--ap-ink);
+}
+body.ap-page textarea {
+  min-height: 8rem;
+  resize: vertical;
+}
+body.ap-page input:hover,
+body.ap-page select:hover,
+body.ap-page textarea:hover {
+  border-color: var(--ap-ink-2);
+}
+body.ap-page input:focus-visible,
+body.ap-page select:focus-visible,
+body.ap-page textarea:focus-visible {
+  outline: 2px solid var(--ap-teal);
+  outline-offset: 1px;
+  border-color: var(--ap-teal);
+}
+body.ap-page input[aria-invalid="true"],
+body.ap-page select[aria-invalid="true"],
+body.ap-page textarea[aria-invalid="true"] {
+  border-color: #B3261E;
+  background: #FFF8F7;
+}
+body.ap-page label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ap-ink);
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 900px) {
+  .ap-section-head,
+  .ap-page-head-inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .ap-ledger-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+  .ap-btn {
+    padding: 0 1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ap-btn,
+  .ap-btn svg,
+  .ap-link,
+  .ap-plate picture img {
+    transition: none;
+  }
+  .ap-btn:hover svg,
+  .ap-btn:active {
+    transform: none;
+  }
+  /* Depth and hover zoom off; the picture rests unscaled. */
+  .ap-plate picture img,
+  .ap-plate:hover picture img {
+    --parallax-y: 0px;
+    --plate-scale: 1;
+  }
+}

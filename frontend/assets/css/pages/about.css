@@ -1,52 +1,62 @@
-/* DentaCare - About page (pages/about.html) */
-.values {
-  padding: 5rem 5vw;
-  text-align: center;
-}
-.values h2 {
-  font-size: clamp(2rem, 4vw, 2.5rem);
-  color: var(--ink);
-}
-.values-grid {
+/* DentaCare - About page (pages/about.html), Apothecary Editorial.
+   Shared primitives (.ap-*) live in assets/css/editorial.css. */
+
+/* ---------- Who we are: story beside a plate ---------- */
+.about-story-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 2.5rem;
-  margin-top: 2.5rem;
-  text-align: left;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(40px, 7vw, 128px);
 }
-.values-grid div {
-  border-top: 3px solid var(--teal);
-  padding-top: 1.25rem;
+.about-story-copy .ap-lead {
+  margin-top: 1.75rem;
 }
-.values-grid h3 {
-  font-size: 1.3rem;
-  color: var(--ink);
-  margin-bottom: 0.5rem;
+.about-story-copy p:not(.ap-lead) {
+  max-width: 52ch;
+  margin-top: 1.25rem;
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  color: var(--ap-ink-2);
 }
-.values-grid p {
-  color: var(--muted);
+.about-plate picture {
+  aspect-ratio: 4 / 5;
+}
+.about-plate img {
+  object-position: 50% 40%;
 }
 
-/* ---------- Dentists and clinic gallery ---------- */
-.team,
-.gallery {
-  padding: 5rem 5vw;
-  text-align: center;
-}
-.team h2,
-.gallery h2 {
-  font-size: clamp(2rem, 4vw, 2.5rem);
-  color: var(--ink);
-}
-.gallery {
-  background: var(--sky);
-}
-.team-grid,
-.gallery-grid {
+/* ---------- Mission and vision: ruled two-column band ---------- */
+.about-mv-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 2rem;
-  text-align: left;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.about-mv-item {
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--ap-ink);
+}
+.about-mv-item + .about-mv-item {
+  padding-left: clamp(32px, 5vw, 80px);
+  border-left: 1px solid var(--ap-rule);
+}
+.about-mv-item:first-child {
+  padding-right: clamp(32px, 5vw, 80px);
+}
+.about-mv-item p {
+  max-width: 40ch;
+  margin-top: 1rem;
+  font-size: 1.125rem;
+  line-height: 1.6;
+  color: var(--ap-ink-2);
+}
+
+/* ---------- Dentists: portrait plates ---------- */
+.about-sample {
+  margin-top: 1rem;
+}
+.team-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(32px, 4vw, 56px) clamp(24px, 3vw, 48px);
 }
 .dentist {
   display: flex;
@@ -54,10 +64,10 @@
 }
 .dentist-photo {
   aspect-ratio: 3 / 4;
-  border-radius: var(--radius-lg);
-  margin-bottom: 1rem;
+  margin-bottom: 1.25rem;
   overflow: hidden;
-  background: var(--mint);
+  border-radius: 2px;
+  background: var(--ap-mist);
 }
 .dentist-photo picture,
 .dentist-photo img {
@@ -66,32 +76,56 @@
   height: 100%;
   object-fit: cover;
 }
+.dentist-photo img {
+  transition: transform 700ms var(--ap-ease);
+}
+.dentist:hover .dentist-photo img {
+  transform: scale(1.035);
+}
 .dentist h3 {
-  font-size: 1.35rem;
-  color: var(--ink);
+  font-family: var(--ap-serif);
+  font-weight: 400;
+  font-size: clamp(1.375rem, 1.1rem + 0.7vw, 1.75rem);
+  line-height: 1.15;
+  letter-spacing: 0;
+  color: var(--ap-ink);
 }
 .dentist-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem;
-  margin: 0.5rem 0 0.65rem;
+  margin: 0.85rem 0 0.9rem;
+}
+/* Specialization reads as a ruled label, not a coloured chip. */
+.dentist-tags .badge {
+  padding: 0.125rem 0.6rem;
+  border: 1px solid var(--ap-ink);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ap-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 .dentist p {
-  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--ap-ink-2);
 }
-.dentist .btn {
-  margin-top: auto;
+.dentist .ap-link {
   align-self: flex-start;
-  padding-inline: 1.1rem;
+  margin-top: auto;
 }
-.dentist p + .btn {
-  margin-top: 1rem;
+.dentist p + .ap-link {
+  margin-top: 0.75rem;
 }
 
+/* ---------- Clinic spaces: captioned plates ---------- */
 .gallery-grid {
-  gap: 1.5rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(24px, 3vw, 48px);
 }
-.gallery figure {
+.gallery-grid figure {
   margin: 0;
 }
 .gallery-trigger {
@@ -101,9 +135,9 @@
   padding: 0;
   border: 0;
   aspect-ratio: 4 / 3;
-  border-radius: 12px;
+  border-radius: 2px;
   overflow: hidden;
-  background: var(--mint);
+  background: var(--ap-stone);
   cursor: zoom-in;
 }
 .gallery-trigger picture,
@@ -112,38 +146,102 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.4s var(--ease-out-expo);
+  transition: transform 700ms var(--ap-ease);
 }
 .gallery-trigger:hover img,
 .gallery-trigger:focus-visible img {
   transform: scale(1.05);
 }
-.gallery figcaption {
-  margin-top: 0.6rem;
-  color: var(--muted);
-  font-weight: 500;
+/* "Inspect" cue glides in on hover and focus. */
+.gallery-trigger::after {
+  content: "Inspect";
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.75rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(15, 38, 41, 0.88);
+  color: var(--ap-on-dark);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  opacity: 0;
+  transform: translate3d(0, 4px, 0);
+  transition:
+    opacity var(--dur-hover) var(--ap-ease),
+    transform var(--dur-hover) var(--ap-ease);
+  pointer-events: none;
+}
+.gallery-trigger:hover::after,
+.gallery-trigger:focus-visible::after {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+.gallery-grid figcaption {
+  margin-top: 0.85rem;
+  font-size: 0.8125rem;
+  letter-spacing: 0.04em;
+  color: var(--ap-ink-2);
 }
 
-/* Gallery Lightbox */
+/* ---------- What we stand for: numbered ledger ---------- */
+.values-ledger {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--ap-ink);
+}
+.values-ledger li {
+  padding: 2rem clamp(24px, 3vw, 48px) 0.5rem 0;
+}
+.values-ledger li + li {
+  padding-left: clamp(24px, 3vw, 48px);
+  border-left: 1px solid var(--ap-rule);
+}
+.values-num {
+  display: block;
+  margin-bottom: 1.5rem;
+  font-family: var(--ap-serif);
+  font-size: clamp(2.75rem, 2rem + 2vw, 4rem);
+  line-height: 1;
+  color: var(--ap-ink);
+}
+.values-ledger h3 {
+  font-family: var(--ap-serif);
+  font-weight: 400;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  color: var(--ap-ink);
+}
+.values-ledger p {
+  max-width: 34ch;
+  margin-top: 0.75rem;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--ap-ink-2);
+}
+
+/* ---------- Gallery lightbox: Deep Spruce with hairline controls ---------- */
 .lightbox {
   width: min(94vw, 960px);
   padding: 0;
-  border: 1px solid var(--border-subtle);
-  border-radius: 16px;
-  background: var(--ink);
-  color: var(--white);
+  border: 1px solid rgba(233, 241, 238, 0.14);
+  border-radius: 4px;
+  background: #0F2629;
+  color: #E9F1EE;
   overflow: hidden;
   box-shadow: var(--shadow-lg);
 }
 .lightbox::backdrop {
-  background: rgba(10, 51, 60, 0.8);
+  background: rgba(15, 38, 41, 0.82);
   backdrop-filter: blur(6px);
 }
 .lightbox-stage {
   position: relative;
   display: grid;
   place-items: center;
-  background: #061f24;
+  background: #0A1C1E;
 }
 .lightbox-stage img {
   display: block;
@@ -159,11 +257,11 @@
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.9rem 1.25rem;
-  background: var(--ink);
+  border-top: 1px solid rgba(233, 241, 238, 0.14);
 }
 .lightbox-caption {
-  font-size: 0.95rem;
-  font-weight: 500;
+  font-family: var(--ap-serif);
+  font-size: 1.125rem;
 }
 .lightbox-controls {
   display: flex;
@@ -171,9 +269,9 @@
   gap: 0.5rem;
 }
 .lightbox-counter {
-  font-size: 0.85rem;
-  color: #cfe4e4;
   min-width: 3.5rem;
+  font-size: 0.875rem;
+  color: #B5CBC6;
   text-align: center;
 }
 .lightbox-btn {
@@ -182,56 +280,86 @@
   justify-content: center;
   min-width: var(--touch-min);
   min-height: var(--touch-min);
-  padding: 0.45rem 0.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--white);
-  font: inherit;
-  font-size: 0.95rem;
-  font-weight: 600;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid rgba(233, 241, 238, 0.32);
+  border-radius: 999px;
+  background: transparent;
+  color: #E9F1EE;
+  font: 600 0.9375rem/1 var(--ap-sans);
   cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ap-ease),
+    border-color var(--dur-fast) var(--ap-ease),
+    transform var(--dur-fast) var(--ap-ease);
 }
 .lightbox-btn:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(233, 241, 238, 0.1);
+  border-color: rgba(233, 241, 238, 0.6);
+}
+.lightbox-btn:active {
+  transform: scale(0.96);
+}
+.lightbox-btn:focus-visible {
+  outline-color: #FFFFFF;
 }
 
-.mv {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 3rem;
-  padding: 5rem 5vw;
-}
-.mv h2 {
-  font-size: clamp(2rem, 4vw, 2.5rem);
-  color: var(--ink);
-  margin-bottom: 0.75rem;
-}
-.mv p {
-  color: var(--muted);
-}
-
+/* ---------- Responsive ---------- */
 @media (max-width: 1000px) {
-  .values-grid,
-  .mv {
-    grid-template-columns: 1fr;
-    gap: 1.75rem;
+  .team-grid,
+  .gallery-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .values-ledger {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .values-ledger li,
+  .values-ledger li + li {
+    padding: 1.75rem 0;
+    border-left: 0;
+    border-bottom: 1px solid var(--ap-rule);
+  }
+  .values-num {
+    margin-bottom: 1rem;
+  }
+}
+@media (max-width: 900px) {
+  .about-story-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .about-plate picture {
+    aspect-ratio: 4 / 3;
   }
 }
 @media (max-width: 760px) {
-  .values,
-  .team,
-  .gallery,
-  .mv {
-    padding: 4rem 6vw;
-  }
+  .about-mv-grid,
   .team-grid,
   .gallery-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .about-mv-item:first-child,
+  .about-mv-item + .about-mv-item {
+    padding: 1.75rem 0 2rem;
+    border-left: 0;
+  }
+  .dentist-photo {
+    aspect-ratio: 4 / 5;
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .gallery-trigger img {
+  .gallery-trigger img,
+  .gallery-trigger::after,
+  .dentist-photo img,
+  .lightbox-btn {
     transition: none;
+  }
+  .gallery-trigger:hover img,
+  .gallery-trigger:focus-visible img,
+  .gallery-trigger::after,
+  .gallery-trigger:hover::after,
+  .gallery-trigger:focus-visible::after,
+  .dentist:hover .dentist-photo img,
+  .lightbox-btn:active {
+    transform: none;
   }
 }
