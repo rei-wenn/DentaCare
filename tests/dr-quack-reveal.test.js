@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { splitForSpeech, wordLengthAt } from '../frontend/assets/js/components/dr-quack-voice.js';
+import { splitForSpeech, splitLead, tidyTranscript, wordLengthAt } from '../frontend/assets/js/components/dr-quack-voice.js';
 import { alignSpokenWords } from '../frontend/assets/js/components/dr-quack-reveal.js';
 
 test('speech chunks: one sentence each, but never split after Dr. or a.m.', () => {
@@ -42,4 +42,24 @@ test('spoken wording that differs from the screen still lines up', () => {
 test('word boundaries without charLength still cover the whole word', () => {
   assert.equal(wordLengthAt('Good afternoon, sir.', 5), 10);
   assert.equal(wordLengthAt('Good afternoon', 4), 0);
+});
+
+test('the voice starts on a short lead sentence while the rest is still being made', () => {
+  assert.deepEqual(splitLead('Certainly. We open at nine in the morning, Monday to Saturday. Anything else?'), [
+    'Certainly. We open at nine in the morning, Monday to Saturday.',
+    'Anything else?',
+  ]);
+  assert.deepEqual(splitLead('We are open Monday to Saturday.'), ['We are open Monday to Saturday.']);
+  assert.deepEqual(splitLead(''), []);
+});
+
+test('transcripts write "doctor" the way the person meant it', () => {
+  assert.equal(tidyTranscript('hi doctor quack'), 'Hi Dr. Quack');
+  assert.equal(tidyTranscript('dock quack what are your hours'), 'Dr. Quack what are your hours');
+  assert.equal(tidyTranscript('Hello dr quack, is doctor Casalme free?'), 'Hello Dr. Quack, is Dr. Casalme free?');
+  assert.equal(tidyTranscript('do you know dr kasal me'), 'Do you know Dr. Kasal me');
+  assert.equal(tidyTranscript('Doktor Montalbo please'), 'Dr. Montalbo please');
+  assert.equal(tidyTranscript('I need to see a doctor'), 'I need to see a doctor');
+  assert.equal(tidyTranscript('my docter said so'), 'My doctor said so');
+  assert.equal(tidyTranscript('  '), '');
 });

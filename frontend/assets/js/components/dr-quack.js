@@ -436,8 +436,9 @@ export function mountDrQuack() {
 
   // Spoken replies still being revealed. All shown in full when speech stops.
   const pendingReveals = new Set();
-  // The server voice can take 10+ s to generate; a failed one falls back in ~1 s.
-  const REVEAL_TIMEOUT_MS = 15000;
+  // The voice starts within ~2.5 s (the device's voice takes over when the
+  // server's is slow); a reply never waits longer than this for it.
+  const REVEAL_TIMEOUT_MS = 5000;
 
   /**
    * In voice mode a reply is written out as Dr. Quack says it: the typing

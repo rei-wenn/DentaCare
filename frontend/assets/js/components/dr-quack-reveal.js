@@ -1,5 +1,6 @@
-// Voice mode: a reply's text appears word by word as Dr. Quack says it, the
-// way a live voice assistant does, instead of the whole block at once.
+// Voice mode: a reply's text is typed out word by word, behind a caret, as
+// Dr. Quack says it, the way a live voice assistant does, instead of the
+// whole block at once.
 //
 // The bubble is rendered in full first (bold, lists and all), then each word
 // is wrapped in a span that stays hidden until the voice gets to it. Blocks
@@ -14,6 +15,12 @@ const SHOWN_CLASS = 'is-on';
 const REVEALING_CLASS = 'dq-revealing';
 const LATER_CLASS = 'dq-reveal-later';
 const TEXT_BLOCKS = '.dq-md-p, .dq-md-list';
+/** The word the caret sits after while the reply is being typed. */
+const CARET_CLASS = 'is-caret';
+/** Pace of the typing between voice updates. */
+const TYPE_STEP_MS = 45;
+/** Past this many words behind, several are typed per step. */
+const TYPE_BURST_AFTER = 4;
 
 /** Wrap every word under `root` in a hidden span. Returns the spans in reading order. */
 function wrapWords(root, doc) {
@@ -108,10 +115,13 @@ export function prepareWordReveal(bubble, { doc = document, onGrow = null } = {}
   bubble.setAttribute('aria-busy', 'true');
 
   let shown = 0;
+  let target = 0;
+  let typeTimer = 0;
   const state = { done: false, progress, finish };
 
-  function showUpTo(count) {
+  function reveal(count) {
     if (count <= shown) return;
+    words[shown - 1]?.classList.remove(CARET_CLASS);
     for (; shown < count; shown++) {
       const word = words[shown];
       word.classList.add(SHOWN_CLASS);
@@ -119,7 +129,26 @@ export function prepareWordReveal(bubble, { doc = document, onGrow = null } = {}
         if (el.dataset && 'pending' in el.dataset) delete el.dataset.pending;
       }
     }
+    if (!state.done) words[shown - 1]?.classList.add(CARET_CLASS);
     onGrow?.();
+  }
+
+  // Words the voice has reached are typed out one after another behind a
+  // caret, never dropped in as a block: a sentence that arrives whole (no
+  // word timings) is typed quickly, and a long backlog is typed in bigger
+  // steps so the text never falls behind the voice.
+  function typeNext() {
+    typeTimer = 0;
+    if (state.done) return;
+    const backlog = target - shown;
+    if (backlog <= 0) return;
+    reveal(shown + (backlog > TYPE_BURST_AFTER ? Math.ceil(backlog / TYPE_BURST_AFTER) : 1));
+    if (shown < target) typeTimer = setTimeout(typeNext, TYPE_STEP_MS);
+  }
+
+  function showUpTo(count) {
+    target = Math.max(target, Math.min(count, words.length));
+    if (!typeTimer && shown < target) typeNext();
   }
 
   let aligned = null;
@@ -143,7 +172,10 @@ export function prepareWordReveal(bubble, { doc = document, onGrow = null } = {}
   function finish() {
     if (state.done) return;
     state.done = true;
-    showUpTo(words.length);
+    clearTimeout(typeTimer);
+    typeTimer = 0;
+    reveal(words.length);
+    words[words.length - 1]?.classList.remove(CARET_CLASS);
     bubble.classList.remove(REVEALING_CLASS);
     bubble.removeAttribute('aria-busy');
     for (const el of bubble.querySelectorAll(`.${LATER_CLASS}`)) el.classList.remove(LATER_CLASS);

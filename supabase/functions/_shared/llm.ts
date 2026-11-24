@@ -266,6 +266,7 @@ export async function runLlmCompletion({
   totalBudgetMs = DEFAULT_TOTAL_BUDGET_MS,
   retryDelayMs = 700,
   hedgeAfterMs = Number(getEnv('LLM_HEDGE_MS') ?? DEFAULT_HEDGE_MS),
+  thinking,
 }: {
   model: string;
   systemPrompt: string;
@@ -279,6 +280,8 @@ export async function runLlmCompletion({
   retryDelayMs?: number;
   /** Ask a backup model too when the main one is this slow (ms); 0 = never. */
   hedgeAfterMs?: number;
+  /** Overrides LLM_THINKING for this call (voice replies ask for 'minimal'). */
+  thinking?: string;
 }): Promise<LlmCompletionResult> {
   const key = apiKey ?? getEnv('LLM_API_KEY') ?? getEnv('GEMINI_API_KEY') ?? getEnv('OPENAI_API_KEY');
   if (!key) {
@@ -340,7 +343,7 @@ export async function runLlmCompletion({
     basePayload.tools = [{ functionDeclarations: toGeminiFunctionDeclarations(tools) }];
   }
   // A model that refused a thinking level is asked again one level lower (remembered per model).
-  const thinkingLevel = (m: string) => thinkingOverride.get(m) ?? getEnv('LLM_THINKING') ?? 'minimal';
+  const thinkingLevel = (m: string) => thinkingOverride.get(m) ?? thinking ?? getEnv('LLM_THINKING') ?? 'minimal';
   const initFor = (m: string): RequestInit => {
     const thinkingConfig = geminiThinkingConfig(m, thinkingLevel(m));
     return {
