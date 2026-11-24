@@ -6,6 +6,7 @@
 // polite aria-live announcer.
 
 import { ROUTES } from '../core/routes.js';
+import { CLINIC_PHONE, CLINIC_EMAIL, CLINIC_SOCIAL, telHref, mailHref } from '../core/clinic-contact.js';
 
 // ---------- PART 1: Shared logo artwork ----------
 const TOOTH_TEAL =
@@ -88,9 +89,18 @@ function renderLayout() {
       '<div class="footer-info-head"><h2>Visit and hours</h2><span class="footer-sample">Sample details</span></div>' +
       '<dl>' +
       '<div><dt>Location</dt><dd>Batangas, Philippines</dd></div>' +
-      '<div><dt>Phone</dt><dd>+63 900 000 0000</dd></div>' +
-      '<div><dt>Hours</dt><dd>Mon to Sat, 9:00 AM to 5:00 PM · Sun closed</dd></div>' +
-      '</dl></div>' +
+      `<div><dt>Phone</dt><dd><a href="${telHref(CLINIC_PHONE)}">${CLINIC_PHONE}</a></dd></div>` +
+      `<div><dt>Email</dt><dd><a href="${mailHref(CLINIC_EMAIL)}">${CLINIC_EMAIL}</a></dd></div>` +
+      '<div><dt>Hours</dt><dd>Mon to Sat, 9:00 AM to 5:00 PM · Sun and public holidays closed</dd></div>' +
+      '</dl>' +
+      '<ul class="footer-social" aria-label="DentaCare on social media">' +
+      CLINIC_SOCIAL.map(
+        ({ label, href }) =>
+          `<li><a href="${href}" target="_blank" rel="noopener noreferrer">${label}<span class="sr-only"> (opens in a new tab)</span></a></li>`
+      ).join('') +
+      '</ul>' +
+      `<a class="footer-urgent" href="${ROUTES.contact}#urgent">Urgent dental problem?</a>` +
+      '</div>' +
       '<div class="copyright"><p>&copy; 2026 DentaCare Clinic. All rights reserved.</p>' +
       `<nav class="footer-legal" aria-label="Legal"><a href="${ROUTES.privacy}">Privacy Policy</a><a href="${ROUTES.terms}">Terms of Care</a></nav>` +
       '</div></div></footer>';

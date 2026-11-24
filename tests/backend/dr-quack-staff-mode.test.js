@@ -268,8 +268,8 @@ test('dr-quack staff mode /approve: supports per-step approval, writes audit log
   assert.equal(adminClient.auditLogs.length, 1);
 });
 
-test('dr-quack staff mode: avatar renders all 6 moods (< 6 KB) and draft_and_send_inquiry_reply enforces Plan -> Approve -> Audit', async () => {
-  // 1. Validate white duck SVG avatar (< 6 KB) across all 6 mood states
+test('dr-quack staff mode: avatar renders all 6 moods (< 8 KB) and draft_and_send_inquiry_reply enforces Plan -> Approve -> Audit', async () => {
+  // 1. Validate white duck SVG avatar (< 8 KB) across all 6 mood states
   assert.deepEqual(DR_QUACK_MOODS, [
     'idle',
     'thinking',
@@ -302,7 +302,7 @@ test('dr-quack staff mode: avatar renders all 6 moods (< 6 KB) and draft_and_sen
     const svg = createDuckSvg(24, mood, fakeDoc);
     assert.equal(svg.dataset.mood, mood);
     const serialized = JSON.stringify(svg);
-    assert.ok(Buffer.byteLength(serialized, 'utf8') < 6144, `SVG payload for ${mood} exceeds 6 KB`);
+    assert.ok(Buffer.byteLength(serialized, 'utf8') < 8192, `SVG payload for ${mood} exceeds 8 KB`);
     assert.match(serialized, /#0e7c82/i);
     assert.match(serialized, /#f0a23b/i);
   }

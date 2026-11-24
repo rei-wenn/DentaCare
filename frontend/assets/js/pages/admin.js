@@ -288,6 +288,8 @@ async function fetchAdminStore() {
     id: q.id,
     name: q.name,
     email: q.email,
+    phone: q.phone || '',
+    subject: q.subject || '',
     message: q.message,
     date: q.created_at || new Date().toISOString(),
     status: String(q.status || 'new').toLowerCase(),
@@ -1188,6 +1190,7 @@ function renderInquiries() {
           ' ',
           el('a', { href: 'mailto:' + q.email, textContent: q.email }),
           ' ',
+          ...(q.phone ? [el('a', { href: 'tel:' + q.phone.replace(/[^\d+]/g, ''), textContent: q.phone }), ' '] : []),
           el('small', { textContent: fmtDate(q.date) }),
           ' ',
           el('span', {
@@ -1195,13 +1198,14 @@ function renderInquiries() {
             textContent: q.status,
           })
         ),
+        ...(q.subject ? [el('p', {}, el('strong', { textContent: q.subject }))] : []),
         el('p', { textContent: q.message }),
         el(
           'div',
           { className: 'row' },
           el('a', {
             className: 'btn btn-solid',
-            href: 'mailto:' + q.email + '?subject=' + encodeURIComponent('Re: your inquiry to DentaCare Clinic'),
+            href: 'mailto:' + q.email + '?subject=' + encodeURIComponent(q.subject ? `Re: ${q.subject}` : 'Re: your inquiry to DentaCare Clinic'),
             textContent: 'Reply by email',
           }),
           flip

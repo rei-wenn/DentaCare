@@ -1,10 +1,13 @@
 // Contact page (pages/contact.html):
-// - Hydrates clinic address, phone, email, and hours from clinic-data.js
+// - Hydrates clinic address, tap-to-call phone, tap-to-email address, hours
+//   and the map pin from clinic-data.js
 // - Computes live Open / Closed status in Asia/Manila from clinic_info.clinic_hours
-// - Saves inquiries to public.inquiries and displays a "Message received" receipt card
+// - Saves inquiries (with optional phone and a subject) to public.inquiries
+//   and displays a "Message received" receipt card
 import { supabase } from '../core/supabase.js';
 import { getProfile } from '../core/auth.js';
 import { getClinicInfo } from '../core/clinic-data.js';
+import { telHref, mailHref } from '../core/clinic-contact.js';
 import { todayInManila } from '../core/format.js';
 
 const DAY_INDEX = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
@@ -86,8 +89,34 @@ async function hydrateContactInfo() {
   const statusEl = document.getElementById('clinicOpenStatus');
 
   if (addressEl && info.address) addressEl.textContent = info.address;
-  if (phoneEl && info.phone) phoneEl.textContent = info.phone;
-  if (emailEl && info.email) emailEl.textContent = info.email;
+  if (info.phone) {
+    if (phoneEl) {
+      phoneEl.textContent = info.phone;
+      phoneEl.href = telHref(info.phone);
+    }
+    const urgentPhone = document.getElementById('urgentPhone');
+    if (urgentPhone) {
+      urgentPhone.textContent = `Call ${info.phone}`;
+      urgentPhone.href = telHref(info.phone);
+    }
+  }
+  if (emailEl && info.email) {
+    emailEl.textContent = info.email;
+    emailEl.href = mailHref(info.email);
+  }
+
+  // Pin the map on the clinic's saved coordinates, so it shows the exact spot
+  // as soon as clinic_info holds the real ones.
+  const lat = Number(info.map_lat);
+  const lng = Number(info.map_lng);
+  if (Number.isFinite(lat) && Number.isFinite(lng) && (lat || lng)) {
+    const point = `${lat},${lng}`;
+    const mapEl = document.getElementById('clinicMap');
+    const dirEl = document.getElementById('clinicDirections');
+    const newSrc = `https://www.google.com/maps?q=${point}&z=16&output=embed`;
+    if (mapEl && mapEl.src !== newSrc) mapEl.src = newSrc;
+    if (dirEl) dirEl.href = `https://www.google.com/maps/dir/?api=1&destination=${point}`;
+  }
 
   const hours = Array.isArray(info.clinic_hours) ? info.clinic_hours : [];
   if (hoursEl && hours.length) {
@@ -115,6 +144,8 @@ const receipt = document.getElementById('inquiryReceipt');
 if (form) {
   const name = document.getElementById('inqName');
   const email = document.getElementById('inqEmail');
+  const phone = document.getElementById('inqPhone');
+  const subject = document.getElementById('inqSubject');
   const message = document.getElementById('inqText');
   const status = document.getElementById('inqMsg');
   const submit = form.querySelector('button[type="submit"]');
@@ -129,6 +160,7 @@ if (form) {
     if (profile) {
       if (!name.value) name.value = profile.full_name || profile.username || '';
       if (!email.value) email.value = profile.email || '';
+      if (phone && !phone.value) phone.value = profile.phone || '';
     }
   } catch {
     // Not signed in or offline: keep inputs empty.
@@ -138,6 +170,8 @@ if (form) {
     event.preventDefault();
     const from = name.value.trim();
     const address = email.value.trim().toLowerCase();
+    const tel = (phone?.value || '').trim();
+    const topic = (subject?.value || '').trim();
     const text = message.value.trim();
 
     if (!from) {
@@ -150,6 +184,16 @@ if (form) {
       email.focus();
       return;
     }
+    if (tel && !/^\+?[\d\s()-]{7,20}$/.test(tel)) {
+      say('Please enter a phone number using digits only, such as 0917 123 4567, or leave it empty.');
+      phone.focus();
+      return;
+    }
+    if (subject && !topic) {
+      say('Please choose a subject for your message.');
+      subject.focus();
+      return;
+    }
     if (text.length < 10) {
       say('Please tell us a little more (at least 10 characters).');
       message.focus();
@@ -159,11 +203,26 @@ if (form) {
     submit.disabled = true;
     say('Sending…');
 
-    const { data: inserted, error } = await supabase
+    const row = { name: from, email: address, message: text };
+    if (tel) row.phone = tel;
+    if (topic) row.subject = topic;
+
+    let { data: inserted, error } = await supabase
       .from('inquiries')
-      .insert({ name: from, email: address, message: text })
+      .insert(row)
       .select('id, created_at')
       .maybeSingle();
+
+    // Database not migrated yet (no phone/subject columns): keep the details
+    // by folding them into the message, so no inquiry is ever lost.
+    if (error && (tel || topic) && /column|schema cache|PGRST204|42703/i.test(`${error.code} ${error.message}`)) {
+      const header = [topic && `Subject: ${topic}`, tel && `Phone: ${tel}`].filter(Boolean).join('\n');
+      ({ data: inserted, error } = await supabase
+        .from('inquiries')
+        .insert({ name: from, email: address, message: `${header}\n\n${text}` })
+        .select('id, created_at')
+        .maybeSingle());
+    }
 
     submit.disabled = false;
     if (error) {
@@ -181,6 +240,13 @@ if (form) {
     if (receipt) {
       document.getElementById('receiptRef').textContent = shortRef;
       document.getElementById('receiptFrom').textContent = `${from} (${address})`;
+      const phoneRow = document.getElementById('receiptPhoneRow');
+      if (phoneRow) {
+        phoneRow.hidden = !tel;
+        document.getElementById('receiptPhone').textContent = tel;
+      }
+      const subjectEl = document.getElementById('receiptSubject');
+      if (subjectEl) subjectEl.textContent = topic || 'General question';
       document.getElementById('receiptCopy').textContent = text;
       form.hidden = true;
       receipt.hidden = false;
@@ -188,6 +254,17 @@ if (form) {
     } else {
       say(`Thank you. Reference ${shortRef} received — we will get back to you soon.`, true);
     }
+  });
+
+  // "Send an urgent inquiry" (and any link with data-subject) preselects the topic.
+  document.querySelectorAll('a[data-subject]').forEach((link) => {
+    link.addEventListener('click', () => {
+      if (subject) subject.value = link.dataset.subject;
+      if (receipt && !receipt.hidden) {
+        receipt.hidden = true;
+        form.hidden = false;
+      }
+    });
   });
 
   document.getElementById('sendAnotherBtn')?.addEventListener('click', () => {
