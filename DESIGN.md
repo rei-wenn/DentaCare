@@ -423,18 +423,18 @@ Five fixed status families, each with background, border, foreground and dot (`-
 **The Spruce Anchor Rule.** Dark spruce planes frame the experience (footer, CTA band, the opened hero arch's veil and the close, staff rail); content itself sits on porcelain, stone and white.
 
 ### Homepage (`body.home-ap`)
-A cooler, quieter version of the same mineral palette: stone instead of porcelain, mist plates instead of sage bands, and teal on one control.
-- **Porcelain Stone** (`ap-stone`): the homepage ground, never cream; also the scrollbar track.
-- **Plate Mist** (`ap-mist`): the tinted section band (treatments) and the colour behind plates while photos load.
-- **Hairline Sage-Grey** (`ap-rule`): 1px rules between rows of the index, promises, steps, timeline tabs and FAQ.
-- **Spruce Ink** (`ap-ink`): all homepage text and the heavier 1px rule that opens each ruled list; text selection is spruce with on-dark text.
-- **Quiet Ink** (`ap-ink-2`): lead copy, descriptions, captions (7.4:1 on stone).
-- **Band Spruce** (`ap-spruce`): the hero arch veil (58%, reached only as the arch opens), the 55% film control, the close band and the homepage footer.
-- **On-Dark** (`ap-on-dark`) and **On-Dark Quiet** (`ap-on-dark-2`): text, rules and controls on spruce; the quiet tone holds 9:1 on spruce. Rules on spruce are `ap-on-dark` at 28 to 45% opacity.
-- **Action Teal** (`ap-teal`) and **Deep Action Teal** (`ap-teal-deep`): the fill of the primary booking button and its hover; also the 2px homepage focus ring and the hover fill of a treatment row's arrow. Deep teal is the hover colour of underline links on light ground.
-- **White** (`ap-white`): primary-button text and the headline colour on spruce.
+The porcelain-and-spruce palette of the editorial pages, pushed cooler and lighter on the homepage (tokens prefixed `hp-` in `home.css`): blue-leaning stone and mist, a brighter sage, and mid-spruce fields instead of near-black ones. Roles are tokens (`--hp-ground`, `--hp-ink`, `--hp-accent` and so on); spruce fields remap them to on-dark values, so one set of rules serves both grounds.
+- **Porcelain Stone** (`hp-stone` #EBF1F3): the page ground, never cream; also the scrollbar track and the translucent header wash.
+- **Cool Mist** (`hp-mist` #DCE7EB): the alternate band (promises, FAQ), the active timeline tab and the pause control's hover.
+- **Lifted Porcelain** (`hp-porcelain` #F7FAFB): the dentist card and treatment cards on stone, edged with a 1px rule.
+- **Hairline Sage-Grey** (`hp-rule` #C3D1D6, strong #98AFB5): row rules, card edges, circle controls.
+- **Spruce Ink** (`hp-ink` #122C33, 12.8:1 on stone): headings and body; selection is spruce with stone text. **Quiet Ink** (`hp-ink-2` #3A5459) for lead copy and descriptions; `hp-ink-3` #476469 for captions (5:1 on mist).
+- **Bright Sage** (`hp-accent` #1E7A5C, 4.6:1 on stone, 5:1 on cards): numerals and small uppercase labels, including the eyebrow. **Display Sage** (`hp-accent-display` #2A8C68, 3.6:1, large text only) colours the second line of the hero headline. On spruce both become bright mint #9EE6C8 (6.9:1), which also colours "next visit?" in the close.
+- **Mid Spruce Field** (`hp-spruce` #1C4A4C): the tooth's arch niche, the care-promise band, the first-visit panel, and the close, which runs on into the footer. On it, text is #EEF5F7 (8.9:1), quiet text #BFD6DA (6.5:1), captions #9DBFC3 (5:1), rules on-dark at 20 and 42%.
+- **Action Teal** (`hp-teal` #0E7C82) and **Deep Action Teal** (`hp-teal-deep` #095D62): the fill of the Book pills on light ground (white text, 5:1) and their hover. On a spruce field teal would sit at 2:1 against the ground, so the Book pill there turns light: #EEF5F7 fill with deep-teal text (6.8:1), white on hover. Teal also marks what is current or in motion: the focus ring, the selected dentist's 2px frame, the steps progress line, the active timeline dot, the live next-open-time dot and the treatment arrow's hover fill. Deep teal is the link hover on light ground; on spruce the hover is sage.
+- **Gold** appears only in the 3D tooth's kintsugi veins, never in the page's CSS.
 
-**The One Teal Rule (homepage).** On the homepage, teal fills exactly one kind of control, "Book an appointment". Links underline in their own text colour, not teal; section bands are mist or spruce, never teal.
+**The One Teal Rule (homepage).** Teal fills only the Book pills on light ground (and the treatment arrow on hover); on spruce the Book pill is light. Links underline in their own text colour; bands are stone, mist or spruce, never teal. The header keeps the site-wide outlined spruce Book pill.
 
 ## Typography
 
@@ -604,7 +604,7 @@ The homepage's pill, underline link, plates and close band (shared through `edit
 One curve, `cubic-bezier(0.22, 1, 0.36, 1)` (`--ap-ease`), as site-wide. The only entrance is the hero: each of the three headline lines rises 0.35em and fades in over 1100ms (110ms apart), then sub copy, actions, ledger and arch fade in over 900ms after 380ms. On wide screens with motion allowed, scroll then drives the arch opening (see Hero arch). The promise sentence reveals word by word as it scrolls through the viewport, each word moving from 24% to full ink over 600ms; the script arms this, so without script the sentence is fully visible. Hovers run 300 to 500ms. Under reduced motion every animation is removed, transitions drop to 1ms, every word is lit and the film does not play.
 
 ### Homepage media
-The homepage's only photographs are the three dentist portraits (`dentist1-3`, WebP at 480 and 960w), served from the site itself. The hero is a WebGL porcelain molar with gold kintsugi veins on a dark stone plinth (`assets/js/components/hero-tooth.js`, three.js 0.170.0 from jsDelivr via the import map): it turns slowly, can be dragged to spin, pauses from the 44px round control, renders only while on screen and holds still under reduced motion. If WebGL is unavailable the stage stays empty and the copy carries the hero. The clinic films and room photos stay in `assets/` for the inner pages but are not used on the homepage. Provenance and licence for each photo lives in `frontend/assets/images/photos/README.md`.
+The homepage's only photographs are the three dentist portraits (`dentist1-3`, WebP at 480 and 960w), served from the site itself. The hero is a WebGL porcelain molar with gold kintsugi veins on a grey stone slab, standing in a spruce arch niche lit by a warm key and a cool sage rim (`assets/js/components/hero-tooth.js`, three.js 0.170.0 from jsDelivr via the import map): it turns slowly, can be dragged to spin, pauses from the 44px round control, renders only while on screen and holds still under reduced motion. If WebGL is unavailable the stage stays empty and the copy carries the hero. The clinic films and room photos stay in `assets/` for the inner pages but are not used on the homepage. Provenance and licence for each photo lives in `frontend/assets/images/photos/README.md`.
 
 ## Do's and Don'ts
 

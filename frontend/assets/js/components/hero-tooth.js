@@ -201,8 +201,8 @@ function buildPlinth(envMap) {
   const geometry = mergeVertices(raw);
   const pos = geometry.attributes.position;
   const colors = new Float32Array(pos.count * 3);
-  const light = new THREE.Color(0x6b645a);
-  const dark = new THREE.Color(0x2e2a25);
+  const light = new THREE.Color(0x707270);
+  const dark = new THREE.Color(0x2b2d2c);
   const c = new THREE.Color();
   const v = new THREE.Vector3();
   const dir = new THREE.Vector3();
@@ -294,12 +294,13 @@ export function mountHeroTooth(stage, { onPausedChange } = {}) {
   camera.position.set(0, 0.55, CAMERA_Z);
   camera.lookAt(0, -0.1, 0);
 
-  // Warm key light from the upper left, a gold rim from behind, a dim fill.
+  // Warm key light from the upper left, a cool sage rim from behind that lifts
+  // the silhouette off the spruce niche, and a dim fill bounced from it.
   const key = new THREE.DirectionalLight(0xffe2b8, 2.6);
   key.position.set(-3.2, 4.2, 3.4);
-  const rim = new THREE.DirectionalLight(0xd8b278, 2.4);
+  const rim = new THREE.DirectionalLight(0xc4e2d8, 2.2);
   rim.position.set(3.6, 2.2, -4.2);
-  const fill = new THREE.HemisphereLight(0xfff3e0, 0x1a160f, 0.5);
+  const fill = new THREE.HemisphereLight(0xfff3e0, 0x1c4a4c, 0.5);
   scene.add(key, rim, fill);
 
   const turntable = new THREE.Group();

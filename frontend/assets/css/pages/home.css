@@ -1,6 +1,10 @@
-/* DentaCare homepage (index.html): "Noir clinic".
-   A cinematic, dark clinic site: warm near black ground, ivory type, one
-   champagne gold accent for the primary action and small wayfinding labels.
+/* DentaCare homepage (index.html): "Porcelain and spruce".
+   The same world as the editorial pages (editorial.css): cool porcelain stone
+   ground, deep spruce ink, sage-mist bands, and full spruce fields for the
+   tooth's niche, the care promise, the first-visit panel and the close.
+   Clinical teal is kept for what acts: the Book pill, links, focus, the
+   selected dentist and progress. A sage green marks numerals and small labels.
+   Gold lives only in the tooth's kintsugi veins.
    Display: Marcellus (carved classical serif). Text and controls: Manrope.
    The hero centrepiece is a WebGL porcelain molar (components/hero-tooth.js);
    the only photographs on the page are the dentists' portraits. */
@@ -40,37 +44,74 @@
 
 /* ---------- World tokens ---------- */
 body.home-ap {
-  --nx-ground: #131209;     /* warm near black: page ground */
-  --nx-band: #181818;       /* alternate section band */
-  --nx-card: #1F1F1F;       /* cards and panels */
-  --nx-raise: #272727;      /* active tab, raised control */
-  --nx-ivory: #F4EFE6;      /* primary text */
-  --nx-ivory-2: #B9B2A5;    /* secondary text, 9:1 on ground */
-  --nx-ivory-3: #8E877A;    /* captions and labels, 5.4:1 on ground */
-  --nx-gold: #C8A46A;       /* the one accent */
-  --nx-gold-hi: #DABB86;
-  --nx-rule: rgba(244, 239, 230, 0.12);
-  --nx-rule-strong: rgba(244, 239, 230, 0.28);
-  --nx-serif: "Marcellus", "Times New Roman", serif;
-  --nx-sans: "Manrope", system-ui, sans-serif;
-  --nx-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Primitives, shared with editorial.css */
+  --hp-stone: #EBF1F3;      /* cool porcelain stone, a breath of blue */
+  --hp-mist: #DCE7EB;       /* cool mist */
+  --hp-porcelain: #F7FAFB;  /* lifted porcelain: cards on stone */
+  --hp-spruce: #1C4A4C;     /* mid spruce field */
+  --hp-teal: #0E7C82;       /* the one action colour; white on it is 5:1 */
+  --hp-teal-deep: #095D62;
+
+  /* Roles. Spruce fields remap these, so every rule below reads
+     the same tokens in both. */
+  --hp-ground: var(--hp-stone);     /* page ground */
+  --hp-band: var(--hp-mist);        /* alternate section band */
+  --hp-card: var(--hp-porcelain);   /* cards and panels */
+  --hp-raise: var(--hp-mist);       /* active tab, raised control */
+  --hp-ink: #122C33;        /* primary text, 12.8:1 on stone */
+  --hp-ink-2: #3A5459;      /* secondary text, 6.4:1 on mist */
+  --hp-ink-3: #476469;      /* captions, 5:1 on mist */
+  --hp-accent: #1E7A5C;     /* bright sage: numerals and small labels, 4.6:1 on stone, 5:1 on cards */
+  --hp-accent-display: #2A8C68; /* brighter sage for display lines only (3.6:1, large text) */
+  --hp-rule: #C3D1D6;
+  --hp-rule-strong: #98AFB5;
+  --hp-wash: rgba(235, 241, 243, 0.72); /* translucent stone, header and toggles */
+  --hp-serif: "Marcellus", "Times New Roman", serif;
+  --hp-sans: "Manrope", system-ui, sans-serif;
+  --hp-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --ap-gutter: clamp(16px, 5vw, 64px);
 
-  background: var(--nx-ground);
-  color: var(--nx-ivory);
-  font-family: var(--nx-sans);
+  background: var(--hp-ground);
+  color: var(--hp-ink);
+  font-family: var(--hp-sans);
   font-variant-numeric: tabular-nums;
-  caret-color: var(--nx-gold);
-  accent-color: var(--nx-gold);
-  color-scheme: dark;
-  scrollbar-color: #3A372F var(--nx-ground);
+  caret-color: var(--hp-teal);
+  accent-color: var(--hp-teal);
+  color-scheme: light;
+  scrollbar-color: var(--hp-rule-strong) var(--hp-stone);
 }
 body.home-ap ::selection {
-  background: var(--nx-gold);
-  color: var(--nx-ground);
+  background: var(--hp-ink);
+  color: var(--hp-stone);
+}
+
+/* Spruce fields: the tooth's niche, the care promise, the first-visit panel,
+   the close and the footer. Same rules, light ink. */
+body.home-ap .tooth-stage,
+body.home-ap .tagline-reveal,
+body.home-ap .visit,
+body.home-ap .close {
+  --hp-ground: var(--hp-spruce);
+  --hp-card: var(--hp-spruce);
+  --hp-raise: rgba(238, 245, 247, 0.12);
+  --hp-ink: #EEF5F7;        /* 8.9:1 on mid spruce */
+  --hp-ink-2: #BFD6DA;      /* 6.5:1 */
+  --hp-ink-3: #9DBFC3;      /* 5:1 */
+  --hp-accent: #9EE6C8;     /* bright mint, 6.9:1 */
+  --hp-accent-display: #9EE6C8;
+  --hp-rule: rgba(238, 245, 247, 0.2);
+  --hp-rule-strong: rgba(238, 245, 247, 0.42);
+  --hp-wash: rgba(28, 74, 76, 0.6);
+  color: var(--hp-ink);
+}
+body.home-ap .tagline-reveal ::selection,
+body.home-ap .visit ::selection,
+body.home-ap .close ::selection {
+  background: var(--hp-ink);
+  color: var(--hp-spruce);
 }
 body.home-ap :focus-visible {
-  outline: 2px solid var(--nx-gold);
+  outline: 2px solid var(--hp-teal);
   outline-offset: 4px;
 }
 
@@ -81,15 +122,16 @@ body.home-ap :focus-visible {
   padding-inline: var(--ap-gutter);
 }
 
-/* ---------- Header: a dark translucent bar with a gold outlined action ---------- */
+/* ---------- Header: a translucent stone bar in spruce ink; its Book pill keeps
+   the site-wide outlined spruce style from layout.css ---------- */
 body.home-ap .site-header {
   --hdr-ground: transparent;
-  --hdr-ink: var(--nx-ivory);
-  --hdr-ink-2: var(--nx-ivory-2);
-  --hdr-on-ink: var(--nx-ground);
-  --hdr-rule: var(--nx-rule);
-  --hdr-rule-strong: var(--nx-rule-strong);
-  --hdr-plate: rgba(244, 239, 230, 0.08);
+  --hdr-ink: var(--hp-ink);
+  --hdr-ink-2: var(--hp-ink-2);
+  --hdr-on-ink: var(--hp-stone);
+  --hdr-rule: var(--hp-rule);
+  --hdr-rule-strong: var(--hp-rule-strong);
+  --hdr-plate: var(--hp-mist);
   padding-inline: max(var(--ap-gutter), calc((100% - 1280px) / 2 + var(--ap-gutter)));
   background: transparent;
 }
@@ -100,29 +142,20 @@ body.home-ap .site-header::before {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: rgba(19, 18, 9, 0.55);
+  background: var(--hp-wash);
   backdrop-filter: blur(16px) saturate(120%);
   -webkit-backdrop-filter: blur(16px) saturate(120%);
-  transition: background-color 300ms var(--nx-ease);
+  transition: background-color 300ms var(--hp-ease);
 }
 body.home-ap .site-header.is-scrolled::before,
 body.home-ap .site-header.is-open::before {
-  background: rgba(19, 18, 9, 0.86);
+  background: rgba(235, 241, 243, 0.94);
 }
 body.home-ap .site-header .brand .care {
-  color: var(--nx-gold);
+  color: var(--hp-teal);
 }
 body.home-ap .site-header nav a[aria-current="page"] {
-  text-decoration-color: var(--nx-gold);
-}
-body.home-ap .site-header .auth .btn-solid {
-  border-color: var(--nx-gold);
-  color: var(--nx-gold);
-}
-body.home-ap .site-header .auth .btn-solid:hover {
-  border-color: var(--nx-gold);
-  background: var(--nx-gold);
-  color: var(--nx-ground);
+  text-decoration-color: var(--hp-teal);
 }
 
 /* ---------- Type ---------- */
@@ -130,8 +163,8 @@ body.home-ap .site-header .auth .btn-solid:hover {
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  color: var(--nx-gold);
-  font: 600 0.75rem/1rem var(--nx-sans);
+  color: var(--hp-accent);
+  font: 600 0.75rem/1rem var(--hp-sans);
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
@@ -142,21 +175,21 @@ body.home-ap .site-header .auth .btn-solid:hover {
   background: currentColor;
 }
 .ap-h2 {
-  font-family: var(--nx-serif);
+  font-family: var(--hp-serif);
   font-weight: 400;
   font-size: 3rem;
   line-height: 3rem;
   letter-spacing: -0.01em;
-  color: var(--nx-ivory);
+  color: var(--hp-ink);
   text-wrap: balance;
   max-width: 18ch;
 }
 .ap-h3 {
-  font-family: var(--nx-serif);
+  font-family: var(--hp-serif);
   font-weight: 400;
   font-size: 2.25rem;
   line-height: 2.5rem;
-  color: var(--nx-ivory);
+  color: var(--hp-ink);
   text-wrap: balance;
 }
 .ap-lead {
@@ -164,11 +197,11 @@ body.home-ap .site-header .auth .btn-solid:hover {
   margin-top: 16px;
   font-size: 1.125rem;
   line-height: 1.75rem;
-  color: var(--nx-ivory-2);
+  color: var(--hp-ink-2);
   text-wrap: pretty;
 }
 .gold {
-  color: var(--nx-gold);
+  color: var(--hp-accent-display);
   font-style: normal;
 }
 
@@ -182,14 +215,14 @@ body.home-ap .site-header .auth .btn-solid:hover {
   padding: 12px 24px;
   border: 1px solid transparent;
   border-radius: 9999px;
-  font: 600 1rem/1.5rem var(--nx-sans);
+  font: 600 1rem/1.5rem var(--hp-sans);
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 300ms var(--nx-ease), color 300ms var(--nx-ease), transform 500ms var(--nx-ease);
+  transition: background-color 300ms var(--hp-ease), color 300ms var(--hp-ease), transform 500ms var(--hp-ease);
 }
 .ap-btn svg {
   flex: none;
-  transition: transform 500ms var(--nx-ease);
+  transition: transform 500ms var(--hp-ease);
 }
 .ap-btn:hover svg {
   transform: translateX(4px);
@@ -198,30 +231,46 @@ body.home-ap .site-header .auth .btn-solid:hover {
   transform: scale(0.98);
 }
 .ap-btn--primary {
-  background: var(--nx-gold);
-  color: var(--nx-ground);
+  background: var(--hp-teal);
+  color: #FFFFFF;
 }
 .ap-btn--primary:hover {
-  background: var(--nx-gold-hi);
+  background: var(--hp-teal-deep);
 }
 .ap-btn--primary:focus-visible {
-  outline-color: var(--nx-ivory);
+  outline-color: var(--hp-ink);
+}
+/* On the mid-spruce bands teal would sit at 2:1 against the ground, so the
+   Book pill turns light there: porcelain fill, deep teal text (6.8:1). */
+body.home-ap .close .ap-btn--primary,
+body.home-ap .visit .ap-btn--primary {
+  background: var(--hp-ink);
+  color: var(--hp-teal-deep);
+}
+body.home-ap .close .ap-btn--primary:hover,
+body.home-ap .visit .ap-btn--primary:hover {
+  background: #FFFFFF;
 }
 .ap-link {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  color: var(--nx-ivory);
-  font: 600 1rem/1.5rem var(--nx-sans);
+  color: var(--hp-ink);
+  font: 600 1rem/1.5rem var(--hp-sans);
   text-decoration: underline;
   text-decoration-thickness: 1px;
-  text-decoration-color: var(--nx-gold);
+  text-decoration-color: currentColor;
   text-underline-offset: 8px;
-  transition: color 300ms var(--nx-ease), text-underline-offset 300ms var(--nx-ease);
+  transition: color 300ms var(--hp-ease), text-underline-offset 300ms var(--hp-ease);
 }
 .ap-link:hover {
-  color: var(--nx-gold);
+  color: var(--hp-teal-deep);
   text-underline-offset: 5px;
+}
+/* On spruce the deep teal hover would vanish; sage stays at 8.9:1. */
+body.home-ap .visit .ap-link:hover,
+body.home-ap .close .ap-link:hover {
+  color: var(--hp-accent);
 }
 
 /* =====================================================================
@@ -234,9 +283,7 @@ body.home-ap .site-header .auth .btn-solid:hover {
   min-height: max(640px, 100svh);
   margin-top: calc(-1 * var(--header-h));
   overflow: hidden;
-  background:
-    radial-gradient(52% 58% at 74% 46%, rgba(200, 164, 106, 0.16), rgba(200, 164, 106, 0) 70%),
-    linear-gradient(180deg, #0E0D07 0%, var(--nx-ground) 46%, var(--nx-ground) 100%);
+  background: var(--hp-stone);
   isolation: isolate;
 }
 .hero-inner {
@@ -254,9 +301,14 @@ body.home-ap .site-header .auth .btn-solid:hover {
   align-items: center;
   gap: 24px;
 }
+/* The tooth stands in a spruce niche: an arch with a round head and a square
+   foot (the oversized top radii resolve to exactly half the width). */
 .tooth-stage {
   position: relative;
   height: clamp(460px, 70vh, 740px);
+  overflow: hidden;
+  border-radius: 9999px 9999px 0 0;
+  background: var(--hp-spruce);
   transform: translate3d(0, var(--parallax-y, 0px), 0);
   cursor: grab;
   touch-action: pan-y;
@@ -267,14 +319,14 @@ body.home-ap .site-header .auth .btn-solid:hover {
 .tooth-stage.is-failed {
   visibility: hidden;
 }
-/* The lamp behind the tooth: a soft warm halo that breathes very slowly. */
+/* The lamp in the niche: a soft porcelain halo that breathes very slowly. */
 .tooth-glow {
   position: absolute;
   inset: 8% 6% 18%;
   border-radius: 9999px;
-  background: radial-gradient(closest-side, rgba(218, 187, 134, 0.22), rgba(200, 164, 106, 0.08) 55%, rgba(200, 164, 106, 0) 100%);
+  background: radial-gradient(closest-side, rgba(238, 245, 247, 0.2), rgba(158, 230, 200, 0.08) 55%, rgba(158, 230, 200, 0) 100%);
   filter: blur(8px);
-  animation: tooth-glow 9s var(--nx-ease) infinite alternate;
+  animation: tooth-glow 9s var(--hp-ease) infinite alternate;
   pointer-events: none;
 }
 @keyframes tooth-glow {
@@ -294,7 +346,7 @@ body.home-ap .site-header .auth .btn-solid:hover {
   height: 100%;
   opacity: 0;
   transform: translateY(24px) scale(0.96);
-  transition: opacity 1200ms var(--nx-ease), transform 1600ms var(--nx-ease);
+  transition: opacity 1200ms var(--hp-ease), transform 1600ms var(--hp-ease);
 }
 .tooth-stage.is-ready .tooth-canvas {
   opacity: 1;
@@ -304,7 +356,7 @@ body.home-ap .site-header .auth .btn-solid:hover {
   max-width: 680px;
 }
 .hero-copy > * {
-  animation: hero-rise 900ms var(--nx-ease) both;
+  animation: hero-rise 900ms var(--hp-ease) both;
 }
 .hero-copy > :nth-child(2) { animation-delay: 120ms; }
 .hero-copy > :nth-child(3) { animation-delay: 240ms; }
@@ -321,7 +373,7 @@ body.home-ap .site-header .auth .btn-solid:hover {
 }
 .hero-title {
   margin-top: 24px;
-  font-family: var(--nx-serif);
+  font-family: var(--hp-serif);
   font-weight: 400;
   font-size: 3.75rem;
   line-height: 3.75rem;
@@ -332,17 +384,17 @@ body.home-ap .site-header .auth .btn-solid:hover {
   width: fit-content;
 }
 .hero-line--ink {
-  color: var(--nx-ivory);
+  color: var(--hp-ink);
 }
 .hero-line--gold {
-  color: var(--nx-gold);
+  color: var(--hp-accent-display);
 }
 .hero-sub {
   max-width: 560px;
   margin-top: 24px;
   font-size: 1.125rem;
   line-height: 1.75rem;
-  color: var(--nx-ivory-2);
+  color: var(--hp-ink-2);
   text-wrap: pretty;
 }
 .hero-ctas {
@@ -361,8 +413,8 @@ body.home-ap .site-header .auth .btn-solid:hover {
   justify-content: space-between;
   gap: 32px;
   padding-top: 24px;
-  border-top: 1px solid var(--nx-rule);
-  animation: hero-rise 900ms var(--nx-ease) 480ms both;
+  border-top: 1px solid var(--hp-rule);
+  animation: hero-rise 900ms var(--hp-ease) 480ms both;
 }
 .hero-ledger {
   display: grid;
@@ -374,10 +426,8 @@ body.home-ap .site-header .auth .btn-solid:hover {
   display: flex;
   align-items: center;
   gap: 8px;
-  /* ivory-2, not ivory-3: the hero's warm glow lifts the ground, and the
-     quieter tone drops under 4.5:1 there. */
-  color: var(--nx-ivory-2);
-  font: 500 0.75rem/1rem var(--nx-sans);
+  color: var(--hp-ink-2);
+  font: 500 0.75rem/1rem var(--hp-sans);
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
@@ -387,15 +437,15 @@ body.home-ap .site-header .auth .btn-solid:hover {
 }
 .hero-ledger dd {
   margin-top: 4px;
-  color: var(--nx-ivory);
-  font: 500 0.875rem/1.25rem var(--nx-sans);
+  color: var(--hp-ink);
+  font: 500 0.875rem/1.25rem var(--hp-sans);
 }
 .hero-ledger-row--live dt::before {
   content: "";
   width: 6px;
   height: 6px;
   border-radius: 9999px;
-  background: var(--nx-gold);
+  background: var(--hp-teal);
 }
 /* Pauses the tooth. Sits left of the ledger, clear of the floating Dr. Quack button. */
 .film-toggle {
@@ -406,15 +456,15 @@ body.home-ap .site-header .auth .btn-solid:hover {
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid var(--nx-rule-strong);
+  border: 1px solid var(--hp-rule-strong);
   border-radius: 9999px;
-  background: rgba(19, 18, 9, 0.4);
-  color: var(--nx-ivory);
+  background: var(--hp-wash);
+  color: var(--hp-ink);
   cursor: pointer;
-  transition: background-color 300ms var(--nx-ease), transform 500ms var(--nx-ease);
+  transition: background-color 300ms var(--hp-ease), transform 500ms var(--hp-ease);
 }
 .film-toggle:hover {
-  background: rgba(244, 239, 230, 0.12);
+  background: var(--hp-mist);
 }
 .film-toggle:active {
   transform: scale(0.96);
@@ -432,7 +482,7 @@ body.home-ap .site-header .auth .btn-solid:hover {
    ===================================================================== */
 .tagline-reveal {
   padding-block: 96px;
-  border-bottom: 1px solid var(--nx-rule);
+  background: var(--hp-ground);
 }
 .tagline-wrap {
   display: flex;
@@ -441,12 +491,12 @@ body.home-ap .site-header .auth .btn-solid:hover {
 }
 .tagline-text {
   max-width: 960px;
-  font-family: var(--nx-serif);
+  font-family: var(--hp-serif);
   font-weight: 400;
   font-size: 3.75rem;
   line-height: 3.75rem;
   letter-spacing: -0.01em;
-  color: var(--nx-ivory);
+  color: var(--hp-ink);
   text-align: center;
   text-wrap: balance;
 }
@@ -464,7 +514,7 @@ body.home-ap .site-header .auth .btn-solid:hover {
 }
 .tagline-text.is-armed .reveal-word {
   opacity: 0.3;
-  transition: opacity 500ms var(--nx-ease);
+  transition: opacity 500ms var(--hp-ease);
 }
 .tagline-text.is-armed .reveal-word.is-lit {
   opacity: 1;
@@ -475,10 +525,10 @@ body.home-ap .site-header .auth .btn-solid:hover {
    ===================================================================== */
 .ap-section {
   padding-block: 96px;
-  background: var(--nx-ground);
+  background: var(--hp-ground);
 }
 .ap-section--band {
-  background: var(--nx-band);
+  background: var(--hp-band);
 }
 .section-head {
   margin-bottom: 64px;
@@ -512,35 +562,35 @@ body.home-ap .site-header .auth .btn-solid:hover {
   flex-direction: column;
   align-items: flex-start;
   padding: 40px;
-  border: 1px solid var(--nx-rule);
+  border: 1px solid var(--hp-rule);
   border-radius: 24px;
-  background: var(--nx-card);
+  background: var(--hp-card);
 }
 .spec-card > * {
-  transition: opacity 300ms var(--nx-ease), transform 500ms var(--nx-ease);
+  transition: opacity 300ms var(--hp-ease), transform 500ms var(--hp-ease);
 }
 .spec-card.is-swapping > * {
   opacity: 0;
   transform: translateY(8px);
 }
 .spec-role {
-  color: var(--nx-gold);
-  font: 600 0.75rem/1rem var(--nx-sans);
+  color: var(--hp-accent);
+  font: 600 0.75rem/1rem var(--hp-sans);
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 .spec-name {
   margin-top: 16px;
-  font-family: var(--nx-serif);
+  font-family: var(--hp-serif);
   font-weight: 400;
   font-size: 2.25rem;
   line-height: 2.5rem;
-  color: var(--nx-ivory);
+  color: var(--hp-ink);
   text-wrap: balance;
 }
 .spec-bio {
   margin-top: 16px;
-  color: var(--nx-ivory-2);
+  color: var(--hp-ink-2);
   font-size: 1rem;
   line-height: 1.5rem;
   text-wrap: pretty;
@@ -552,18 +602,18 @@ body.home-ap .site-header .auth .btn-solid:hover {
   align-self: stretch;
   margin-top: 32px;
   padding-top: 24px;
-  border-top: 1px solid var(--nx-rule);
+  border-top: 1px solid var(--hp-rule);
 }
 .spec-facts dt {
-  color: var(--nx-ivory-3);
-  font: 500 0.75rem/1rem var(--nx-sans);
+  color: var(--hp-ink-3);
+  font: 500 0.75rem/1rem var(--hp-sans);
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 .spec-facts dd {
   margin-top: 4px;
-  color: var(--nx-ivory);
-  font: 500 0.875rem/1.25rem var(--nx-sans);
+  color: var(--hp-ink);
+  font: 500 0.875rem/1.25rem var(--hp-sans);
 }
 .spec-card .ap-btn {
   margin-top: auto;
@@ -586,10 +636,10 @@ body.home-ap .site-header .auth .btn-solid:hover {
   border: 0;
   border-radius: 16px;
   background: none;
-  color: var(--nx-ivory-2);
+  color: var(--hp-ink-2);
   font: inherit;
   cursor: pointer;
-  transition: transform 500ms var(--nx-ease);
+  transition: transform 500ms var(--hp-ease);
 }
 .spec-pick picture {
   position: relative;
@@ -598,37 +648,37 @@ body.home-ap .site-header .auth .btn-solid:hover {
   aspect-ratio: 3 / 4;
   overflow: hidden;
   border-radius: 16px;
-  background: var(--nx-card);
+  background: var(--hp-card);
 }
 .spec-pick picture::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: rgba(19, 18, 9, 0.62);
-  transition: opacity 500ms var(--nx-ease);
+  background: rgba(235, 241, 243, 0.55);
+  transition: opacity 500ms var(--hp-ease);
 }
 .spec-pick picture::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: 1;
-  border: 1px solid var(--nx-gold);
+  border: 2px solid var(--hp-teal);
   border-radius: inherit;
   opacity: 0;
-  transition: opacity 500ms var(--nx-ease);
+  transition: opacity 500ms var(--hp-ease);
 }
 .spec-pick img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 800ms var(--nx-ease);
+  transition: transform 800ms var(--hp-ease);
 }
 .spec-pick-name {
   margin-top: 12px;
-  font: 500 0.875rem/1.25rem var(--nx-sans);
-  transition: color 300ms var(--nx-ease);
+  font: 500 0.875rem/1.25rem var(--hp-sans);
+  transition: color 300ms var(--hp-ease);
 }
 .spec-pick:hover picture::after {
   opacity: 0.55;
@@ -638,7 +688,7 @@ body.home-ap .site-header .auth .btn-solid:hover {
 }
 .spec-pick.is-active {
   transform: translateY(-16px);
-  color: var(--nx-gold);
+  color: var(--hp-ink);
 }
 .spec-pick.is-active picture::after {
   opacity: 0;
@@ -682,24 +732,24 @@ body.home-ap .site-header .auth .btn-solid:hover {
   grid-template-columns: 56px minmax(0, 1fr);
   gap: 4px 24px;
   padding-block: 24px;
-  border-top: 1px solid var(--nx-rule);
+  border-top: 1px solid var(--hp-rule);
 }
 .promises li:last-child {
-  border-bottom: 1px solid var(--nx-rule);
+  border-bottom: 1px solid var(--hp-rule);
 }
 .promise-num {
   grid-row: span 2;
-  color: var(--nx-gold);
-  font-family: var(--nx-serif);
+  color: var(--hp-accent);
+  font-family: var(--hp-serif);
   font-size: 1.5rem;
   line-height: 2rem;
 }
 .promises h3 {
-  color: var(--nx-ivory);
-  font: 500 1.125rem/1.75rem var(--nx-sans);
+  color: var(--hp-ink);
+  font: 500 1.125rem/1.75rem var(--hp-sans);
 }
 .promises p {
-  color: var(--nx-ivory-2);
+  color: var(--hp-ink-2);
   font-size: 1rem;
   line-height: 1.5rem;
   text-wrap: pretty;
@@ -731,21 +781,21 @@ body.home-ap .svc-btn {
   padding: 0;
   aspect-ratio: auto;
   overflow: hidden;
-  border: 1px solid var(--nx-rule);
+  border: 1px solid var(--hp-rule);
   border-radius: 16px;
-  background: var(--nx-card);
-  color: var(--nx-ivory);
+  background: var(--hp-card);
+  color: var(--hp-ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 300ms var(--nx-ease);
+  transition: border-color 300ms var(--hp-ease);
 }
 body.home-ap .svc-btn::before,
 body.home-ap .svc-btn::after {
   content: none;
 }
 body.home-ap .svc-btn:hover {
-  border-color: var(--nx-rule-strong);
+  border-color: var(--hp-rule-strong);
 }
 body.home-ap .svc-btn:active {
   transform: scale(0.98);
@@ -753,11 +803,11 @@ body.home-ap .svc-btn:active {
 .svc-num {
   display: block;
   padding: 24px 24px 0;
-  color: var(--nx-gold);
-  font-family: var(--nx-serif);
+  color: var(--hp-accent);
+  font-family: var(--hp-serif);
   font-size: 2.25rem;
   line-height: 2.5rem;
-  transition: transform 500ms var(--nx-ease);
+  transition: transform 500ms var(--hp-ease);
 }
 body.home-ap .svc-btn:hover .svc-num {
   transform: translateX(4px);
@@ -770,14 +820,14 @@ body.home-ap .svc-btn:hover .svc-num {
   padding: 16px 24px 24px;
 }
 .svc-name {
-  font-family: var(--nx-serif);
+  font-family: var(--hp-serif);
   font-size: 1.5rem;
   line-height: 2rem;
-  color: var(--nx-ivory);
+  color: var(--hp-ink);
   text-wrap: balance;
 }
 .svc-desc {
-  color: var(--nx-ivory-2);
+  color: var(--hp-ink-2);
   font-size: 0.875rem;
   line-height: 1.25rem;
   text-wrap: pretty;
@@ -790,8 +840,8 @@ body.home-ap .svc-btn:hover .svc-num {
   padding-top: 16px;
 }
 .svc-time {
-  color: var(--nx-gold);
-  font: 600 0.75rem/1rem var(--nx-sans);
+  color: var(--hp-accent);
+  font: 600 0.75rem/1rem var(--hp-sans);
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
@@ -800,18 +850,18 @@ body.home-ap .svc-btn:hover .svc-num {
   place-items: center;
   width: 40px;
   height: 40px;
-  border: 1px solid var(--nx-rule-strong);
+  border: 1px solid var(--hp-rule-strong);
   border-radius: 9999px;
-  color: var(--nx-ivory);
-  transition: background-color 300ms var(--nx-ease), color 300ms var(--nx-ease), border-color 300ms var(--nx-ease);
+  color: var(--hp-ink);
+  transition: background-color 300ms var(--hp-ease), color 300ms var(--hp-ease), border-color 300ms var(--hp-ease);
 }
 .svc-go svg {
-  transition: transform 500ms var(--nx-ease);
+  transition: transform 500ms var(--hp-ease);
 }
 body.home-ap .svc-btn:hover .svc-go {
-  border-color: var(--nx-gold);
-  background: var(--nx-gold);
-  color: var(--nx-ground);
+  border-color: var(--hp-teal);
+  background: var(--hp-teal);
+  color: #FFFFFF;
 }
 body.home-ap .svc-btn:hover .svc-go svg {
   transform: translateX(2px);
@@ -837,10 +887,10 @@ body.home-ap .svc-btn:hover .svc-go svg {
   left: 0;
   right: 0;
   height: 1px;
-  background: var(--nx-rule);
+  background: var(--hp-rule);
 }
 .how-steps::after {
-  background: var(--nx-gold);
+  background: var(--hp-teal);
   transform-origin: left center;
   transform: scaleX(var(--step-progress, 0));
 }
@@ -849,28 +899,28 @@ body.home-ap .svc-btn:hover .svc-go svg {
 }
 .how-step-num {
   display: block;
-  color: var(--nx-ivory);
-  font-family: var(--nx-serif);
+  color: var(--hp-ink);
+  font-family: var(--hp-serif);
   font-size: 3rem;
   line-height: 3rem;
-  transition: opacity 500ms var(--nx-ease), color 500ms var(--nx-ease);
+  transition: opacity 500ms var(--hp-ease), color 500ms var(--hp-ease);
 }
 .how-steps.is-armed .how-step-num {
   opacity: 0.3;
 }
 .how-steps.is-armed .how-step-num.is-passed {
   opacity: 1;
-  color: var(--nx-gold);
+  color: var(--hp-accent);
 }
 .how-steps h3 {
   margin-top: 24px;
-  color: var(--nx-ivory);
-  font: 500 1.25rem/1.75rem var(--nx-sans);
+  color: var(--hp-ink);
+  font: 500 1.25rem/1.75rem var(--hp-sans);
 }
 .how-steps p {
   margin-top: 8px;
   max-width: 34ch;
-  color: var(--nx-ivory-2);
+  color: var(--hp-ink-2);
   font-size: 1rem;
   line-height: 1.5rem;
   text-wrap: pretty;
@@ -879,9 +929,9 @@ body.home-ap .svc-btn:hover .svc-go svg {
 .visit {
   margin-top: 96px;
   padding: 48px;
-  border: 1px solid var(--nx-rule);
+  border: 1px solid var(--hp-rule);
   border-radius: 24px;
-  background: var(--nx-card);
+  background: var(--hp-card);
 }
 .visit-body {
   display: grid;
@@ -905,11 +955,11 @@ body.home-ap .svc-btn:hover .svc-go svg {
   border: 0;
   border-radius: 12px;
   background: transparent;
-  color: var(--nx-ivory-2);
-  font: 500 1rem/1.5rem var(--nx-sans);
+  color: var(--hp-ink-2);
+  font: 500 1rem/1.5rem var(--hp-sans);
   text-align: left;
   cursor: pointer;
-  transition: background-color 300ms var(--nx-ease), color 300ms var(--nx-ease);
+  transition: background-color 300ms var(--hp-ease), color 300ms var(--hp-ease);
 }
 .timeline-step-btn::before {
   content: "";
@@ -917,22 +967,22 @@ body.home-ap .svc-btn:hover .svc-go svg {
   width: 6px;
   height: 6px;
   border-radius: 9999px;
-  background: var(--nx-gold);
+  background: var(--hp-teal);
   opacity: 0;
-  transition: opacity 300ms var(--nx-ease);
+  transition: opacity 300ms var(--hp-ease);
 }
 .timeline-step-label {
-  transition: transform 500ms var(--nx-ease);
+  transition: transform 500ms var(--hp-ease);
 }
 .timeline-step-btn:hover:not(.is-active) {
-  color: var(--nx-ivory);
+  color: var(--hp-ink);
 }
 .timeline-step-btn:hover:not(.is-active) .timeline-step-label {
   transform: translateX(4px);
 }
 .timeline-step-btn.is-active {
-  background: var(--nx-raise);
-  color: var(--nx-ivory);
+  background: var(--hp-raise);
+  color: var(--hp-ink);
 }
 .timeline-step-btn.is-active::before {
   opacity: 1;
@@ -941,16 +991,16 @@ body.home-ap .svc-btn:hover .svc-go svg {
   transform: scale(0.98);
 }
 .timeline-panel h3 {
-  font-family: var(--nx-serif);
+  font-family: var(--hp-serif);
   font-weight: 400;
   font-size: 1.875rem;
   line-height: 2.25rem;
-  color: var(--nx-ivory);
+  color: var(--hp-ink);
   text-wrap: balance;
 }
 .timeline-panel p {
   margin-top: 12px;
-  color: var(--nx-ivory-2);
+  color: var(--hp-ink-2);
   font-size: 1rem;
   line-height: 1.5rem;
   text-wrap: pretty;
@@ -959,7 +1009,7 @@ body.home-ap .svc-btn:hover .svc-go svg {
   margin-top: 16px;
 }
 .timeline-panel:not([hidden]) {
-  animation: panel-in 500ms var(--nx-ease) both;
+  animation: panel-in 500ms var(--hp-ease) both;
 }
 @keyframes panel-in {
   from {
@@ -989,10 +1039,10 @@ body.home-ap .svc-btn:hover .svc-go svg {
   margin-top: 24px;
 }
 .faq-item {
-  border-bottom: 1px solid var(--nx-rule);
+  border-bottom: 1px solid var(--hp-rule);
 }
 .faq-item:first-child {
-  border-top: 1px solid var(--nx-rule);
+  border-top: 1px solid var(--hp-rule);
 }
 .faq-item summary {
   display: flex;
@@ -1001,26 +1051,26 @@ body.home-ap .svc-btn:hover .svc-go svg {
   gap: 24px;
   min-height: 48px;
   padding-block: 24px;
-  color: var(--nx-ivory);
-  font: 500 1.125rem/1.75rem var(--nx-sans);
+  color: var(--hp-ink);
+  font: 500 1.125rem/1.75rem var(--hp-sans);
   list-style: none;
   cursor: pointer;
-  transition: color 300ms var(--nx-ease);
+  transition: color 300ms var(--hp-ease);
 }
 .faq-item summary::-webkit-details-marker {
   display: none;
 }
 .faq-item summary:hover {
-  color: var(--nx-gold);
+  color: var(--hp-teal-deep);
 }
 .faq-mark {
   position: relative;
   flex: none;
   width: 32px;
   height: 32px;
-  border: 1px solid var(--nx-rule-strong);
+  border: 1px solid var(--hp-rule-strong);
   border-radius: 9999px;
-  transition: transform 500ms var(--nx-ease), border-color 300ms var(--nx-ease);
+  transition: transform 500ms var(--hp-ease), border-color 300ms var(--hp-ease);
 }
 .faq-mark::before,
 .faq-mark::after {
@@ -1031,13 +1081,13 @@ body.home-ap .svc-btn:hover .svc-go svg {
   width: 12px;
   height: 1px;
   margin: -0.5px 0 0 -6px;
-  background: var(--nx-gold);
+  background: var(--hp-accent);
 }
 .faq-mark::after {
   transform: rotate(90deg);
 }
 .faq-item summary:hover .faq-mark {
-  border-color: var(--nx-gold);
+  border-color: var(--hp-teal);
 }
 .faq-item[open] .faq-mark {
   transform: rotate(45deg);
@@ -1045,7 +1095,7 @@ body.home-ap .svc-btn:hover .svc-go svg {
 .faq-item p {
   max-width: 60ch;
   padding: 0 48px 24px 0;
-  color: var(--nx-ivory-2);
+  color: var(--hp-ink-2);
   font-size: 1rem;
   line-height: 1.5rem;
   text-wrap: pretty;
@@ -1056,8 +1106,7 @@ body.home-ap .svc-btn:hover .svc-go svg {
    ===================================================================== */
 .close {
   padding-block: 96px;
-  border-top: 1px solid var(--nx-rule);
-  background: var(--nx-ground);
+  background: var(--hp-ground);
   text-align: center;
 }
 .close-inner {
@@ -1068,32 +1117,32 @@ body.home-ap .svc-btn:hover .svc-go svg {
 }
 .close-title {
   max-width: 680px;
-  font-family: var(--nx-serif);
+  font-family: var(--hp-serif);
   font-weight: 400;
   font-size: 3.75rem;
   line-height: 3.75rem;
   letter-spacing: -0.01em;
-  color: var(--nx-ivory);
+  color: var(--hp-ink);
   text-wrap: balance;
 }
 .close-text {
   max-width: 46ch;
   margin-top: 24px;
-  color: var(--nx-ivory-2);
+  color: var(--hp-ink-2);
   font-size: 1.125rem;
   line-height: 1.75rem;
   text-wrap: pretty;
 }
 .close-motto {
   margin-top: 80px;
-  color: var(--nx-ivory-3);
-  font-family: var(--nx-serif);
+  color: var(--hp-ink-3);
+  font-family: var(--hp-serif);
   font-size: 1.125rem;
   line-height: 1.75rem;
 }
+/* The close runs on into the footer as one spruce field, split by a hairline. */
 body.home-ap .site-footer {
-  background: var(--nx-ground);
-  border-top: 1px solid var(--nx-rule);
+  background: var(--hp-spruce);
 }
 
 /* =====================================================================
@@ -1106,14 +1155,9 @@ body.home-ap .site-footer {
 }
 @media (max-width: 980px) {
   body.home-ap .site-header .nav-panel {
-    background: rgba(19, 18, 9, 0.96);
+    background: rgba(235, 241, 243, 0.97);
     backdrop-filter: blur(24px);
     -webkit-backdrop-filter: blur(24px);
-  }
-  body.home-ap .site-header .nav-panel .auth .btn-solid {
-    border-color: var(--nx-gold);
-    background: var(--nx-gold);
-    color: var(--nx-ground);
   }
 }
 @media (max-width: 900px) {
