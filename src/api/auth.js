@@ -23,12 +23,17 @@ export async function signInWithEmail({ email, password }) {
 
 // "Continue with Google" (used by both Sign Up and Login)
 // ---------- PART 3: Continue with Google ----------
-export async function continueWithGoogle(redirectPath = ROUTES.book) {
+// Lands on complete-profile.html, like the site's own button, so new Google
+// users pick a username before anything else.
+export async function continueWithGoogle(redirectPath = ROUTES.completeProfile) {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  const cleanPath = String(redirectPath || ROUTES.book).replace(/^\/+/, '');
+  const cleanPath = String(redirectPath || ROUTES.completeProfile).replace(/^\/+/, '');
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo: origin ? `${origin}/${cleanPath}` : cleanPath },
+    options: {
+      redirectTo: origin ? `${origin}/${cleanPath}` : cleanPath,
+      queryParams: { prompt: 'select_account' },
+    },
   });
   if (error) throw error;
   return data;

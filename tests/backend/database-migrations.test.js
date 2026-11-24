@@ -115,3 +115,26 @@ test('Dashboard RPC fixes: admin_record_payment blocks cancelled/paid bills and 
   assert.match(fixSql, /v_billing\.status\s*=\s*'paid'/i);
   assert.match(fixSql, /a\.patient_id\s+IS\s+NOT\s+DISTINCT\s+FROM\s+p_patient_id/i);
 });
+
+test('Google OAuth: complete_patient_profile upserts the profile row instead of failing when it is missing', () => {
+  const name = '20261131000000_google_oauth_profile_upsert.sql';
+  const { files } = readAllMigrations();
+  assert.ok(files.includes(name), `Missing migration ${name}`);
+  assert.ok(
+    files.indexOf(name) > files.indexOf('20261127000000_cross_plan_alignment.sql'),
+    'must run after the earlier definition of the function'
+  );
+
+  const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, name), 'utf8');
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.complete_patient_profile\(\s*p_username text,\s*p_full_name text,\s*p_phone text DEFAULT NULL,\s*p_age int DEFAULT NULL\s*\)/);
+  assert.match(sql, /INSERT INTO public\.profiles/);
+  assert.match(sql, /ON CONFLICT \(id\) DO UPDATE/);
+  assert.match(sql, /FROM auth\.users/, 'email and avatar come from auth.users, not the caller');
+  assert.match(sql, /raw_user_meta_data->>'picture'/);
+  assert.match(sql, /public\.is_valid_username\(v_clean_username\)/);
+  assert.match(sql, /lower\(username\) = lower\(v_clean_username\)/);
+  assert.match(sql, /p_age < 0 OR p_age > 120/);
+  assert.doesNotMatch(sql, /\brole\s*=/i, 'never changes the role');
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\.complete_patient_profile\(text, text, text, int\) FROM PUBLIC, anon;/);
+  assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.complete_patient_profile\(text, text, text, int\) TO authenticated;/);
+});

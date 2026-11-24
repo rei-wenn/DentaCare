@@ -31,6 +31,8 @@ export const MSG = {
   LINK_EXPIRED: 'This link has expired or was already used. Log in to get a new one.',
   GOOGLE_FAILED: 'Google sign-in didn’t finish. Please try again.',
   GOOGLE_DISABLED: 'Google sign-in isn’t available right now. Please use your email and password instead.',
+  GOOGLE_CANCELLED: 'Google sign-in was cancelled. You can try again anytime.',
+  PROFILE_NOT_FOUND: 'We could not load your profile record. Please refresh and try again.',
   NOT_AUTHENTICATED: 'Your session has ended. Please log in again.',
   PROFILE_INCOMPLETE: 'Please choose a username to finish setting up your account.',
 
@@ -61,6 +63,14 @@ const AUTH_CODES = {
   flow_state_expired: MSG.GOOGLE_FAILED,
   flow_state_not_found: MSG.GOOGLE_FAILED,
   session_not_found: MSG.NOT_AUTHENTICATED,
+  // Google OAuth
+  access_denied: MSG.GOOGLE_CANCELLED,
+  provider_disabled: MSG.GOOGLE_DISABLED,
+  oauth_provider_not_supported: MSG.GOOGLE_DISABLED,
+  bad_oauth_state: MSG.GOOGLE_FAILED,
+  bad_oauth_callback: MSG.GOOGLE_FAILED,
+  invalid_grant: MSG.GOOGLE_FAILED,
+  validation_failed: MSG.GOOGLE_FAILED,
 };
 
 // Older Supabase versions send no code, only text.
@@ -72,6 +82,10 @@ const AUTH_TEXT = [
   [/rate limit|too many requests/i, MSG.RATE_LIMIT],
   [/signups not allowed/i, MSG.SIGNUP_DISABLED],
   [/email.*invalid|invalid.*email/i, MSG.EMAIL_INVALID],
+  // Google OAuth, before the generic /expired/ so "flow state expired" reads as a Google failure.
+  [/provider is not enabled|unsupported provider/i, MSG.GOOGLE_DISABLED],
+  [/pkce|code verifier|flow state|bad_oauth/i, MSG.GOOGLE_FAILED],
+  [/access_denied|cancelled|canceled/i, MSG.GOOGLE_CANCELLED],
   [/expired/i, MSG.LINK_EXPIRED],
 ];
 
