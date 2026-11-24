@@ -141,20 +141,33 @@ const TRANSCRIBE_PROMPT =
   'Return only the transcript text, with no quotes, labels or commentary. ' +
   'If there is no intelligible speech, return an empty response.';
 
+/**
+ * The clinic's own words (dentist and treatment names) for the transcriber,
+ * so "Casalme" or "Montalbo" is written as said, not guessed at.
+ */
+export function vocabularyHint(terms: unknown[] = []): string {
+  const words = [...new Set(terms.map((t) => String(t ?? '').trim()).filter(Boolean))].slice(0, 40);
+  return words.length ? `Names and terms that may be said: ${words.join(', ')}.` : '';
+}
+
 /** Speech-to-text. Returns '' when nothing intelligible was said. */
 export async function transcribeAudio({
   audioBase64,
   mimeType,
   lang = 'en-PH',
+  vocabulary = [],
   config = getSpeechConfig(),
   fetchImpl = fetch,
 }: {
   audioBase64: string;
   mimeType: string;
   lang?: string;
+  /** Dentist and treatment names likely to be said. */
+  vocabulary?: string[];
   config?: SpeechConfig;
   fetchImpl?: typeof fetch;
 }): Promise<string> {
+  const hint = vocabularyHint(vocabulary);
   if (!config.provider || !config.key) throw new LlmUnavailableError('No speech provider configured');
 
   if (config.provider === 'openai') {
@@ -165,6 +178,7 @@ export async function transcribeAudio({
     form.append('model', getEnv('DR_QUACK_STT_MODEL') ?? 'gpt-4o-mini-transcribe');
     const language = String(lang).slice(0, 2).toLowerCase();
     if (/^[a-z]{2}$/.test(language)) form.append('language', language);
+    if (hint) form.append('prompt', hint);
     const res = await request(
       fetchImpl,
       `${base}/audio/transcriptions`,
@@ -186,7 +200,10 @@ export async function transcribeAudio({
         contents: [
           {
             role: 'user',
-            parts: [{ text: TRANSCRIBE_PROMPT }, { inlineData: { mimeType, data: audioBase64 } }],
+            parts: [
+              { text: hint ? `${TRANSCRIBE_PROMPT} ${hint} Spell these exactly when they are said.` : TRANSCRIBE_PROMPT },
+              { inlineData: { mimeType, data: audioBase64 } },
+            ],
           },
         ],
         generationConfig: { temperature: 0 },

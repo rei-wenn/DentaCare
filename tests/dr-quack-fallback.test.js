@@ -56,3 +56,22 @@ test('offline fallback: misheard dentist names are found, unknown ones get the t
   assert.equal(dentistNameInQuestion('can dr quack help me?'), null);
   assert.match(unknownDentistReply(team.map((d) => d.full_name)), /^I couldn't find a dentist by that name\. Our current dentists are Dr\. Bianca A\. Montalbo, Dr\. Jade Jagger Casalme and Dr\. Rheywen M\. De Guzman\.$/);
 });
+
+test('mic: misheard dentist names get their real spelling, everything else is left as said', async () => {
+  const { correctDentistNames } = await import('../frontend/assets/js/components/dr-quack-names.js');
+  const team = [
+    { full_name: 'Dr. Bianca A. Montalbo' },
+    { full_name: 'Dr. Jade Jagger M. Casalme' },
+    { full_name: 'Dr. Rheywen M. De Guzman' },
+  ];
+  const fix = (t) => correctDentistNames(t, team);
+  assert.equal(fix('do you know who dr kasal me'), 'do you know who Dr. Casalme');
+  assert.equal(fix('who is dr cassandra'), 'who is Dr. Casalme', 'heard in Edge for "who is dr casalme"');
+  assert.equal(fix('is dr montana free tomorrow'), 'is Dr. Montalbo free tomorrow');
+  assert.equal(fix('book with doctor montalvo tomorrow please'), 'book with Dr. Montalbo tomorrow please');
+  assert.equal(fix('is dr de guzman free on friday'), 'is dr de guzman free on friday');
+  assert.equal(fix('dr bianca'), 'dr bianca');
+  assert.equal(fix('can dr quack help'), 'can dr quack help');
+  assert.equal(fix('who is dr strange'), 'who is dr strange');
+  assert.equal(correctDentistNames('dr kasal me', []), 'dr kasal me');
+});

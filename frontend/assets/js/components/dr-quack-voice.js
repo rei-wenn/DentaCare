@@ -192,6 +192,8 @@ const ERROR_MESSAGES = {
 
 /** Recogniser failures the recorder engine can work around. */
 const SWITCH_TO_RECORDER = new Set(['network', 'service-not-allowed', 'language-not-supported']);
+/** Silence after speech that ends a spoken message. */
+const PAUSE_AFTER_SPEECH_MS = 1500;
 
 function readStickyEngine() {
   try {
@@ -218,13 +220,25 @@ function writeStickyEngine(value) {
  *   server           { transcribe(blob, mimeType) -> { ok, text } | { ok: false, unavailable? },
  *                      synthesize(text, style)    -> { ok, blob }  | { ok: false, unavailable? } }
  */
+/**
+ * The language to listen in. A bare "en" (the page's lang) makes Chrome and
+ * Edge use US English, which mishears Philippine accents and Filipino names
+ * ("Casalme", "De Guzman"); Philippine English hears them far better.
+ */
+export function listeningLang(lang) {
+  const value = String(lang || '').trim();
+  return !value || /^en$/i.test(value) ? 'en-PH' : value;
+}
+
 export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, server = null } = {}) {
   const support = getSpeechSupport();
   const synth =
     typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function'
       ? window.speechSynthesis
       : null;
-  const speechLang = lang || document.documentElement.lang || 'en-PH';
+  const speechLang = listeningLang(lang || document.documentElement.lang);
+  // What the browser's recogniser listens in (falls back to en-US if it lacks en-PH).
+  let recognitionLang = speechLang;
 
   let listening = false;
   let speaking = false;
@@ -239,6 +253,7 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
   let serverSttOff = !server?.transcribe;
   let serverTtsOff = !server?.synthesize;
   let ttsFailures = 0;
+  let sttFailures = 0;
   const audioCache = new Map();
 
   const emit = () => onState?.({ listening, speaking, transcribing });
@@ -273,28 +288,51 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
   function listenWithBrowser() {
     const token = ++listenToken;
     recognition = new SpeechRecognitionImpl();
-    recognition.lang = speechLang;
+    recognition.lang = recognitionLang;
     recognition.interimResults = true;
-    recognition.continuous = false;
+    // Left to itself the recogniser stops at the first short pause, cutting
+    // people off mid-sentence. Keep it open and stop after a real pause
+    // instead (not on Android, where continuous mode repeats words).
+    const keepListening = !/Android/i.test(typeof navigator !== 'undefined' ? navigator.userAgent || '' : '');
+    recognition.continuous = keepListening;
     recognition.maxAlternatives = 1;
 
     let finalText = '';
+    let lastInterim = '';
     let failed = false;
     let heardAnything = false;
     let switching = false;
+    let retryInUsEnglish = false;
+    let pauseTimer = 0;
+    const joinWords = (...parts) => parts.join(' ').replace(/\s+/g, ' ').trim();
     recognition.onresult = (event) => {
       heardAnything = true;
       let interim = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const piece = event.results[i][0]?.transcript || '';
-        if (event.results[i].isFinal) finalText += piece;
-        else interim += piece;
+        if (event.results[i].isFinal) finalText = joinWords(finalText, piece);
+        else interim = joinWords(interim, piece);
       }
-      onInterim?.(`${finalText}${interim}`.trim());
+      lastInterim = interim;
+      onInterim?.(joinWords(finalText, interim));
+      if (keepListening) {
+        // Mid-word (interim) waits longer than after a finished phrase.
+        clearTimeout(pauseTimer);
+        const current = recognition;
+        pauseTimer = setTimeout(() => {
+          if (token === listenToken && current === recognition) current?.stop();
+        }, interim ? PAUSE_AFTER_SPEECH_MS + 600 : PAUSE_AFTER_SPEECH_MS);
+      }
     };
     recognition.onerror = (event) => {
       if (event.error === 'aborted') return;
       failed = true;
+      if (event.error === 'language-not-supported' && recognitionLang !== 'en-US' && !heardAnything) {
+        // This browser has no Philippine English: listen in US English instead.
+        recognitionLang = 'en-US';
+        retryInUsEnglish = true;
+        return;
+      }
       if (SWITCH_TO_RECORDER.has(event.error) && !heardAnything && canRecord() && !serverSttOff) {
         // The built-in recogniser can't work here: use the recorder from now on.
         writeStickyEngine('recorder');
@@ -304,15 +342,21 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
       onError?.(ERROR_MESSAGES[event.error] || 'Voice input stopped unexpectedly. Please try again or type.');
     };
     recognition.onend = () => {
+      clearTimeout(pauseTimer);
       if (token !== listenToken) return;
       listening = false;
       recognition = null;
       emit();
+      if (retryInUsEnglish) {
+        listenWithBrowser();
+        return;
+      }
       if (switching) {
         listenWithRecorder();
         return;
       }
-      const text = finalText.trim();
+      // Stopped before the last words were finalised: keep what was heard.
+      const text = joinWords(finalText, lastInterim);
       if (text && !failed) onFinal?.(text);
       else if (!failed) onInterim?.('');
     };
@@ -364,11 +408,13 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
         emit();
         const text = String(res?.text || '').trim();
         if (res?.ok && text) {
+          sttFailures = 0;
           onFinal?.(text);
         } else if (res?.ok) {
           onError?.(ERROR_MESSAGES['no-speech']);
         } else {
-          if (res?.unavailable) serverSttOff = true;
+          // Out of quota or down: after two failures, go back to the browser's recogniser.
+          if (res?.unavailable || ++sttFailures >= 2) serverSttOff = true;
           onError?.(
             res?.unavailable
               ? 'Voice input isn’t available in this browser yet. You can type instead.'

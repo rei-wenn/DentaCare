@@ -50,9 +50,9 @@ function dentistKeys(fullName) {
  * Dentists a typed or spoken name could mean, allowing for typos and speech.
  * Extra words after the name ("Montalbo tomorrow") are ignored.
  */
-export function findDentistsByName(dentists = [], query = '') {
+export function findDentistsByName(dentists = [], query = '', { wholeQuery = false } = {}) {
   const words = stripTitle(query).slice(0, 4);
-  for (let n = words.length; n >= 1; n--) {
+  for (let n = words.length; n >= (wholeQuery ? words.length : 1); n--) {
     const asked = soundKey(words.slice(0, n).join(''));
     if (asked.length < 3) continue;
     const allowed = asked.length >= 8 ? 2 : asked.length >= 5 ? 1 : 0;
@@ -84,3 +84,53 @@ export function unknownDentistReply(names = []) {
   const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
   return `I couldn't find a dentist by that name. Our current dentists are ${list}.`;
 }
+
+/** How a dentist is said in a sentence: "Dr." and the surname ("Dr. De Guzman"). */
+function shortName(fullName) {
+  const words = String(fullName ?? '')
+    .replace(/^(dr|dra|doctor)\.?\s+/i, '')
+    .split(/\s+/)
+    .filter(Boolean);
+  const initial = words.map((w) => /^[a-z]\.?$/i.test(w)).lastIndexOf(true);
+  const surname = initial >= 0 ? words.slice(initial + 1) : words.slice(-1);
+  return `Dr. ${surname.join(' ')}`;
+}
+
+/**
+ * Puts the right spelling on dentist names the mic misheard: "who is dr
+ * kasal me" becomes "who is Dr. Casalme". Only a name after "Dr."/"Doctor"
+ * that clearly means one dentist is changed; everything else is left as said.
+ */
+export function correctDentistNames(text, dentists = []) {
+  const source = String(text ?? '');
+  if (!dentists.length) return source;
+  return source.replace(/\b(dr|dra|doctor)\.?\s+([a-z][a-z'-]*(?:\s+[a-z][a-z'-]*){0,3})/gi, (whole, _title, rest) => {
+    const words = rest.split(/\s+/);
+    if (NOT_A_NAME.has(words[0].toLowerCase())) return whole;
+    // Shortest name first, so the words after it ("tomorrow", "free") stay.
+    for (let n = 1; n <= words.length; n++) {
+      const said = words.slice(0, n);
+      const found = findDentistsByName(dentists, said.join(' '), { wholeQuery: true });
+      if (found.length !== 1) continue;
+      // Already spelled right ("Dr. Bianca"): leave it as the person said it.
+      const nameWords = String(found[0].full_name).toLowerCase().split(/\s+/);
+      if (said.every((w) => nameWords.includes(w.toLowerCase()))) return whole;
+      const tail = words.slice(n).join(' ');
+      return `${shortName(found[0].full_name)}${tail ? ` ${tail}` : ''}`;
+    }
+    // A name swapped for a common word that starts the same ("Casalme" heard
+    // as "Cassandra"): the one dentist whose name opens with those sounds.
+    const opening = soundKey(words[0]).slice(0, OPENING_SOUNDS);
+    if (opening.length === OPENING_SOUNDS) {
+      const alike = dentists.filter((d) => dentistKeys(d.full_name).some((k) => k.startsWith(opening)));
+      if (alike.length === 1) {
+        const tail = words.slice(1).join(' ');
+        return `${shortName(alike[0].full_name)}${tail ? ` ${tail}` : ''}`;
+      }
+    }
+    return whole;
+  });
+}
+
+/** Sounds a misheard name must share with a dentist's name to be read as theirs. */
+const OPENING_SOUNDS = 4;

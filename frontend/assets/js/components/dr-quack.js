@@ -20,6 +20,7 @@
 // never approves or confirms anything: that always takes a tap on screen.
 // Strict DOM construction: createElement/textContent only.
 import { getProfile, getSession } from '../core/auth.js';
+import { getClinicData } from '../core/clinic-data.js';
 import { supabase } from '../core/supabase.js';
 import { callDrQuack, synthesizeSpeech, transcribeSpeech } from './dr-quack-client.js';
 import { DR_QUACK_MOODS, createDuckSvg, setDuckVoiceState } from './dr-quack-avatar.js';
@@ -27,7 +28,8 @@ import { createPatientMode } from './dr-quack-patient.js';
 import { renderReply } from './dr-quack-format.js';
 import { prepareWordReveal } from './dr-quack-reveal.js';
 import { createStaffMode } from './dr-quack-staff.js';
-import { createVoiceIO, getSpeechSupport } from './dr-quack-voice.js';
+import { createVoiceIO, getSpeechSupport, listeningLang } from './dr-quack-voice.js';
+import { correctDentistNames } from './dr-quack-names.js';
 
 export { DR_QUACK_MOODS, createDuckSvg, setDuckVoiceState };
 
@@ -359,19 +361,33 @@ export function mountDrQuack() {
     muteBtn.disabled = !speechSupport.tts;
   }
 
+  /**
+   * Dentist names the mic got wrong ("dr kasal me") get their real spelling
+   * ("Dr. Casalme") before the message is sent. Never holds a message up:
+   * without the clinic list it goes as heard.
+   */
+  async function spellHeardNames(text) {
+    try {
+      const data = await Promise.race([getClinicData(), new Promise((r) => setTimeout(() => r(null), 1500))]);
+      return correctDentistNames(text, data?.dentists || []);
+    } catch {
+      return text;
+    }
+  }
+
   const voice = createVoiceIO({
     server: {
       transcribe: (blob, mimeType) =>
-        transcribeSpeech(blob, mimeType, { lang: document.documentElement.lang || 'en-PH' }),
+        transcribeSpeech(blob, mimeType, { lang: listeningLang(document.documentElement.lang) }),
       synthesize: (text, style) => synthesizeSpeech(text, style),
     },
     onInterim(text) {
       if (voice.listening || !text) input.value = text;
       syncSend();
     },
-    onFinal(text) {
+    async onFinal(text) {
       input.value = '';
-      handleUserPrompt(text);
+      handleUserPrompt(await spellHeardNames(text));
     },
     onState: (state) => syncVoiceUi(state),
     onError(message) {

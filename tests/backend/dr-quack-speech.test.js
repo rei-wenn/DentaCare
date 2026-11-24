@@ -278,3 +278,30 @@ test('dr-quack offline: a second greeting gets a greeting back, not the introduc
   );
   assert.equal((await res.json()).reply, 'Good morning! What can I help you with?');
 });
+
+test('mic: listens in Philippine English and tells the transcriber the clinic names', async () => {
+  const { listeningLang } = await import('../../frontend/assets/js/components/dr-quack-voice.js');
+  assert.equal(listeningLang('en'), 'en-PH', 'a bare "en" would mean US English in Chrome');
+  assert.equal(listeningLang(''), 'en-PH');
+  assert.equal(listeningLang('fil-PH'), 'fil-PH');
+
+  const { transcribeAudio, vocabularyHint } = await import('../../supabase/functions/_shared/speech.ts');
+  assert.equal(vocabularyHint([]), '');
+  let sent = '';
+  const fetchImpl = async (_url, init) => {
+    sent = String(init.body);
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Who is Dr. Casalme?' }] } }] }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+  const text = await transcribeAudio({
+    audioBase64: 'AAAA',
+    mimeType: 'audio/webm',
+    vocabulary: ['Dr. Jade Jagger M. Casalme', 'Teeth Whitening'],
+    config: { provider: 'gemini', key: 'k' },
+    fetchImpl,
+  });
+  assert.equal(text, 'Who is Dr. Casalme?');
+  assert.match(sent, /Names and terms that may be said: Dr\. Jade Jagger M\. Casalme, Teeth Whitening/);
+});

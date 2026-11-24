@@ -144,6 +144,24 @@ export function buildSpeech(
 
 // ---------- Server speech routes ----------
 
+/**
+ * Active dentist and treatment names, for the transcriber's spelling.
+ * Best effort: a failed lookup just means no hints.
+ */
+export async function clinicVocabulary(db: any): Promise<string[]> {
+  if (typeof db?.from !== 'function') return [];
+  const names = async (table: string, column: string) => {
+    try {
+      const { data, error } = await db.from(table).select(column).eq('is_active', true);
+      return error || !Array.isArray(data) ? [] : data.map((row: any) => String(row?.[column] ?? '')).filter(Boolean);
+    } catch {
+      return [];
+    }
+  };
+  const [dentists, services] = await Promise.all([names('dentists', 'full_name'), names('services', 'name')]);
+  return [...dentists, ...services];
+}
+
 const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 
 /** Each spoken message costs one transcription and one reply voice. */
@@ -188,7 +206,15 @@ export async function handleVoiceRequest(
         throw new AppError('VALIDATION_ERROR', 'audio must be base64.', 400);
       }
       const lang = typeof body?.lang === 'string' && /^[a-z]{2}(-[A-Za-z]{2})?$/.test(body.lang) ? body.lang : 'en-PH';
-      const text = await transcribeAudio({ audioBase64: audio, mimeType, lang, config, fetchImpl: deps.fetchImpl });
+      const vocabulary = await clinicVocabulary(ctx.userClient);
+      const text = await transcribeAudio({
+        audioBase64: audio,
+        mimeType,
+        lang,
+        vocabulary,
+        config,
+        fetchImpl: deps.fetchImpl,
+      });
       return { ok: true, text: text.slice(0, MAX_VOICE_TRANSCRIPT_CHARS), rateRemaining: rate.remaining };
     }
 
