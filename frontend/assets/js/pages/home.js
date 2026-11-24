@@ -1,5 +1,5 @@
 // Home page (index.html):
-// 1. Keeps the full bleed hero film playing on a loop (respecting reduced motion).
+// 1. Mounts the turning 3D tooth in the hero (respecting reduced motion).
 // 2. Wires the interactive "Before Your First Visit" timeline tabs.
 // 3. Hydrates featured services from clinic-data.js (with static HTML fallback).
 // 4. Drives one authored scroll sequence (tagline, word by word) and the booking-step
@@ -11,49 +11,29 @@ import { getClinicData } from '../core/clinic-data.js';
 import { supabase } from '../core/supabase.js';
 import { fmtDate, fmtTime, todayInManila, dayOfWeek } from '../core/format.js';
 
-// ---------- PART 1: Hero film (local video) ----------
-// Plays muted only when motion is welcome, pauses when off screen or hidden,
-// and the visitor can pause it for good with the round control.
-const video = document.querySelector('.hero-video');
-const filmToggle = document.getElementById('filmToggle');
-if (video) {
-  video.muted = true;
-  let userPaused = false;
-  const sync = () => {
-    const paused = video.paused;
-    filmToggle?.setAttribute('aria-pressed', String(paused));
-    filmToggle?.setAttribute('aria-label', paused ? 'Play the background video' : 'Pause the background video');
-  };
-  const play = () => video.play().catch(() => {}).finally(sync);
-  video.addEventListener('play', sync);
-  video.addEventListener('pause', sync);
-  filmToggle?.addEventListener('click', () => {
-    if (video.paused) {
-      userPaused = false;
-      play();
-    } else {
-      userPaused = true;
-      video.pause();
+// ---------- PART 1: Hero tooth (WebGL) ----------
+// The 3D molar loads on its own, after the page is usable. If WebGL or the
+// three.js download is unavailable, the stage stays empty and the copy still
+// carries the hero. The round control pauses the turn for good.
+async function initHeroTooth() {
+  const stage = document.getElementById('toothStage');
+  const toggle = document.getElementById('toothToggle');
+  if (!stage) return;
+  try {
+    const { mountHeroTooth } = await import('../components/hero-tooth.js');
+    const sync = (paused) => {
+      toggle?.setAttribute('aria-pressed', String(paused));
+      toggle?.setAttribute('aria-label', paused ? 'Turn the tooth' : 'Pause the turning tooth');
+    };
+    const tooth = mountHeroTooth(stage, { onPausedChange: sync });
+    if (!tooth) throw new Error('WebGL unavailable');
+    if (toggle) {
+      sync(tooth.paused);
+      toggle.hidden = false;
+      toggle.addEventListener('click', () => tooth.setPaused(!tooth.paused));
     }
-  });
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const saveData = Boolean(navigator.connection?.saveData);
-  if (reduced || saveData) {
-    sync();
-  } else if (typeof IntersectionObserver !== 'undefined') {
-    new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !userPaused && !document.hidden) play();
-        else if (!entry.isIntersecting && !video.paused) video.pause();
-      },
-      { threshold: 0.2 }
-    ).observe(video);
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) video.pause();
-      else if (!userPaused) play();
-    });
-  } else {
-    play();
+  } catch {
+    stage.classList.add('is-failed');
   }
 }
 
@@ -90,21 +70,6 @@ timelineButtons.forEach((btn, idx) => {
 });
 
 // ---------- PART 3: Hydrate featured services ----------
-const PHOTO_MAP = {
-  'check-up and cleaning': 'checkup',
-  'fillings and restoration': 'fillings',
-  'braces and alignment': 'braces',
-  'teeth whitening': 'whitening',
-  'tooth extraction': 'extraction',
-  'dental x-ray': 'xray',
-  'root canal treatment': 'rootcanal',
-  'dentures and crowns': 'dentures',
-};
-
-function photoKeyFor(name) {
-  return PHOTO_MAP[String(name || '').toLowerCase()] || 'checkup';
-}
-
 async function initHomeData() {
   const data = await getClinicData();
   hydrateFeaturedServices(data.services);
@@ -203,23 +168,21 @@ function hydrateFeaturedServices(services) {
   };
 
   list.textContent = '';
-  items.forEach((svc) => {
-    const key = svc.photo_key || photoKeyFor(svc.name);
+  items.forEach((svc, index) => {
     const li = document.createElement('li');
     li.className = 'service svc-card';
 
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'media svc-btn';
-    btn.dataset.photo = key;
     btn.dataset.title = svc.name;
     btn.dataset.desc = svc.description || '';
     btn.dataset.duration = String(svc.duration_minutes ?? 30);
     btn.dataset.serviceId = String(svc.id ?? '');
     btn.setAttribute('aria-label', `View details: ${svc.name}`);
 
-    const photo = span('svc-photo');
-    photo.append(createPicture(key, '(max-width: 760px) 92vw, 25vw', 480, 360, ''));
+    const num = span('svc-num', String(index + 1).padStart(2, '0'));
+    num.setAttribute('aria-hidden', 'true');
 
     const go = span('svc-go');
     go.setAttribute('aria-hidden', 'true');
@@ -230,7 +193,7 @@ function hydrateFeaturedServices(services) {
     const body = span('svc-body');
     body.append(span('svc-name', svc.name), span('svc-desc', svc.description || ''), meta);
 
-    btn.append(photo, body);
+    btn.append(num, body);
     li.append(btn);
     list.append(li);
   });
@@ -499,6 +462,7 @@ function initStepperProgress() {
 }
 
 wireServiceCardClicks();
+initHeroTooth();
 initTaglineReveal();
 initStepperProgress();
 initHomeData();

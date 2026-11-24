@@ -2,7 +2,8 @@
    A cinematic, dark clinic site: warm near black ground, ivory type, one
    champagne gold accent for the primary action and small wayfinding labels.
    Display: Marcellus (carved classical serif). Text and controls: Manrope.
-   Every photo and video is hosted locally under assets/. */
+   The hero centrepiece is a WebGL porcelain molar (components/hero-tooth.js);
+   the only photographs on the page are the dentists' portraits. */
 
 @font-face {
   font-family: "Marcellus";
@@ -224,7 +225,8 @@ body.home-ap .site-header .auth .btn-solid:hover {
 }
 
 /* =====================================================================
-   1. Hero: full bleed film under a flat veil, copy anchored low left
+   1. Hero: copy on the left, a turning porcelain molar on the right,
+   lit by one warm pool of light on the dark ground
    ===================================================================== */
 .hero {
   position: relative;
@@ -232,43 +234,71 @@ body.home-ap .site-header .auth .btn-solid:hover {
   min-height: max(640px, 100svh);
   margin-top: calc(-1 * var(--header-h));
   overflow: hidden;
-  background: var(--nx-ground);
+  background:
+    radial-gradient(52% 58% at 74% 46%, rgba(200, 164, 106, 0.16), rgba(200, 164, 106, 0) 70%),
+    linear-gradient(180deg, #0E0D07 0%, var(--nx-ground) 46%, var(--nx-ground) 100%);
   isolation: isolate;
-}
-.hero-media {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-}
-.hero-video {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  animation: hero-settle 2400ms var(--nx-ease) both;
-}
-@keyframes hero-settle {
-  from {
-    opacity: 0;
-    transform: scale(1.08);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-.hero-veil {
-  position: absolute;
-  inset: 0;
-  background: rgba(19, 18, 9, 0.66);
 }
 .hero-inner {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  gap: 64px;
-  padding-top: calc(var(--header-h) + 96px);
+  gap: 48px;
+  padding-top: calc(var(--header-h) + 48px);
   padding-bottom: 32px;
+}
+.hero-main {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+}
+.tooth-stage {
+  position: relative;
+  height: clamp(460px, 70vh, 740px);
+  transform: translate3d(0, var(--parallax-y, 0px), 0);
+  cursor: grab;
+  touch-action: pan-y;
+}
+.tooth-stage.is-dragging {
+  cursor: grabbing;
+}
+.tooth-stage.is-failed {
+  visibility: hidden;
+}
+/* The lamp behind the tooth: a soft warm halo that breathes very slowly. */
+.tooth-glow {
+  position: absolute;
+  inset: 8% 6% 18%;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, rgba(218, 187, 134, 0.22), rgba(200, 164, 106, 0.08) 55%, rgba(200, 164, 106, 0) 100%);
+  filter: blur(8px);
+  animation: tooth-glow 9s var(--nx-ease) infinite alternate;
+  pointer-events: none;
+}
+@keyframes tooth-glow {
+  from {
+    opacity: 0.75;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+.tooth-canvas {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transform: translateY(24px) scale(0.96);
+  transition: opacity 1200ms var(--nx-ease), transform 1600ms var(--nx-ease);
+}
+.tooth-stage.is-ready .tooth-canvas {
+  opacity: 1;
+  transform: none;
 }
 .hero-copy {
   max-width: 680px;
@@ -344,7 +374,9 @@ body.home-ap .site-header .auth .btn-solid:hover {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--nx-ivory-3);
+  /* ivory-2, not ivory-3: the hero's warm glow lifts the ground, and the
+     quieter tone drops under 4.5:1 there. */
+  color: var(--nx-ivory-2);
   font: 500 0.75rem/1rem var(--nx-sans);
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -365,7 +397,7 @@ body.home-ap .site-header .auth .btn-solid:hover {
   border-radius: 9999px;
   background: var(--nx-gold);
 }
-/* Sits left of the ledger, clear of the floating Dr. Quack button. */
+/* Pauses the tooth. Sits left of the ledger, clear of the floating Dr. Quack button. */
 .film-toggle {
   order: -1;
   display: inline-grid;
@@ -622,44 +654,23 @@ body.home-ap .site-header .auth .btn-solid:hover {
 }
 
 /* =====================================================================
-   4. Benefits: tall plate beside four numbered promises
+   4. Benefits: the heading holds its place beside four numbered promises
    ===================================================================== */
 .split {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   gap: 64px;
-  align-items: center;
+  align-items: start;
 }
-.plate {
-  margin: 0;
+.split-head {
+  position: sticky;
+  top: calc(var(--header-h) + 32px);
 }
-.plate picture {
-  display: block;
-  overflow: hidden;
-  border-radius: 24px;
-  background: var(--nx-card);
-}
-.plate picture img {
-  --plate-scale: 1.1;
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transform: translate3d(0, var(--parallax-y, 0px), 0) scale(var(--plate-scale));
-  transition: transform 800ms var(--nx-ease);
-}
-.plate figcaption {
-  margin-top: 12px;
-  color: var(--nx-ivory-3);
-  font: 400 0.75rem/1rem var(--nx-sans);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-.plate--tall picture {
-  aspect-ratio: 4 / 5;
-}
-.split-copy .ap-h2 {
+.split-head .ap-h2 {
   max-width: 14ch;
+}
+.split-copy .promises {
+  margin-top: 0;
 }
 .promises {
   margin-top: 40px;
@@ -695,7 +706,7 @@ body.home-ap .site-header .auth .btn-solid:hover {
 }
 
 /* =====================================================================
-   5. Treatments: photo cards
+   5. Treatments: numbered cards
    ===================================================================== */
 .svc-grid {
   display: grid;
@@ -739,34 +750,24 @@ body.home-ap .svc-btn:hover {
 body.home-ap .svc-btn:active {
   transform: scale(0.98);
 }
-.svc-photo {
+.svc-num {
   display: block;
-  aspect-ratio: 4 / 3;
-  overflow: hidden;
-  background: var(--nx-raise);
+  padding: 24px 24px 0;
+  color: var(--nx-gold);
+  font-family: var(--nx-serif);
+  font-size: 2.25rem;
+  line-height: 2.5rem;
+  transition: transform 500ms var(--nx-ease);
 }
-.svc-photo picture,
-.svc-photo img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-body.home-ap .svc-btn img {
-  opacity: 0.88;
-  transition: transform 800ms var(--nx-ease), opacity 500ms var(--nx-ease);
-}
-body.home-ap .svc-btn:hover img,
-body.home-ap .svc-btn:focus-visible img {
-  opacity: 1;
-  transform: scale(1.05);
+body.home-ap .svc-btn:hover .svc-num {
+  transform: translateX(4px);
 }
 .svc-body {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 8px;
-  padding: 24px;
+  padding: 16px 24px 24px;
 }
 .svc-name {
   font-family: var(--nx-serif);
@@ -817,22 +818,7 @@ body.home-ap .svc-btn:hover .svc-go svg {
 }
 
 /* =====================================================================
-   6. Reception plate, full bleed
-   ===================================================================== */
-.plate--wide picture {
-  height: min(80vh, 720px);
-  border-radius: 0;
-}
-.plate--wide figcaption {
-  padding-block: 16px;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-/* =====================================================================
-   7. How it works + first visit
+   6. How it works + first visit
    ===================================================================== */
 .how-steps {
   position: relative;
@@ -899,8 +885,8 @@ body.home-ap .svc-btn:hover .svc-go svg {
 }
 .visit-body {
   display: grid;
-  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 4fr);
-  gap: 40px;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 48px;
   margin-top: 40px;
   align-items: start;
 }
@@ -985,13 +971,9 @@ body.home-ap .svc-btn:hover .svc-go svg {
     transform: none;
   }
 }
-.plate--panel picture {
-  aspect-ratio: 4 / 3;
-  border-radius: 16px;
-}
 
 /* =====================================================================
-   8. FAQ
+   7. FAQ
    ===================================================================== */
 .faq {
   display: grid;
@@ -1070,7 +1052,7 @@ body.home-ap .svc-btn:hover .svc-go svg {
 }
 
 /* =====================================================================
-   9. Close
+   8. Close
    ===================================================================== */
 .close {
   padding-block: 96px;
@@ -1118,12 +1100,6 @@ body.home-ap .site-footer {
    Responsive
    ===================================================================== */
 @media (max-width: 1100px) {
-  .visit-body {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .plate--panel {
-    display: none;
-  }
   .svc-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1143,16 +1119,21 @@ body.home-ap .site-footer {
 @media (max-width: 900px) {
   .split,
   .faq,
-  .spec {
+  .spec,
+  .hero-main {
     grid-template-columns: minmax(0, 1fr);
   }
   .split {
-    gap: 48px;
+    gap: 40px;
   }
-  .plate--tall picture {
-    aspect-ratio: 4 / 3;
+  .hero-main {
+    gap: 8px;
   }
-  .faq-head {
+  .tooth-stage {
+    height: clamp(340px, 88vw, 520px);
+  }
+  .faq-head,
+  .split-head {
     position: static;
   }
   .spec-stage {
@@ -1260,9 +1241,6 @@ body.home-ap .site-footer {
     gap: 24px;
     margin-top: 24px;
   }
-  .plate--wide picture {
-    height: 56vh;
-  }
   .faq-item summary {
     font-size: 1rem;
     line-height: 1.5rem;
@@ -1285,8 +1263,7 @@ body.home-ap .site-footer {
   .tagline-text.is-armed .reveal-word {
     opacity: 1;
   }
-  .plate picture img,
-  body.home-ap .svc-btn:hover img,
+  .tooth-stage,
   .spec-pick:hover img {
     --parallax-y: 0px;
     --plate-scale: 1;
@@ -1307,7 +1284,12 @@ body.home-ap .site-footer {
   .spec-card.is-swapping > *,
   .timeline-step-btn:hover:not(.is-active) .timeline-step-label,
   .faq-item[open] .faq-mark,
-  .ap-btn:hover svg {
+  .ap-btn:hover svg,
+  body.home-ap .svc-btn:hover .svc-num,
+  .tooth-stage.is-ready .tooth-canvas {
     transform: none;
+  }
+  .tooth-canvas {
+    opacity: 1;
   }
 }
