@@ -7,7 +7,12 @@ import assert from 'node:assert/strict';
 
 import { handler } from '../../supabase/functions/dr-quack/index.ts';
 import { resetRateLimitMemory } from '../../supabase/functions/_shared/rate-limit.ts';
-import { geminiThinkingConfig, runLlmCompletion } from '../../supabase/functions/_shared/llm.ts';
+import {
+  geminiThinkingConfig,
+  quotaPauseMs,
+  resetLlmQuotaMemory,
+  runLlmCompletion,
+} from '../../supabase/functions/_shared/llm.ts';
 import { runAgentLoop } from '../../supabase/functions/dr-quack/agent.ts';
 import { persistAssistantTurn } from '../../supabase/functions/dr-quack/conversations.ts';
 
@@ -192,5 +197,40 @@ test('conversations: on Supabase Edge the turn is saved after the reply is retur
     assert.ok(db.writes[1].payload.every((row) => row.conversation_id === id));
   } finally {
     delete globalThis.EdgeRuntime;
+  }
+});
+
+test('llm: a spent daily quota skips straight to a backup and is not asked again for a while', async () => {
+  resetLlmQuotaMemory();
+  const daily = {
+    error: {
+      code: 429,
+      message:
+        'You exceeded your current quota. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier.',
+    },
+  };
+  assert.equal(quotaPauseMs(429, JSON.stringify(daily)), 60 * 60_000);
+  assert.equal(quotaPauseMs(429, 'Quota exceeded for metric: requests per minute'), 60_000);
+  assert.equal(quotaPauseMs(429, ''), 0, 'a bare 429 is just "busy"');
+  assert.equal(quotaPauseMs(503, 'quota'), 0);
+
+  const modelOf = (url) => decodeURIComponent(String(url).split('/models/')[1].split(':')[0]);
+  const tried = [];
+  const fetchImpl = async (url) => {
+    const m = modelOf(url);
+    tried.push(m);
+    return m === 'gemini-3.8-flash' ? reply(429, daily) : reply(200, ok);
+  };
+  try {
+    const first = await ask(fetchImpl);
+    assert.equal(first.text, 'Hi!');
+    assert.deepEqual(tried, ['gemini-3.8-flash', 'gemini-flash-lite-latest'], 'no 700 ms retry of a spent model');
+
+    tried.length = 0;
+    const second = await ask(fetchImpl);
+    assert.equal(second.model, 'gemini-flash-lite-latest');
+    assert.deepEqual(tried, ['gemini-flash-lite-latest'], 'the spent model is skipped on the next message');
+  } finally {
+    resetLlmQuotaMemory();
   }
 });

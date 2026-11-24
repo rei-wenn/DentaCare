@@ -84,6 +84,7 @@ export async function runAgentLoop({
   const toolRuns: ToolRun[] = [];
   let provider = 'fallback';
   let lastText: string | null = null;
+  let emptyRetried = false;
 
   for (let round = 0; round < maxRounds; round++) {
     let res;
@@ -102,6 +103,13 @@ export async function runAgentLoop({
     }
 
     if (!calls.length) {
+      if (!res.text && !emptyRetried) {
+        // Gemini sometimes ends a turn with no words (only thoughts). Ask once
+        // more rather than falling back to a canned summary of the last tool.
+        emptyRetried = true;
+        round--;
+        continue;
+      }
       return { text: res.text, toolRuns, provider, llmFailed: false };
     }
     lastText = res.text ?? lastText;

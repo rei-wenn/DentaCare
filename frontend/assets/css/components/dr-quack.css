@@ -496,6 +496,30 @@
   color: var(--dq-ink);
 }
 
+/* Formatted replies: paragraphs and lists from the model's light Markdown. */
+.dq-bubble--bot .dq-md-p,
+.dq-bubble--bot .dq-md-list {
+  margin: 0;
+  white-space: normal;
+}
+
+.dq-bubble--bot .dq-md-p + *,
+.dq-bubble--bot .dq-md-list + * {
+  margin-top: 8px;
+}
+
+.dq-bubble--bot .dq-md-list {
+  padding-left: 1.25em;
+}
+
+.dq-bubble--bot .dq-md-list li + li {
+  margin-top: 4px;
+}
+
+.dq-bubble--bot strong {
+  font-weight: 600;
+}
+
 .dq-bubble--bot > .dq-slip,
 .dq-bubble--bot > .dq-link,
 .dq-bubble--bot > .dq-confirm {

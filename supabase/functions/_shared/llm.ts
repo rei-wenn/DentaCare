@@ -59,6 +59,28 @@ const DEFAULT_TOTAL_BUDGET_MS = 30_000;
 const DEFAULT_GEMINI_FALLBACKS = 'gemini-flash-lite-latest,gemini-flash-latest';
 
 /**
+ * Models whose quota ran out, and until when to leave them alone. Per
+ * function instance; a fresh instance simply finds out again with one request.
+ */
+const quotaPausedUntil = new Map<string, number>();
+
+export function resetLlmQuotaMemory(): void {
+  quotaPausedUntil.clear();
+}
+
+/**
+ * How long to skip a model after a 429. A daily cap (the free tier's
+ * "requests per day") lasts until Google resets it, so the model is skipped
+ * for an hour; a per-minute cap for a minute. 0 = a plain "busy", worth a retry.
+ */
+export function quotaPauseMs(status: number, detail = ''): number {
+  if (status !== 429) return 0;
+  if (/per ?day|PerDay|daily/i.test(detail)) return 60 * 60_000;
+  if (/quota|RESOURCE_EXHAUSTED|per ?minute|PerMinute/i.test(detail)) return 60_000;
+  return 0;
+}
+
+/**
  * Reasoning depth for Gemini. Flash models "think" before answering by default,
  * which was most of each reply's wait. A front-desk chat needs little of it.
  * LLM_THINKING: minimal | low (default) | medium | high | default (send nothing).
@@ -320,6 +342,12 @@ export async function runLlmCompletion({
   let lastError: unknown;
   for (let i = 0; i < attempts.length; i++) {
     const attempt = attempts[i];
+    const pausedUntil = quotaPausedUntil.get(attempt.model) ?? 0;
+    if (pausedUntil > Date.now()) {
+      // Out of quota a moment ago: don't spend a round trip finding out again.
+      lastError ??= new LlmUnavailableError(`Gemini quota exhausted for ${attempt.model}`, 429);
+      continue;
+    }
     if (attempt.delayMs) await new Promise((r) => setTimeout(r, attempt.delayMs));
     const remaining = deadline - Date.now();
     if (remaining <= 0) {
@@ -339,6 +367,13 @@ export async function runLlmCompletion({
         // This model doesn't take that thinking setting: same model again, without it.
         noThinking.add(attempt.model);
         i--;
+        continue;
+      }
+      const quotaPause = quotaPauseMs(status, detail);
+      if (quotaPause) {
+        // A spent quota won't come back in 700 ms: pause this model and go straight to a backup.
+        quotaPausedUntil.set(attempt.model, Date.now() + quotaPause);
+        while (attempts[i + 1]?.model === attempt.model) i++;
         continue;
       }
       // Only a busy main model is worth retrying; anything else skips to the backups.
@@ -363,6 +398,10 @@ export async function runLlmCompletion({
     }));
   // Gemini splits one answer across parts mid-sentence; they join back seamlessly.
   const text = textParts.join('').trim();
+  if (!text && !toolCalls.length) {
+    // Visible in the function logs when a reply comes back empty.
+    console.warn(`[llm] ${usedModel} returned no text (finishReason: ${data?.candidates?.[0]?.finishReason ?? 'unknown'})`);
+  }
 
   return {
     text: text || null,

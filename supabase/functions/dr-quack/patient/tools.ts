@@ -48,12 +48,12 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export const PATIENT_TOOL_SPECS: LlmToolSpec[] = [
   {
     name: 'list_services',
-    description: 'List active dental services with descriptions, durations, and fees.',
+    description: 'List active dental services with descriptions, durations, and fees. Use this to answer "what services/treatments do you offer?".',
     parameters: { type: 'object', properties: {} },
   },
   {
     name: 'list_dentists',
-    description: 'List active clinic dentists and their specializations.',
+    description: 'List active clinic dentists and their specializations. Use this to answer who works at the clinic.',
     parameters: { type: 'object', properties: {} },
   },
   {
@@ -64,15 +64,15 @@ export const PATIENT_TOOL_SPECS: LlmToolSpec[] = [
   {
     name: 'check_available_slots',
     description:
-      'Check real open appointment times on a date. Give the treatment by name or id; the dentist is optional (name or id). Without a dentist, every active dentist is checked. Returns times in Asia/Manila plus the ids needed to book.',
+      'Check real open appointment times. Only call this when the person wants to book or asks when someone is free, not to answer what the clinic offers. Give the treatment by name or id. Pass the dentist exactly as the person named them (e.g. "De Guzman"); without one, every active dentist is checked. Without a date, the next day with openings in the coming two weeks is found. Returns times in Asia/Manila plus the ids needed to book.',
     parameters: {
       type: 'object',
       properties: {
-        date: { type: 'string', description: 'Date to check, YYYY-MM-DD (Asia/Manila).' },
         service: { type: 'string', description: 'Treatment name (e.g. "cleaning") or service id.' },
-        dentist: { type: 'string', description: 'Optional dentist name or id.' },
+        dentist: { type: 'string', description: 'Dentist the person asked for, by name or id. Leave out if they did not name one.' },
+        date: { type: 'string', description: 'Date to check, YYYY-MM-DD (Asia/Manila). Leave out to find the next open day.' },
       },
-      required: ['date', 'service'],
+      required: ['service'],
     },
   },
   {

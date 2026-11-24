@@ -5,6 +5,8 @@ import { AppError } from '../../_shared/errors.ts';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_DENTISTS_PER_SLOT_CHECK = 6;
+/** Days searched for the next opening when no date is given. */
+const NEXT_OPEN_SEARCH_DAYS = 14;
 
 /** "Tue, Nov 25, 2026, 9:30 AM" in clinic time, so the model never converts UTC itself. */
 export function manilaLabel(value: unknown): string | null {
@@ -31,6 +33,11 @@ export function manilaTime(value: unknown): string | null {
 
 export function manilaToday(now: Date = new Date()): string {
   return now.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+}
+
+function addDays(isoDate: string, days: number): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
 function normalizeDate(value: unknown): string | null {
@@ -63,13 +70,15 @@ async function loadActive(userClient: any, table: 'services' | 'dentists', colum
  * every active dentist. Lookups that miss come back as a plain explanation
  * with the valid choices, so the assistant can ask a sensible follow-up.
  */
-export async function checkSlots(userClient: any, args: Record<string, unknown>) {
-  const date = normalizeDate(args.date);
-  if (!date) {
-    return { ok: false, error: 'A date (YYYY-MM-DD) is needed to check open times.' };
+export async function checkSlots(userClient: any, args: Record<string, unknown>, now: Date = new Date()) {
+  const today = manilaToday(now);
+  const rawDate = args.date == null ? '' : String(args.date).trim();
+  const asked = rawDate ? normalizeDate(rawDate) : null;
+  if (rawDate && !asked) {
+    return { ok: false, error: 'Dates must look like YYYY-MM-DD.' };
   }
-  if (date < manilaToday()) {
-    return { ok: true, date, slots: [], note: 'That date has already passed.' };
+  if (asked && asked < today) {
+    return { ok: true, date: asked, slots: [], note: 'That date has already passed.' };
   }
 
   const serviceRef = String(args.serviceId ?? args.service ?? '').trim();
@@ -103,25 +112,14 @@ export async function checkSlots(userClient: any, args: Record<string, unknown>)
     }
   }
 
-  const byDentist: Array<{ dentist: { id: string; full_name: string }; slots: any[]; error?: string }> = [];
-  for (const dentist of chosen) {
-    const { data, error } = await userClient.rpc('get_available_slots', {
-      p_dentist_id: dentist.id,
-      p_date: date,
-      p_service_id: service.id,
-    });
-    const entry = { dentist: { id: dentist.id, full_name: dentist.full_name }, slots: [] as any[] } as any;
-    if (error) {
-      entry.error = error.message;
-    } else {
-      entry.slots = (Array.isArray(data) ? data : [])
-        .filter((s: any) => s && s.is_available !== false && (s.slot_start || s.starts_at))
-        .map((s: any) => {
-          const startsAt = s.slot_start ?? s.starts_at;
-          return { startsAt, endsAt: s.slot_end ?? s.ends_at ?? null, time: manilaTime(startsAt) };
-        });
-    }
-    byDentist.push(entry);
+  // No date given ("book me with Dr. De Guzman"): the next day with an opening.
+  const datesToTry = asked ? [asked] : Array.from({ length: NEXT_OPEN_SEARCH_DAYS }, (_, i) => addDays(today, i));
+  let date = datesToTry[0];
+  let byDentist: DentistSlots[] = [];
+  for (const candidate of datesToTry) {
+    date = candidate;
+    byDentist = await slotsForDate(userClient, chosen, service.id, candidate);
+    if (byDentist.some((r) => r.slots.length)) break;
   }
 
   const slots = byDentist.flatMap((r) =>
@@ -142,7 +140,7 @@ export async function checkSlots(userClient: any, args: Record<string, unknown>)
     }
   }
 
-  return {
+  const result: Record<string, unknown> = {
     ok: true,
     date,
     timezone: 'Asia/Manila',
@@ -156,6 +154,38 @@ export async function checkSlots(userClient: any, args: Record<string, unknown>)
     slots,
     alternatives,
   };
+  if (!asked) {
+    result.searchedFrom = today;
+    if (!slots.length) result.note = `No openings in the next ${NEXT_OPEN_SEARCH_DAYS} days.`;
+  }
+  return result;
+}
+
+type DentistSlots = { dentist: { id: string; full_name: string }; slots: any[]; error?: string };
+
+/** Open times on one date for each chosen dentist, asked for all of them at once. */
+async function slotsForDate(userClient: any, chosen: any[], serviceId: string, date: string): Promise<DentistSlots[]> {
+  return Promise.all(
+    chosen.map(async (dentist): Promise<DentistSlots> => {
+      const entry: DentistSlots = { dentist: { id: dentist.id, full_name: dentist.full_name }, slots: [] };
+      const { data, error } = await userClient.rpc('get_available_slots', {
+        p_dentist_id: dentist.id,
+        p_date: date,
+        p_service_id: serviceId,
+      });
+      if (error) {
+        entry.error = error.message;
+        return entry;
+      }
+      entry.slots = (Array.isArray(data) ? data : [])
+        .filter((s: any) => s && s.is_available !== false && (s.slot_start || s.starts_at))
+        .map((s: any) => {
+          const startsAt = s.slot_start ?? s.starts_at;
+          return { startsAt, endsAt: s.slot_end ?? s.ends_at ?? null, time: manilaTime(startsAt) };
+        });
+      return entry;
+    })
+  );
 }
 
 /** Human-readable lines for the on-screen Confirm card. Best effort: never blocks the action. */

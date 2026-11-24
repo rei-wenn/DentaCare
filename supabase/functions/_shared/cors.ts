@@ -21,6 +21,33 @@ export function getAllowedOrigins(envOverride?: string): string[] {
   return parsed.length ? parsed : [...DEFAULT_ALLOWED_ORIGINS];
 }
 
+/**
+ * A local dev server opened from another device or a VM adapter
+ * (http://192.168.56.1:8080, http://10.0.0.5:8090): plain http on a
+ * private-network address and one of the dev ports. Without this the browser
+ * blocked every Dr. Quack message from such an address and the widget fell
+ * back to its offline answers. Auth is by JWT header, not cookies, so this
+ * opens no session to another site. ALLOWED_ORIGINS_PRIVATE_DEV=false turns it off.
+ */
+const DEV_PORTS = new Set(['8080', '8090']);
+
+export function isPrivateDevOrigin(origin: string): boolean {
+  if ((getEnv('ALLOWED_ORIGINS_PRIVATE_DEV') ?? '').trim().toLowerCase() === 'false') return false;
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'http:' || !DEV_PORTS.has(url.port)) return false;
+  const host = url.hostname;
+  if (host === 'localhost' || host.endsWith('.localhost')) return true;
+  const parts = host.split('.').map(Number);
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false;
+  const [a, b] = parts;
+  return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);
+}
+
 export function isOriginAllowed(
   origin: string | null,
   allowedOrigins?: string[]
@@ -28,7 +55,7 @@ export function isOriginAllowed(
   if (!origin) return true; // Server-to-server (pg_net / pg_cron / curl)
   const list = allowedOrigins ?? getAllowedOrigins();
   const normalized = origin.trim().replace(/\/+$/, '');
-  return list.includes(normalized);
+  return list.includes(normalized) || isPrivateDevOrigin(normalized);
 }
 
 export function getCorsHeaders(

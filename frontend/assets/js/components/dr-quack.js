@@ -24,6 +24,7 @@ import { supabase } from '../core/supabase.js';
 import { callDrQuack, synthesizeSpeech, transcribeSpeech } from './dr-quack-client.js';
 import { DR_QUACK_MOODS, createDuckSvg, setDuckVoiceState } from './dr-quack-avatar.js';
 import { createPatientMode } from './dr-quack-patient.js';
+import { renderReply } from './dr-quack-format.js';
 import { createStaffMode } from './dr-quack-staff.js';
 import { createVoiceIO, getSpeechSupport } from './dr-quack-voice.js';
 
@@ -507,7 +508,10 @@ export function mountDrQuack() {
       avatar.append(createDuckSvg(28, turnMood, document, { static: true }));
       turn.append(avatar);
     }
-    const bubble = node('div', `dq-bubble dq-bubble--${who}`, text);
+    // Replies carry light Markdown (**bold**, bullets); show it formatted,
+    // not as raw asterisks. What the user typed stays exactly as typed.
+    const bubble = node('div', `dq-bubble dq-bubble--${who}`, who === 'bot' ? null : text);
+    if (who === 'bot' && text) renderReply(bubble, text);
     if (typeof decorate === 'function') decorate(bubble);
     turn.append(bubble);
 
