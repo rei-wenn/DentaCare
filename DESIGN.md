@@ -254,31 +254,29 @@ components:
     padding: "24px"
   card-staff:
     backgroundColor: "{colors.calm-card}"
-    rounded: "{rounded.xl}"
-    padding: "20px"
-  staff-rail:
-    backgroundColor: "{colors.support-deep}"
-    textColor: "{colors.support-surface}"
-    width: "15rem"
-    padding: "20px 12px 16px"
-  staff-rail-link-active:
+    rounded: "{rounded.2xl}"
+    padding: "18px 20px 20px"
+  staff-canvas:
+    backgroundColor: "#E8EFF8"
+  staff-nav:
+    backgroundColor: "{colors.calm-card}"
+    rounded: "{rounded.full}"
+    padding: "4px"
+  staff-nav-link-active:
     backgroundColor: "{colors.accent-primary}"
     textColor: "{colors.calm-card}"
-    rounded: "{rounded.md}"
-    height: "44px"
-  staff-rail-count:
+    rounded: "{rounded.full}"
+    height: "38px"
+  staff-nav-count:
     backgroundColor: "{colors.accent-focus}"
     textColor: "#2B1A02"
     rounded: "{rounded.full}"
-    height: "1.4rem"
-  needs-tile:
-    backgroundColor: "{colors.calm-card}"
-    textColor: "{colors.support-muted}"
-    rounded: "{rounded.xl}"
-    padding: "13.6px 16px"
-    height: "4.25rem"
-  needs-tile-on:
-    backgroundColor: "{colors.needs-bg}"
+    height: "1.25rem"
+  staff-quack-card:
+    backgroundColor: "{colors.accent-deep}"
+    textColor: "{colors.calm-card}"
+    rounded: "{rounded.2xl}"
+  glance-count-on:
     textColor: "{colors.needs-ink}"
   board-row-needs:
     backgroundColor: "{colors.needs-bg}"
@@ -370,7 +368,7 @@ DentaCare is one visual world with two rooms. The public site is the waiting roo
 
 The palette is organised by proportion, and the code says so in its own comments: roughly 60% calm surfaces (porcelain, white, mist), 30% support surfaces and ink (sage, mint, hairline, slate, spruce), and a small accent tier (teal, deep teal, chair cyan, cyan wash, warm focus amber). Depth is mostly tonal and hairline-bordered; shadows are soft spruce-tinted and appear mainly on hover, on floating chrome (the pill header, popovers, toasts) and on dialogs. Motion is one decelerating curve used everywhere, at 200 to 700ms, and every animated surface has a reduced-motion fallback.
 
-The staff dashboard does not use the public header or footer: `body.staff-app` hides both, and the rail carries brand, sections with counts, the staff name and Log out. It is an operating tool, so it is denser (base size 15px), flatter (cards carry no shadow), and organised around one time-ordered board of today's visits rather than a wall of equal KPI cards.
+The staff dashboard does not use the public header or footer: `body.staff-app` hides both, and a top bar carries the brand, every section as a pill with its count, and the tools. Its room is **"The Clinic Desk"**: a pale clinic-blue canvas (`--desk-canvas` #E8EFF8, a little deeper at the top) under white rounded cards, the current section and every primary action in teal, amber held for what needs a person, and one deep-teal card for Dr. Quack. It is an operating tool, so it is denser (base size 15px) and opens on a greeting that already says what needs you.
 
 The homepage is the shop window and runs its own scoped world, **"The Apothecary Window"**, under `body.home-ap` (tokens prefixed `ap-`, defined in `home.css`). It presents the clinic like a premium apothecary or skincare house: a cool porcelain stone ground, deep spruce ink, sage-mist plates, hairline rules instead of cards, a carved-label serif (Marcellus) at large sizes, and the clinic's own rooms cropped as captioned editorial plates. It shares the site's spruce, teal and Manrope, so it reads as the same house, but it does not use the cards, shadows, amber focus ring or one-family rule of the site-wide system.
 
@@ -379,7 +377,7 @@ The same Apothecary Editorial system extends to the rest of the public site and 
 **Key Characteristics:**
 - Porcelain ground, white working surfaces, 1px sage hairlines (`support-border`).
 - Clinical teal is the only action colour; deep teal is its hover and its accent text.
-- Deep spruce is the anchor plane: footer, CTA bands, the veil over the opened hero arch and the close band, staff rail, primary ink.
+- Deep spruce is the anchor plane: footer, CTA bands, the veil over the opened hero arch and the close band, primary ink. The staff desk has no dark plane; its one deep surface is the teal Dr. Quack card.
 - Amber has two jobs only: the keyboard focus ring, and (in the staff app) "needs you" and "changed since you last looked".
 - Manrope throughout, semibold headings with slight negative tracking, tabular figures for every number staff compare.
 - Status is always pill + dot + label, never colour alone.
@@ -390,26 +388,26 @@ The same Apothecary Editorial system extends to the rest of the public site and 
 A cool, mineral palette of porcelain, sage and spruce, with clinical teal for action and a single warm amber held back for attention.
 
 ### Primary
-- **Clinical Teal** (`accent-primary`): solid buttons, the active item in the staff rail, selected booking slots, stepper progress, toast and info accents.
+- **Clinical Teal** (`accent-primary`): solid buttons, the current section pill in the staff top bar, pressed range tabs, done visit marks, selected booking slots, stepper progress, toast and info accents.
 - **Deep Teal** (`accent-deep`): hover and pressed state of every teal control; accent text on light surfaces (link buttons, ghost staff buttons, "View details" cues, primary row actions).
 
 ### Secondary
-- **Chair Cyan** (`accent-bright`): live dots, the brand mark on the spruce rail, the top rule on CTA bands, dark-surface highlights.
+- **Chair Cyan** (`accent-bright`): live dots, the Now line, sparklines, chair time booked ahead, the top rule on CTA bands, dark-surface highlights.
 - **Cyan Wash** (`accent-wash`): icon badges, duration and sample badges, and in the staff board the tint of the visit in the chair now (`--now-bg`).
 
 ### Tertiary
-- **Warm Focus Amber** (`accent-focus`): the focus ring on every link, button and field (3px, 3px offset on the public site; 2px, 2px offset in the staff rail and tiles). The homepage is the exception: its ring is 2px Action Teal at 3px offset, white on spruce for the primary button. In the staff app the same value is `--needs`: the border of lit "needs you" tiles, the rail count badges, and the outline of New/Changed tags.
+- **Warm Focus Amber** (`accent-focus`): the focus ring on every link, button and field (3px, 3px offset on the public site; 2px, 2px offset in the staff top bar and desk). The homepage is the exception: its ring is 2px Action Teal at 3px offset, white on spruce for the primary button. In the staff app the same value is `--needs`: the border of lit "needs you" tiles, the rail count badges, and the outline of New/Changed tags.
 - **Amber Paper** (`needs-bg`) and **Amber Ink** (`needs-ink`): the background and text of anything that needs staff action. Rows that need action use darker body ink (#5E3A07) so secondary text is tinted from the amber, never grey.
 
 ### Neutral
-- **Porcelain** (`calm-canvas`): page background everywhere, including the staff working area.
+- **Porcelain** (`calm-canvas`): page background everywhere except the staff desk, which sits on **Desk Blue** (`--desk-canvas` #E8EFF8, `--desk-canvas-top` #D8E4F3) with **Desk Pale** (#EEF3FA / #DCE6F2) for wells, idle bars, initials and hover fills.
 - **White** (`calm-card`): cards, dialogs, form fields, staff working surfaces.
 - **Mist** (`calm-mist`): staff table header band and row dividers; quiet hover fills.
-- **Sage** (`support-surface`): tinted section bands, page heroes on inner pages, panels, the walk-in tag, rail text on spruce.
+- **Sage** (`support-surface`): tinted section bands, page heroes on inner pages, panels, the walk-in tag.
 - **Mint** (`support-mid`): ghost-button hover, selection highlight, image placeholders, stepper track.
 - **Hairline Sage** (`support-border`): the default 1px border and divider.
 - **Muted Slate** (`support-muted`): secondary copy; holds at least 6:1 on every light surface.
-- **Deep Spruce** (`support-deep`): primary ink, footer, CTA bands, final CTA card, staff rail.
+- **Deep Spruce** (`support-deep`): primary ink, footer, CTA bands, final CTA card.
 - **Spruce Night** (`spruce-night`): the wordmark and a few data marks (pressed range tabs, horizontal bar fills) in staff analytics. The same value is the homepage's `ap-spruce`.
 
 ### Status
@@ -418,9 +416,9 @@ Five fixed status families, each with background, border, foreground and dot (`-
 ### Named Rules
 **The Teal Means Press Rule.** Clinical teal fills only things that act or show the current location (solid buttons, active nav, selected slot, progress). Decorative teal is not used.
 
-**The Amber Is Attention Rule.** Amber marks focus (everywhere but the homepage) and, in the staff app, things that need a person: lit tiles, rail counts, rows needing action, New/Changed tags. It is never a decorative or brand colour.
+**The Amber Is Attention Rule.** Amber marks focus (everywhere but the homepage) and, in the staff app, things that need a person: lit glance counts, nav counts, rows needing action, New/Changed tags. It is never a decorative or brand colour.
 
-**The Spruce Anchor Rule.** Dark spruce planes frame the experience (footer, CTA band, the opened hero arch's veil and the close, staff rail); content itself sits on porcelain, stone and white.
+**The Spruce Anchor Rule.** Dark spruce planes frame the experience (footer, CTA band, the opened hero arch's veil and the close); content itself sits on porcelain, stone and white.
 
 ### Homepage (`body.home-ap`)
 The porcelain-and-spruce palette of the editorial pages, pushed cooler and lighter on the homepage (tokens prefixed `hp-` in `home.css`): blue-leaning stone and mist, a brighter sage, and mid-spruce fields instead of near-black ones. Roles are tokens (`--hp-ground`, `--hp-ink`, `--hp-accent` and so on); spruce fields remap them to on-dark values, so one set of rules serves both grounds.
@@ -452,7 +450,7 @@ The named styles live in base.css as `heading-1` to `heading-6`, `title-1` to `t
 - **Title** (heading-5/6, title-1 to title-3): card and modal titles, feature names.
 - **Body** (body-3; body-6 for small): reading copy. Inner-page intro copy caps at about 38rem.
 - **Label** (caption-3/4, badge and pill text): pills, tags, chips, meta lines.
-- **Board time** (staff): the departures-board times on the Today board, tabular; 1.25rem when the board stacks under 900px. Need-tile counts use 1.875rem/700 tabular.
+- **Desk figures** (staff): the greeting is Manrope 500, fluid 1.75–2.625rem, -0.03em; glance counts, the day's takings and the board count are 2.125rem/600 tabular; trend values 1.5rem/600; visit times 700 tabular inside the meta line. Nothing in the staff app goes below 0.75rem.
 - **Table head** (staff): uppercase, 0.04em tracking, muted, on the mist band. This is the only uppercase label pattern in the staff app.
 
 ### Named Rules
@@ -495,11 +493,11 @@ The spacing scale is fixed in base.css ("only these values"): 2, 4, 8, 12, 16, 2
 
 **Homepage (`body.home-ap`).** An editorial column of up to 1360px with a fluid gutter (`clamp(16px, 5vw, 72px)`); the promise sentence narrows to 1200px. Sections breathe in fluid padding rather than the fixed scale: `clamp(80px, 10vw, 160px)` for ordinary sections, `clamp(96px, 14vw, 200px)` for the promise and `clamp(96px, 13vw, 200px)` for the close. The order is: arch hero (full viewport up to 62.5rem, pulled up under the header): headline, sub copy, actions and the ruled ledger in a 1.5fr column, the film in a tall arch in a 0.72fr column standing on the floor of the viewport; from 1024px with motion allowed the hero holds through 230svh of scroll while the arch opens to the full viewport; the promise sentence; a tall plate beside the ruled promises (split 1 : 1.05); the treatments index on a mist band; a full-bleed wide plate (`clamp(420px, 72vh, 820px)` tall); three ruled steps and the visit timeline (tabs | panel | plate); FAQ with a sticky head on the left; the spruce close. Section heads pair the headline with its lead on one baseline (1 : 0.8). It collapses at 1100px (index loses its description column, the timeline drops its plate), 900px (hero, splits, section heads and FAQ stack; the tall plate goes 4:3) and 760px (steps stack with rules between, ledger labels narrow to 7.5rem and the film control sits at the arch's lower left, the wide plate is 56vh).
 
-**Staff dashboard.** A two-column grid: a sticky 15rem spruce rail and a fluid working area (padding 16px top, clamp(1rem, 2.6vw, 2.5rem) sides). The Today view stacks: top bar (date, last updated, Refresh, Ask Dr. Quack, Register walk-in) over a hairline; the view title; a strip of four "needs you" tiles (4 columns, 2 under 1100px, compact rows under 600px); the full-width board card; then a slim "today in numbers" line and stock alerts. Under 980px the rail becomes a sticky top strip whose section links scroll sideways behind an edge fade. Under 900px the board table restacks each visit into a three-column grid (time | details | status and action).
+**Staff dashboard.** A top bar (brand pill | section pills in one white pill group, right-aligned | search, New walk-in, Refresh, Dr. Quack, account menu) over a working area capped at 1680px (padding 28px top, clamp(1rem, 2.4vw, 2rem) sides). The search field shows from 1600px; narrower, a round button opens Appointments search. Under 1240px the pills drop to a second row that scrolls sideways. Today stacks: the greeting with the four Needs-you counts under it and the date chip, Sales report and Register walk-in on the right; four week figures; then a 12-column desk grid: Day so far (4), Today's visits (5), Dr. Quack (3); Chair time today (6), Treatments (3), Stock alerts (3). From 1240px a long board scrolls inside its card (30rem). Between 761 and 1239px the grid is two columns with the board first and full width; under 761px one column. Every other view follows one grouping rule: the page head holds the title and actions; a labelled toolbar (Period, Show as) holds controls that change the whole view; search and filters sit in a toolbar inside the table card they act on; related cards sit under a group title.
 
 ## Elevation & Depth
 
-A hybrid: tonal layering and 1px hairlines carry structure; soft spruce-tinted shadows mark floating chrome and respond to hover. In the staff dashboard, working cards are flat (`box-shadow: none`) and depth comes from the rail's dark plane against porcelain and white.
+A hybrid: tonal layering and 1px hairlines carry structure; soft spruce-tinted shadows mark floating chrome and respond to hover. In the staff desk, white cards lift off the pale blue canvas with one soft shadow (`--desk-shadow`: 0 1px 2px at 5% plus 0 10px 28px -16px at 18%, navy-tinted) and no border.
 
 ### Shadow Vocabulary
 - **Rest** (`0 2px 4px rgba(19,46,49,0.06), 0 1px 2px rgba(19,46,49,0.04)`): slot-pill hover.
@@ -509,9 +507,9 @@ A hybrid: tonal layering and 1px hairlines carry structure; soft spruce-tinted s
 Dialog backdrops are spruce at 62% with a 4px blur; the drawer backdrop is spruce at 48%.
 
 ### Named Rules
-**The Flat Desk Rule.** In the staff app, working surfaces (cards, need tiles, the board) carry no shadow; they separate by white on porcelain and a hairline border.
+**The One Lift Rule (staff).** Every staff surface (cards, figure cards, the top bar pills, buttons, the date chip) declares its elevation once: the desk shadow, never a border as well. Inside a card, rows separate by spacing and hover fills, and lists by a 1px `--desk-line` hairline.
 
-Note on the shipped staff stylesheet: admin.css still carries older rules from before the Today-board redesign. Working cards, need tiles, the Analytics and Revenue stat cards and the inquiry cards are flat again (no shadow, no hover lift; the Collected today tile leads by size and a teal progress line, not a fill). Remaining drift: pressed range tabs and horizontal bar fills use Spruce Night rather than teal; stock low/out bars use one-off amber and red values (#D7962C, #C05247); and `.badge` and `.link-btn` are redefined there with slightly different fills from components.css and base.css. These are recorded as drift, not as rules to copy.
+Note on the shipped staff stylesheet: admin.css still carries older rules from before the desk; the "Clinic desk" layer at its end overrides them. Remaining drift: stock low/out bars on the Stock view use one-off amber and red values (#D7962C, #C05247); and `.badge` and `.link-btn` are redefined there with slightly different fills from components.css and base.css. These are recorded as drift, not as rules to copy.
 
 **The Lift On Hover Rule.** On the public inner pages, shadows and a 2 to 3px rise appear as a response to hover, not at rest (buttons, panels, service cards).
 
@@ -522,7 +520,7 @@ Flat. The homepage has no shadows and no cards: depth comes from the film in its
 
 ## Shapes
 
-Radii come from a Tailwind scale in base.css: 2, 4, 6, 8, 12, 16, 24px and full. In practice: buttons, inputs' staff variants, rail links and row actions use 6px (`radius-sm`); form fields use 8px; staff cards, need tiles, popovers, toasts and panels' inner items use 12px (`radius-md`); public cards, panels, the final CTA card and dialogs use 16px; pills, tags, badges, the public header and its nav links are fully round. Borders are 1px hairline by default, 1.5px on form fields and slot pills, 2px on public buttons. Photos are clipped to their card radius with an 8px inner crop inside 16px service cards.
+Radii come from a Tailwind scale in base.css: 2, 4, 6, 8, 12, 16, 24px and full. In practice: inputs' staff variants use 6px (`radius-sm`); staff buttons, nav pills, row actions and chips are fully round; form fields use 8px; popovers, toasts and panels' inner items use 12px (`radius-md`); public cards, panels, the final CTA card and dialogs use 16px; pills, tags, badges, the public header and its nav links are fully round. Borders are 1px hairline by default, 1.5px on form fields and slot pills, 2px on public buttons. Photos are clipped to their card radius with an 8px inner crop inside 16px service cards.
 
 **Homepage.** Two shapes: the full pill (the primary button) and the circle (the 44px tooth pause control and the 2.5rem treatment arrow). Everything else is square-edged: rules are straight 1px lines, and the FAQ mark is a plus drawn from two 1.5px strokes.
 
@@ -545,11 +543,11 @@ Confident and soft-cornered, with a small lift on hover.
 - **Walk-in tag (staff):** sage fill, spruce text, 700 weight.
 
 ### Cards / Containers
-- **Corner Style:** 16px public; 12px staff.
+- **Corner Style:** 16px public and staff (`--desk-radius`); visit and dentist rows 12px.
 - **Background:** white on porcelain; panels use sage.
-- **Shadow Strategy:** see Elevation (lift on hover public, flat in staff).
+- **Shadow Strategy:** see Elevation (lift on hover public; one desk shadow in staff).
 - **Border:** 1px hairline sage.
-- **Internal Padding:** 24px public cards, 32px panels (20px on phones), 20px staff cards with 16/20px title padding.
+- **Internal Padding:** 24px public cards, 32px panels (20px on phones), 18/20px staff cards with the title in the card's own flow.
 
 ### Inputs / Fields
 - **Style:** white, 1.5px hairline border, 8px radius, teal caret; staff search and filter fields use a 1px strong border, 6px radius and 44px height.
@@ -558,16 +556,34 @@ Confident and soft-cornered, with a small lift on hover.
 
 ### Navigation
 - **Public header:** flat full-width bar in the homepage's apothecary-editorial manner, shared by every public page. Brand left; links follow it as plain 0.875rem/500 text in `#3D5654` with a 1px underline drawn in on hover (rule colour) and held in spruce ink for the current page (underline plus ink, never colour alone). Right: "Log in" as a text link and one outlined spruce pill, "Book an appointment", that fills with ink on hover; signed in, My Portal and Log Out are text links, Book is the pill, and the initials avatar sits on a sage-mist plate. No teal fill anywhere in the bar. On the homepage, once the opened film reaches the top (`body.hero-under`), the bar turns light-on-veil over a flat 42% spruce tint. Under 980px it folds into a two-bar toggle that rotates into a cross, opening a full-height panel on the page ground with links set as a hairline-ruled ledger (1.5rem/500) and a filled spruce "Book an appointment" at the foot.
-- **Staff rail:** deep spruce, 15rem; links are 0.875rem/500 sage text with a 9% sage hover; the current section fills teal with white 600 text; amber count badges sit right-aligned; staff name and Log out at the foot above a 14% hairline. Under 980px the rail folds into a 56px spruce bar: brand left, and on the right a Sections button (24% sage hairline, 4px radius) that names the current section, carries one amber total of every rail count, and opens a spruce panel under it (22rem anchored right on tablets, full width under 600px, Dialog elevation) holding every section with its count, then the staff name, View website and Log out. Escape, an outside click or choosing a section closes it.
+- **Staff top bar:** a white brand pill (teal round logo, "DentaCare"), then one white pill group holding every section as a 38px pill in 0.8125rem/600 ink; hover fills Desk Pale; the current section is a teal pill with white text that glides between sections (the gooey pill). Amber count badges sit inside their pill. Tools are 44px white rounds: search, New walk-in (N), Refresh (R), the live Dr. Quack duck (Q), and the account initials, which open a `details` menu (name and role, View website, Log out) closed by Escape or an outside click. Under 1240px the pills move to their own row and scroll sideways, keeping the current one in view; under 600px the brand shows only its logo.
 
-### Today Board (signature, staff)
-A time-ordered table of today's visits and walk-ins inside a flat white card. Times are large tabular figures; patient names are 600 spruce. A row that needs staff is tinted amber paper with amber-tinted ink and carries its one primary action (teal-bordered row action) at the right. The visit in the chair now is tinted cyan wash; it keeps its cyan ink even if it also needs action. The next upcoming visit gets a small teal "Next" badge. Finished visits fold behind a "show finished" row and render muted.
+### Greeting and Needs You (staff)
+Today opens on "Good morning, Ana" (Manila time of day and the staff member's first name). Under it, four counts read as one line: bookings to confirm, walk-ins waiting, the unpaid total (with the bill count), and stock alerts. Each is a button to its queue; a large tabular count over a small icon and label. A count with something in it turns amber ink with an amber icon; the unpaid total stays neutral because it is a standing ledger, not today's queue.
+
+### Week Figures (staff)
+Four white cards compare the last 7 Manila days with the 7 before: collected, visits (cancelled and no-show left out), new patients and the average bill. Label and icon top left, a 72px chair-cyan sparkline of the 7 days top right (a day with no bills breaks the average's line), the value bottom left, and the change bottom right in deep teal (up), red (down) or muted ("New this week", "Same as last week").
+
+### Today's Visits (signature, staff)
+A time-ordered list of today's visits and walk-ins. Each row: initials in a round, the name (700 ink) with its tags, a meta line "time · treatment · dentist", the status pill, and its one action (a round teal-bordered Confirm or Complete). A row that needs staff is tinted amber paper with amber-tinted ink; the visit in the chair now is tinted cyan wash and tagged "In the chair" in deep teal; the next upcoming visit gets a small "Next" chip. Finished visits fold behind a "Show finished visits" link and render muted. Above the list: the count on the board, then Upcoming, Walk-ins and Patients split by hairlines.
 
 ### Changed-Since-Seen Tag (signature, staff)
 A row that is new, or whose status changed, since the staff member last marked it seen carries a white, amber-outlined, full-round "New" or "Changed" tag next to the patient name, and the row flashes amber once (1.6s) when rendered. The tag is a button: pressing it marks the row seen (stored per Manila day in the browser) and removes it. The persistent signal is the tag; the row tint itself only stays amber if the visit also needs action.
 
-### Needs-You Tiles (staff)
-Four clickable count tiles above the board (bookings to confirm, walk-ins waiting, unpaid bills, stock needing attention). At rest they are white with muted text; when the count is non-zero they light up in amber paper with an amber border and amber ink. Hover borders teal (deeper amber when lit).
+### Now Line (signature, staff)
+The visit list carries a live rule between visits that have started and those still to come: a chair-cyan dot, "Now" and the Manila time in deep teal, then a 2px chair-cyan line. It sits after the visit in the chair and before the Next visit, and at the end of the list once every visit has started.
+
+### Day So Far (staff)
+Collected today large, billed today beside it after a hairline; then "Visits done" as one 18px mark per plannable visit, teal when done and hatched Desk Pale when not (a single bar past 24 visits); then the last 7 days as rounded bars in pale wells, today's bar teal with its figure in a deep-teal chip.
+
+### Dr. Quack Card (staff)
+The desk's one deep surface: a deep-teal gradient with a soft cyan glow behind a pale cyan orb holding the live duck. A suggested question in white 1.125rem/600 asks it on click; under it a chat button, a white 56px voice button and a "suggest another" button. The orb breathes while Dr. Quack listens or speaks.
+
+### Chair Time (staff)
+How today's clinic hours (8 AM – 6 PM, stretched to whole hours around any visit outside them) are used across the active dentists: one bar split into used so far (deep teal), booked ahead (chair cyan) and free (hatched), with a legend of percentages; then one row per dentist with visits, what comes next, % booked and an hour meter (one cell per hour, teal when it holds a visit).
+
+### Group Titles (staff)
+Sets of related cards (Visits and Money & supplies in Analytics; Where it comes from in Revenue) open with a 1.0625rem/700 title.
 
 ### Footer
 One Deep Spruce (`#0F2629`) footer on every public page, inside the 1360px column: brand with the Marcellus motto ("Where Healthy Smiles Begin", falling back to Manrope on pages without Marcellus), a one-line summary and an underline "Book an appointment"; a Clinic column (Home, About, Services, Contact); a Patient account column (Log in, Sign up, Patient Portal, Reset password); and Visit and hours as hairline-ruled rows (location, phone, hours) carrying a "Sample details" pill. A bottom bar under a 14% on-dark rule holds the copyright and the only Privacy Policy and Terms of Care links. Text is `#E9F1EE` and `#B5CBC6` (9:1); focus is a 2px white outline. Columns go 1.5 : 0.9 : 1 : 1.2, two columns at 980px and one at 640px. The staff app hides it.
@@ -624,8 +640,8 @@ The homepage's only photographs are the three dentist portraits (`dentist1-3`, W
 
 ### Don't:
 - **Don't** use amber as decoration, a brand accent, or a generic warning tint outside its attention roles.
-- **Don't** add shadows to staff working cards; the dashboard is flat by rule.
-- **Don't** bring the public header or footer into the staff app; the spruce rail is its chrome.
+- **Don't** give a staff card both a border and the desk shadow; it declares its lift once.
+- **Don't** bring the public header or footer into the staff app, or a dark shell or black fill into the desk; the top bar is its chrome and teal its strongest colour.
 - **Don't** convey status by colour alone.
 - **Don't** introduce a second typeface outside the homepage and editorial pages, or browser-default easing anywhere.
 - **Don't** use Marcellus outside `body.home-ap` and `body.ap-page` (the footer motto falls back to Manrope elsewhere), or in bold, small sizes, body copy or controls.

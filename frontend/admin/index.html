@@ -35,215 +35,180 @@
 
       <!-- Dashboard shell -->
       <div class="admin-shell" id="dashboard" hidden>
-        <aside class="admin-sidebar">
-          <a class="side-brand" href="admin/index.html#overview">
-            <span class="side-logo"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M7.2 3C4.9 3 3.5 4.9 3.5 7.4c0 3.2 1.2 5.6 1.9 8.9.4 2 .9 4.7 2.3 4.7 1.6 0 1.7-3.6 2.3-5.4.3-.9.8-1.3 2-1.3s1.7.4 2 1.3c.6 1.8.7 5.4 2.3 5.4 1.4 0 1.9-2.7 2.3-4.7.7-3.3 1.9-5.7 1.9-8.9C20.5 4.9 19.1 3 16.8 3c-2.1 0-2.9 1.3-4.8 1.3S9.3 3 7.2 3Z" /></svg></span>
-            <span class="side-brand-text">DentaCare <small>Staff workspace</small></span>
+        <!-- Top bar: brand, every section as a pill, then the tools -->
+        <header class="desk-bar">
+          <h1 class="sr-only">DentaCare staff dashboard</h1>
+          <a class="desk-brand" href="admin/index.html#overview">
+            <span class="desk-logo"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M7.2 3C4.9 3 3.5 4.9 3.5 7.4c0 3.2 1.2 5.6 1.9 8.9.4 2 .9 4.7 2.3 4.7 1.6 0 1.7-3.6 2.3-5.4.3-.9.8-1.3 2-1.3s1.7.4 2 1.3c.6 1.8.7 5.4 2.3 5.4 1.4 0 1.9-2.7 2.3-4.7.7-3.3 1.9-5.7 1.9-8.9C20.5 4.9 19.1 3 16.8 3c-2.1 0-2.9 1.3-4.8 1.3S9.3 3 7.2 3Z" /></svg></span>
+            <span class="desk-brand-text">DentaCare</span>
           </a>
-          <!-- Tablet and phone: the sections fold behind this button (admin.js wireSideMenu) -->
-          <button type="button" class="side-menu-btn" id="sideMenuBtn" aria-expanded="false" aria-controls="sidePanel">
-            <span class="sr-only">Section: </span>
-            <span class="side-menu-current" id="sideMenuCurrent">Today</span>
-            <span class="side-badge" id="sideMenuCount" hidden></span>
-            <span class="sr-only" id="sideMenuCountLabel"></span>
-            <svg class="side-menu-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
-          </button>
-          <div class="side-panel" id="sidePanel">
-          <button type="button" class="side-new" id="sideNewBtn" title="Register a walk-in (shortcut N)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-            New walk-in
-            <kbd class="side-kbd">N</kbd>
-          </button>
-          <nav class="side-nav" aria-label="Dashboard sections">
-            <p class="side-group">Clinic</p>
-            <button type="button" class="side-link" data-view="overview" aria-current="page" aria-controls="view-overview">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15.5 14" /></svg>
-              Today
-              <span class="side-badge" id="navTodayCount" hidden></span>
-            </button>
-            <button type="button" class="side-link" data-view="appointments" aria-controls="view-appointments">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4M16 3v4M3 10h18" /></svg>
-              Appointments
-              <span class="side-badge" id="navApptCount" hidden></span>
-            </button>
-            <button type="button" class="side-link" data-view="patients" aria-controls="view-patients">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg>
-              Patients
-            </button>
-            <button type="button" class="side-link" data-view="inquiries" aria-controls="view-inquiries">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" /></svg>
-              Inquiries
-              <span class="side-badge" id="navInqCount" hidden></span>
-            </button>
-            <p class="side-group">Money &amp; stock</p>
-            <button type="button" class="side-link" data-view="revenue" aria-controls="view-revenue">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 17 9 11 13 15 21 7" /><polyline points="14 7 21 7 21 14" /></svg>
-              Revenue &amp; sales
-            </button>
-            <button type="button" class="side-link" data-view="bills" aria-controls="view-bills">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg>
-              Bills &amp; payments
-            </button>
-            <button type="button" class="side-link" data-view="stock" aria-controls="view-stock">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5M12 22V12" /></svg>
-              Stock
-              <span class="side-badge" id="navStockCount" hidden></span>
-            </button>
-            <p class="side-group">Insights</p>
-            <button type="button" class="side-link" data-view="analytics" aria-controls="view-analytics">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10" /><path d="M10 20V4" /><path d="M16 20v-7" /><path d="M22 20H2" /></svg>
-              Analytics
-            </button>
-            <button type="button" class="side-link" data-view="dr-quack" aria-controls="view-dr-quack">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9 10h.01M15 10h.01M9 15c1.5 1 4.5 1 6 0" /></svg>
-              Dr. Quack AI
-            </button>
+          <nav class="desk-nav" aria-label="Dashboard sections">
+            <button type="button" class="desk-link" data-view="overview" aria-current="page" aria-controls="view-overview">Today<span class="desk-badge" id="navTodayCount" hidden></span></button>
+            <button type="button" class="desk-link" data-view="appointments" aria-controls="view-appointments">Appointments<span class="desk-badge" id="navApptCount" hidden></span></button>
+            <button type="button" class="desk-link" data-view="patients" aria-controls="view-patients">Patients</button>
+            <button type="button" class="desk-link" data-view="inquiries" aria-controls="view-inquiries">Inquiries<span class="desk-badge" id="navInqCount" hidden></span></button>
+            <button type="button" class="desk-link" data-view="revenue" aria-controls="view-revenue">Revenue</button>
+            <button type="button" class="desk-link" data-view="bills" aria-controls="view-bills">Bills</button>
+            <button type="button" class="desk-link" data-view="stock" aria-controls="view-stock">Stock<span class="desk-badge" id="navStockCount" hidden></span></button>
+            <button type="button" class="desk-link" data-view="analytics" aria-controls="view-analytics">Analytics</button>
+            <button type="button" class="desk-link" data-view="dr-quack" aria-controls="view-dr-quack">Dr. Quack</button>
           </nav>
-          <div class="side-foot">
-            <div class="side-progress">
-              <span class="side-ring" aria-hidden="true">
-                <svg viewBox="0 0 40 40"><circle class="side-ring-track" cx="20" cy="20" r="16" pathLength="100" /><circle class="side-ring-fill" id="sideRingFill" cx="20" cy="20" r="16" pathLength="100" /></svg>
-                <span class="side-ring-pct num" id="sideRingPct">0%</span>
-              </span>
-              <span class="side-progress-text">
-                <span class="side-progress-label">Today so far</span>
-                <span class="side-progress-val num" id="sideProgressVal">—</span>
-                <span class="side-progress-sub" id="sideProgressSub">Loading the board…</span>
-              </span>
-            </div>
-            <a class="side-foot-link" href="index.html">View website</a>
-            <button type="button" class="side-foot-link" id="adminLogoutBtn">Log out</button>
+          <div class="desk-tools">
+            <label class="desk-search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+              <span class="sr-only">Search appointments by patient or dentist</span>
+              <input type="search" id="topSearch" placeholder="Search patients…" autocomplete="off" />
+              <kbd class="desk-kbd">/</kbd>
+            </label>
+            <!-- Narrow screens: the field gives way to a button that opens Appointments search -->
+            <button type="button" class="desk-icon desk-search-btn" id="deskSearchBtn" title="Search appointments (shortcut /)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+              <span class="sr-only">Search appointments</span>
+            </button>
+            <button type="button" class="desk-icon" id="deskNewBtn" title="New walk-in (shortcut N)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              <span class="sr-only">New walk-in</span>
+            </button>
+            <button type="button" class="desk-icon" id="adminRefreshBtn" title="Refresh data (shortcut R)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36" /><polyline points="21 3 21 9 15 9" /></svg>
+              <span class="sr-only">Refresh</span>
+            </button>
+            <button type="button" class="desk-icon desk-quack" id="askDrQuackBtn" aria-label="Toggle Dr. Quack assistant (shortcut Q)" title="Ask Dr. Quack (shortcut Q)">
+              <span class="quack-avatar" id="quackBtnIcon"></span>
+            </button>
+            <details class="desk-profile">
+              <summary class="desk-avatar" title="Your account">
+                <span id="adminAvatar" aria-hidden="true">DC</span>
+                <span class="sr-only">Account menu</span>
+              </summary>
+              <div class="desk-menu">
+                <p class="desk-menu-who"><span class="desk-menu-name" id="adminName">Staff</span><span class="desk-menu-role">Clinic staff</span></p>
+                <a class="desk-menu-link" href="index.html">View website</a>
+                <button type="button" class="desk-menu-link" id="adminLogoutBtn">Log out</button>
+              </div>
+            </details>
           </div>
-          </div>
-        </aside>
+        </header>
 
         <div class="admin-main">
-          <header class="admin-top">
-            <h1 class="sr-only">DentaCare staff dashboard</h1>
-            <label class="top-search">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-              <span class="sr-only">Search appointments by patient or dentist</span>
-              <input type="search" id="topSearch" placeholder="Search patients, dentists…" autocomplete="off" />
-              <kbd class="top-kbd">/</kbd>
-            </label>
-            <div class="admin-top-tools">
-              <p class="admin-date-chip"><span class="live-dot" aria-hidden="true"></span><span class="admin-date" id="adminDate">Manila Time</span><span class="admin-updated" id="adminUpdated" aria-live="polite"></span></p>
-              <button type="button" class="top-icon-btn" id="adminRefreshBtn" title="Refresh data (shortcut R)">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36" /><polyline points="21 3 21 9 15 9" /></svg>
-                <span class="sr-only">Refresh</span>
-              </button>
-              <button type="button" class="quack-trigger" id="askDrQuackBtn" aria-label="Toggle Dr. Quack assistant (shortcut Q)">
-                <span class="quack-avatar" id="quackBtnIcon"></span>
-                <span>Ask Dr. Quack</span>
-                <kbd class="quack-kbd">Q</kbd>
-              </button>
-              <div class="top-profile">
-                <span class="top-avatar" id="adminAvatar" aria-hidden="true">DC</span>
-                <span class="top-who">
-                  <span class="top-name" id="adminName">Staff</span>
-                  <span class="top-role">Clinic staff</span>
-                </span>
-              </div>
-            </div>
-          </header>
           <p class="sr-only" id="adminLive" aria-live="polite"></p>
           <div id="adminErrorBanner"></div>
 
-          <!-- Today: what needs you, then the day's board -->
+          <!-- Today: greeting with what needs you, the week in four figures, then the desk -->
           <section class="admin-view" id="view-overview" aria-labelledby="overviewTitle">
-            <div class="view-head view-head--split view-head--hero">
-              <div class="view-title">
-                <h2 id="overviewTitle">Today</h2>
-                <p class="view-summary" id="overviewSummary"></p>
+            <div class="desk-head">
+              <div class="desk-hello">
+                <h2 id="overviewTitle"><span class="sr-only">Today. </span><span id="overviewGreeting">Good day</span></h2>
+                <!-- Needs you: the four queues a person has to clear, read as one line under the greeting -->
+                <ul class="glance" id="stats" aria-label="Needs you">
+                  <li><button type="button" class="glance-item" id="needConfirm" data-go="appointments" data-filter="pending">
+                    <span class="glance-num num" id="stPending">—</span>
+                    <span class="glance-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>To confirm</span>
+                  </button></li>
+                  <li><button type="button" class="glance-item" id="needWalkins" data-go="board">
+                    <span class="glance-num num" id="needWalkinsNum">—</span>
+                    <span class="glance-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4" /><path d="M5 21v-1a7 7 0 0 1 14 0v1" /></svg>Walk-ins waiting</span>
+                  </button></li>
+                  <li><button type="button" class="glance-item" id="needBills" data-go="bills" data-filter="unpaid">
+                    <span class="glance-num num" id="stOutstanding">—</span>
+                    <span class="glance-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg><span><span class="num" id="stUnpaid">—</span> unpaid bills</span></span>
+                  </button></li>
+                  <li><button type="button" class="glance-item" id="needStock" data-go="stock">
+                    <span class="glance-num num" id="stLowStock">—</span>
+                    <span class="glance-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5M12 22V12" /></svg>Stock alerts</span>
+                  </button></li>
+                </ul>
               </div>
-              <div class="row">
-                <button type="button" class="btn btn-solid" id="registerWalkinBtn">Register walk-in</button>
+              <div class="desk-head-tools">
+                <p class="desk-chip"><span class="live-dot" aria-hidden="true"></span><span class="admin-date" id="adminDate">Manila time</span><span class="admin-updated" id="adminUpdated" aria-live="polite"></span></p>
+                <button type="button" class="btn btn-ghost" data-go="revenue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z" /><path d="M14 3v6h6M8 13h8M8 17h5" /></svg>Sales report</button>
+                <button type="button" class="btn btn-solid" id="registerWalkinBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>Register walk-in</button>
               </div>
             </div>
-
-            <!-- 1. Queues that need a person: patients first, then the back office -->
-            <section class="group" aria-labelledby="needsTitle">
-            <h3 class="group-title" id="needsTitle">Needs you</h3>
-            <div class="needs" id="stats">
-              <button type="button" class="need" id="needConfirm" data-go="appointments" data-filter="pending">
-                <span class="need-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4M16 3v4M3 10h18" /><path d="m9 15 2 2 4-4" /></svg>To confirm</span>
-                <span class="need-num num" id="stPending">—</span>
-                <span class="need-label">bookings need confirming</span>
-              </button>
-              <button type="button" class="need" id="needWalkins" data-go="board">
-                <span class="need-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4" /><path d="M5 21v-2a7 7 0 0 1 14 0v2" /></svg>Walk-ins</span>
-                <span class="need-num num" id="needWalkinsNum">—</span>
-                <span class="need-label">walk-ins waiting</span>
-              </button>
-              <button type="button" class="need" id="needBills" data-go="bills" data-filter="unpaid">
-                <span class="need-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg>Unpaid bills</span>
-                <span class="need-num num" id="stUnpaid">—</span>
-                <span class="need-label"><span id="stOutstanding">—</span> outstanding</span>
-              </button>
-              <button type="button" class="need" id="needStock" data-go="stock">
-                <span class="need-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5M12 22V12" /></svg>Stock</span>
-                <span class="need-num num" id="stLowStock">—</span>
-                <span class="need-label">items need attention</span>
-              </button>
-            </div>
-            </section>
             <p class="view-note" id="statsNote"></p>
 
-            <!-- 2. The day's work -->
+            <!-- The last seven days against the seven before (admin-desk.js weekTrends) -->
+            <div class="trend-grid" id="trendCards" role="list" aria-label="Last 7 days against the 7 before"></div>
 
-            <section class="card board" id="todayBoard" aria-labelledby="boardTitle">
-              <div class="board-head">
-                <h3 class="card-title" id="boardTitle">Today's board</h3>
-                <p class="board-legend"><span class="legend-chip legend-chip--needs"></span>Needs you <span class="legend-chip legend-chip--now"></span>In the chair now</p>
-                <button type="button" class="btn btn-ghost board-seen" id="boardSeenBtn" hidden>Mark all as seen</button>
-              </div>
-              <div class="table-wrap">
-                <table class="grid board-table">
-                  <caption class="sr-only">Today's appointments and walk-ins, in time order</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Time</th>
-                      <th scope="col">Patient</th>
-                      <th scope="col">Dentist</th>
-                      <th scope="col">Treatment</th>
-                      <th scope="col">Status</th>
-                      <th scope="col"><span class="sr-only">Action</span></th>
-                    </tr>
-                  </thead>
-                  <tbody id="todayBody">
-                    <tr><td colspan="6"><span class="skeleton skeleton--row"></span></td></tr>
-                  </tbody>
-                </table>
-              </div>
-            </section>
-
-            <!-- 3. How the day is going: money and volume together, supplies beside -->
-            <div class="today-lower">
-              <section class="card day-card" aria-labelledby="todayNumbersTitle">
-                <div class="board-head">
+            <div class="desk-grid">
+              <!-- How the day is going: money in, visits done, and the week's takings -->
+              <section class="card desk-card snap-card" aria-labelledby="todayNumbersTitle">
+                <div class="desk-card-head">
                   <h3 class="card-title" id="todayNumbersTitle">Day so far</h3>
                   <button type="button" class="link-btn" data-go="revenue">Sales report</button>
                 </div>
-                <div class="day-hero">
-                  <p class="day-hero-label">Collected today</p>
-                  <p class="day-hero-num num" id="heroRevenue">—</p>
-                  <span class="need-bar" aria-hidden="true"><i id="heroBar"></i></span>
-                  <p class="day-hero-sub"><span id="heroDone">0 of 0</span> visits done</p>
+                <div class="snap-figures">
+                  <p class="snap-main"><span class="snap-num num" id="heroRevenue">—</span><span class="snap-cap">collected today</span></p>
+                  <p class="snap-side"><span class="num" id="snapBilled">—</span><span class="snap-cap">billed today</span></p>
                 </div>
-                <dl class="day-numbers">
-                  <div><dt>Appointments today</dt><dd class="num" id="stToday">—</dd></div>
-                  <div><dt>Walk-ins</dt><dd class="num" id="stWalkins">—</dd></div>
-                  <div><dt>Confirmed upcoming</dt><dd class="num" id="stUpcoming">—</dd></div>
-                  <div><dt>Registered patients</dt><dd class="num" id="stPatients">—</dd></div>
-                </dl>
+                <div class="snap-visits">
+                  <p class="snap-visits-line"><span>Visits done</span><span class="num" id="heroDone">0 of 0</span></p>
+                  <!-- One mark per visit on today's board, filled as each is done (admin.js renderDayMarks) -->
+                  <span class="day-track" id="dayMarks" aria-hidden="true"></span>
+                  <p class="snap-visits-sub" id="dayProgressSub">Loading the board…</p>
+                </div>
+                <div class="snap-chart" id="snapChart"></div>
               </section>
 
-              <section class="card" aria-labelledby="stockAlertsTitle">
-                <div class="board-head">
+              <!-- The day's work -->
+              <section class="card desk-card board-card" id="todayBoard" aria-labelledby="boardTitle">
+                <div class="desk-card-head">
+                  <h3 class="card-title" id="boardTitle">Today's visits</h3>
+                  <button type="button" class="btn btn-ghost board-seen" id="boardSeenBtn" hidden>Mark all as seen</button>
+                  <button type="button" class="link-btn" data-go="appointments">View all</button>
+                </div>
+                <div class="board-figures">
+                  <p class="board-count"><span class="board-count-num num" id="stToday">—</span><span class="snap-cap">on the board</span></p>
+                  <dl class="board-facts">
+                    <div><dt>Upcoming</dt><dd class="num" id="stUpcoming">—</dd></div>
+                    <div><dt>Walk-ins</dt><dd class="num" id="stWalkins">—</dd></div>
+                    <div><dt>Patients</dt><dd class="num" id="stPatients">—</dd></div>
+                  </dl>
+                </div>
+                <ol class="visit-list" id="todayBody" aria-label="Today's appointments and walk-ins, in time order">
+                  <li><span class="skeleton skeleton--row"></span></li>
+                </ol>
+              </section>
+
+              <!-- Dr. Quack, one tap away: a suggested question, chat or voice -->
+              <section class="desk-card quack-card" aria-labelledby="quackCardTitle">
+                <div class="quack-card-head">
+                  <h3 id="quackCardTitle">Dr. Quack</h3>
+                  <span class="quack-card-state" id="quackCardState">Ready to help</span>
+                </div>
+                <div class="quack-orb"><span class="quack-orb-duck" id="quackCardDuck"></span></div>
+                <button type="button" class="quack-card-prompt" id="quackCardPrompt">Show me today's schedule and who hasn't confirmed yet.</button>
+                <div class="quack-card-actions">
+                  <button type="button" class="quack-card-btn" id="quackCardChat" title="Open the chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" /></svg><span class="sr-only">Open the chat</span></button>
+                  <button type="button" class="quack-card-btn quack-card-btn--main" id="quackCardVoice" title="Talk to Dr. Quack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg><span class="sr-only">Talk to Dr. Quack</span></button>
+                  <button type="button" class="quack-card-btn" id="quackCardNext" title="Suggest another question"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36" /><polyline points="21 3 21 9 15 9" /></svg><span class="sr-only">Suggest another question</span></button>
+                </div>
+              </section>
+
+              <!-- Chair time: how much of today's clinic hours each dentist has booked -->
+              <section class="card desk-card chairs-card" aria-labelledby="chairsTitle">
+                <div class="desk-card-head">
+                  <h3 class="card-title" id="chairsTitle">Chair time today</h3>
+                  <span class="note" id="chairsHours">8 AM – 6 PM</span>
+                </div>
+                <div class="chair-split" id="chairSplit"></div>
+                <ul class="dentist-list" id="dentistList" aria-label="Dentists"></ul>
+              </section>
+
+              <section class="card desk-card mix-card" aria-labelledby="mixTitle">
+                <div class="desk-card-head">
+                  <h3 class="card-title" id="mixTitle">Treatments</h3>
+                  <span class="note">Last 30 days</span>
+                </div>
+                <div class="ichart-host" id="treatMix"></div>
+              </section>
+
+              <section class="card desk-card stock-card" aria-labelledby="stockAlertsTitle">
+                <div class="desk-card-head">
                   <h3 class="card-title" id="stockAlertsTitle">Stock alerts</h3>
                   <button type="button" class="link-btn" data-go="stock">Open stock</button>
                 </div>
-                <ul class="stack-list" id="stockList">
+                <ul class="alert-list" id="stockList">
                   <li><span class="skeleton skeleton--row"></span></li>
                 </ul>
               </section>
