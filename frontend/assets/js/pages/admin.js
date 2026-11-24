@@ -42,6 +42,25 @@ const STATUS_LABEL = {
   no_show: 'No-show',
 };
 
+const INQUIRY_LABEL = { new: 'New', read: 'Read', replied: 'Replied' };
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+/** Three-dot "more actions" glyph, drawn so it matches the rest of the icon set. */
+function moreIcon() {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', 'more-icon');
+  for (const cx of [6, 12, 18]) {
+    const dot = document.createElementNS(SVG_NS, 'circle');
+    dot.setAttribute('cx', String(cx));
+    dot.setAttribute('cy', '12');
+    dot.setAttribute('r', '1.6');
+    svg.append(dot);
+  }
+  return svg;
+}
+
 function statusPill(status) {
   const key = String(status || '').toLowerCase().replace(/[\s-]/g, '_');
   return el('span', {
@@ -91,7 +110,14 @@ let adminFirstName = '';
 // Set clinic Manila date pill
 const adminDate = $('adminDate');
 if (adminDate) {
-  adminDate.textContent = new Date().toLocaleDateString('en-PH', {
+  const now = new Date();
+  adminDate.textContent = now.toLocaleDateString('en-PH', {
+    timeZone: 'Asia/Manila',
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
+  adminDate.title = now.toLocaleDateString('en-PH', {
     timeZone: 'Asia/Manila',
     weekday: 'long',
     year: 'numeric',
@@ -390,10 +416,9 @@ function renderTodayPulse(rows, s, pendingCount, waitingCount) {
     const parts = [`${rows.length} ${rows.length === 1 ? 'visit' : 'visits'} on today's board`];
     if (Number(pendingCount) > 0) parts.push(`${pendingCount} to confirm`);
     if (waitingCount > 0) parts.push(`${waitingCount} ${waitingCount === 1 ? 'walk-in' : 'walk-ins'} waiting`);
-    summary.textContent = parts.join(' · ') + '.';
+    const greeting = greetingFor() + (adminFirstName ? `, ${adminFirstName}` : '');
+    summary.textContent = `${greeting}. ${parts.join(' · ')}.`;
   }
-  const greet = $('adminGreeting');
-  if (greet) greet.textContent = greetingFor() + (adminFirstName ? `, ${adminFirstName}` : '');
 }
 
 function renderOverview() {
@@ -402,17 +427,14 @@ function renderOverview() {
   const nowMs = Date.now();
   const rows = todaysBoardRows();
 
-  // Today in numbers
+  // Day so far (collected and visits done fill the card's hero line)
   if (s) {
     setNum('stToday', s.today);
     setNum('stUpcoming', s.upcoming ?? s.confirmed_upcoming);
-    setNum('stCompleted', s.completed_today ?? s.completed);
     setNum('stWalkins', s.walk_ins_today);
     setNum('stPatients', s.total_patients ?? s.registered_patients);
-    setNum('stRevenue', peso(s.revenue_today));
   } else {
     setNum('stToday', rows.length);
-    setNum('stCompleted', rows.filter((a) => a.status === 'completed').length);
     setNum('stWalkins', rows.filter((a) => a.type === 'walk-in').length);
     setNum('stPatients', adminStore.patients.length);
   }
@@ -585,6 +607,7 @@ function renderOverview() {
   const upd = $('adminUpdated');
   if (upd && adminStore.loadedAt) {
     upd.textContent = `Updated ${adminStore.loadedAt.toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' })}`;
+    upd.title = 'Live: the dashboard refreshes itself when clinic data changes.';
   }
 }
 
@@ -921,6 +944,10 @@ function renderAppointments() {
     const bv = String(b[apptSort.key] || '');
     return apptSort.dir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
   });
+  document.querySelectorAll('.table-appointments .sort-btn').forEach((btn) => {
+    const active = btn.dataset.sort === apptSort.key;
+    btn.closest('th')?.setAttribute('aria-sort', active ? (apptSort.dir === 'asc' ? 'ascending' : 'descending') : 'none');
+  });
 
   const visible = list.slice(0, apptLimit);
   const pageInfo = $('apptPageInfo');
@@ -992,7 +1019,7 @@ function renderAppointments() {
       });
     }
 
-    // Contextual single 44px primary action + overflow menu (⋯)
+    // Contextual single 44px primary action + "more actions" overflow menu
     const actions = el('div', { className: 'row-actions' });
     if (a.status === 'pending') {
       actions.append(
@@ -1018,9 +1045,9 @@ function renderAppointments() {
     const trigger = el('button', {
       type: 'button',
       className: 'overflow-trigger',
-      textContent: '⋯',
       ariaLabel: `More actions for ${a.name}`,
     });
+    trigger.append(moreIcon());
     trigger.setAttribute('aria-expanded', 'false');
 
     const pop = el('div', { className: 'overflow-popover', hidden: true });
@@ -1096,11 +1123,13 @@ function renderAppointments() {
     menuWrap.append(trigger, pop);
     actions.append(menuWrap);
 
+    const who = el('span', { className: 'cell-main', textContent: a.name });
+    const whoCell = a.type === 'walk-in' ? cell(who, el('span', { className: 'walkin-tag', textContent: 'Walk-in' })) : cell(who);
     tr.append(
       cell(chk),
       cell(`${fmtDate(a.date)}, ${a.time}`),
-      cell(a.type === 'walk-in' ? `${a.name} (walk-in)` : a.name),
-      cell(`${a.dentist} · ${a.service}`),
+      whoCell,
+      cell(el('span', { className: 'cell-main', textContent: a.dentist }), el('span', { className: 'cell-sub', textContent: a.service })),
       cell(statusPill(a.status)),
       cell(emailCell),
       cell(actions)
@@ -1184,22 +1213,27 @@ function renderInquiries() {
         'article',
         { className: 'x-card' },
         el(
-          'p',
-          { className: 'x-meta' },
-          el('strong', { textContent: q.name }),
-          ' ',
-          el('a', { href: 'mailto:' + q.email, textContent: q.email }),
-          ' ',
-          ...(q.phone ? [el('a', { href: 'tel:' + q.phone.replace(/[^\d+]/g, ''), textContent: q.phone }), ' '] : []),
-          el('small', { textContent: fmtDate(q.date) }),
-          ' ',
-          el('span', {
-            className: `status-pill status-pill--${q.status === 'new' ? 'pending' : 'completed'}`,
-            textContent: q.status,
-          })
+          'div',
+          { className: 'x-card-head' },
+          el(
+            'p',
+            { className: 'x-meta' },
+            el('strong', { textContent: q.name }),
+            el('a', { href: 'mailto:' + q.email, textContent: q.email }),
+            ...(q.phone ? [el('a', { href: 'tel:' + q.phone.replace(/[^\d+]/g, ''), textContent: q.phone })] : [])
+          ),
+          el(
+            'p',
+            { className: 'x-card-status' },
+            el('time', { className: 'x-date', dateTime: q.date, textContent: fmtDate(q.date) }),
+            el('span', {
+              className: `status-pill status-pill--${q.status === 'new' ? 'pending' : 'completed'}`,
+              textContent: INQUIRY_LABEL[q.status] || q.status.charAt(0).toUpperCase() + q.status.slice(1),
+            })
+          )
         ),
-        ...(q.subject ? [el('p', {}, el('strong', { textContent: q.subject }))] : []),
-        el('p', { textContent: q.message }),
+        ...(q.subject ? [el('h3', { className: 'x-subject', textContent: q.subject })] : []),
+        el('p', { className: 'x-message', textContent: q.message }),
         el(
           'div',
           { className: 'row' },
@@ -1361,7 +1395,8 @@ function showView(name) {
   // Skip the entrance until the first data load; refreshAll plays it then
   if (changed && adminStore.loadedAt) playEntrance($('view-' + name));
   if (location.hash !== '#' + name) {
-    history.replaceState(null, '', '#' + name);
+    // Keep the path: the page's <base href="../"> would resolve a bare "#name" to the site root.
+    history.replaceState(null, '', location.pathname + location.search + '#' + name);
   }
   // The Dr. Quack view hosts the same assistant panel, docked.
   quackApi?.dockInto(name === 'dr-quack' ? $('drQuackFullHost') : null);
@@ -1611,6 +1646,18 @@ function wireControls() {
       quackApi?.toggleDrawer();
     }
   });
+
+  // Tables that must scroll sideways get an edge shadow on their pinned actions column
+  if (typeof ResizeObserver === 'function') {
+    const wraps = document.querySelectorAll('#dashboard .table-wrap');
+    const markScrollable = () => wraps.forEach((w) => w.classList.toggle('is-scrollable', w.scrollWidth > w.clientWidth + 1));
+    const tableObserver = new ResizeObserver(markScrollable);
+    wraps.forEach((w) => {
+      tableObserver.observe(w);
+      const table = w.querySelector('table');
+      if (table) tableObserver.observe(table);
+    });
+  }
 
   // Dr. Quack is mounted site-wide; the dashboard lends it live data, its trigger and a dock.
   quackApi = attachStaffWorkspace({ getStore: getAdminStore, onNavigate: showView, onRefresh: refreshAll });

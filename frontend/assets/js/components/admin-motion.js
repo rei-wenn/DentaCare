@@ -143,7 +143,11 @@ export function countTo(node, text) {
 // ---------- Staggered view entrance ----------
 const ENTER_ITEMS = [
   ':scope > .view-head',
+  ':scope > .view-toolbar',
   ':scope > .needs > *',
+  ':scope > .group > .group-title',
+  ':scope > .group > .needs > *',
+  ':scope > .group > .chart-grid > *',
   ':scope > .kpi-grid > *',
   ':scope > .bulk-bar',
   ':scope > .card',

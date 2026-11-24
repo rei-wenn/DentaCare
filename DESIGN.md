@@ -511,7 +511,7 @@ Dialog backdrops are spruce at 62% with a 4px blur; the drawer backdrop is spruc
 ### Named Rules
 **The Flat Desk Rule.** In the staff app, working surfaces (cards, need tiles, the board) carry no shadow; they separate by white on porcelain and a hairline border.
 
-Note on the shipped staff stylesheet: admin.css still carries older rules from before the Today-board redesign. The Analytics and Revenue stat cards and the inquiry cards keep the Rest shadow and a 2px hover lift; pressed range tabs and horizontal bar fills use Spruce Night rather than teal; stock low/out bars use one-off amber and red values (#D7962C, #C05247); and `.badge` and `.link-btn` are redefined there with slightly different fills from components.css and base.css. These are recorded as drift, not as rules to copy.
+Note on the shipped staff stylesheet: admin.css still carries older rules from before the Today-board redesign. Working cards, need tiles, the Analytics and Revenue stat cards and the inquiry cards are flat again (no shadow, no hover lift; the Collected today tile leads by size and a teal progress line, not a fill). Remaining drift: pressed range tabs and horizontal bar fills use Spruce Night rather than teal; stock low/out bars use one-off amber and red values (#D7962C, #C05247); and `.badge` and `.link-btn` are redefined there with slightly different fills from components.css and base.css. These are recorded as drift, not as rules to copy.
 
 **The Lift On Hover Rule.** On the public inner pages, shadows and a 2 to 3px rise appear as a response to hover, not at rest (buttons, panels, service cards).
 

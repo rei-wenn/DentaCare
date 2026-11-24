@@ -557,19 +557,8 @@ table.grid tbody tr:hover td {
   gap: 0.25rem;
   padding: 0.95rem 1.05rem;
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--bg-card);
-  box-shadow: var(--shadow-sm);
-  transition:
-    transform var(--dur-slow) var(--ease-base),
-    box-shadow var(--dur-hover) var(--ease-base),
-    border-color var(--dur-hover) var(--ease-base);
-}
-#xKpis .stat:hover,
-#revKpis .stat:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
-  border-color: var(--border-strong);
 }
 #xKpis .lbl,
 #revKpis .lbl {
@@ -1032,9 +1021,99 @@ table.grid tbody tr:hover td {
 .table-appointments td {
   white-space: nowrap;
 }
-.table-appointments td:nth-child(3) {
-  min-width: 13rem;
+/* Dentist above, treatment below: one column that reads as a pair */
+.table-appointments td:nth-child(4) {
   white-space: normal;
+}
+.cell-main {
+  display: block;
+  color: var(--ink);
+  font-weight: 500;
+}
+.cell-sub {
+  display: block;
+  margin-top: 0.1rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.table-appointments .walkin-tag {
+  margin: 0.25rem 0 0;
+}
+
+/* Actions sit flush right so every row's buttons line up, and stay in reach
+   when a narrow window makes the table scroll sideways. */
+.table-end :is(th, td):last-child {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  text-align: right;
+}
+.table-end td:last-child {
+  background: var(--bg-card);
+}
+/* An open "more actions" menu rises above the pinned cells of the rows below it */
+.table-end td:last-child:has([aria-expanded="true"]) {
+  z-index: 3;
+}
+.table-wrap.is-scrollable .table-end :is(th, td):last-child {
+  box-shadow: -12px 0 14px -12px rgba(19, 46, 49, 0.22);
+}
+.table-end td:last-child .row-actions {
+  justify-content: flex-end;
+}
+/* Money and quantities right-aligned on tabular figures */
+.table-bills :is(th, td):is(:nth-child(3), :nth-child(4)),
+.table-stock :is(th, td):is(:nth-child(4), :nth-child(5)),
+.table-ledger :is(th, td):nth-child(5),
+.table-patients :is(th, td):is(:nth-child(2), :nth-child(4)) {
+  text-align: right;
+}
+.table-stock td:is(:nth-child(4), :nth-child(5), :nth-child(6), :nth-child(7)),
+.table-bills td:is(:nth-child(3), :nth-child(4)) {
+  white-space: nowrap;
+}
+/* The board restacks by its own width, so the rail never squeezes it into a scroll */
+.board {
+  container: board / inline-size;
+}
+
+/* Sortable headers: the icon is quiet until its column is the sort */
+.sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2rem;
+}
+.sort-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.45;
+}
+th[aria-sort="ascending"] .sort-btn,
+th[aria-sort="descending"] .sort-btn {
+  color: var(--ink);
+}
+th[aria-sort="ascending"] .sort-icon,
+th[aria-sort="descending"] .sort-icon {
+  opacity: 1;
+  stroke: var(--teal-dark);
+}
+th[aria-sort="ascending"] .sort-icon path {
+  d: path("m5 9.5 3-3 3 3");
+}
+th[aria-sort="descending"] .sort-icon path {
+  d: path("m5 6.5 3 3 3-3");
+}
+.more-icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: currentColor;
 }
 .row-actions {
   display: flex;
@@ -1187,16 +1266,15 @@ table.grid tbody tr:hover td {
   font-size: 0.84rem;
 }
 .admin-view .x-card {
-  padding: 1rem 1.15rem;
+  padding: 1.1rem 1.25rem 1.25rem;
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--bg-card);
-  box-shadow: var(--shadow-sm);
 }
 .x-meta {
   margin-bottom: 0.6rem;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   line-height: 1.55;
 }
 .x-meta strong {
@@ -1213,6 +1291,52 @@ table.grid tbody tr:hover td {
 }
 .admin-view .x-card .btn {
   margin-top: 0.2rem;
+}
+
+/* Inquiry card: who and how to reach them, then when and where it stands */
+.x-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+}
+.x-card-head .x-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.85rem;
+  margin: 0;
+}
+.x-card-head .x-meta strong {
+  font-size: 0.9375rem;
+}
+.x-card-head .x-meta a {
+  text-underline-offset: 3px;
+}
+.x-card-status {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+}
+.x-date {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.x-subject {
+  margin: 0 0 0.3rem;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.admin-view .x-card > .x-message {
+  max-width: 72ch;
+  margin-bottom: 1rem;
 }
 
 /* ---------- Badges (stock / status text) ---------- */
@@ -1537,7 +1661,7 @@ table.grid tbody tr:hover td {
     display: none;
   }
 }
-@media (max-width: 900px) {
+@container board (max-width: 860px) {
   /* The board stacks: time and action on the first line, details below */
   .board-table thead {
     display: none;
@@ -1790,7 +1914,7 @@ button.email-status--failed:hover {
   padding: 0.6rem 1rem !important;
   background: var(--color-calm-canvas, #F2F8F7) !important;
 }
-@media (min-width: 901px) {
+@container board (min-width: 861px) {
   .board-table td:nth-child(3),
   .board-table td:nth-child(4) {
     white-space: nowrap;
@@ -1799,7 +1923,7 @@ button.email-status--failed:hover {
 .today-lower {
   align-items: start;
 }
-@media (max-width: 900px) {
+@container board (max-width: 860px) {
   /* Stacked board: the Next badge sits under the time so the patient column keeps its width */
   .board-table .board-time {
     display: flex;
@@ -1841,7 +1965,7 @@ button.email-status--failed:hover {
   font-size: 1.5rem;
   letter-spacing: -0.02em;
 }
-@media (min-width: 901px) {
+@container board (min-width: 861px) {
   .board-table {
     table-layout: auto;
   }
@@ -1863,7 +1987,7 @@ button.email-status--failed:hover {
 .row-needs td {
   color: #5E3A07;
 }
-@media (max-width: 900px) {
+@container board (max-width: 860px) {
   .board-time .num {
     font-size: 1.25rem;
   }
@@ -1939,7 +2063,7 @@ button.email-status--failed:hover {
 .row-now.row-needs td {
   color: #10393D;
 }
-@media (max-width: 900px) {
+@container board (max-width: 860px) {
   .board-table tr.row-now.row-needs td:nth-child(3),
   .board-table tr.row-now.row-needs td:nth-child(4) {
     color: #164A4F;
@@ -2094,8 +2218,7 @@ button.email-status--failed:hover {
   will-change: transform, width, height;
 }
 .side-nav > .gooey-pill {
-  background: linear-gradient(120deg, var(--color-accent-primary, #0E7C82), #13959C);
-  box-shadow: 0 8px 22px -8px rgba(34, 166, 179, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  background: var(--color-accent-primary, #0E7C82);
 }
 .side-nav.has-gooey-pill .side-link[aria-current="page"] {
   background: transparent;
@@ -2176,24 +2299,33 @@ button.email-status--failed:hover {
 }
 
 /* ---------- Top bar ---------- */
+/* One row at every width: search gives way, the tools never wrap. */
 .admin-top {
   gap: 0.75rem 1rem;
   margin-bottom: 1.5rem;
   padding-bottom: 0.9rem;
 }
+.admin-top-tools {
+  flex: none;
+  flex-wrap: nowrap;
+}
 .top-search {
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  flex: 0 1 24rem;
+  flex: 1 1 16rem;
+  max-width: 26rem;
   min-width: 0;
+  margin: 0;
   min-height: var(--touch-min);
   padding: 0 0.6rem 0 0.8rem;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   background: var(--bg-card);
-  box-shadow: var(--shadow-sm);
   transition: border-color var(--dur-fast) var(--ease-base), box-shadow var(--dur-fast) var(--ease-base);
+}
+.top-search:hover {
+  border-color: var(--border-strong);
 }
 .top-search:focus-within {
   border-color: var(--teal);
@@ -2215,6 +2347,7 @@ button.email-status--failed:hover {
   color: var(--ink);
   font: inherit;
   font-size: 0.875rem;
+  text-overflow: ellipsis;
   outline: none;
 }
 .top-kbd {
@@ -2235,6 +2368,16 @@ button.email-status--failed:hover {
 .admin-date-chip .admin-date {
   color: var(--ink);
   font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.admin-date-chip .admin-updated {
+  margin: 0;
+  padding-left: 0.6rem;
+  border-left: 1px solid var(--border-subtle);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .live-dot {
   position: relative;
@@ -2323,21 +2466,18 @@ button.email-status--failed:hover {
 }
 .view-title {
   display: grid;
-  gap: 0.2rem;
-}
-.view-eyebrow {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.875rem;
-  font-weight: 600;
+  gap: 0.35rem;
 }
 .view-head--hero h2 {
   font-size: 2.25rem;
+  letter-spacing: -0.025em;
 }
 .view-summary {
   margin: 0;
+  max-width: 60ch;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
+  text-wrap: pretty;
 }
 .view-summary:empty {
   display: none;
@@ -2356,16 +2496,16 @@ button.email-status--failed:hover {
   min-height: 8rem;
   padding: 1rem 1.1rem;
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
   transition:
-    transform var(--dur-slow) var(--ease-base),
-    box-shadow var(--dur-hover) var(--ease-base),
     border-color var(--dur-fast) var(--ease-base),
     background-color var(--dur-fast) var(--ease-base);
 }
-.need:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-md);
+/* Flat Desk Rule: tiles answer hover with their border, not a lift. */
+.need:active {
+  background-color: var(--color-calm-mist, #E8F3F1);
+}
+.need--on:active {
+  background-color: #FCEBCF;
 }
 .need-head {
   display: flex;
@@ -2400,51 +2540,34 @@ button.email-status--failed:hover {
   background: rgba(240, 162, 59, 0.2);
   color: var(--needs-ink);
 }
-.need--hero {
-  overflow: hidden;
-  border-color: transparent;
-  background:
-    radial-gradient(90% 120% at 100% 0%, rgba(34, 166, 179, 0.55), transparent 60%),
-    linear-gradient(140deg, var(--color-accent-primary, #0E7C82), var(--color-accent-deep, #095D62));
-  box-shadow: 0 14px 30px -14px rgba(9, 93, 98, 0.8);
-  color: rgba(255, 255, 255, 0.85);
-}
-.need--hero:hover {
-  border-color: transparent;
-  box-shadow: 0 18px 36px -14px rgba(9, 93, 98, 0.9);
-}
-.need--hero .need-head {
-  color: rgba(255, 255, 255, 0.9);
-}
-.need--hero .need-head svg {
-  background: rgba(255, 255, 255, 0.16);
-  color: #FFFFFF;
-}
+/* Collected today: the calm figure beside the amber asks. It leads by size and
+   its teal progress line (progress is one of teal's jobs), not by a fill. */
 .need--hero .need-num {
-  color: #FFFFFF;
+  font-size: 2.25rem;
+  letter-spacing: -0.025em;
 }
 .need-bar {
   display: block;
   width: 100%;
-  height: 0.35rem;
-  margin-top: 0.15rem;
+  height: 0.375rem;
+  margin-top: 0.35rem;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.22);
+  background: var(--color-calm-mist, #E8F3F1);
 }
 .need-bar i {
   display: block;
   width: 0;
   height: 100%;
   border-radius: inherit;
-  background: #FFFFFF;
+  background: var(--color-accent-primary, #0E7C82);
   transition: width 1.2s var(--ease-base);
 }
 
-/* ---------- Cards get the softer, deeper surface ---------- */
+/* ---------- Working cards: white on porcelain, one hairline, no shadow ---------- */
 .admin-view .card {
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
 }
 
 /* ---------- Segmented controls ride the same gooey pill ---------- */
@@ -2572,7 +2695,9 @@ button.email-status--failed:hover {
     grid-column: 1 / -1;
     min-height: 0;
   }
-  .top-who {
+  .top-who,
+  .top-kbd,
+  .quack-kbd {
     display: none;
   }
   .top-profile {
@@ -2593,20 +2718,28 @@ button.email-status--failed:hover {
   .side-new {
     margin-bottom: 0.5rem;
   }
-  .admin-date-chip {
+  /* The rail bar already says where you are; keep only the freshness */
+  .admin-date-chip .admin-date {
     display: none;
+  }
+  .admin-date-chip .admin-updated {
+    padding-left: 0;
+    border-left: 0;
   }
 }
 @media (max-width: 600px) {
-  .top-search {
-    flex-basis: 100%;
-    order: 2;
-  }
+  /* Phone: search and the three tools share one row */
   .admin-top {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    margin-bottom: 1.25rem;
   }
-  .admin-top-tools {
-    margin-left: auto;
+  .top-search {
+    flex: 1 1 auto;
+  }
+  .top-kbd,
+  .admin-date-chip {
+    display: none;
   }
   .view-head--hero h2 {
     font-size: 1.75rem;
@@ -2653,5 +2786,223 @@ button.email-status--failed:hover {
   .need:hover,
   .top-icon-btn:hover svg {
     transform: none;
+  }
+}
+
+/* =====================================================================
+   Grouping: one rule for every view.
+   Page head = title, summary and the view's actions.
+   View toolbar = labelled controls that change what the whole view shows.
+   Card toolbar = search and filters for the one table they sit on.
+   Group = a titled set of cards about one subject.
+   ===================================================================== */
+.group {
+  margin-top: 2rem;
+  min-width: 0;
+}
+.view-head + .group {
+  margin-top: 0;
+}
+.group-title {
+  margin: 0 0 0.75rem;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.group > .chart-grid {
+  margin-top: 0;
+}
+.chart-card h4 {
+  margin: 0;
+  color: var(--ink);
+  font-family: "Manrope", system-ui, sans-serif;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+/* View toolbar: period and chart style, each with its own label */
+.view-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.75rem;
+  margin: -0.25rem 0 1.25rem;
+}
+.toolbar-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.toolbar-label {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Card toolbar: the table's own search and filters, above its header row */
+.card-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.card-toolbar .card-title {
+  padding: 0;
+  margin-right: auto;
+}
+.card-toolbar input[type="search"] {
+  flex: 0 1 18rem;
+  width: auto;
+  min-width: 0;
+}
+.toolbar-note {
+  margin: 0 0 0 auto;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.toolbar-note:empty {
+  display: none;
+}
+/* Selection actions belong to the rows: a band inside the table card */
+.table-card > .bulk-bar {
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: 0;
+}
+
+/* ---------- Today: needs → board → how the day is going ---------- */
+.needs {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 0;
+}
+.need {
+  min-height: 7rem;
+}
+#todayBoard {
+  margin-top: 1.5rem;
+}
+.today-lower {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+.day-hero {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.25rem 1.25rem 1.1rem;
+}
+.day-hero p {
+  margin: 0;
+}
+.day-hero-label,
+.day-hero-sub {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.day-hero-label {
+  font-weight: 600;
+}
+.day-hero-num {
+  color: var(--ink);
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+.day-hero .need-bar {
+  margin-top: 0.4rem;
+}
+.day-card .day-numbers {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem 1.25rem;
+  padding: 1rem 1.25rem 1.15rem;
+  border-top: 1px solid var(--color-calm-mist, var(--border-subtle));
+}
+.day-card .day-numbers > div {
+  display: block;
+}
+.day-card .day-numbers dd {
+  margin-top: 0.15rem;
+  font-size: 1.25rem;
+}
+
+/* ---------- Revenue: sources side by side, the ledger full width ---------- */
+.chart-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.chart-grid--3 .donut-wrap {
+  grid-template-columns: 1fr;
+  justify-items: center;
+}
+.chart-grid--3 .donut-legend {
+  width: 100%;
+}
+.rev-lower-grid {
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 2rem;
+}
+
+@media (max-width: 1240px) {
+  .chart-grid--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .chart-grid--3 > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 1100px) {
+  .needs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .today-lower {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .day-card .day-numbers {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 820px) {
+  .chart-grid--3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .group {
+    margin-top: 1.5rem;
+  }
+  .group-title {
+    margin-bottom: 0.5rem;
+  }
+  .need {
+    min-height: 0;
+  }
+  #todayBoard,
+  .today-lower {
+    margin-top: 1rem;
+  }
+  .view-toolbar {
+    gap: 0.6rem 1rem;
+    margin-bottom: 1rem;
+  }
+  .card-toolbar input[type="search"] {
+    flex: 1 1 100%;
+  }
+  .toolbar-note {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+  .day-card .day-numbers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .day-hero-num {
+    font-size: 1.875rem;
   }
 }
