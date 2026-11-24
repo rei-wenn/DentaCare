@@ -1,0 +1,196 @@
+// Response-time work on Dr. Quack: Gemini is asked to think less, one reply
+// has a hard time ceiling, independent lookups run side by side (but two
+// changes still can't both wait for confirmation), and saving the
+// conversation happens after the reply is sent where the runtime allows it.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { handler } from '../../supabase/functions/dr-quack/index.ts';
+import { resetRateLimitMemory } from '../../supabase/functions/_shared/rate-limit.ts';
+import { geminiThinkingConfig, runLlmCompletion } from '../../supabase/functions/_shared/llm.ts';
+import { runAgentLoop } from '../../supabase/functions/dr-quack/agent.ts';
+import { persistAssistantTurn } from '../../supabase/functions/dr-quack/conversations.ts';
+
+const ok = { candidates: [{ content: { parts: [{ text: 'Hi!' }] } }] };
+const reply = (status, body) => new Response(JSON.stringify(body), { status });
+const ask = (fetchImpl, extra = {}) =>
+  runLlmCompletion({
+    model: 'gemini-3.8-flash',
+    systemPrompt: 's',
+    messages: [{ role: 'user', content: 'hi' }],
+    apiKey: 'k',
+    fetchImpl,
+    retryDelayMs: 1,
+    ...extra,
+  });
+
+test('llm: Gemini is asked for low thinking by default, per model family', async () => {
+  assert.deepEqual(geminiThinkingConfig('gemini-3.8-flash', 'low'), { thinkingLevel: 'low' });
+  assert.deepEqual(geminiThinkingConfig('gemini-flash-latest', 'minimal'), { thinkingLevel: 'minimal' });
+  assert.deepEqual(geminiThinkingConfig('gemini-2.5-flash', 'low'), { thinkingBudget: 0 });
+  assert.equal(geminiThinkingConfig('gemini-2.5-pro', 'low'), undefined, '2.5 Pro cannot turn thinking off');
+  assert.equal(geminiThinkingConfig('gemini-3.8-flash', 'default'), undefined);
+
+  let body = null;
+  await ask(async (_url, init) => ((body = JSON.parse(init.body)), reply(200, ok)));
+  assert.deepEqual(body.generationConfig.thinkingConfig, { thinkingLevel: 'low' });
+});
+
+test('llm: a model that rejects the thinking setting is asked again without it', async () => {
+  const bodies = [];
+  const res = await ask(async (_url, init) => {
+    const body = JSON.parse(init.body);
+    bodies.push(body);
+    return body.generationConfig.thinkingConfig
+      ? reply(400, { error: { message: 'Thinking level is not supported for this model.' } })
+      : reply(200, ok);
+  });
+  assert.equal(res.text, 'Hi!');
+  assert.equal(bodies.length, 2);
+  assert.equal(bodies[1].generationConfig.thinkingConfig, undefined);
+});
+
+test('llm: retries and backups stop at the overall time budget', async () => {
+  let calls = 0;
+  const started = Date.now();
+  await assert.rejects(
+    ask(
+      async (_url, init) =>
+        new Promise((_resolve, reject) => {
+          calls++;
+          init.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+        }),
+      { totalBudgetMs: 150, timeoutMs: 10_000 }
+    )
+  );
+  assert.ok(Date.now() - started < 2000, 'gave up near the budget, not after every attempt timed out');
+  assert.equal(calls, 1, 'no further attempts once the budget is spent');
+});
+
+test('agent loop: parallel tools overlap but results keep call order', async () => {
+  let round = 0;
+  let inFlight = 0;
+  let peak = 0;
+  const result = await runAgentLoop({
+    complete: async () =>
+      round++ === 0
+        ? { text: null, toolCalls: [{ name: 'slow', args: {} }, { name: 'fast', args: {} }], provider: 'gemini', model: 'm' }
+        : { text: 'done', toolCalls: [], provider: 'gemini', model: 'm' },
+    model: 'm',
+    systemPrompt: 's',
+    messages: [{ role: 'user', content: 'go' }],
+    tools: [],
+    parallelTools: true,
+    executeTool: async (call) => {
+      peak = Math.max(peak, ++inFlight);
+      await new Promise((r) => setTimeout(r, call.name === 'slow' ? 30 : 1));
+      inFlight--;
+      return { result: { from: call.name } };
+    },
+  });
+  assert.equal(peak, 2);
+  assert.deepEqual(result.toolRuns.map((r) => r.result.from), ['slow', 'fast']);
+  assert.equal(result.text, 'done');
+});
+
+function patientClient() {
+  return {
+    auth: { getUser: async () => ({ data: { user: { id: 'pat-1', email: 'pat@example.com' } }, error: null }) },
+    from(table) {
+      if (table === 'profiles') {
+        const q = {
+          select: () => q,
+          eq: () => q,
+          single: async () => ({
+            data: { id: 'pat-1', role: 'patient', username: 'maria', full_name: 'Maria Santos', email: 'pat@example.com' },
+            error: null,
+          }),
+        };
+        return q;
+      }
+      throw new Error(`Unexpected table: ${table}`);
+    },
+  };
+}
+
+test('patient mode: two changes in one round still leave only one waiting for Confirm', async () => {
+  resetRateLimitMemory();
+  const inquiry = (message) => ({ name: 'submit_clinic_inquiry', args: { message } });
+  let round = 0;
+  let secondRoundTools = null;
+  const llmCompletion = async ({ messages }) => {
+    if (round++ === 0) {
+      return {
+        text: null,
+        toolCalls: [inquiry('Please call me about braces.'), inquiry('Also, do you take HMO cards?')],
+        provider: 'gemini',
+        model: 'm',
+      };
+    }
+    secondRoundTools = messages.filter((m) => m.role === 'tool').map((m) => JSON.parse(m.content));
+    return { text: 'Please tap Confirm to send it.', toolCalls: [], provider: 'gemini', model: 'm' };
+  };
+
+  const res = await handler(
+    new Request('https://fn.local/dr-quack', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer patient-jwt' },
+      body: JSON.stringify({ message: 'Send the clinic two questions for me.' }),
+    }),
+    { userClient: patientClient(), serviceClient: null, llmCompletion, confirmationSecret: 'test-secret' }
+  );
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.requiresConfirmation, true);
+  assert.equal(secondRoundTools.filter((r) => r.status === 'awaiting_patient_confirmation').length, 1);
+  assert.equal(secondRoundTools.filter((r) => r.ok === false).length, 1);
+});
+
+function recordingDb() {
+  const writes = [];
+  return {
+    writes,
+    from(table) {
+      return {
+        insert(payload) {
+          writes.push({ table, payload });
+          const done = Promise.resolve({ error: null });
+          return Object.assign(done, {
+            select: () => ({ single: async () => ({ data: { id: payload.id }, error: null }) }),
+          });
+        },
+        select() {
+          return this;
+        },
+        eq() {
+          return this;
+        },
+        maybeSingle: async () => ({ data: null, error: null }),
+      };
+    },
+  };
+}
+
+test('conversations: on Supabase Edge the turn is saved after the reply is returned', async () => {
+  const pending = [];
+  globalThis.EdgeRuntime = { waitUntil: (p) => pending.push(p) };
+  try {
+    const db = recordingDb();
+    const id = await persistAssistantTurn({
+      db,
+      conversationId: null,
+      owner: { role: 'guest', userId: null, sessionTokenHash: 'h' },
+      userMessage: 'hours?',
+      assistantReply: 'We open at 9.',
+      richCards: [],
+    });
+    assert.match(id, /^[0-9a-f-]{36}$/, 'a new conversation id is handed back right away');
+    assert.equal(pending.length, 1);
+    await Promise.all(pending);
+    assert.equal(db.writes[0].table, 'assistant_conversations');
+    assert.equal(db.writes[0].payload.id, id);
+    assert.ok(db.writes[1].payload.every((row) => row.conversation_id === id));
+  } finally {
+    delete globalThis.EdgeRuntime;
+  }
+});

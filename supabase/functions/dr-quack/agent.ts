@@ -64,6 +64,7 @@ export async function runAgentLoop({
   tools,
   executeTool,
   maxRounds = MAX_AGENT_ROUNDS,
+  parallelTools = false,
 }: {
   complete?: typeof runLlmCompletion;
   model: string;
@@ -73,6 +74,11 @@ export async function runAgentLoop({
   /** Runs one tool call. Throw only to abort the whole request (e.g. a forbidden tool). */
   executeTool: (call: LlmToolCall) => Promise<ToolOutcome>;
   maxRounds?: number;
+  /**
+   * Run one round's tool calls concurrently. Only for an executeTool that is
+   * safe to call in parallel (results are still reported in call order).
+   */
+  parallelTools?: boolean;
 }): Promise<AgentLoopResult> {
   const transcript: LlmMessage[] = [...messages];
   const toolRuns: ToolRun[] = [];
@@ -108,17 +114,27 @@ export async function runAgentLoop({
       providerParts: res.providerParts,
     });
 
-    for (const call of withIds) {
-      const args = call.args && typeof call.args === 'object' ? call.args : {};
-      const outcome = await executeTool({ ...call, args });
-      toolRuns.push({ name: call.name, args, result: outcome.result });
+    const prepared = withIds.map((call) => ({
+      ...call,
+      args: call.args && typeof call.args === 'object' ? call.args : {},
+    }));
+    // Independent lookups ("my bills and my next visit") run side by side when the role allows it.
+    let outcomes: ToolOutcome[];
+    if (parallelTools) {
+      outcomes = await Promise.all(prepared.map((call) => executeTool(call)));
+    } else {
+      outcomes = [];
+      for (const call of prepared) outcomes.push(await executeTool(call));
+    }
+    prepared.forEach((call, i) => {
+      toolRuns.push({ name: call.name, args: call.args, result: outcomes[i].result });
       transcript.push({
         role: 'tool',
         name: call.name,
         toolCallId: call.id,
-        content: serializeToolResult(outcome.result),
+        content: serializeToolResult(outcomes[i].result),
       });
-    }
+    });
   }
 
   // Still calling tools after the round cap: the handler summarizes from the data.

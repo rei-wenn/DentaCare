@@ -71,9 +71,34 @@ function isMissingChannelColumn(error: any): boolean {
   return /42703|PGRST204/.test(text) && /channel/i.test(text);
 }
 
+/**
+ * Supabase Edge Runtime can keep work going after the response is sent.
+ * Returns false where it can't (Node tests, other hosts), so callers await instead.
+ */
+function runAfterResponse(task: Promise<unknown>): boolean {
+  const runtime = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+  if (typeof runtime?.waitUntil !== 'function') return false;
+  runtime.waitUntil(task.catch((err) => console.error('[dr-quack] saving the conversation failed:', err)));
+  return true;
+}
+
+/**
+ * Starts the ownership check for a conversation id so it can run while the
+ * model is thinking. Never rejects; pass the result to persistAssistantTurn.
+ */
+export function lookupOwnedConversation(
+  db: any,
+  conversationId: unknown,
+  owner: ConversationOwner
+): Promise<string | null> {
+  if (!db || typeof db.from !== 'function') return Promise.resolve(null);
+  return findOwnedConversation(db, conversationId, owner).catch(() => null);
+}
+
 export async function persistAssistantTurn({
   db,
   conversationId,
+  ownedConversationId,
   owner,
   userMessage,
   assistantReply,
@@ -82,6 +107,8 @@ export async function persistAssistantTurn({
 }: {
   db: any;
   conversationId: unknown;
+  /** A lookup already started with lookupOwnedConversation (skips a second query). */
+  ownedConversationId?: Promise<string | null>;
   owner: ConversationOwner;
   userMessage: string;
   assistantReply: string;
@@ -91,39 +118,62 @@ export async function persistAssistantTurn({
 }): Promise<string | null> {
   if (!db || typeof db.from !== 'function') return null;
   try {
-    let convId = await findOwnedConversation(db, conversationId, owner);
-    if (!convId) {
-      const { data, error } = await db
-        .from('assistant_conversations')
-        .insert({
-          user_id: owner.userId,
-          session_token_hash: owner.userId ? null : owner.sessionTokenHash,
-          assistant_role: owner.role,
-          title: userMessage.slice(0, 80) || 'New conversation',
-        })
-        .select('id')
-        .single();
-      if (error || !data?.id) return null;
-      convId = String(data.id);
-    }
+    const existing = await (ownedConversationId ?? findOwnedConversation(db, conversationId, owner));
+    // A new conversation gets its id here, so the reply needn't wait for the insert.
+    const newId = existing ? null : crypto.randomUUID();
 
-    const rows = [
-      { conversation_id: convId, role: 'user', content: userMessage, channel },
-      {
-        conversation_id: convId,
-        role: 'assistant',
-        content: assistantReply,
-        rich_cards: richCards.length ? richCards : [],
-        channel,
-      },
-    ];
-    const inserted = await db.from('assistant_messages').insert(rows);
-    if (isMissingChannelColumn(inserted?.error)) {
-      // Database not yet migrated (20261130000000_assistant_voice_channel): keep the turn, drop the tag.
-      await db.from('assistant_messages').insert(rows.map(({ channel: _c, ...row }) => row));
-    }
-    return convId;
+    const write = async (): Promise<string | null> => {
+      let convId = existing;
+      if (!convId) {
+        const { data, error } = await db
+          .from('assistant_conversations')
+          .insert({
+            id: newId,
+            user_id: owner.userId,
+            session_token_hash: owner.userId ? null : owner.sessionTokenHash,
+            assistant_role: owner.role,
+            title: userMessage.slice(0, 80) || 'New conversation',
+          })
+          .select('id')
+          .single();
+        if (error || !data?.id) return null;
+        convId = String(data.id);
+      }
+      await insertTurnMessages(db, convId, { userMessage, assistantReply, richCards, channel });
+      return convId;
+    };
+
+    const task = write();
+    if (runAfterResponse(task)) return existing ?? newId;
+    return await task;
   } catch {
     return null;
+  }
+}
+
+async function insertTurnMessages(
+  db: any,
+  convId: string,
+  {
+    userMessage,
+    assistantReply,
+    richCards,
+    channel,
+  }: { userMessage: string; assistantReply: string; richCards: RichCard[]; channel: AssistantChannel }
+): Promise<void> {
+  const rows = [
+    { conversation_id: convId, role: 'user', content: userMessage, channel },
+    {
+      conversation_id: convId,
+      role: 'assistant',
+      content: assistantReply,
+      rich_cards: richCards.length ? richCards : [],
+      channel,
+    },
+  ];
+  const inserted = await db.from('assistant_messages').insert(rows);
+  if (isMissingChannelColumn(inserted?.error)) {
+    // Database not yet migrated (20261130000000_assistant_voice_channel): keep the turn, drop the tag.
+    await db.from('assistant_messages').insert(rows.map(({ channel: _c, ...row }) => row));
   }
 }

@@ -43,15 +43,41 @@ export type LlmCompletionResult = {
 /** Raised when the model provider cannot be reached or refuses the request. */
 export class LlmUnavailableError extends Error {
   status: number;
-  constructor(message: string, status = 0) {
+  /** Start of the provider's error body, when it sent one. */
+  detail: string;
+  constructor(message: string, status = 0, detail = '') {
     super(message);
     this.name = 'LlmUnavailableError';
     this.status = status;
+    this.detail = detail;
   }
 }
 
 const DEFAULT_TIMEOUT_MS = 25_000;
+/** Ceiling for one completion across retries and backup models, so a bad minute can't hang a chat. */
+const DEFAULT_TOTAL_BUDGET_MS = 30_000;
 const DEFAULT_GEMINI_FALLBACKS = 'gemini-flash-lite-latest,gemini-flash-latest';
+
+/**
+ * Reasoning depth for Gemini. Flash models "think" before answering by default,
+ * which was most of each reply's wait. A front-desk chat needs little of it.
+ * LLM_THINKING: minimal | low (default) | medium | high | default (send nothing).
+ */
+export function geminiThinkingConfig(model: string, level = getEnv('LLM_THINKING') ?? 'low') {
+  const wanted = level.trim().toLowerCase();
+  if (!wanted || wanted === 'default') return undefined;
+  // Gemini 2.x takes a token budget; Flash/Flash-Lite can switch thinking off, Pro cannot.
+  const v2 = /gemini-2\.\d/i.exec(model);
+  if (v2) {
+    if (/pro/i.test(model)) return undefined;
+    const budgets: Record<string, number> = { minimal: 0, low: 0, medium: 1024, high: -1 };
+    const budget = budgets[wanted];
+    return budget === undefined ? undefined : { thinkingBudget: budget };
+  }
+  // Gemini 3+ (and the -latest aliases) take a named level.
+  if (!['minimal', 'low', 'medium', 'high'].includes(wanted)) return undefined;
+  return { thinkingLevel: wanted };
+}
 
 function hasProperties(schema: Record<string, unknown> | undefined): boolean {
   const props = schema?.properties;
@@ -167,7 +193,7 @@ async function postJson(
     if (!res.ok) {
       const detail = await res.text().catch(() => '');
       console.error(`[llm] ${label} request failed (${res.status}): ${detail.slice(0, 500)}`);
-      throw new LlmUnavailableError(`${label} request failed (${res.status})`, res.status);
+      throw new LlmUnavailableError(`${label} request failed (${res.status})`, res.status, detail.slice(0, 500));
     }
     return await res.json();
   } catch (err) {
@@ -189,6 +215,7 @@ export async function runLlmCompletion({
   fetchImpl = fetch,
   temperature = 0.5,
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  totalBudgetMs = DEFAULT_TOTAL_BUDGET_MS,
   retryDelayMs = 700,
 }: {
   model: string;
@@ -199,6 +226,7 @@ export async function runLlmCompletion({
   fetchImpl?: typeof fetch;
   temperature?: number;
   timeoutMs?: number;
+  totalBudgetMs?: number;
   retryDelayMs?: number;
 }): Promise<LlmCompletionResult> {
   const key = apiKey ?? getEnv('LLM_API_KEY') ?? getEnv('GEMINI_API_KEY') ?? getEnv('OPENAI_API_KEY');
@@ -253,20 +281,27 @@ export async function runLlmCompletion({
   const geminiUrl = (m: string) =>
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`;
 
-  const payload: Record<string, unknown> = {
+  const basePayload: Record<string, unknown> = {
     systemInstruction: { parts: [{ text: systemPrompt }] },
     contents: toGeminiContents(messages),
-    generationConfig: { temperature },
   };
   if (tools.length) {
-    payload.tools = [{ functionDeclarations: toGeminiFunctionDeclarations(tools) }];
+    basePayload.tools = [{ functionDeclarations: toGeminiFunctionDeclarations(tools) }];
   }
-
-  const init: RequestInit = {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify(payload),
+  // Models that refused the thinking setting are asked again without it.
+  const noThinking = new Set<string>();
+  const initFor = (m: string): RequestInit => {
+    const thinkingConfig = noThinking.has(m) ? undefined : geminiThinkingConfig(m);
+    return {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        ...basePayload,
+        generationConfig: { temperature, ...(thinkingConfig ? { thinkingConfig } : {}) },
+      }),
+    };
   };
+  const deadline = Date.now() + totalBudgetMs;
   // Backups: LLM_FALLBACK_MODEL (comma-separated; "none" turns them off), else
   // Google's own aliases for its current Flash-Lite and Flash models.
   const fallbackSetting = getEnv('LLM_FALLBACK_MODEL') ?? DEFAULT_GEMINI_FALLBACKS;
@@ -286,14 +321,26 @@ export async function runLlmCompletion({
   for (let i = 0; i < attempts.length; i++) {
     const attempt = attempts[i];
     if (attempt.delayMs) await new Promise((r) => setTimeout(r, attempt.delayMs));
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      lastError ??= new LlmUnavailableError('Gemini timed out');
+      break;
+    }
     try {
-      data = await postJson(fetchImpl, geminiUrl(attempt.model), init, 'Gemini', timeoutMs);
+      data = await postJson(fetchImpl, geminiUrl(attempt.model), initFor(attempt.model), 'Gemini', Math.min(timeoutMs, remaining));
       usedModel = attempt.model;
       lastError = undefined;
       break;
     } catch (err) {
       lastError = err;
       const status = (err as LlmUnavailableError).status;
+      const detail = (err as LlmUnavailableError).detail ?? '';
+      if (status === 400 && /thinking/i.test(detail) && !noThinking.has(attempt.model)) {
+        // This model doesn't take that thinking setting: same model again, without it.
+        noThinking.add(attempt.model);
+        i--;
+        continue;
+      }
       // Only a busy main model is worth retrying; anything else skips to the backups.
       const busy = status === 429 || status === 500 || status === 503;
       if (attempt.primary && !busy) {

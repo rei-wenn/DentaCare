@@ -15,6 +15,7 @@ import { getEnv } from '../../_shared/supabase.ts';
 import { runAgentLoop, type ToolRun } from '../agent.ts';
 import {
   MAX_HISTORY_TURNS,
+  lookupOwnedConversation,
   normalizeConversationHistory,
   persistAssistantTurn,
   sanitizeUserMessage,
@@ -311,6 +312,15 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
     'guest-anonymous';
   const guestHash = await hashIdentifier(guestIdentity);
 
+  const conversationDb = serviceClient ?? (caller.user ? userClient : null);
+  const conversationOwner = {
+    role,
+    userId: caller.user?.id ?? null,
+    sessionTokenHash: caller.user ? null : guestHash,
+  };
+  // Checked while the rate limit and the model run, instead of after the reply.
+  const ownedConversationId = lookupOwnedConversation(conversationDb, body?.conversationId, conversationOwner);
+
   const rate = await checkRateLimit({
     serviceClient,
     bucketKey: caller.user ? `assistant:${role}:${caller.user.id}` : `assistant:guest:${guestHash}`,
@@ -363,15 +373,18 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
     ].slice(-MAX_HISTORY_TURNS);
 
     let pendingConfirmation: Record<string, unknown> | null = null;
+    // Claimed before any await: tool calls run concurrently, so two changes must not both get through.
+    let mutationClaimed = false;
     const executeTool = async (call: LlmToolCall) => {
       if (!persona.tools.includes(call.name)) {
         // The model asked for something this role can never do: refuse the whole request.
         throw new AppError('FORBIDDEN', 'That assistant action is not available for your account.', 403);
       }
       const isMutation = (MUTATING_TOOLS as readonly string[]).includes(call.name);
-      if (isMutation && pendingConfirmation) {
+      if (isMutation && (pendingConfirmation || mutationClaimed)) {
         return { result: { ok: false, error: 'Only one change can wait for confirmation at a time. Ask the patient to confirm the first one.' } };
       }
+      if (isMutation) mutationClaimed = true;
       try {
         // Never pass a confirmation token here: the model can prepare a change, only a tap confirms it.
         const result = await runTool(call.name, call.args, null);
@@ -390,6 +403,9 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
         if (err instanceof AppError && (err.code === 'FORBIDDEN' || err.code === 'UNKNOWN_TOOL')) throw err;
         const message = err instanceof Error ? err.message : 'The lookup failed.';
         return { result: { ok: false, error: message } };
+      } finally {
+        // A change that didn't reach the Confirm step frees the slot, so the model can retry it.
+        if (isMutation && !pendingConfirmation) mutationClaimed = false;
       }
     };
 
@@ -401,6 +417,7 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
       messages,
       tools: visibleToolSpecs,
       executeTool,
+      parallelTools: true,
     });
 
     const runs: ToolRun[] = loop.toolRuns;
@@ -439,13 +456,10 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
   }
 
   const conversationId = await persistAssistantTurn({
-    db: serviceClient ?? (caller.user ? userClient : null),
+    db: conversationDb,
     conversationId: body?.conversationId,
-    owner: {
-      role,
-      userId: caller.user?.id ?? null,
-      sessionTokenHash: caller.user ? null : guestHash,
-    },
+    ownedConversationId,
+    owner: conversationOwner,
     userMessage: rawMessage || explicitToolCall?.name || '',
     assistantReply: replyText,
     richCards,
