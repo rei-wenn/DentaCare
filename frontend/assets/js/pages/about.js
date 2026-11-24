@@ -85,24 +85,38 @@ async function hydrateDentists() {
 
     const media = document.createElement('div');
     media.className = 'dentist-photo';
+
+    const ring = document.createElement('span');
+    ring.className = 'dentist-ring';
+    ring.setAttribute('aria-hidden', 'true');
+
+    const word = document.createElement('span');
+    word.className = 'dentist-word';
+    word.setAttribute('aria-hidden', 'true');
+    const wordText = document.createElement('span');
+    wordText.textContent = shortSurname(dentist.full_name).replace(/^Dr\.\s*/, '');
+    word.append(wordText);
+
+    // Background-free cutouts (transparent WebP, PNG fallback).
+    const cut = `assets/images/photos/${photoKey}-cut`;
     const picture = document.createElement('picture');
     const source = document.createElement('source');
     source.type = 'image/webp';
-    source.srcset = `assets/images/photos/${photoKey}-480.webp 480w, assets/images/photos/${photoKey}-960.webp 960w`;
-    source.sizes = '(max-width: 760px) 90vw, 30vw';
+    source.srcset = `${cut}-480.webp 480w, ${cut}-960.webp 960w`;
+    source.sizes = '(max-width: 760px) 90vw, 40vw';
 
     const img = document.createElement('img');
-    img.src = `assets/images/photos/${photoKey}-480.jpg`;
-    img.srcset = `assets/images/photos/${photoKey}-480.jpg 480w, assets/images/photos/${photoKey}-960.jpg 960w`;
-    img.sizes = '(max-width: 760px) 90vw, 30vw';
+    img.src = `${cut}-480.png`;
+    img.srcset = `${cut}-480.png 480w, ${cut}-960.png 960w`;
+    img.sizes = '(max-width: 760px) 90vw, 40vw';
     img.alt = dentist.full_name;
     img.width = 480;
-    img.height = 640;
+    img.height = 626;
     img.loading = 'lazy';
     img.decoding = 'async';
 
     picture.append(source, img);
-    media.append(picture);
+    media.append(ring, word, picture);
 
     const num = document.createElement('p');
     num.className = 'dentist-num';
@@ -233,6 +247,10 @@ function createTeamSequence() {
     railButtons.forEach((btn, i) => {
       btn.style.setProperty('--fill', Math.min(1, Math.max(0, scaled - i)).toFixed(3));
     });
+    // Progress through each dentist's own step drives the drifting surname, ring and figure.
+    cards.forEach((card, i) => {
+      card.style.setProperty('--p', Math.min(1, Math.max(0, scaled - i)).toFixed(4));
+    });
   }
 
   const onScroll = () => {
@@ -250,6 +268,7 @@ function createTeamSequence() {
     cards.forEach((card) => {
       delete card.dataset.state;
       card.removeAttribute('aria-hidden');
+      card.style.removeProperty('--p');
     });
     active = -2; // forces the next setActive to write every card state
   }
