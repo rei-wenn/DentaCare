@@ -891,46 +891,175 @@ html.is-intro:not(.is-intro-settling) .hero-skip {
 }
 
 /* =====================================================================
-   2. Tagline reveal: ivory words light up one at a time
+   2. Care promise: three ruled lines. Words light up one at a time in
+   reading order, the pills pop in as the sentence reaches them, and a
+   mint rule draws under each line as it fills.
    ===================================================================== */
 .tagline-reveal {
   padding-block: 96px;
   background: var(--hp-ground);
 }
-.tagline-wrap {
+.tagline-head {
   display: flex;
-  justify-content: center;
-  padding-block: 64px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 32px;
+  padding-bottom: 32px;
+}
+.tagline-note {
+  color: var(--hp-ink-3);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
 }
 .tagline-text {
-  max-width: 960px;
+  border-top: 1px solid var(--hp-rule);
   font-family: var(--hp-serif);
   font-weight: 400;
-  font-size: 3.75rem;
-  line-height: 3.75rem;
+  font-size: 3rem;
+  line-height: 3rem;
   letter-spacing: -0.01em;
   color: var(--hp-ink);
-  text-align: center;
-  text-wrap: balance;
 }
-.reveal-line-mask {
-  display: block;
+.tagline-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: baseline;
+  padding-block: 32px;
 }
-.reveal-line {
-  --line-wipe: 1;
-  display: block;
-  opacity: var(--line-wipe);
+.tagline-row::before,
+.tagline-row::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 1px;
 }
-.reveal-line + .reveal-line,
-.reveal-line-mask + .reveal-line-mask {
-  margin-top: 8px;
+.tagline-row::before {
+  background: var(--hp-rule);
 }
-.tagline-text.is-armed .reveal-word {
-  opacity: 0.3;
+.tagline-row::after {
+  background: var(--hp-accent);
+  opacity: 0.7;
+  transform-origin: 0 50%;
+  transform: scaleX(var(--row-progress, 1));
+  transition: transform 700ms var(--hp-ease);
+}
+.tagline-num {
+  color: var(--hp-accent);
+  font-size: 1.5rem;
+  line-height: 2rem;
+  letter-spacing: 0.02em;
   transition: opacity 500ms var(--hp-ease);
 }
-.tagline-text.is-armed .reveal-word.is-lit {
+.tagline-line {
+  display: block;
+  text-wrap: balance;
+}
+.tagline-key {
+  color: var(--hp-accent-display);
+}
+.tagline-aside {
+  grid-column: 2;
+  margin-top: 8px;
+  color: var(--hp-ink-3);
+  font-family: var(--hp-sans);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  letter-spacing: 0;
+  text-wrap: pretty;
+  transition: opacity 500ms var(--hp-ease);
+}
+@media (min-width: 1280px) {
+  .tagline-row {
+    grid-template-columns: 64px minmax(0, 1fr) 176px;
+    column-gap: 32px;
+  }
+  .tagline-aside {
+    grid-column: 3;
+    margin-top: 0;
+    text-align: right;
+  }
+}
+
+/* Inline pills: sized in em so they track the line at every breakpoint */
+.tagline-pill {
+  position: relative;
+  top: -0.06em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.14em;
+  height: 0.84em;
+  padding-inline: 0.26em;
+  margin-inline: 0.04em;
+  border-radius: 999px;
+  background: rgba(158, 230, 200, 0.14);
+  color: var(--hp-accent);
+  vertical-align: middle;
+}
+.tagline-pill svg {
+  width: 0.44em;
+  height: 0.44em;
+  flex: none;
+}
+.tagline-pill--label span {
+  font: 600 0.375em/1 var(--hp-sans);
+  letter-spacing: 0.04em;
+}
+.tagline-pill--faces {
+  gap: 0;
+  padding-inline: 0;
+  background: none;
+}
+.tagline-pill--faces img {
+  --face-i: 0;
+  width: 0.84em;
+  height: 0.84em;
+  flex: none;
+  border: 0.05em solid var(--hp-ground);
+  border-radius: 999px;
+  background: var(--hp-mist);
+  object-fit: cover;
+  object-position: 50% 14%;
+}
+.tagline-pill--faces img + img {
+  margin-left: -0.24em;
+}
+.tagline-pill--faces img:nth-child(2) { --face-i: 1; }
+.tagline-pill--faces img:nth-child(3) { --face-i: 2; }
+
+/* Armed by home.js, so the sentence reads in full if the script never runs */
+.tagline-text.is-armed .reveal-word,
+.tagline-text.is-armed .tagline-num,
+.tagline-text.is-armed .tagline-aside {
+  opacity: 0.28;
+  transition: opacity 500ms var(--hp-ease);
+}
+.tagline-text.is-armed .reveal-word.is-lit,
+.tagline-text.is-armed .tagline-row.is-lit .tagline-num,
+.tagline-text.is-armed .tagline-row.is-lit .tagline-aside {
   opacity: 1;
+}
+.tagline-text.is-armed .tagline-row::after {
+  transform: scaleX(var(--row-progress, 0));
+}
+.tagline-text.is-armed .tagline-pill:not(.tagline-pill--faces),
+.tagline-text.is-armed .tagline-pill--faces img {
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity 400ms var(--hp-ease) calc(var(--face-i, 0) * 90ms),
+    transform 600ms var(--hp-ease) calc(var(--face-i, 0) * 90ms);
+}
+.tagline-text.is-armed .tagline-pill--faces img {
+  transform: translateX(-0.3em) scale(0.7);
+}
+.tagline-text.is-armed .tagline-pill.is-lit:not(.tagline-pill--faces),
+.tagline-text.is-armed .tagline-pill--faces.is-lit img {
+  opacity: 1;
+  transform: none;
 }
 
 /* =====================================================================
@@ -1618,10 +1747,17 @@ body.home-ap .site-footer {
     padding-top: 16px;
   }
   .hero-title,
-  .tagline-text,
   .close-title {
     font-size: 3rem;
     line-height: 3rem;
+  }
+  .tagline-text {
+    font-size: 2.25rem;
+    line-height: 2.5rem;
+  }
+  .tagline-row {
+    grid-template-columns: 72px minmax(0, 1fr);
+    padding-block: 24px;
   }
   .hero-ledger {
     width: 100%;
@@ -1637,7 +1773,6 @@ body.home-ap .site-footer {
   .tagline-reveal {
     padding-block: 64px;
   }
-  .tagline-wrap,
   .close-inner {
     padding-block: 0;
   }
@@ -1660,10 +1795,23 @@ body.home-ap .site-footer {
     object-position: 48% 50%;
   }
   .hero-title,
-  .tagline-text,
   .close-title {
     font-size: 2.25rem;
     line-height: 2.5rem;
+  }
+  .tagline-head {
+    padding-bottom: 24px;
+  }
+  .tagline-text {
+    font-size: 1.875rem;
+    line-height: 2.25rem;
+  }
+  .tagline-row {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .tagline-num {
+    font-size: 1.125rem;
+    line-height: 1.75rem;
   }
   .hero-sub,
   .ap-lead,
@@ -1751,8 +1899,16 @@ body.home-ap .site-footer {
     animation: none !important;
     transition-duration: 1ms !important;
   }
-  .tagline-text.is-armed .reveal-word {
+  .tagline-text.is-armed .reveal-word,
+  .tagline-text.is-armed .tagline-num,
+  .tagline-text.is-armed .tagline-aside,
+  .tagline-text.is-armed .tagline-pill,
+  .tagline-text.is-armed .tagline-pill--faces img {
     opacity: 1;
+    transform: none;
+  }
+  .tagline-text.is-armed .tagline-row::after {
+    transform: none;
   }
   .hero-building-pic,
   .spec-pick:hover img {

@@ -373,50 +373,46 @@ window.addEventListener('scroll', scheduleScrollUpdate, { passive: true });
 window.addEventListener('resize', scheduleScrollUpdate, { passive: true });
 window.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('change', scheduleScrollUpdate);
 
-// ---------- Focal moment: tagline reveal, word by word on scroll ----------
+// ---------- Focal moment: the care promise, word by word on scroll ----------
 function initTaglineReveal() {
   const el = document.getElementById('taglineRevealText');
   if (!el) return;
 
-  // Rebuild the original <br> separated copy into three masked lines that reveal line-by-line on scroll.
-  const rawLines = [''];
-  [...el.childNodes].forEach((node) => {
-    if (node.nodeName === 'BR') {
-      rawLines.push('');
-      return;
-    }
-    rawLines[rawLines.length - 1] += String(node.textContent || '');
+  // Each word gets its own span so it can light up on its own (B11). The
+  // decorative pills stay whole and join the same reading order, so each one
+  // pops in as the sentence reaches it.
+  const rows = [...el.querySelectorAll('.tagline-row')].map((row) => {
+    const units = [];
+    const walk = (parent) => {
+      [...parent.childNodes].forEach((node) => {
+        if (node.nodeType === Node.TEXT_NODE) {
+          const frag = document.createDocumentFragment();
+          String(node.textContent || '').split(/(\s+)/).forEach((part) => {
+            if (!part) return;
+            if (!part.trim()) {
+              frag.append(' ');
+              return;
+            }
+            const word = document.createElement('span');
+            word.className = 'reveal-word';
+            word.textContent = part;
+            frag.append(word);
+            units.push(word);
+          });
+          node.replaceWith(frag);
+        } else if (node.classList?.contains('tagline-pill')) {
+          units.push(node);
+        } else if (node.nodeType === Node.ELEMENT_NODE) {
+          walk(node);
+        }
+      });
+    };
+    const line = row.querySelector('.tagline-line');
+    if (line) walk(line);
+    return { row, units };
   });
-
-  const cleanLines = rawLines.map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
-  if (!cleanLines.length) return;
-
-  el.textContent = '';
-  const lines = [];
-  const words = [];
-
-  cleanLines.forEach((text, index) => {
-    const mask = document.createElement('span');
-    mask.className = 'reveal-line-mask';
-
-    const line = document.createElement('span');
-    line.className = 'reveal-line';
-    line.dataset.lineIndex = String(index);
-
-    // Each word gets its own span so it can light up on its own (B11).
-    text.split(' ').forEach((word, i) => {
-      if (i > 0) line.append(' ');
-      const w = document.createElement('span');
-      w.className = 'reveal-word';
-      w.textContent = word;
-      line.append(w);
-      words.push(w);
-    });
-
-    mask.append(line);
-    el.append(mask);
-    lines.push(line);
-  });
+  const units = rows.flatMap((r) => r.units);
+  if (!units.length) return;
 
   // Reduced motion: the final text at full colour, no word by word animation.
   if (reduceMotion()) return;
@@ -429,14 +425,23 @@ function initTaglineReveal() {
       return;
     }
     // Words activate one at a time, in reading order, as the block crosses
-    // the trigger line (rAF throttled through scheduleScrollUpdate).
+    // the trigger line (rAF throttled through scheduleScrollUpdate). The last
+    // word lights while the block still sits a little below centre.
     const rect = el.getBoundingClientRect();
     const vh = window.innerHeight || 800;
-    const start = vh * 0.8;
-    const distance = rect.height + vh * 0.35;
+    const start = vh * 0.85;
+    const distance = rect.height + vh * 0.3;
     const progress = distance > 0 ? clamp01((start - rect.top) / distance) : 1;
-    const litCount = Math.round(progress * words.length);
-    words.forEach((w, i) => w.classList.toggle('is-lit', i < litCount));
+    const litCount = Math.round(progress * units.length);
+    units.forEach((unit, i) => unit.classList.toggle('is-lit', i < litCount));
+
+    // Each line's numeral wakes with its first word, and its mint rule draws
+    // across as the line fills.
+    rows.forEach(({ row, units: rowUnits }) => {
+      const lit = rowUnits.filter((unit) => unit.classList.contains('is-lit')).length;
+      row.style.setProperty('--row-progress', (lit / (rowUnits.length || 1)).toFixed(3));
+      row.classList.toggle('is-lit', lit > 0);
+    });
   });
 }
 

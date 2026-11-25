@@ -275,15 +275,54 @@
         <button class="hero-skip" type="button" id="heroSkipBtn">Skip intro</button>
       </section>
 
-      <!-- 2. PROMISE: one large statement, revealed word by word -->
-      <section class="tagline-reveal" id="taglineReveal" aria-label="Our care promise">
+      <!-- 2. PROMISE: three ruled lines, each lit word by word on scroll.
+           Pills and side notes are decoration (aria-hidden): the heading reads as one
+           sentence, and the notes repeat facts the Benefits section states in full. -->
+      <section class="tagline-reveal" id="taglineReveal" aria-labelledby="taglineRevealText">
         <div class="ap-wrap tagline-wrap">
+          <div class="tagline-head">
+            <p class="eyebrow">Our care promise</p>
+            <p class="tagline-note">Three things every booking comes with.</p>
+          </div>
+
           <h2 class="tagline-text" id="taglineRevealText">
-            Real schedules from every dentist,
-            <br />
-            a clear plan before your chair time,
-            <br />
-            and reminders that keep your family on track.
+            <span class="tagline-row">
+              <span class="tagline-num" aria-hidden="true">01</span>
+              <span class="tagline-line">
+                <span class="tagline-key">Real schedules</span>
+                <span class="tagline-pill tagline-pill--faces" aria-hidden="true">
+                  <img src="assets/images/photos/dentist1-480.webp" width="480" height="643" alt="" loading="lazy" decoding="async" />
+                  <img src="assets/images/photos/dentist2-480.webp" width="480" height="643" alt="" loading="lazy" decoding="async" />
+                  <img src="assets/images/photos/dentist3-480.webp" width="480" height="643" alt="" loading="lazy" decoding="async" />
+                </span>
+                from every dentist,
+              </span>
+              <span class="tagline-aside" aria-hidden="true">Straight from each dentist’s schedule</span>
+            </span>
+            <span class="tagline-row">
+              <span class="tagline-num" aria-hidden="true">02</span>
+              <span class="tagline-line">
+                <span class="tagline-key">a clear plan</span>
+                <span class="tagline-pill" aria-hidden="true">
+                  <svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"><path d="M168 40h32a8 8 0 0 1 8 8v168a8 8 0 0 1-8 8H56a8 8 0 0 1-8-8V48a8 8 0 0 1 8-8h32" /><path d="M88 64V56a40 40 0 0 1 80 0v8Z" /><polyline points="96 152 120 176 168 128" /></svg>
+                </span>
+                before your chair time,
+              </span>
+              <span class="tagline-aside" aria-hidden="true">Options and costs explained first</span>
+            </span>
+            <span class="tagline-row">
+              <span class="tagline-num" aria-hidden="true">03</span>
+              <span class="tagline-line">
+                and <span class="tagline-key">reminders</span>
+                <span class="tagline-pill tagline-pill--label" aria-hidden="true">
+                  <svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"><path d="M96 192a32 32 0 0 0 64 0" /><path d="M56 104a72 72 0 0 1 144 0c0 35.8 8.3 64.6 14.9 76a8 8 0 0 1-6.9 12H48a8 8 0 0 1-6.9-12C47.7 168.6 56 139.8 56 104Z" /></svg>
+                  <span>24h</span>
+                </span>
+                <br class="tagline-break" />
+                that keep your family on track.
+              </span>
+              <span class="tagline-aside" aria-hidden="true">The day before each confirmed visit</span>
+            </span>
           </h2>
         </div>
       </section>
