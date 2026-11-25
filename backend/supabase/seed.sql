@@ -1,4 +1,4 @@
--- Sample data. Matches the frontend (names, services, Mon-Sat hours).
+-- Starter data for the clinic (info, services, dentists, schedules).
 -- Run via `supabase db reset` or paste in the Dashboard SQL Editor.
 -- Safe to re-run: each block only fills its table when that table is empty.
 

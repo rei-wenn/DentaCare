@@ -82,15 +82,15 @@ async function initHomeData() {
 }
 
 // ---------- PART 5: Hero proof signal, the real next open time ----------
-// Uses the live schedule only. With sample data or no answer, the static
-// sentence stays in place: no invented times.
+// Uses the live schedule only. With offline fallback data or no answer, the
+// static sentence stays in place: no invented times.
 async function showNextOpenTime(data) {
   const el = document.getElementById('heroNextOpen');
   if (!el) return;
-  const isSample = (row) => !row || String(row.id).startsWith('sample-');
+  // Offline fallback services (ids starting "sample-") are not real database rows.
   const service = data.services.find((s) => /^check/i.test(s.name)) || data.services[0];
-  const dentists = data.dentists.filter((d) => !isSample(d));
-  if (isSample(service) || !dentists.length) return;
+  const dentists = data.dentists;
+  if (!service || String(service.id).startsWith('sample-') || !dentists.length) return;
 
   const start = new Date(`${todayInManila()}T00:00:00+08:00`);
   const now = Date.now();
@@ -256,7 +256,12 @@ function scheduleText(schedules = []) {
 function initSpecialists(dentists) {
   const stage = document.getElementById('specialistTabs');
   const card = document.getElementById('specialistCard');
-  if (!stage || !card || !dentists?.length) return;
+  if (!stage || !card) return;
+  if (!dentists?.length) {
+    document.getElementById('specName').textContent = 'Dentist profiles coming back shortly';
+    document.getElementById('specBio').textContent = 'You can still request a visit on the booking page.';
+    return;
+  }
 
   const byId = (id) => document.getElementById(id);
   // Show the dentists in photo order (De Guzman, Montalbo, Casalme), then anyone else.
@@ -268,15 +273,13 @@ function initSpecialists(dentists) {
   const ordered = [...dentists].sort((a, b) => rank(a) - rank(b));
   const people = ordered.slice(0, 6).map((d, i) => {
     const surname = shortName(d.full_name);
-    const isSample = String(d.id).startsWith('sample-');
     return {
       name: d.full_name,
       surname,
       role: d.specialization || 'Dentist',
       bio: d.bio || '',
       photo: PHOTO_BY_SURNAME[surname.toLowerCase()] || DENTIST_PHOTOS[i % DENTIST_PHOTOS.length],
-      // The booking page matches a real id, or a name for the sample roster.
-      href: `pages/appointment.html?dentist=${encodeURIComponent(isSample ? surname : d.id)}`,
+      href: `pages/appointment.html?dentist=${encodeURIComponent(d.id)}`,
       ...scheduleText(d.schedules),
     };
   });

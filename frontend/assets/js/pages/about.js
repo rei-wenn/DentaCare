@@ -36,22 +36,13 @@ function shortSurname(fullName) {
   return `Dr. ${parts.slice(start).join(' ')}`;
 }
 
-// Qualifications are not stored in the database yet. These are sample values for the
-// sample profiles (the section is labelled "Sample dentist profiles"), keyed by surname.
-const SAMPLE_CREDENTIALS = {
-  'Dr. De Guzman': { school: 'Batangas State University', license_no: '0048213' },
-  'Dr. Montalbo': { school: 'Batangas State University', license_no: '0051764' },
-  'Dr. Casalme': { school: 'Batangas State University', license_no: '0056390' },
-};
-
 function buildCredentials(dentist) {
-  const sample = SAMPLE_CREDENTIALS[shortSurname(dentist.full_name)] || {};
-  const license = dentist.license_no || sample.license_no;
+  // Only real values are shown: rows with no data in the database are left out.
   const rows = [
     ['Degree', dentist.degree || 'Doctor of Dental Medicine'],
-    ['School', dentist.school || sample.school || null],
-    ['PRC license', license ? `No. ${license}` : null],
-  ];
+    ['School', dentist.school || null],
+    ['PRC license', dentist.license_no ? `No. ${dentist.license_no}` : null],
+  ].filter(([, value]) => value);
   const list = document.createElement('dl');
   list.className = 'dentist-creds';
   rows.forEach(([label, value]) => {
@@ -59,8 +50,7 @@ function buildCredentials(dentist) {
     const dt = document.createElement('dt');
     dt.textContent = label;
     const dd = document.createElement('dd');
-    dd.textContent = value || 'To be added';
-    if (!value) dd.className = 'is-pending';
+    dd.textContent = value;
     row.append(dt, dd);
     list.append(row);
   });
@@ -72,7 +62,14 @@ async function hydrateDentists() {
   if (!grid) return;
 
   const { dentists } = await getClinicData();
-  if (!dentists?.length) return;
+  if (!dentists?.length) {
+    grid.textContent = '';
+    const empty = document.createElement('p');
+    empty.className = 'team-empty';
+    empty.textContent = 'Our dentist profiles are being updated. Please check back soon.';
+    grid.append(empty);
+    return;
+  }
 
   const ordered = [...dentists].sort((a, b) => displayRank(a) - displayRank(b));
 

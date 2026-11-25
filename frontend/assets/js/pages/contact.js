@@ -77,7 +77,7 @@ function computeManilaOpenState(clinicHours = []) {
       }
     }
   }
-  return { open: false, detail: 'Check sample clinic hours below' };
+  return { open: false, detail: 'See clinic hours below' };
 }
 
 async function hydrateContactInfo() {
