@@ -1,5 +1,7 @@
 // Cinematic hero choreography (index.html):
-// Beat 1: The DentaCare lockup reveals letter by letter, centred on the dark field.
+// Beat 1: The tooth mark appears alone at the centre of the dark field, then
+//         the DentaCare wordmark slides out of it to the right while the
+//         lockup recentres.
 // Beat 2: The lockup docks into the top bar while the clinic's own exterior
 //         photo opens upward from the bottom edge.
 // Beat 3: The tagline settles over the photo as a title card (the sign on the
@@ -218,7 +220,7 @@ export function runHomeIntro({ toothReady = Promise.resolve(null) } = {}) {
     const monumentLine = monument?.querySelector('.hero-monument-line');
     const monumentSub = monument?.querySelector('.hero-monument-sub');
     const brandMark = brandLockup?.querySelector('.hero-brand-mark');
-    const brandLetters = [...(brandLockup?.querySelectorAll('.hero-brand-word span') || [])];
+    const brandWord = brandLockup?.querySelector('.hero-brand-word');
 
     // Hold every layer at its t=0 state so nothing flashes before its beat.
     const hold = (el, frame) => el && track(el.animate([frame, frame], { duration: 1, fill: 'forwards' }));
@@ -230,10 +232,10 @@ export function runHomeIntro({ toothReady = Promise.resolve(null) } = {}) {
     hold(toothHotspot, { opacity: 0 });
     hold(toothStage, { opacity: 0 });
 
-    // ---------------- BEAT 1: Centred brand lockup ----------------
+    // ---------------- BEAT 1: Tooth first, then the wordmark slides out of it ----------------
     if (brandIntro && brandLockup) {
       hold(brandIntro, { opacity: 1 });
-      hold(brandLockup, { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 });
+
       if (brandMark) {
         track(
           brandMark.animate(
@@ -241,24 +243,50 @@ export function runHomeIntro({ toothReady = Promise.resolve(null) } = {}) {
               { opacity: 0, transform: 'scale(0.78) rotate(-8deg)' },
               { opacity: 1, transform: 'scale(1) rotate(0deg)' },
             ],
-            { duration: 540, easing: EASE_OUT_EXPO, fill: 'forwards' }
+            { duration: 560, easing: EASE_OUT_EXPO, fill: 'forwards' }
           )
         );
       }
-      const letterAnims = brandLetters.map((span, idx) =>
+
+      if (brandMark && brandWord) {
+        // Everything is in the boxes' own units (%, em), so a late web-font
+        // swap cannot throw the choreography off.
+        const gap = parseFloat(getComputedStyle(brandLockup).columnGap) || 0;
+        const slide = { duration: 940, delay: 520, easing: EASE_BASE, fill: 'both' };
+
+        // While the word is tucked away the lockup sits shifted right by half of
+        // (gap + word), which puts the tooth alone at the centre. It eases back
+        // as the word comes out, so the finished lockup ends up centred.
+        const markHalf = '0.625em'; // half of .hero-brand-mark's 1.25em width
         track(
-          span.animate(
+          brandLockup.animate(
             [
-              { opacity: 0, transform: 'translate3d(0, 14px, 0)', filter: 'blur(6px)' },
-              { opacity: 1, transform: 'translate3d(0, 0, 0)', filter: 'blur(0px)' },
+              { opacity: 1, transform: `translate3d(calc(50% - ${markHalf}), 0, 0) scale(1)` },
+              { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
             ],
-            { duration: 520, delay: 90 + idx * 38, easing: EASE_OUT_EXPO, fill: 'forwards' }
+            slide
           )
-        )
-      );
-      await Promise.all(letterAnims.map(finished));
+        );
+
+        // The word starts fully behind the tooth's right edge and slides out
+        // to the right. The clip edge stays pinned to the tooth because the
+        // inset moves by exactly the opposite of the translate.
+        const wordOut = track(
+          brandWord.animate(
+            [
+              { transform: `translate3d(calc(-100% - ${gap}px), 0, 0)`, clipPath: 'inset(-50% -50% -50% 100%)' },
+              { transform: 'translate3d(0, 0, 0)', clipPath: `inset(-50% -50% -50% ${-gap}px)` },
+            ],
+            slide
+          )
+        );
+        await finished(wordOut);
+      } else {
+        hold(brandLockup, { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 });
+        await wait(560);
+      }
       if (aborted()) return;
-      await wait(140);
+      await wait(260);
       if (aborted()) return;
     }
 
@@ -346,8 +374,11 @@ export function runHomeIntro({ toothReady = Promise.resolve(null) } = {}) {
 
     const origin = photoPoint(buildingImg, ENTRANCE) || { x: vw * 0.5, y: vh * 0.6 };
     const front = { x: vw * 0.5, y: vh * (compact ? 0.52 : 0.54) };
-    // Large enough to read as "in front", never wider than the screen allows.
-    const frontScale = Math.max(1.08, Math.min(compact ? 1.18 : 1.24, (vh * 0.7) / Math.max(home.height, 1), (vw * 0.92) / Math.max(home.width, 1)));
+    // Large enough to read as "in front". The molar fills about three quarters
+    // of its stage's height and less of its width, so the stage may overhang a
+    // narrow screen (the hero clips it) while the molar itself stays in view.
+    const toothSpan = Math.max(home.height, 1) * 0.75;
+    const frontScale = Math.max(1.08, Math.min(compact ? 1.45 : 1.24, (vh * 0.7) / Math.max(home.height, 1), (vw * 0.8) / toothSpan));
     const frontZ = depthForScale(frontScale);
 
     const backFrame = depthTransform(origin.x - homeX, origin.y - homeY, BACK_Z);
