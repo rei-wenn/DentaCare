@@ -256,6 +256,7 @@ function scheduleText(schedules = []) {
 function initSpecialists(dentists) {
   const stage = document.getElementById('specialistTabs');
   const card = document.getElementById('specialistCard');
+  const plate = document.getElementById('specialistPlate');
   if (!stage || !card || !dentists?.length) return;
 
   const byId = (id) => document.getElementById(id);
@@ -281,38 +282,68 @@ function initSpecialists(dentists) {
     };
   });
 
+  // The roster tabs: a small round face, the short name and the practice.
   stage.textContent = '';
-  const buttons = people.map((p, i) => {
+  const buttons = people.map((p) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'spec-pick';
     btn.setAttribute('role', 'tab');
     btn.setAttribute('aria-controls', 'specialistCard');
-    const label = document.createElement('span');
-    label.className = 'spec-pick-name';
-    label.textContent = `Dr. ${p.surname}`;
-    btn.append(createPicture(p.photo, '(max-width: 760px) 30vw, 20vw', 480, 643, `Portrait of ${p.name}`), label);
+    const face = createPicture(p.photo, '48px', 480, 643, '');
+    face.className = 'spec-pick-face';
+    const text = document.createElement('span');
+    text.className = 'spec-pick-text';
+    const name = document.createElement('span');
+    name.className = 'spec-pick-name';
+    name.textContent = `Dr. ${p.surname}`;
+    const role = document.createElement('span');
+    role.className = 'spec-pick-role';
+    role.textContent = p.role;
+    text.append(name, role);
+    btn.append(face, text);
     stage.append(btn);
     return btn;
   });
 
+  // The plate holds every portrait stacked; the chosen one wipes up over the last.
+  const plates = plate
+    ? people.map((p) => createPicture(p.photo, '(max-width: 760px) 92vw, 40vw', 480, 643, `Portrait of ${p.name}`))
+    : [];
+  if (plate) plate.replaceChildren(...plates);
+  // Hidden portraits are clipped, so lazy loading never fetches them. Fetch them
+  // once the first portrait has loaded, so a later wipe never reveals an empty plate.
+  const warm = () => plates.forEach((pic) => { pic.querySelector('img').loading = 'eager'; });
+  const firstPortrait = plates[0]?.querySelector('img');
+  if (firstPortrait?.complete) warm();
+  else firstPortrait?.addEventListener('load', warm, { once: true });
+
   const fill = (p) => {
-    byId('specRole').textContent = p.role;
     byId('specName').textContent = p.name;
-    byId('specBio').textContent = p.bio;
+    const bio = byId('specBio');
+    bio.textContent = p.bio;
+    bio.hidden = !p.bio;
     byId('specDays').textContent = p.days;
     byId('specHours').textContent = p.hours;
     byId('specBookLabel').textContent = `Book with Dr. ${p.surname}`;
     byId('specBook').href = p.href;
   };
 
-  const mark = (index) => {
+  let leaveTimer = 0;
+  const mark = (index, previous = -1) => {
     buttons.forEach((b, i) => {
       const active = i === index;
       b.classList.toggle('is-active', active);
       b.setAttribute('aria-selected', String(active));
       b.tabIndex = active ? 0 : -1;
     });
+    plates.forEach((pic, i) => {
+      pic.classList.toggle('is-active', i === index);
+      pic.classList.toggle('is-leaving', i === previous);
+      pic.setAttribute('aria-hidden', String(i !== index));
+    });
+    window.clearTimeout(leaveTimer);
+    leaveTimer = window.setTimeout(() => plates.forEach((pic) => pic.classList.remove('is-leaving')), 900);
   };
 
   let current = 0;
@@ -320,8 +351,9 @@ function initSpecialists(dentists) {
   const select = (index, focus = false) => {
     if (focus) buttons[index].focus();
     if (index === current) return;
+    const previous = current;
     current = index;
-    mark(index);
+    mark(index, previous);
     window.clearTimeout(swapTimer);
     if (reduceMotion()) {
       fill(people[index]);

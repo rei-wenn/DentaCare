@@ -1091,22 +1091,166 @@ html.is-intro:not(.is-intro-settling) .hero-skip {
 }
 
 /* =====================================================================
-   3. Choose your dentist
+   3. Choose your dentist: the chosen dentist's portrait plate beside a
+      ruled profile. The roster above the profile is the tab list.
    ===================================================================== */
 .spec {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: 32px;
-  align-items: stretch;
+  gap: 64px;
+  align-items: center;
 }
-.spec-card {
+
+/* Plate: every portrait stacked; the chosen one wipes up over the last. */
+.spec-plate {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--hp-mist);
+}
+.spec-plate picture {
+  position: absolute;
+  inset: 0;
+  display: block;
+  clip-path: inset(100% 0 0 0);
+  transition: clip-path 800ms var(--hp-ease);
+}
+.spec-plate picture.is-active {
+  z-index: 2;
+  clip-path: inset(0);
+}
+.spec-plate picture.is-leaving {
+  z-index: 1;
+  clip-path: inset(0);
+  transition: none;
+}
+.spec-plate img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
+  transform: scale(1.06);
+  transition: transform 1200ms var(--hp-ease);
+}
+.spec-plate .is-active img,
+.spec-plate .is-leaving img {
+  transform: none;
+}
+
+/* Roster: face, short name and practice, ruled underneath. */
+.spec-body {
+  min-width: 0;
+  container-type: inline-size;
+}
+.spec-roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(96px, 25%), 1fr));
+  column-gap: 16px;
+  border-bottom: 1px solid var(--hp-rule);
+}
+.spec-pick {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 0;
+  border: 0;
+  background: none;
+  color: var(--hp-ink-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color 300ms var(--hp-ease);
+}
+.spec-pick::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  background: var(--hp-teal);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 500ms var(--hp-ease), background-color 300ms var(--hp-ease);
+}
+.spec-pick-face {
+  flex: none;
+  display: block;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: var(--hp-mist);
+  transition: transform 500ms var(--hp-ease);
+}
+.spec-pick-face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0%;
+  transform: scale(1.3);
+  transform-origin: 50% 12%;
+  transition: transform 500ms var(--hp-ease);
+}
+.spec-pick-text {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  padding: 40px;
-  border: 1px solid var(--hp-rule);
-  border-radius: 24px;
-  background: var(--hp-card);
+  min-width: 0;
+}
+.spec-pick-name {
+  font: 500 1rem/1.5rem var(--hp-sans);
+}
+.spec-pick-role {
+  color: var(--hp-ink-3);
+  font: 400 0.875rem/1.25rem var(--hp-sans);
+}
+.spec-pick:hover {
+  color: var(--hp-ink);
+}
+.spec-pick:hover:not(.is-active)::after {
+  background: var(--hp-rule-strong);
+  transform: scaleX(1);
+}
+.spec-pick:hover .spec-pick-face img {
+  transform: scale(1.4);
+}
+.spec-pick:active .spec-pick-face {
+  transform: scale(0.96);
+}
+.spec-pick.is-active {
+  color: var(--hp-ink);
+}
+.spec-pick.is-active::after {
+  transform: scaleX(1);
+}
+/* A narrow profile column stacks each tab: face over name. */
+@container (max-width: 520px) {
+  .spec-pick {
+    flex-direction: column;
+    gap: 8px;
+    text-align: center;
+  }
+  .spec-pick-text {
+    align-items: center;
+  }
+  .spec-pick-name {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .spec-pick-role {
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+}
+
+/* Profile: name, bio, a ruled ledger of days and hours, then Book. */
+.spec-card {
+  padding-top: 48px;
 }
 .spec-card > * {
   transition: opacity 300ms var(--hp-ease), transform 500ms var(--hp-ease);
@@ -1115,134 +1259,45 @@ html.is-intro:not(.is-intro-settling) .hero-skip {
   opacity: 0;
   transform: translateY(8px);
 }
-.spec-role {
-  color: var(--hp-accent);
-  font: 600 0.75rem/1rem var(--hp-sans);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
 .spec-name {
-  margin-top: 16px;
   font-family: var(--hp-serif);
   font-weight: 400;
-  font-size: 2.25rem;
-  line-height: 2.5rem;
+  font-size: 3rem;
+  line-height: 3rem;
+  letter-spacing: -0.01em;
   color: var(--hp-ink);
   text-wrap: balance;
 }
 .spec-bio {
-  margin-top: 16px;
+  max-width: 34rem;
+  margin-top: 24px;
   color: var(--hp-ink-2);
-  font-size: 1rem;
-  line-height: 1.5rem;
+  font-size: 1.125rem;
+  line-height: 1.75rem;
   text-wrap: pretty;
 }
 .spec-facts {
+  margin-top: 40px;
+  border-top: 1px solid var(--hp-ink);
+}
+.spec-facts > div {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
-  align-self: stretch;
-  margin-top: 32px;
-  padding-top: 24px;
-  border-top: 1px solid var(--hp-rule);
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 16px;
+  align-items: baseline;
+  padding-block: 16px;
+  border-bottom: 1px solid var(--hp-rule);
 }
 .spec-facts dt {
   color: var(--hp-ink-3);
-  font: 500 0.75rem/1rem var(--hp-sans);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font: 500 0.875rem/1.25rem var(--hp-sans);
 }
 .spec-facts dd {
-  margin-top: 4px;
   color: var(--hp-ink);
-  font: 500 0.875rem/1.25rem var(--hp-sans);
+  font: 500 1rem/1.5rem var(--hp-sans);
 }
 .spec-card .ap-btn {
-  margin-top: auto;
-}
-.spec-facts + .ap-btn {
   margin-top: 40px;
-}
-
-.spec-stage {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  align-items: end;
-}
-.spec-pick {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 16px;
-  background: none;
-  color: var(--hp-ink-2);
-  font: inherit;
-  cursor: pointer;
-  transition: transform 500ms var(--hp-ease);
-}
-.spec-pick picture {
-  position: relative;
-  display: block;
-  width: 100%;
-  aspect-ratio: 3 / 4;
-  overflow: hidden;
-  border-radius: 16px;
-  background: var(--hp-card);
-}
-.spec-pick picture::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: rgba(235, 241, 243, 0.55);
-  transition: opacity 500ms var(--hp-ease);
-}
-.spec-pick picture::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border: 2px solid var(--hp-teal);
-  border-radius: inherit;
-  opacity: 0;
-  transition: opacity 500ms var(--hp-ease);
-}
-.spec-pick img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 800ms var(--hp-ease);
-}
-.spec-pick-name {
-  margin-top: 12px;
-  font: 500 0.875rem/1.25rem var(--hp-sans);
-  transition: color 300ms var(--hp-ease);
-}
-.spec-pick:hover picture::after {
-  opacity: 0.55;
-}
-.spec-pick:hover img {
-  transform: scale(1.03);
-}
-.spec-pick.is-active {
-  transform: translateY(-16px);
-  color: var(--hp-ink);
-}
-.spec-pick.is-active picture::after {
-  opacity: 0;
-}
-.spec-pick.is-active picture::before {
-  opacity: 1;
-}
-.spec-pick:active {
-  transform: translateY(-16px) scale(0.98);
-}
-.spec-pick:not(.is-active):active {
-  transform: scale(0.98);
 }
 
 /* =====================================================================
@@ -1694,6 +1749,22 @@ body.home-ap .site-footer {
   .svc-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  /* The profile outgrows a 4:5 plate here, so the plate runs its full height. */
+  .spec {
+    gap: 40px;
+    align-items: stretch;
+  }
+  .spec-plate {
+    aspect-ratio: auto;
+    min-height: 400px;
+  }
+  .spec-card {
+    padding-top: 40px;
+  }
+  .spec-name {
+    font-size: 2.25rem;
+    line-height: 2.5rem;
+  }
 }
 @media (max-width: 980px) {
   body.home-ap .site-header .nav-panel {
@@ -1708,7 +1779,6 @@ body.home-ap .site-footer {
 @media (max-width: 900px) {
   .split,
   .faq,
-  .spec,
   .hero-main {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1741,10 +1811,6 @@ body.home-ap .site-footer {
   .faq-head,
   .split-head {
     position: static;
-  }
-  .spec-stage {
-    order: -1;
-    padding-top: 16px;
   }
   .hero-title,
   .close-title {
@@ -1844,18 +1910,33 @@ body.home-ap .site-footer {
   .section-head {
     margin-bottom: 40px;
   }
+  .spec {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .spec-plate {
+    aspect-ratio: 1 / 1;
+    min-height: 0;
+  }
+  .spec-plate img {
+    object-position: 50% 16%;
+  }
   .spec-card {
-    padding: 24px;
+    padding-top: 32px;
   }
-  .spec-stage {
-    gap: 8px;
+  .spec-bio {
+    margin-top: 16px;
+    font-size: 1rem;
+    line-height: 1.5rem;
   }
-  .spec-pick.is-active {
-    transform: translateY(-8px);
+  .spec-facts {
+    margin-top: 32px;
   }
-  .spec-pick-name {
-    font-size: 0.75rem;
-    line-height: 1rem;
+  .spec-facts > div {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+  .spec-card .ap-btn {
+    margin-top: 32px;
   }
   .svc-grid,
   .how-steps,
@@ -1893,6 +1974,16 @@ body.home-ap .site-footer {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .spec-plate picture,
+  .spec-plate img,
+  .spec-pick::after,
+  .spec-pick-face,
+  .spec-pick-face img {
+    transition: none;
+  }
+  .spec-pick:hover .spec-pick-face img {
+    transform: scale(1.3);
+  }
   body.home-ap *,
   body.home-ap *::before,
   body.home-ap *::after {
@@ -1910,8 +2001,7 @@ body.home-ap .site-footer {
   .tagline-text.is-armed .tagline-row::after {
     transform: none;
   }
-  .hero-building-pic,
-  .spec-pick:hover img {
+  .hero-building-pic {
     --parallax-y: 0px;
     --plate-scale: 1;
     transform: none;
@@ -1941,8 +2031,8 @@ body.home-ap .site-footer {
   .how-steps.is-armed .how-step-num {
     opacity: 1;
   }
-  .spec-pick.is-active,
-  .spec-pick:active,
+  .spec-pick:active .spec-pick-face,
+  .spec-plate img,
   body.home-ap .svc-card:hover,
   .spec-card.is-swapping > *,
   .timeline-step-btn:hover:not(.is-active) .timeline-step-label,

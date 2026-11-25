@@ -243,6 +243,9 @@ function buildTokenNode(token) {
 function splitElementIntoLines(el, startLineIndex = 0, forceResplit = false) {
   if (!el || el.id === 'taglineRevealText' || el.closest('#taglineRevealText')) return 0;
   if (el.closest('[hidden], dialog:not([open])')) return 0;
+  // Live regions are rewritten by script (the chosen dentist's name, for one);
+  // a resize would otherwise restore the cached first text over the live one.
+  if (el.closest('[aria-live]')) return 0;
 
   if (el.dataset.lineSplit === 'true' && !forceResplit) {
     const existing = el.querySelectorAll(':scope > .scroll-line-mask > .scroll-line');
