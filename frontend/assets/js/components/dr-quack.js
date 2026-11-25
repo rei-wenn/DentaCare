@@ -1028,6 +1028,29 @@ export function attachStaffWorkspace({
     toggleDrawer: () => dq.toggle(),
     closeDrawer: () => dq.close(),
     dockInto: (host) => dq.setDocked(host || null),
+    /** Open the panel in text or voice mode (voice falls back to text without speech support). */
+    openIn: (mode = 'text') => {
+      dq.setInputMode(mode);
+      dq.open();
+    },
+    /** Open the panel and ask a question as if the staff member typed it. */
+    ask: (prompt) => {
+      dq.setInputMode('text');
+      dq.open();
+      dq.send(prompt);
+    },
+    /** Draw a live duck (same moods and voice state as the panel) into a host. */
+    mountDuck: (host, size = 64) => {
+      if (!host) return;
+      dq.onMoodChange((mood) => {
+        host.dataset.mood = mood;
+        host.textContent = '';
+        host.append(createDuckSvg(size, mood, document, { voice: dq.voiceState }));
+      });
+      dq.onVoiceChange((voiceState) => setDuckVoiceState(host, voiceState));
+    },
+    onVoiceChange: (fn) => dq.onVoiceChange(fn),
+    onMoodChange: (fn) => dq.onMoodChange(fn),
   };
 }
 

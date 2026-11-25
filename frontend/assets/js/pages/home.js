@@ -7,6 +7,8 @@
 //    is shared site-wide and lives in components/site-layout.js.
 // 5. Hero proof signal: the real next open time from get_available_slots.
 // 6. "Choose your dentist": a portrait stage that swaps the dentist card.
+// 7. The once-a-session intro that flies a tooth into the hero niche.
+import { runHomeIntro } from '../components/home-intro.js';
 import { getClinicData } from '../core/clinic-data.js';
 import { supabase } from '../core/supabase.js';
 import { fmtDate, fmtTime, todayInManila, dayOfWeek } from '../core/format.js';
@@ -18,7 +20,7 @@ import { fmtDate, fmtTime, todayInManila, dayOfWeek } from '../core/format.js';
 async function initHeroTooth() {
   const stage = document.getElementById('toothStage');
   const toggle = document.getElementById('toothToggle');
-  if (!stage) return;
+  if (!stage) return null;
   try {
     const { mountHeroTooth } = await import('../components/hero-tooth.js');
     const sync = (paused) => {
@@ -32,8 +34,10 @@ async function initHeroTooth() {
       toggle.hidden = false;
       toggle.addEventListener('click', () => tooth.setPaused(!tooth.paused));
     }
+    return tooth;
   } catch {
     stage.classList.add('is-failed');
+    return null;
   }
 }
 
@@ -469,7 +473,7 @@ function initStepperProgress() {
 }
 
 wireServiceCardClicks();
-initHeroTooth();
+runHomeIntro({ toothReady: initHeroTooth() });
 initTaglineReveal();
 initStepperProgress();
 initHomeData();

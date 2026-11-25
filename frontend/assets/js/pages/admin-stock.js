@@ -269,7 +269,7 @@ export function renderStockView({ store, onRefresh, onConfirmDelete }) {
 
   if (!store.stock.length) {
     body.append(
-      el('tr', {}, el('td', { colSpan: 8, className: 'empty-line', textContent: 'No stock items yet. Click "+ Add Item" to create one.' }))
+      el('tr', {}, el('td', { colSpan: 8, className: 'empty-line', textContent: 'No stock items yet. Use Add stock item to create the first one.' }))
     );
     return;
   }

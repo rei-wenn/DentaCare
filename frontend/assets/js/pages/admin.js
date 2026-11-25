@@ -13,16 +13,28 @@ import { subscribeAdminWorkspace } from '../core/realtime.js';
 import { showToast, createRetryBanner } from '../components/toast.js';
 import { createDrawer } from '../components/drawer.js';
 import { attachStaffWorkspace } from '../components/dr-quack.js';
-import { initGooeyPill, countTo, playEntrance, setRing, replayCharts } from '../components/admin-motion.js';
+import { initGooeyPill, countTo, playEntrance, replayCharts } from '../components/admin-motion.js';
 import { renderBillsView, openCreateBillDrawer, openRecordPaymentDrawer } from './admin-billing.js';
 import { renderStockView, openStockItemDrawer, itemAlertState } from './admin-stock.js';
 import { renderPatientProfilePage } from './admin-records.js';
 import {
   renderAnalyticsView,
   renderRevenueView,
+  renderInteractiveDonutChart,
   buildAnalyticsCsv,
   buildRevenueCsv,
 } from './admin-analytics.js';
+import {
+  weekTrends,
+  dailyCollected,
+  billedOn,
+  chairTime,
+  treatmentMix,
+  initials,
+  renderTrendCards,
+  renderSnapChart,
+  renderChairs,
+} from './admin-desk.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -41,6 +53,25 @@ const STATUS_LABEL = {
   cancelled: 'Cancelled',
   no_show: 'No-show',
 };
+
+const INQUIRY_LABEL = { new: 'New', read: 'Read', replied: 'Replied' };
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+/** Three-dot "more actions" glyph, drawn so it matches the rest of the icon set. */
+function moreIcon() {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', 'more-icon');
+  for (const cx of [6, 12, 18]) {
+    const dot = document.createElementNS(SVG_NS, 'circle');
+    dot.setAttribute('cx', String(cx));
+    dot.setAttribute('cy', '12');
+    dot.setAttribute('r', '1.6');
+    svg.append(dot);
+  }
+  return svg;
+}
 
 function statusPill(status) {
   const key = String(status || '').toLowerCase().replace(/[\s-]/g, '_');
@@ -91,7 +122,14 @@ let adminFirstName = '';
 // Set clinic Manila date pill
 const adminDate = $('adminDate');
 if (adminDate) {
-  adminDate.textContent = new Date().toLocaleDateString('en-PH', {
+  const now = new Date();
+  adminDate.textContent = now.toLocaleDateString('en-PH', {
+    timeZone: 'Asia/Manila',
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
+  adminDate.title = now.toLocaleDateString('en-PH', {
     timeZone: 'Asia/Manila',
     weekday: 'long',
     year: 'numeric',
@@ -365,35 +403,59 @@ function greetingFor(date = new Date()) {
   return 'Good evening';
 }
 
-// Hero tile, page summary line and the rail's "today so far" ring
-function renderTodayPulse(rows, s, pendingCount, waitingCount) {
+/** Day so far: one mark per plannable visit today, filled for each one done. */
+function renderDayMarks(done, total) {
+  const host = $('dayMarks');
+  if (!host) return;
+  host.textContent = '';
+  host.hidden = !total;
+  // Past a couple of dozen marks the row stops being countable; a plain bar says it better.
+  if (total > 24) {
+    host.classList.add('day-track--bar');
+    const fill = el('i', { className: 'is-done' });
+    fill.style.width = ((done / total) * 100).toFixed(1) + '%';
+    host.append(fill);
+    return;
+  }
+  host.classList.remove('day-track--bar');
+  for (let i = 0; i < total; i += 1) host.append(el('i', { className: i < done ? 'is-done' : '' }));
+}
+
+function renderTodayPulse(rows, s) {
   const done = rows.filter((a) => a.status === 'completed').length;
   const open = rows.filter((a) => a.status === 'pending' || a.status === 'confirmed').length;
   const plannable = done + open;
-  const ratio = plannable ? done / plannable : 0;
 
   setNum('heroRevenue', s ? peso(s.revenue_today) : '—');
+  setNum('snapBilled', peso(billedOn(adminStore, todayInManila())));
   const heroDone = $('heroDone');
   if (heroDone) heroDone.textContent = `${done} of ${plannable}`;
-  const bar = $('heroBar');
-  if (bar) bar.style.width = (ratio * 100).toFixed(1) + '%';
-
-  setRing($('sideRingFill'), ratio);
-  setNum('sideRingPct', Math.round(ratio * 100) + '%');
-  const val = $('sideProgressVal');
-  if (val) val.textContent = `${done} of ${plannable} visits`;
-  const sub = $('sideProgressSub');
+  renderDayMarks(done, plannable);
+  const sub = $('dayProgressSub');
   if (sub) sub.textContent = open ? `${open} still on the board` : plannable ? 'Board is clear' : 'No visits booked yet';
 
-  const summary = $('overviewSummary');
-  if (summary) {
-    const parts = [`${rows.length} ${rows.length === 1 ? 'visit' : 'visits'} on today's board`];
-    if (Number(pendingCount) > 0) parts.push(`${pendingCount} to confirm`);
-    if (waitingCount > 0) parts.push(`${waitingCount} ${waitingCount === 1 ? 'walk-in' : 'walk-ins'} waiting`);
-    summary.textContent = parts.join(' · ') + '.';
-  }
-  const greet = $('adminGreeting');
-  if (greet) greet.textContent = greetingFor() + (adminFirstName ? `, ${adminFirstName}` : '');
+  const greeting = $('overviewGreeting');
+  if (greeting) greeting.textContent = greetingFor() + (adminFirstName ? `, ${adminFirstName}` : '');
+}
+
+/** The desk's figures: the week's trends, the 7-day takings, chair time and the treatment mix. */
+let deskDrawnFor = null;
+function renderDesk() {
+  const todayIso = todayInManila();
+  // Chair time moves with the clock; the rest only changes when the data does.
+  renderChairs($('chairSplit'), $('dentistList'), chairTime(adminStore, todayIso), $('chairsHours'));
+  if (deskDrawnFor === adminStore.loadedAt) return;
+  deskDrawnFor = adminStore.loadedAt;
+  renderTrendCards($('trendCards'), weekTrends(adminStore, todayIso));
+  renderSnapChart($('snapChart'), dailyCollected(adminStore, todayIso));
+  const MIX_COLORS = ['#0E7C82', '#22A6B3', '#7CC4CC', '#B7D3E8', '#DCE6F2'];
+  const mix = treatmentMix(adminStore, todayIso).map((seg, i) => ({ ...seg, color: MIX_COLORS[i] }));
+  renderInteractiveDonutChart($('treatMix'), mix, {
+    centerTitle: String(mix.reduce((sum, seg) => sum + seg.value, 0)),
+    centerSub: 'Visits',
+    valueFormatter: (v) => `${v} ${v === 1 ? 'visit' : 'visits'}`,
+    emptyMessage: 'No visits in the last 30 days.',
+  });
 }
 
 function renderOverview() {
@@ -402,17 +464,14 @@ function renderOverview() {
   const nowMs = Date.now();
   const rows = todaysBoardRows();
 
-  // Today in numbers
+  // Today's visits card: the board's count and the facts beside it
   if (s) {
     setNum('stToday', s.today);
     setNum('stUpcoming', s.upcoming ?? s.confirmed_upcoming);
-    setNum('stCompleted', s.completed_today ?? s.completed);
     setNum('stWalkins', s.walk_ins_today);
     setNum('stPatients', s.total_patients ?? s.registered_patients);
-    setNum('stRevenue', peso(s.revenue_today));
   } else {
     setNum('stToday', rows.length);
-    setNum('stCompleted', rows.filter((a) => a.status === 'completed').length);
     setNum('stWalkins', rows.filter((a) => a.type === 'walk-in').length);
     setNum('stPatients', adminStore.patients.length);
   }
@@ -431,15 +490,15 @@ function renderOverview() {
   setNum('stUnpaid', s?.outstanding_bills ?? s?.unpaid_bills ?? unpaid.length);
   setNum('stOutstanding', peso(s?.outstanding_amount ?? outstanding));
   setNum('stLowStock', flagged.length);
-  const flag = (id, on) => $(id)?.classList.toggle('need--on', Boolean(on));
+  const flag = (id, on) => $(id)?.classList.toggle('glance-item--on', Boolean(on));
   flag('needConfirm', Number(s?.pending ?? pendingCount) > 0);
   flag('needWalkins', waitingWalkins.length > 0);
-  // Unpaid bills are a standing ledger, not today's queue: the tile stays neutral.
+  // Unpaid bills are a standing ledger, not today's queue: the figure stays neutral.
   flag('needBills', false);
   flag('needStock', flagged.length > 0);
-  renderTodayPulse(rows, s, s?.pending ?? pendingCount, waitingWalkins.length);
+  renderTodayPulse(rows, s);
 
-  // The board
+  // The board: one list in time order, each visit a row with its single action
   const todayBody = $('todayBody');
   if (todayBody) {
     todayBody.textContent = '';
@@ -451,9 +510,7 @@ function renderOverview() {
     }
 
     if (!rows.length) {
-      todayBody.append(
-        el('tr', {}, el('td', { colSpan: 6, className: 'empty-line', textContent: 'No appointments or walk-ins today yet. New bookings appear here as they come in.' }))
-      );
+      todayBody.append(el('li', { className: 'empty-line', textContent: 'No appointments or walk-ins today yet. New bookings appear here as they come in.' }));
     }
 
     let changedCount = 0;
@@ -473,11 +530,24 @@ function renderOverview() {
         boardShowDone = !boardShowDone;
         renderOverview();
       });
-      todayBody.append(el('tr', { className: 'board-fold' }, el('td', { colSpan: 6 }, toggle)));
+      todayBody.append(el('li', { className: 'visit-fold' }, toggle));
     }
+    // The Now line: a live rule between what has started and what is still to come.
+    const nowRow = rows.length
+      ? el(
+          'li',
+          { className: 'visit-now' },
+          el('span', { className: 'visit-now-mark' }, el('span', { className: 'live-dot' }), el('span', { textContent: 'Now ' }), el('span', { className: 'num', textContent: fmtTime(new Date(nowMs).toISOString()) }))
+        )
+      : null;
+    let nowPlaced = false;
     rows.forEach((a) => {
-      const tr = el('tr', { className: 'board-row' });
-      tr.dataset.id = a.id;
+      if (nowRow && !nowPlaced && new Date(a.starts_at).getTime() > nowMs) {
+        todayBody.append(nowRow);
+        nowPlaced = true;
+      }
+      const li = el('li', { className: 'visit' });
+      li.dataset.id = a.id;
       const startMs = new Date(a.starts_at).getTime();
       const duration = Number(a.duration || 30) * 60000;
       const inChair = a.status === 'confirmed' && startMs <= nowMs && nowMs < startMs + duration;
@@ -494,25 +564,23 @@ function renderOverview() {
       const change = !(a.id in seen) ? 'New' : seen[a.id] !== a.status ? 'Changed' : '';
       if (change) changedCount += 1;
 
-      if (inChair) tr.classList.add('row-now');
-      if (needsYou) tr.classList.add('row-needs');
-      if (change) tr.classList.add('row-changed');
+      if (inChair) li.classList.add('visit--now');
+      if (needsYou) li.classList.add('visit--needs');
+      if (change) li.classList.add('visit--changed');
       if (isDone) {
-        tr.classList.add('row-done');
+        li.classList.add('visit--done');
         // Finished visits fold away so the board opens on what is happening now.
-        if (!boardShowDone && !change && hasOpenRows) tr.hidden = true;
+        if (!boardShowDone && !change && hasOpenRows) li.hidden = true;
       }
 
-      const timeCell = el('td', { className: 'board-time' }, el('span', { className: 'num', textContent: a.time || fmtTime(a.starts_at) }));
-      if (isNextUp) timeCell.append(el('span', { className: 'next-up-badge', textContent: 'Next' }));
-
-      const who = el('td', { className: 'board-who' }, el('span', { className: 'board-name', textContent: a.name }));
+      const nameLine = el('p', { className: 'visit-name' }, el('span', { className: 'board-name', textContent: a.name }));
+      if (inChair) nameLine.append(el('span', { className: 'chair-tag', textContent: 'In the chair' }));
+      if (isNextUp) nameLine.append(el('span', { className: 'next-up-badge', textContent: 'Next' }));
       if (a.type === 'walk-in') {
         const arrivedMs = new Date(a.created_at || a.starts_at).getTime();
         const waitMins = Math.max(0, Math.round((nowMs - arrivedMs) / 60000));
-        const tag = el('span', { className: 'walkin-tag', textContent: a.priority === 'urgent' ? 'Walk-in · urgent' : 'Walk-in' });
-        who.append(tag);
-        if (isWalkinWaiting) who.append(el('span', { className: 'wait-pill', textContent: `Waiting ${waitMins} min` }));
+        nameLine.append(el('span', { className: 'walkin-tag', textContent: a.priority === 'urgent' ? 'Walk-in · urgent' : 'Walk-in' }));
+        if (isWalkinWaiting) nameLine.append(el('span', { className: 'wait-pill', textContent: `Waiting ${waitMins} min` }));
       }
       if (change) {
         const ack = el('button', { type: 'button', className: 'change-tag', textContent: change });
@@ -523,10 +591,17 @@ function renderOverview() {
           writeSeen(map);
           renderOverview();
         });
-        who.append(ack);
+        nameLine.append(ack);
       }
+      const meta = el(
+        'p',
+        { className: 'visit-meta' },
+        el('span', { className: 'num visit-time', textContent: a.time || fmtTime(a.starts_at) }),
+        el('span', { textContent: ` · ${a.service ?? 'Dental visit'}` }),
+        a.dentist && a.dentist !== '—' ? el('span', { className: 'visit-dentist', textContent: ` · ${a.dentist}` }) : ''
+      );
 
-      const actCell = el('td', { className: 'board-act' });
+      const act = el('div', { className: 'visit-act' });
       if (action) {
         const btn = el('button', { type: 'button', className: 'row-action row-action--primary', textContent: action.label });
         btn.setAttribute('aria-label', `${action.label} ${a.name}'s ${a.time} visit`);
@@ -539,19 +614,25 @@ function renderOverview() {
           writeSeen(map);
           transitionWithUndo(appt, action.next);
         });
-        actCell.append(btn);
+        act.append(btn);
       }
 
-      tr.append(timeCell, who, cell(a.dentist ?? '—'), cell(a.service ?? '—'), cell(statusPill(a.status)), actCell);
-      todayBody.append(tr);
+      li.append(
+        el('span', { className: 'desk-initials', textContent: initials(a.name), ariaHidden: 'true' }),
+        el('div', { className: 'visit-main' }, nameLine, meta),
+        el('div', { className: 'visit-status' }, statusPill(a.status)),
+        act
+      );
+      todayBody.append(li);
     });
+    if (nowRow && !nowPlaced) todayBody.append(nowRow);
 
     const seenBtn = $('boardSeenBtn');
     if (seenBtn) {
       seenBtn.hidden = changedCount === 0;
       seenBtn.textContent = changedCount === 1 ? 'Mark 1 change as seen' : `Mark ${changedCount} changes as seen`;
     }
-    setSideBadge('navTodayCount', rows.filter((a) => boardAction(a, nowMs)).length + waitingWalkins.filter((a) => !boardAction(a, nowMs)).length);
+    setNavBadge('navTodayCount', rows.filter((a) => boardAction(a, nowMs)).length + waitingWalkins.filter((a) => !boardAction(a, nowMs)).length);
   }
 
   // Stock alerts
@@ -561,18 +642,23 @@ function renderOverview() {
     if (!flagged.length) {
       stockList.append(el('li', { className: 'empty-line', textContent: 'Nothing needs restocking right now.' }));
     } else {
-      flagged.slice(0, 6).forEach((i) => {
+      flagged.slice(0, 5).forEach((i) => {
         const tone = i.alert === 'expired' || i.alert === 'out of stock' ? 'cancelled' : 'pending';
         const label = i.alert.charAt(0).toUpperCase() + i.alert.slice(1);
+        // How full the shelf is against twice its minimum: empty at zero, full at 2 × min.
+        const fill = Math.max(0, Math.min(1, i.min > 0 ? i.qty / (i.min * 2) : i.qty > 0 ? 1 : 0));
+        const gauge = el('span', { className: `stock-gauge stock-gauge--${tone}`, ariaHidden: 'true' }, el('i'));
+        gauge.firstChild.style.width = (fill * 100).toFixed(0) + '%';
         stockList.append(
           el(
             'li',
-            { className: 'alert-item' },
+            { className: 'alert-row' },
             el(
               'div',
-              {},
-              el('p', { className: 'alert-name', textContent: i.name }),
-              el('p', { className: 'alert-qty', textContent: `${i.qty} ${i.unit} left · minimum ${i.min}` })
+              { className: 'alert-main' },
+              el('p', { className: 'alert-row-name', textContent: i.name }),
+              el('p', { className: 'alert-row-qty' }, el('span', { className: 'num', textContent: `${i.qty} ${i.unit}` }), el('span', { textContent: ` left · min ${i.min}` })),
+              gauge
             ),
             el('span', { className: `status-pill status-pill--${tone}`, textContent: label })
           )
@@ -581,10 +667,13 @@ function renderOverview() {
     }
   }
 
+  renderDesk();
+
   // Freshness
   const upd = $('adminUpdated');
   if (upd && adminStore.loadedAt) {
     upd.textContent = `Updated ${adminStore.loadedAt.toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' })}`;
+    upd.title = 'Live: the dashboard refreshes itself when clinic data changes.';
   }
 }
 
@@ -596,7 +685,7 @@ function markBoardSeen() {
 
 function goToView(name, filter) {
   if (name === 'board') {
-    const first = document.querySelector('#todayBody .row-needs');
+    const first = document.querySelector('#todayBody .visit--needs');
     (first || $('todayBoard'))?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
@@ -753,7 +842,7 @@ function transitionWithUndo(appt, nextStatus) {
   const prevStatus = appt.status;
   appt.status = nextStatus;
   renderAppointments();
-  updateSideCounts();
+  updateNavCounts();
 
   showToast({
     message: `Marked ${STATUS_LABEL[nextStatus]} for ${appt.name} — Email queued`,
@@ -763,7 +852,7 @@ function transitionWithUndo(appt, nextStatus) {
     onUndo: () => {
       appt.status = prevStatus;
       renderAppointments();
-      updateSideCounts();
+      updateNavCounts();
       announce(`Reverted ${appt.name}'s appointment back to ${STATUS_LABEL[prevStatus]}.`);
     },
     onCommit: async () => {
@@ -921,6 +1010,10 @@ function renderAppointments() {
     const bv = String(b[apptSort.key] || '');
     return apptSort.dir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
   });
+  document.querySelectorAll('.table-appointments .sort-btn').forEach((btn) => {
+    const active = btn.dataset.sort === apptSort.key;
+    btn.closest('th')?.setAttribute('aria-sort', active ? (apptSort.dir === 'asc' ? 'ascending' : 'descending') : 'none');
+  });
 
   const visible = list.slice(0, apptLimit);
   const pageInfo = $('apptPageInfo');
@@ -992,7 +1085,7 @@ function renderAppointments() {
       });
     }
 
-    // Contextual single 44px primary action + overflow menu (⋯)
+    // Contextual single 44px primary action + "more actions" overflow menu
     const actions = el('div', { className: 'row-actions' });
     if (a.status === 'pending') {
       actions.append(
@@ -1018,9 +1111,9 @@ function renderAppointments() {
     const trigger = el('button', {
       type: 'button',
       className: 'overflow-trigger',
-      textContent: '⋯',
       ariaLabel: `More actions for ${a.name}`,
     });
+    trigger.append(moreIcon());
     trigger.setAttribute('aria-expanded', 'false');
 
     const pop = el('div', { className: 'overflow-popover', hidden: true });
@@ -1096,11 +1189,13 @@ function renderAppointments() {
     menuWrap.append(trigger, pop);
     actions.append(menuWrap);
 
+    const who = el('span', { className: 'cell-main', textContent: a.name });
+    const whoCell = a.type === 'walk-in' ? cell(who, el('span', { className: 'walkin-tag', textContent: 'Walk-in' })) : cell(who);
     tr.append(
       cell(chk),
       cell(`${fmtDate(a.date)}, ${a.time}`),
-      cell(a.type === 'walk-in' ? `${a.name} (walk-in)` : a.name),
-      cell(`${a.dentist} · ${a.service}`),
+      whoCell,
+      cell(el('span', { className: 'cell-main', textContent: a.dentist }), el('span', { className: 'cell-sub', textContent: a.service })),
       cell(statusPill(a.status)),
       cell(emailCell),
       cell(actions)
@@ -1176,7 +1271,7 @@ function renderInquiries() {
         }
         q.status = next;
         renderInquiries();
-        updateSideCounts();
+        updateNavCounts();
       },
     });
     host.append(
@@ -1184,22 +1279,27 @@ function renderInquiries() {
         'article',
         { className: 'x-card' },
         el(
-          'p',
-          { className: 'x-meta' },
-          el('strong', { textContent: q.name }),
-          ' ',
-          el('a', { href: 'mailto:' + q.email, textContent: q.email }),
-          ' ',
-          ...(q.phone ? [el('a', { href: 'tel:' + q.phone.replace(/[^\d+]/g, ''), textContent: q.phone }), ' '] : []),
-          el('small', { textContent: fmtDate(q.date) }),
-          ' ',
-          el('span', {
-            className: `status-pill status-pill--${q.status === 'new' ? 'pending' : 'completed'}`,
-            textContent: q.status,
-          })
+          'div',
+          { className: 'x-card-head' },
+          el(
+            'p',
+            { className: 'x-meta' },
+            el('strong', { textContent: q.name }),
+            el('a', { href: 'mailto:' + q.email, textContent: q.email }),
+            ...(q.phone ? [el('a', { href: 'tel:' + q.phone.replace(/[^\d+]/g, ''), textContent: q.phone })] : [])
+          ),
+          el(
+            'p',
+            { className: 'x-card-status' },
+            el('time', { className: 'x-date', dateTime: q.date, textContent: fmtDate(q.date) }),
+            el('span', {
+              className: `status-pill status-pill--${q.status === 'new' ? 'pending' : 'completed'}`,
+              textContent: INQUIRY_LABEL[q.status] || q.status.charAt(0).toUpperCase() + q.status.slice(1),
+            })
+          )
         ),
-        ...(q.subject ? [el('p', {}, el('strong', { textContent: q.subject }))] : []),
-        el('p', { textContent: q.message }),
+        ...(q.subject ? [el('h3', { className: 'x-subject', textContent: q.subject })] : []),
+        el('p', { className: 'x-message', textContent: q.message }),
         el(
           'div',
           { className: 'row' },
@@ -1268,90 +1368,81 @@ function exportRevenueCsv() {
   );
 }
 
-// ---------- Sidebar Badges & View Switching ----------
+// ---------- Today: the Dr. Quack card ----------
+// Questions the staff assistant answers from the dashboard's own data.
+const QUACK_SUGGESTIONS = [
+  "Show me today's schedule and who hasn't confirmed yet.",
+  'Which walk-ins are waiting, and for how long?',
+  'What is running low in stock?',
+  'How much have we collected this week?',
+  'Which bills are still unpaid?',
+];
+let quackSuggestion = 0;
+
+function wireQuackCard() {
+  if (!quackApi || !$('quackCardPrompt')) return;
+  const prompt = $('quackCardPrompt');
+  const state = $('quackCardState');
+  quackApi.mountDuck($('quackCardDuck'), 72);
+  const card = prompt.closest('.quack-card');
+  quackApi.onVoiceChange?.((voice) => {
+    if (card) card.dataset.voice = voice || '';
+    if (state) state.textContent = voice === 'listening' ? 'Listening…' : voice === 'speaking' ? 'Speaking…' : 'Ready to help';
+  });
+  prompt.addEventListener('click', () => quackApi.ask(prompt.textContent));
+  $('quackCardChat')?.addEventListener('click', () => quackApi.openIn('text'));
+  $('quackCardVoice')?.addEventListener('click', () => quackApi.openIn('voice'));
+  $('quackCardNext')?.addEventListener('click', () => {
+    quackSuggestion = (quackSuggestion + 1) % QUACK_SUGGESTIONS.length;
+    prompt.textContent = QUACK_SUGGESTIONS[quackSuggestion];
+  });
+}
+
+// ---------- Top bar badges & view switching ----------
 const VIEWS = ['overview', 'analytics', 'revenue', 'appointments', 'patients', 'bills', 'stock', 'inquiries', 'dr-quack'];
 
-function setSideBadge(id, count) {
+function setNavBadge(id, count) {
   const node = $(id);
   if (!node) return;
   node.textContent = count > 0 ? String(count) : '';
   node.hidden = count <= 0;
-  syncSideMenuCount();
 }
 
-// Tablet/phone Sections button: one amber total of everything the rail counts.
-function syncSideMenuCount() {
-  const total = [...document.querySelectorAll('.side-nav .side-badge')].reduce(
-    (sum, badge) => sum + (badge.hidden ? 0 : Number(badge.textContent) || 0),
-    0
-  );
-  const count = $('sideMenuCount');
-  const label = $('sideMenuCountLabel');
-  if (count) {
-    count.textContent = total > 0 ? String(total) : '';
-    count.hidden = total <= 0;
-  }
-  if (label) label.textContent = total > 0 ? `, ${total} need you` : '';
-}
-
-const sideLinkLabel = (button) =>
-  [...button.childNodes]
-    .filter((node) => node.nodeType === 3)
-    .map((node) => node.textContent)
-    .join('')
-    .trim();
-
-const SIDE_MENU_QUERY = window.matchMedia?.('(max-width: 980px)');
-
-function setSideMenuOpen(open) {
-  const btn = $('sideMenuBtn');
-  const rail = document.querySelector('.admin-sidebar');
-  if (!btn || !rail) return;
-  rail.classList.toggle('is-open', open);
-  btn.setAttribute('aria-expanded', String(open));
-}
-
-function wireSideMenu() {
-  const btn = $('sideMenuBtn');
-  const rail = document.querySelector('.admin-sidebar');
-  if (!btn || !rail) return;
-  btn.addEventListener('click', () => {
-    const open = !rail.classList.contains('is-open');
-    setSideMenuOpen(open);
-    if (open) rail.querySelector('.side-link[aria-current="page"]')?.focus();
+/** The account menu in the top bar closes on a click elsewhere or Escape. */
+function wireProfileMenu() {
+  const menu = document.querySelector('.desk-profile');
+  if (!menu) return;
+  document.addEventListener('click', (event) => {
+    if (menu.open && !menu.contains(event.target)) menu.open = false;
   });
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && rail.classList.contains('is-open')) {
-      setSideMenuOpen(false);
-      btn.focus();
+    if (event.key === 'Escape' && menu.open) {
+      menu.open = false;
+      menu.querySelector('summary')?.focus();
     }
   });
-  document.addEventListener('click', (event) => {
-    if (rail.classList.contains('is-open') && !rail.contains(event.target)) setSideMenuOpen(false);
-  });
-  SIDE_MENU_QUERY?.addEventListener?.('change', (event) => {
-    if (!event.matches) setSideMenuOpen(false);
-  });
-  syncSideMenuCount();
 }
 
-function updateSideCounts() {
-  setSideBadge('navApptCount', adminStore.appts.filter((a) => a.status === 'pending').length);
-  setSideBadge('navStockCount', adminStore.stock.filter((i) => i.qty <= i.min).length);
-  setSideBadge('navInqCount', adminStore.inquiries.filter((q) => q.status === 'new').length);
+function updateNavCounts() {
+  setNavBadge('navApptCount', adminStore.appts.filter((a) => a.status === 'pending').length);
+  setNavBadge('navStockCount', adminStore.stock.filter((i) => i.qty <= i.min).length);
+  setNavBadge('navInqCount', adminStore.inquiries.filter((q) => q.status === 'new').length);
   renderOverview();
 }
 
 function showView(name) {
   if (!VIEWS.includes(name)) name = 'overview';
-  document.querySelectorAll('.side-link').forEach((button) => {
+  document.querySelectorAll('.desk-link').forEach((button) => {
     if (button.dataset.view === name) {
       button.setAttribute('aria-current', 'page');
-      const current = $('sideMenuCurrent');
-      if (current) current.textContent = sideLinkLabel(button);
+      // On narrow screens the pill row scrolls: keep the current section in sight.
+      const nav = button.parentElement;
+      if (nav && nav.scrollWidth > nav.clientWidth) {
+        const left = button.offsetLeft - (nav.clientWidth - button.offsetWidth) / 2;
+        nav.scrollTo({ left: Math.max(0, left), behavior: 'auto' });
+      }
     } else button.removeAttribute('aria-current');
   });
-  setSideMenuOpen(false);
   let changed = false;
   document.querySelectorAll('.admin-view').forEach((view) => {
     const show = view.id === 'view-' + name;
@@ -1361,7 +1452,8 @@ function showView(name) {
   // Skip the entrance until the first data load; refreshAll plays it then
   if (changed && adminStore.loadedAt) playEntrance($('view-' + name));
   if (location.hash !== '#' + name) {
-    history.replaceState(null, '', '#' + name);
+    // Keep the path: the page's <base href="../"> would resolve a bare "#name" to the site root.
+    history.replaceState(null, '', location.pathname + location.search + '#' + name);
   }
   // The Dr. Quack view hosts the same assistant panel, docked.
   quackApi?.dockInto(name === 'dr-quack' ? $('drQuackFullHost') : null);
@@ -1376,7 +1468,7 @@ function renderAll() {
   renderBillsView({ store: adminStore, onRefresh: refreshAll });
   renderStockView({ store: adminStore, onRefresh: refreshAll, onConfirmDelete: openConfirmDialog });
   renderInquiries();
-  updateSideCounts();
+  updateNavCounts();
 }
 
 let firstRenderDone = false;
@@ -1413,7 +1505,7 @@ async function openPatientProfile() {
 
 // ---------- Wiring & Keyboard Shortcuts ('/', 'R', 'Q') ----------
 function wireControls() {
-  document.querySelectorAll('.side-link').forEach((button) =>
+  document.querySelectorAll('.desk-link').forEach((button) =>
     button.addEventListener('click', () => {
       showView(button.dataset.view);
       const heading = document.querySelector('#view-' + button.dataset.view + ' h2');
@@ -1423,12 +1515,16 @@ function wireControls() {
       }
     })
   );
-  wireSideMenu();
-  initGooeyPill(document.querySelector('.side-nav'), { item: '.side-link', active: '[aria-current="page"]', attr: 'aria-current' });
+  wireProfileMenu();
+  initGooeyPill(document.querySelector('.desk-nav'), { item: '.desk-link', active: '[aria-current="page"]', attr: 'aria-current' });
   document.querySelectorAll('.admin-shell .range-tabs').forEach((group) =>
     initGooeyPill(group, { item: 'button', active: '[aria-pressed="true"]', attr: 'aria-pressed' })
   );
-  $('sideNewBtn')?.addEventListener('click', () => openRegisterWalkinDrawer());
+  $('deskNewBtn')?.addEventListener('click', () => openRegisterWalkinDrawer());
+  $('deskSearchBtn')?.addEventListener('click', () => {
+    goToView('appointments');
+    $('apptSearch')?.focus();
+  });
   // Charts redraw on a filter, mode or series change: let them grow in again
   document.querySelector('.admin-main')?.addEventListener('click', (event) => {
     const trigger = event.target.closest('.range-tabs button, .ichart-series-btn');
@@ -1612,9 +1708,22 @@ function wireControls() {
     }
   });
 
+  // Tables that must scroll sideways get an edge shadow on their pinned actions column
+  if (typeof ResizeObserver === 'function') {
+    const wraps = document.querySelectorAll('#dashboard .table-wrap');
+    const markScrollable = () => wraps.forEach((w) => w.classList.toggle('is-scrollable', w.scrollWidth > w.clientWidth + 1));
+    const tableObserver = new ResizeObserver(markScrollable);
+    wraps.forEach((w) => {
+      tableObserver.observe(w);
+      const table = w.querySelector('table');
+      if (table) tableObserver.observe(table);
+    });
+  }
+
   // Dr. Quack is mounted site-wide; the dashboard lends it live data, its trigger and a dock.
   quackApi = attachStaffWorkspace({ getStore: getAdminStore, onNavigate: showView, onRefresh: refreshAll });
   if (!$('view-dr-quack')?.hidden) quackApi.dockInto($('drQuackFullHost'));
+  wireQuackCard();
 
   // Refresh walk-in wait timers every 60s and tear down on pagehide
   const walkinTimer = setInterval(() => {

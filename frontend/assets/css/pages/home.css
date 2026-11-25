@@ -1337,3 +1337,280 @@ body.home-ap .site-footer {
     opacity: 1;
   }
 }
+
+/* =====================================================================
+   0. Intro (components/home-intro.js): a porcelain tooth draws itself on a
+   spruce field, takes its gold vein and a clean shine, then the field folds
+   into the hero niche and the tooth flies to where the 3D molar stands.
+   Shown only while html.is-intro, set by the gate script in index.html.
+   ===================================================================== */
+.intro {
+  display: none;
+}
+html.is-intro .intro {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: block;
+  color: #EEF5F7;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* Hold the hero's own entrance until the field has folded away. */
+html.is-intro:not(.is-intro-leaving) .hero-copy > *,
+html.is-intro:not(.is-intro-leaving) .hero-foot {
+  animation-play-state: paused;
+}
+
+/* The field is the niche's own flat spruce, so once folded it is the niche. */
+.intro-field {
+  position: absolute;
+  inset: 0;
+  background: var(--hp-spruce);
+  will-change: clip-path;
+}
+
+.intro-scene {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(24px, 4.5vh, 44px);
+  padding: 0 24px 4vh;
+  pointer-events: none;
+}
+.intro-halo {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  width: min(78vmin, 640px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(238, 245, 247, 0.2), rgba(158, 230, 200, 0.08) 55%, rgba(158, 230, 200, 0) 100%);
+  transform: translate(-50%, -58%);
+  animation: intro-halo 1600ms var(--hp-ease) both;
+}
+.intro-figure {
+  position: relative;
+}
+
+/* ---------- The tooth ---------- */
+.intro-tooth {
+  display: block;
+  width: auto;
+  height: clamp(150px, 30vh, 270px);
+  overflow: visible;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  animation: intro-float 3200ms ease-in-out 2600ms infinite alternate;
+}
+.intro.is-landing .intro-tooth {
+  animation: none;
+}
+.intro-tooth-line {
+  fill: none;
+  stroke: #EEF5F7;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation:
+    intro-draw 1400ms cubic-bezier(0.65, 0, 0.35, 1) 150ms forwards,
+    intro-line-out 700ms ease 1900ms forwards;
+}
+/* Porcelain rises through the outline, roots first, crown last. */
+.intro-tooth-fill {
+  transform-box: fill-box;
+  transform: translateY(100%);
+  animation: intro-fill 1100ms cubic-bezier(0.65, 0, 0.35, 1) 950ms forwards;
+}
+/* Kintsugi: the one place gold lives, here as on the molar. */
+.intro-vein {
+  fill: none;
+  stroke: #D49A3E;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: intro-draw 900ms cubic-bezier(0.65, 0, 0.35, 1) 1850ms forwards;
+}
+.intro-vein--fine {
+  stroke-width: 1.3;
+  animation-duration: 600ms;
+  animation-delay: 2350ms;
+}
+/* A clean glint sweeps the enamel. */
+.intro-shine {
+  opacity: 0.85;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: translateX(0) skewX(-18deg);
+  animation: intro-shine 1100ms cubic-bezier(0.45, 0, 0.25, 1) 2450ms forwards;
+}
+
+/* Sparkles: the "freshly cleaned" twinkle. */
+.intro-spark {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  fill: #FFF7E6;
+  opacity: 0;
+  transform: scale(0) rotate(-45deg);
+  animation: intro-spark 1000ms var(--hp-ease) forwards;
+}
+.intro-spark--1 {
+  top: 2%;
+  right: -14%;
+  width: 28px;
+  height: 28px;
+  animation-delay: 2700ms;
+}
+.intro-spark--2 {
+  top: 34%;
+  left: -20%;
+  width: 16px;
+  height: 16px;
+  fill: #9EE6C8;
+  animation-delay: 2880ms;
+}
+.intro-spark--3 {
+  right: -22%;
+  bottom: 30%;
+  width: 14px;
+  height: 14px;
+  animation-delay: 3020ms;
+}
+
+/* ---------- Wordmark ---------- */
+.intro-word {
+  position: relative;
+  text-align: center;
+  transition: opacity 380ms ease, transform 520ms var(--hp-ease);
+}
+.intro-name {
+  font-family: var(--hp-serif);
+  font-size: clamp(2.5rem, 6.4vw, 4.25rem);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.intro-name span {
+  display: inline-block;
+  opacity: 0;
+  filter: blur(8px);
+  transform: translateY(0.45em);
+  animation: intro-letter 1000ms var(--hp-ease) calc(1300ms + var(--i) * 60ms) forwards;
+}
+.intro-motto {
+  margin-top: 16px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: #9EE6C8;
+  opacity: 0;
+  animation: intro-motto 1100ms var(--hp-ease) 2050ms forwards;
+}
+
+.intro-skip {
+  position: absolute;
+  right: max(var(--ap-gutter), 16px);
+  bottom: max(24px, env(safe-area-inset-bottom));
+  padding: 8px 16px;
+  border: 1px solid rgba(238, 245, 247, 0.28);
+  border-radius: 9999px;
+  background: rgba(28, 74, 76, 0.4);
+  color: #BFD6DA;
+  font: 600 0.8125rem/1.2 var(--hp-sans);
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  opacity: 0;
+  animation: intro-motto 600ms ease 700ms forwards;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+.intro-skip:hover {
+  color: #EEF5F7;
+  border-color: rgba(238, 245, 247, 0.6);
+}
+
+/* ---------- Leaving: everything but the field and the tooth steps aside ---------- */
+.intro.is-landing .intro-word {
+  opacity: 0;
+  transform: translateY(16px);
+}
+.intro.is-landing .intro-halo,
+.intro.is-landing .intro-spark,
+.intro.is-landing .intro-skip {
+  opacity: 0 !important;
+  transition: opacity 320ms ease;
+}
+
+@keyframes intro-halo {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -58%) scale(0.7);
+  }
+}
+@keyframes intro-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes intro-line-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes intro-fill {
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes intro-shine {
+  to {
+    transform: translateX(480%) skewX(-18deg);
+  }
+}
+@keyframes intro-spark {
+  0% {
+    opacity: 0;
+    transform: scale(0) rotate(-45deg);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.2) rotate(40deg);
+  }
+}
+@keyframes intro-letter {
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+  }
+}
+@keyframes intro-motto {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes intro-float {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 -8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro {
+    display: none !important;
+  }
+}

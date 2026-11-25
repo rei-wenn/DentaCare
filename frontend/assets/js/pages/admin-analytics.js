@@ -23,14 +23,14 @@ const svgEl = (tag, attrs = {}, ...kids) => {
 
 const compact = (n) => {
   const v = Number(n || 0);
-  if (v >= 1_000_000) return `₱${(v / 1_000_000).toFixed(1)}M`;
+  if (v >= 1_000_000) return `₱${(v / 1_000_000).toFixed(v % 1_000_000 === 0 ? 0 : 1)}M`;
   if (v >= 1000) return `₱${(v / 1000).toFixed(v % 1000 === 0 ? 0 : 1)}k`;
   return `₱${Math.round(v)}`;
 };
 
 const compactCount = (n) => {
   const v = Number(n || 0);
-  if (v >= 1000) return `${(v / 1000).toFixed(1)}k`;
+  if (v >= 1000) return `${(v / 1000).toFixed(v % 1000 === 0 ? 0 : 1)}k`;
   return String(Math.round(v));
 };
 
@@ -406,7 +406,9 @@ export function renderInteractiveTrendChart(
     return;
   }
 
+  host._ichartResize?.disconnect();
   const state = series.map((s) => ({ ...s, visible: true }));
+  let drawnWidth = 0;
   const wrap = el('div', { className: 'ichart-wrap' });
   const legend = el('div', { className: 'ichart-legend', role: 'group', ariaLabel: 'Chart series toggles' });
   const canvasBox = el('div', { className: 'ichart-stage' });
@@ -429,15 +431,19 @@ export function renderInteractiveTrendChart(
     const oldEmpty = canvasBox.querySelector('.x-empty');
     if (oldEmpty) oldEmpty.remove();
 
-    const W = 720;
-    const H = 248;
+    // Draw at the stage's real width so axis text keeps its CSS size on every card.
+    const W = Math.max(280, Math.round(canvasBox.clientWidth || 720));
+    const H = W >= 900 ? 300 : 248;
+    drawnWidth = W;
     const pad = { top: 20, right: 20, bottom: 32, left: 54 };
     const plotW = W - pad.left - pad.right;
     const plotH = H - pad.top - pad.bottom;
 
     const allVals = visibleSeries.flatMap((s) => s.values.map((v) => Number(v || 0)));
     const rawMax = Math.max(...allVals, 1);
-    const maxVal = rawMax > 0 ? rawMax * 1.12 : 1;
+    const tickStep = niceStep(rawMax / 4);
+    const gridSteps = Math.max(1, Math.ceil(rawMax / tickStep));
+    const maxVal = tickStep * gridSteps;
 
     const yFor = (val) => pad.top + plotH - (Number(val || 0) / maxVal) * plotH;
     const stepX = plotW / labels.length;
@@ -451,8 +457,7 @@ export function renderInteractiveTrendChart(
       'aria-label': visibleSeries.map((s) => s.name).join(' and ') + ' chart',
     });
 
-    // Grid lines + Y-axis ticks
-    const gridSteps = 4;
+    // Grid lines + Y-axis ticks on round values
     for (let g = 0; g <= gridSteps; g++) {
       const ratio = g / gridSteps;
       const y = pad.top + plotH * (1 - ratio);
@@ -663,6 +668,29 @@ export function renderInteractiveTrendChart(
   });
 
   draw();
+
+  // Redraw when the card changes width (view shown, window resized), not on every pixel.
+  if (typeof ResizeObserver === 'function') {
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const width = Math.round(canvasBox.clientWidth);
+        if (width && Math.abs(width - drawnWidth) > 8) draw();
+      });
+    });
+    observer.observe(canvasBox);
+    host._ichartResize = observer;
+  }
+}
+
+/** A round step (1, 2, 2.5 or 5 times a power of ten) at or above `raw`. */
+function niceStep(raw) {
+  if (!(raw > 0)) return 1;
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const f = raw / power;
+  // Counts and pesos never need fractional ticks.
+  return Math.max(1, (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * power);
 }
 
 export function renderInteractiveDonutChart(

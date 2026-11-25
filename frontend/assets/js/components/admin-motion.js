@@ -143,13 +143,17 @@ export function countTo(node, text) {
 // ---------- Staggered view entrance ----------
 const ENTER_ITEMS = [
   ':scope > .view-head',
-  ':scope > .needs > *',
+  ':scope > .desk-head',
+  ':scope > .view-toolbar',
+  ':scope > .trend-grid > *',
+  ':scope > .desk-grid > *',
+  ':scope > .group > .group-title',
+  ':scope > .group > .chart-grid > *',
   ':scope > .kpi-grid > *',
   ':scope > .bulk-bar',
   ':scope > .card',
   ':scope > section.card',
   ':scope > .chart-grid > *',
-  ':scope > .today-lower > *',
   ':scope > .rev-lower-grid > *',
   ':scope > .x-list > *',
   ':scope > .pagination-row',
@@ -172,13 +176,6 @@ export function playEntrance(view) {
   view.classList.add('is-entering');
   clearTimeout(view.__enterTimer);
   view.__enterTimer = setTimeout(() => view.classList.remove('is-entering'), 2200);
-}
-
-/** Animate the sidebar's "today so far" ring to a 0–1 ratio. */
-export function setRing(fill, ratio) {
-  if (!fill) return;
-  const pct = Math.max(0, Math.min(1, Number(ratio) || 0)) * 100;
-  fill.style.strokeDashoffset = String(100 - pct);
 }
 
 /** Replay only the chart draw-in on a view (after a filter, mode or series toggle). */
