@@ -430,7 +430,7 @@ export async function executeQuackTool({
     case 'list_pending_appointments': {
       let query = userClient
         .from('appointments')
-        .select('id, starts_at, status, patient:profiles(full_name), service:services(name), dentist:dentists(full_name)')
+        .select('id, starts_at, status, patient:profiles(full_name), service:services(name), dentist:dentists!appointments_dentist_id_fkey(full_name)')
         .order('starts_at', { ascending: true })
         .limit(50);
       if (normalizedArgs.status) {
@@ -473,7 +473,7 @@ export async function executeQuackTool({
       let query = userClient
         .from('appointments')
         .select(
-          'id, starts_at, ends_at, status, type, walk_in_name, notes, patient:profiles(id, full_name), service:services(name), dentist:dentists(id, full_name)'
+          'id, starts_at, ends_at, status, type, walk_in_name, notes, patient:profiles(id, full_name), service:services(name), dentist:dentists!appointments_dentist_id_fkey(id, full_name)'
         )
         .gte('starts_at', `${from}T00:00:00+08:00`)
         .lte('starts_at', `${to}T23:59:59+08:00`)

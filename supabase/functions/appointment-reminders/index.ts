@@ -47,7 +47,7 @@ export async function handler(
     const { data: appointments, error: queryErr } = await serviceClient
       .from('appointments')
       .select(
-        'id, starts_at, ends_at, type, notes, reminder_sent_at, patient:profiles(id, full_name, email, email_notifications, reminder_notifications), dentist:dentists(full_name), service:services(name, duration_minutes)'
+        'id, starts_at, ends_at, type, notes, reminder_sent_at, patient:profiles(id, full_name, email, email_notifications, reminder_notifications), dentist:dentists!appointments_dentist_id_fkey(full_name), service:services(name, duration_minutes)'
       )
       .eq('status', 'confirmed')
       .is('reminder_sent_at', null)

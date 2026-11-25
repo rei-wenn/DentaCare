@@ -404,7 +404,7 @@ export async function executePatientTool({
     case 'get_my_appointments': {
       const { data, error } = await userClient
         .from('appointments')
-        .select('id, starts_at, ends_at, status, notes, dentist:dentists(id, full_name), service:services(id, name, duration_minutes)')
+        .select('id, starts_at, ends_at, status, notes, dentist:dentists!appointments_dentist_id_fkey(id, full_name), service:services(id, name, duration_minutes)')
         .order('starts_at', { ascending: false })
         .limit(25);
       if (error) throw new AppError('TOOL_EXECUTION_FAILED', error.message, 500);

@@ -156,7 +156,7 @@ async function initBooking() {
   if (rescheduleId) {
     const { data: existing } = await supabase
       .from('appointments')
-      .select('id, starts_at, dentist_id, service_id, notes, status, dentist:dentists(full_name), service:services(name)')
+      .select('id, starts_at, dentist_id, service_id, notes, status, dentist:dentists!appointments_dentist_id_fkey(full_name), service:services(name)')
       .eq('id', rescheduleId)
       .maybeSingle();
 
@@ -570,7 +570,7 @@ async function initBooking() {
     list.textContent = '';
     const { data: mine, error } = await supabase
       .from('appointments')
-      .select('id, starts_at, status, dentist:dentists(full_name), service:services(name)')
+      .select('id, starts_at, status, dentist:dentists!appointments_dentist_id_fkey(full_name), service:services(name)')
       .order('starts_at', { ascending: false })
       .limit(20);
     if (error) {

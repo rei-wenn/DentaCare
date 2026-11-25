@@ -155,7 +155,7 @@ async function loadAppointments() {
   let { data, error } = await supabase
     .from('appointments')
     .select(
-      'id, starts_at, status, notes, reminder_sent_at, status_reason, dentist_id, service_id, dentist:dentists(full_name), service:services(name, duration_minutes)'
+      'id, starts_at, status, notes, reminder_sent_at, status_reason, dentist_id, service_id, dentist:dentists!appointments_dentist_id_fkey(full_name), service:services(name, duration_minutes)'
     )
     .eq('patient_id', profile.id)
     .order('starts_at', { ascending: false });
@@ -164,7 +164,7 @@ async function loadAppointments() {
     ({ data, error } = await supabase
       .from('appointments')
       .select(
-        'id, starts_at, status, notes, dentist_id, service_id, dentist:dentists(full_name), service:services(name, duration_minutes)'
+        'id, starts_at, status, notes, dentist_id, service_id, dentist:dentists!appointments_dentist_id_fkey(full_name), service:services(name, duration_minutes)'
       )
       .eq('patient_id', profile.id)
       .order('starts_at', { ascending: false }));

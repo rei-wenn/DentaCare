@@ -37,7 +37,7 @@ export const billStatusLabel = (status) => BILL_STATUS_LABELS[status] ?? status;
 export async function getMyBills() {
   const { data, error } = await supabase
     .from('billing')
-    .select('*, appointment:appointments(starts_at, dentist:dentists(full_name), service:services(name))')
+    .select('*, appointment:appointments(starts_at, dentist:dentists!appointments_dentist_id_fkey(full_name), service:services(name))')
     .order('created_at', { ascending: false });
   if (error) throw error;
   return data;

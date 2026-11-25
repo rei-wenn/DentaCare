@@ -362,7 +362,7 @@ export async function describePendingAction(
     } else if (toolName === 'cancel_my_appointment') {
       const appt = await lookup(
         'appointments',
-        'id, starts_at, service:services(name), dentist:dentists(full_name)',
+        'id, starts_at, service:services(name), dentist:dentists!appointments_dentist_id_fkey(full_name)',
         args.appointmentId
       );
       if (appt) {

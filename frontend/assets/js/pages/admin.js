@@ -196,7 +196,7 @@ async function fetchAdminStore() {
     supabase
       .from('appointments')
       .select(
-        'id, patient_id, dentist_id, service_id, starts_at, created_at, status, type, priority, walk_in_name, walk_in_contact, notes, confirmed_at, patient:profiles(full_name), dentist:dentists(full_name), service:services(name, price, duration_minutes)'
+        'id, patient_id, dentist_id, service_id, starts_at, created_at, status, type, priority, walk_in_name, walk_in_contact, notes, confirmed_at, patient:profiles(full_name), dentist:dentists!appointments_dentist_id_fkey(full_name), service:services(name, price, duration_minutes)'
       )
       .order('starts_at', { ascending: false }),
     supabase
@@ -230,11 +230,22 @@ async function fetchAdminStore() {
       .then((r) => r, (e) => ({ error: e })),
   ]);
 
+  // Raw response for the Appointments tab, so a failing query can't hide as an empty table.
+  console.log('[admin] appointments query', { data: apptsRes.data, error: apptsRes.error });
+  if (apptsRes.error) console.error('[admin] appointments query failed:', apptsRes.error);
+
   const anyFatal = apptsRes.error && patientsRes.error && billsRes.error;
   if (anyFatal && errHost) {
     errHost.append(
       createRetryBanner({
         message: 'Could not refresh clinic data. Check your connection and try again.',
+        onRetry: refreshAll,
+      })
+    );
+  } else if (apptsRes.error && errHost) {
+    errHost.append(
+      createRetryBanner({
+        message: `Could not load appointments: ${apptsRes.error.message || 'unknown error'}`,
         onRetry: refreshAll,
       })
     );

@@ -128,7 +128,7 @@ export async function patientRescheduleAppointment({ appointmentId, dentistId, s
 export async function getMyAppointments() {
   const { data, error } = await supabase
     .from('appointments')
-    .select('*, dentist:dentists(full_name), service:services(name, duration_minutes)')
+    .select('*, dentist:dentists!appointments_dentist_id_fkey(full_name), service:services(name, duration_minutes)')
     .order('starts_at', { ascending: false });
   if (error) throw error;
   return data;
@@ -208,7 +208,7 @@ export async function getWalkInQueue(date = new Date()) {
   const nextDay = next.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
   const { data, error } = await supabase
     .from('appointments')
-    .select('*, dentist:dentists(full_name), service:services(name), patient:profiles(full_name, phone)')
+    .select('*, dentist:dentists!appointments_dentist_id_fkey(full_name), service:services(name), patient:profiles(full_name, phone)')
     .eq('type', 'walk-in')
     .gte('starts_at', `${manila}T00:00:00+08:00`)
     .lt('starts_at', `${nextDay}T00:00:00+08:00`)
