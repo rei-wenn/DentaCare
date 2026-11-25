@@ -268,7 +268,7 @@ function buildShadow() {
  * Mounts the tooth into `stage` (a sized element). Returns a controller with
  * setPaused(bool), or null when WebGL is unavailable.
  */
-export function mountHeroTooth(stage, { onPausedChange } = {}) {
+export function mountHeroTooth(stage, { onPausedChange, floating = false } = {}) {
   const canvas = document.createElement('canvas');
   canvas.className = 'tooth-canvas';
   canvas.setAttribute('aria-hidden', 'true');
@@ -281,7 +281,7 @@ export function mountHeroTooth(stage, { onPausedChange } = {}) {
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = floating ? 1.12 : 1.05;
   renderer.setClearColor(0x000000, 0);
   stage.append(canvas);
 
@@ -290,36 +290,42 @@ export function mountHeroTooth(stage, { onPausedChange } = {}) {
   const envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   pmrem.dispose();
 
+  const baseCamZ = floating ? 4.85 : CAMERA_Z;
   const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
-  camera.position.set(0, 0.55, CAMERA_Z);
-  camera.lookAt(0, -0.1, 0);
+  camera.position.set(0, floating ? 0.28 : 0.55, baseCamZ);
+  camera.lookAt(0, floating ? 0.02 : -0.1, 0);
 
-  // Warm key light from the upper left, a cool sage rim from behind that lifts
-  // the silhouette off the spruce niche, and a dim fill bounced from it.
-  const key = new THREE.DirectionalLight(0xffe2b8, 2.6);
-  key.position.set(-3.2, 4.2, 3.4);
-  const rim = new THREE.DirectionalLight(0xc4e2d8, 2.2);
-  rim.position.set(3.6, 2.2, -4.2);
-  const fill = new THREE.HemisphereLight(0xfff3e0, 0x1c4a4c, 0.5);
-  scene.add(key, rim, fill);
+  // Warm key light from the upper left, a cool sage-cyan rim from behind that lifts
+  // the silhouette off the architectural sky, and a soft hemisphere fill.
+  const key = new THREE.DirectionalLight(0xffe6c2, floating ? 2.85 : 2.6);
+  key.position.set(-3.2, 4.2, 3.6);
+  const rim = new THREE.DirectionalLight(floating ? 0x9ee6c8 : 0xc4e2d8, floating ? 2.6 : 2.2);
+  rim.position.set(3.6, 2.4, -4.2);
+  const underRim = new THREE.DirectionalLight(0x38b6c2, floating ? 1.1 : 0);
+  underRim.position.set(-2.4, -3.2, 2.2);
+  const fill = new THREE.HemisphereLight(0xfff5e6, 0x0f2629, floating ? 0.62 : 0.5);
+  scene.add(key, rim, underRim, fill);
 
   const turntable = new THREE.Group();
-  turntable.rotation.x = 0.06;
+  turntable.rotation.x = floating ? 0.11 : 0.06;
+  turntable.rotation.z = floating ? -0.05 : 0;
   scene.add(turntable);
 
   const tooth = buildToothMesh(makeToothMaterial(envMap));
-  tooth.scale.setScalar(TOOTH_SCALE);
-  tooth.position.y = 0.1;
+  tooth.scale.setScalar(floating ? 1.24 : TOOTH_SCALE);
+  tooth.position.y = floating ? 0.06 : 0.1;
   turntable.add(tooth);
 
-  const plinth = buildPlinth(envMap);
-  // Roots sink a few millimetres into the stone.
-  plinth.position.y = -0.82 - SLAB.h / 2;
-  turntable.add(plinth);
+  if (!floating) {
+    const plinth = buildPlinth(envMap);
+    // Roots sink a few millimetres into the stone.
+    plinth.position.y = -0.82 - SLAB.h / 2;
+    turntable.add(plinth);
 
-  const shadow = buildShadow();
-  shadow.position.y = -0.82 - SLAB.h - 0.02;
-  scene.add(shadow);
+    const shadow = buildShadow();
+    shadow.position.y = -0.82 - SLAB.h - 0.02;
+    scene.add(shadow);
+  }
 
   // ---------- Sizing ----------
   const resize = () => {
@@ -328,7 +334,7 @@ export function mountHeroTooth(stage, { onPausedChange } = {}) {
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     // Keep the whole piece in frame on tall, narrow stages.
-    camera.position.z = camera.aspect < 0.95 ? CAMERA_Z / Math.max(camera.aspect / 0.95, 0.55) : CAMERA_Z;
+    camera.position.z = camera.aspect < 0.95 ? baseCamZ / Math.max(camera.aspect / 0.95, 0.58) : baseCamZ;
     camera.updateProjectionMatrix();
     renderOnce();
   };
@@ -339,7 +345,8 @@ export function mountHeroTooth(stage, { onPausedChange } = {}) {
   let paused = false;
   let held = false; // the intro holds the tooth front on until it lands
   let visible = true;
-  let angle = -0.55;
+  let angle = -0.45;
+  let floatTime = 0;
   let velocity = 0;
   let dragging = false;
   let lastX = 0;
@@ -349,6 +356,10 @@ export function mountHeroTooth(stage, { onPausedChange } = {}) {
 
   const renderOnce = () => {
     turntable.rotation.y = angle;
+    turntable.position.y = floating && !reduced() ? Math.sin(floatTime * 1.45) * 0.055 : 0;
+    if (floating && !reduced()) {
+      turntable.rotation.z = -0.05 + Math.cos(floatTime * 1.1) * 0.025;
+    }
     renderer.render(scene, camera);
   };
 
@@ -358,10 +369,13 @@ export function mountHeroTooth(stage, { onPausedChange } = {}) {
     frame = 0;
     const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.05) : 0;
     lastTime = now;
-    const idle = paused || held || reduced() ? 0 : IDLE_SPEED;
+    const idle = paused || held || reduced() ? 0 : (floating ? 0.48 : IDLE_SPEED);
+    if (!paused && !held && !reduced()) {
+      floatTime += dt;
+    }
     if (!dragging) {
       // Ease a flick back toward the idle turn.
-      velocity += (idle - velocity) * Math.min(1, dt * 1.6);
+      velocity += (idle - velocity) * Math.min(1, dt * 1.8);
       angle += velocity * dt;
     }
     renderOnce();
@@ -456,7 +470,14 @@ export function mountHeroTooth(stage, { onPausedChange } = {}) {
     playEntrance() {
       held = false;
       if (reduced()) return;
-      velocity = 7.5;
+      velocity = 6.2;
+      start();
+    },
+    /** Gentle rotational impulse during choreographed flight beats. */
+    pulseSpin(impulse = 3.6) {
+      held = false;
+      if (reduced() || paused) return;
+      velocity = impulse;
       start();
     },
     get paused() {

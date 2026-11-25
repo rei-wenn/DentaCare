@@ -27,7 +27,7 @@ async function initHeroTooth() {
       toggle?.setAttribute('aria-pressed', String(paused));
       toggle?.setAttribute('aria-label', paused ? 'Turn the tooth' : 'Pause the turning tooth');
     };
-    const tooth = mountHeroTooth(stage, { onPausedChange: sync });
+    const tooth = mountHeroTooth(stage, { onPausedChange: sync, floating: true });
     if (!tooth) throw new Error('WebGL unavailable');
     if (toggle) {
       sync(tooth.paused);
@@ -472,7 +472,18 @@ function initStepperProgress() {
   });
 }
 
+function initHeroHeaderContrast() {
+  const hero = document.getElementById('home');
+  if (!hero) return;
+  scrollTasks.push(() => {
+    const headerH = document.querySelector('.site-header')?.offsetHeight || 68;
+    const overHero = hero.getBoundingClientRect().bottom > headerH * 0.75;
+    document.body.classList.toggle('hero-under', overHero);
+  });
+}
+
 wireServiceCardClicks();
+initHeroHeaderContrast();
 runHomeIntro({ toothReady: initHeroTooth() });
 initTaglineReveal();
 initStepperProgress();
