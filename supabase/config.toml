@@ -57,6 +57,14 @@ import_map = "./functions/deno.json"
 
 [functions.send-appointment-email]
 verify_jwt = false
+import_map = "./functions/deno.json"
 
 [functions.appointment-reminders]
 verify_jwt = false
+import_map = "./functions/deno.json"
+
+# Gmail SMTP worker for email_outbox. Called by pg_cron with x-webhook-secret
+# (INTERNAL_WEBHOOK_SECRET), so the platform JWT check is off.
+[functions.process-emails]
+verify_jwt = false
+import_map = "./functions/deno.json"
