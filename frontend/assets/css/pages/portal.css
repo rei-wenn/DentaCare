@@ -275,3 +275,54 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Signed-out gate (.ap-scope: Apothecary Editorial tokens) ----------
+   The portal's front door: a Marcellus title with one Log in pill, then a
+   ruled ledger of what the portal holds, named as its tabs are. */
+.portal-gate {
+  padding-block: clamp(56px, 7vw, 112px) clamp(72px, 9vw, 144px);
+}
+.portal-gate-head {
+  padding-bottom: clamp(32px, 4vw, 56px);
+}
+.portal-gate-head .ap-actions {
+  margin-top: 2rem;
+}
+.portal-gate-list {
+  margin: 0;
+  border-top: 1px solid var(--ap-ink);
+}
+.portal-gate-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 0.5rem clamp(24px, 5vw, 96px);
+  align-items: baseline;
+  padding-block: clamp(20px, 2.5vw, 32px);
+  border-bottom: 1px solid var(--ap-rule);
+}
+.portal-gate-row dt {
+  font: 400 clamp(1.5rem, 1.2rem + 1vw, 2.25rem)/1.1 var(--ap-serif);
+  color: var(--ap-ink);
+}
+.portal-gate-row dd {
+  max-width: 46ch;
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--ap-ink-2);
+}
+@media (max-width: 760px) {
+  .portal-gate-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* While the gate shows, the page and header take the editorial stone ground
+   and the header's edges sit on the gate's 1360px column. */
+body:has(#portalGate:not([hidden])) {
+  background: #EEF2F0;
+}
+body:has(#portalGate:not([hidden])) .site-header {
+  --hdr-ground: #EEF2F0;
+  --hdr-rule: #C6D3CE;
+  padding-inline: max(clamp(16px, 5vw, 72px), calc((100% - 1360px) / 2 + clamp(16px, 5vw, 72px)));
+}

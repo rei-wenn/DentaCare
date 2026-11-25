@@ -8,34 +8,58 @@
     <meta name="description" content="The page you requested could not be found on DentaCare Clinic." />
 
     <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
-
+    <link rel="preload" href="assets/fonts/marcellus-400-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="assets/css/base.css" />
     <link rel="stylesheet" href="assets/css/layout.css" />
     <link rel="stylesheet" href="assets/css/components.css" />
+    <link rel="stylesheet" href="assets/css/editorial.css" />
+    <link rel="stylesheet" href="assets/css/pages/info.css" />
 
     <script type="importmap">
       { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
     </script>
   </head>
-  <body class="app-page">
+  <body class="ap-page lost-page">
     <div id="header-slot"></div>
-    <main id="main-content" class="gate">
-      <span class="badge">Error 404</span>
-      <h1 style="margin-top: 0.75rem; font-size: clamp(2rem, 4vw, 2.75rem); color: var(--ink);">
-        We couldn’t find that page
-      </h1>
-      <p>
-        The link may be outdated or the page may have moved. You can head back to the home page
-        or book an appointment directly.
-      </p>
-      <div class="row">
-        <a class="btn btn-solid" href="index.html">Back to Home</a>
-        <a class="btn btn-ghost" href="pages/appointment.html">Book an appointment</a>
-        <a class="btn btn-ghost" href="pages/contact.html">Contact us</a>
-      </div>
+    <main id="main-content">
+      <section class="ap-page-head lost-head" aria-labelledby="lostTitle" data-reveal>
+        <div class="ap-wrap">
+          <div class="ap-page-head-inner">
+            <div>
+              <h1 class="ap-h1" id="lostTitle">We couldn’t find that page</h1>
+              <p class="ap-lead">The link may be out of date, or the page has moved. One of these should get you where you meant to go.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="lost-body" aria-label="Places to go instead" data-reveal>
+        <div class="ap-wrap">
+          <nav class="lost-list" aria-label="Places to go instead">
+            <a class="lost-row" href="index.html">
+              <span class="lost-row-name">Home</span>
+              <span class="lost-row-text">The clinic, its dentists and how a first visit goes.</span>
+              <span class="lost-row-arrow" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg></span>
+            </a>
+            <a class="lost-row" href="pages/services.html">
+              <span class="lost-row-name">Treatments</span>
+              <span class="lost-row-text">Every treatment the clinic offers, with how long each takes.</span>
+              <span class="lost-row-arrow" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg></span>
+            </a>
+            <a class="lost-row" href="pages/appointment.html">
+              <span class="lost-row-name">Book an appointment</span>
+              <span class="lost-row-text">Choose a dentist, a treatment and an open time.</span>
+              <span class="lost-row-arrow" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg></span>
+            </a>
+            <a class="lost-row" href="pages/contact.html">
+              <span class="lost-row-name">Contact the clinic</span>
+              <span class="lost-row-text">Address, phone, and a form for questions to the front desk.</span>
+              <span class="lost-row-arrow" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg></span>
+            </a>
+          </nav>
+        </div>
+      </section>
     </main>
     <div id="footer-slot"></div>
 

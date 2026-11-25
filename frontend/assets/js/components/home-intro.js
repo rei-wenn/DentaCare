@@ -1,21 +1,84 @@
 // Cinematic hero choreography (index.html):
-// Beat 1: Centered DentaCare brand lockup reveals letter-by-letter on the dark spruce sky.
-// Beat 2: Brand lockup docks into the top navbar as the cutout clinic building emerges
-//         upward from the bottom of the screen.
-// Beat 3: Oversized "DentaCare Clinic" display typography reveals above the building.
-// Beat 4: Existing WebGL 3D rotating porcelain molar emerges from behind the building
-//         (occluded by z-index until it clears the curved roofline) and floats toward
-//         the right side.
-// Beat 5: Building expands and veils into the permanent hero background while the 3D
-//         molar animates back into its right-side stage beside the hero copy and ledger.
+// Beat 1: The DentaCare lockup reveals letter by letter, centred on the dark field.
+// Beat 2: The lockup docks into the top bar while the clinic's own exterior
+//         photo opens upward from the bottom edge.
+// Beat 3: The tagline settles over the photo as a title card (the sign on the
+//         building already names the clinic).
+// Beat 4: The 3D molar travels in true perspective from the back of the scene
+//         (small and far, out of the clinic entrance) to the front and
+//         middle of the screen. The title gives way and the photo dims as it
+//         comes forward, so there is one thing to look at.
+// Beat 5: The molar glides to its stage beside the hero copy, the photo settles
+//         under the veil, and the copy, callout and ledger arrive.
+//
+// Every beat is a Web Animation, so Skip (button, Escape, or scrolling away)
+// can freeze the current frame and ease from there to the settled hero.
 
 const EASE_OUT_EXPO = 'cubic-bezier(0.16, 1, 0.3, 1)';
 const EASE_BASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
-const EASE_ARC = 'cubic-bezier(0.32, 0.04, 0.2, 1)';
+const EASE_IN_OUT = 'cubic-bezier(0.65, 0, 0.35, 1)';
+// Leaves the centre promptly (clearing the copy's space) and lands softly.
+const EASE_DEPART = 'cubic-bezier(0.45, 0, 0.2, 1)';
 const MAX_WAIT_FOR_TOOTH = 900;
+
+// Perspective for the tooth's flight: a point at depth z appears at
+// PERSPECTIVE / (PERSPECTIVE - z) of its size. BACK_Z reads as roughly a fifth
+// of the settled size; FRONT_Z sits just in front of the screen plane.
+const PERSPECTIVE = 1200;
+const BACK_Z = -5200;
+
+// Where the entrance doors sit in the clinic photo (fractions of the image).
+const ENTRANCE = { u: 0.745, v: 0.62 };
+
+// The photo's intro states. Settled is the CSS default: scale(1.06), no clip.
+const PHOTO_CLOSED = { clipPath: 'inset(100% 0% 0% 0%)', transform: 'scale(1.16)' };
+const PHOTO_OPEN = { clipPath: 'inset(0% 0% 0% 0%)', transform: 'scale(1.1)' };
+const PHOTO_SETTLED = { clipPath: 'inset(0% 0% 0% 0%)', transform: 'scale(1.06)' };
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const finished = (anim) => anim?.finished?.catch(() => {}) ?? Promise.resolve();
+const atTime = (anim, targetMs) =>
+  new Promise((resolve) => {
+    if (!anim) {
+      resolve();
+      return;
+    }
+    const check = () => {
+      const t = Number(anim.currentTime ?? 0);
+      if (anim.playState === 'finished' || anim.playState === 'idle' || t >= targetMs) {
+        resolve();
+        return;
+      }
+      requestAnimationFrame(check);
+    };
+    requestAnimationFrame(check);
+  });
+
+const depthTransform = (dx, dy, z) => {
+  // translate3d offsets are projected by the same factor as the size, so
+  // divide them back out to land on the intended screen offset.
+  const k = (PERSPECTIVE - z) / PERSPECTIVE;
+  return `perspective(${PERSPECTIVE}px) translate3d(${(dx * k).toFixed(1)}px, ${(dy * k).toFixed(1)}px, ${z.toFixed(0)}px)`;
+};
+const depthForScale = (scale) => PERSPECTIVE - PERSPECTIVE / scale;
+
+/** Screen point of a spot in an object-fit: cover image, or null when cropped away. */
+function photoPoint(img, { u, v }) {
+  if (!img || !img.naturalWidth) return null;
+  const rect = img.getBoundingClientRect();
+  const s = Math.max(rect.width / img.naturalWidth, rect.height / img.naturalHeight);
+  const cw = img.naturalWidth * s;
+  const ch = img.naturalHeight * s;
+  const [px = '50%', py = '50%'] = getComputedStyle(img).objectPosition.split(' ');
+  const fx = px.endsWith('%') ? parseFloat(px) / 100 : 0.5;
+  const fy = py.endsWith('%') ? parseFloat(py) / 100 : 0.5;
+  const x = rect.left + (rect.width - cw) * fx + u * cw;
+  const y = rect.top + (rect.height - ch) * fy + v * ch;
+  const vw = window.innerWidth || 1280;
+  const vh = window.innerHeight || 800;
+  if (x < vw * 0.08 || x > vw * 0.92 || y < vh * 0.2 || y > vh * 0.9) return null;
+  return { x, y };
+}
 
 /**
  * @param {{ toothReady?: Promise<object|null> }} options
@@ -27,6 +90,7 @@ export function runHomeIntro({ toothReady = Promise.resolve(null) } = {}) {
   const brandLockup = document.getElementById('heroBrandLockup');
   const monument = document.getElementById('heroMonument');
   const buildingWrap = document.getElementById('heroBuildingWrap');
+  const buildingImg = buildingWrap?.querySelector('img');
   const bgVeil = document.getElementById('heroBgVeil');
   const heroCopy = document.getElementById('heroCopy');
   const heroFoot = document.getElementById('heroFoot');
@@ -36,6 +100,11 @@ export function runHomeIntro({ toothReady = Promise.resolve(null) } = {}) {
   const replayBtn = document.getElementById('heroReplayBtn');
 
   if (!hero || !buildingWrap || !toothStage) return;
+
+  if (window.__dcIntroFailsafe) {
+    clearTimeout(window.__dcIntroFailsafe);
+    window.__dcIntroFailsafe = 0;
+  }
 
   let controller = null;
   toothReady.then((c) => {
@@ -65,36 +134,42 @@ export function runHomeIntro({ toothReady = Promise.resolve(null) } = {}) {
 
   const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
-  // Skip cleanly cross-transitions into the settled hero state without abrupt jumps.
+  // Skip freezes whatever frame is on screen and eases from it to the settled
+  // hero, so nothing jumps however early it is pressed.
   const skipCurrent = () => {
     if (!root.classList.contains('is-intro')) return;
     activeRunId += 1;
     removeSkipListeners();
-    root.classList.add('is-intro-header-ready', 'is-intro-tooth-front', 'is-intro-settling');
-    clearTracked();
 
-    const settleAnims = [
-      buildingWrap.animate(
-        [{ transform: 'translate3d(0, 6%, 0) scale(1.03)' }, { transform: 'translate3d(0, 2%, 0) scale(1.06)' }],
-        { duration: 420, easing: EASE_BASE, fill: 'forwards' }
-      ),
-      bgVeil?.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 420, easing: EASE_BASE, fill: 'forwards' }),
-      heroCopy?.animate(
-        [
-          { opacity: 0, transform: 'translate3d(0, 14px, 0)' },
-          { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-        ],
-        { duration: 420, easing: EASE_BASE, fill: 'forwards' }
-      ),
-      heroFoot?.animate(
-        [
-          { opacity: 0, transform: 'translate3d(0, 12px, 0)' },
-          { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-        ],
-        { duration: 420, easing: EASE_BASE, fill: 'forwards' }
-      ),
-      toothHotspot?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: EASE_BASE, fill: 'forwards' }),
-    ].filter(Boolean);
+    const frozen = [
+      [buildingWrap, ['transform', 'clipPath'], PHOTO_SETTLED],
+      [bgVeil, ['opacity'], { opacity: 1 }],
+      [monument, ['opacity', 'transform'], { opacity: 0, transform: 'translate3d(0, -16px, 0)' }],
+      [brandIntro, ['opacity'], { opacity: 0 }],
+      [toothStage, ['opacity', 'transform'], { opacity: 1, transform: depthTransform(0, 0, 0) }],
+      [heroCopy, ['opacity', 'transform'], { opacity: 1, transform: 'translate3d(0, 0, 0)' }],
+      [heroFoot, ['opacity', 'transform'], { opacity: 1, transform: 'translate3d(0, 0, 0)' }],
+      [toothHotspot, ['opacity', 'transform'], { opacity: 1, transform: 'translate3d(0, 0, 0)' }],
+    ]
+      .filter(([el]) => el)
+      .map(([el, props, to]) => {
+        const cs = getComputedStyle(el);
+        const from = {};
+        for (const prop of props) {
+          const value = cs[prop];
+          if (value && value !== 'none') from[prop] = value;
+        }
+        const target = {};
+        for (const prop of Object.keys(from)) target[prop] = to[prop];
+        return [el, from, target];
+      });
+
+    clearTracked();
+    root.classList.add('is-intro-header-ready', 'is-intro-settling');
+
+    const settleAnims = frozen
+      .filter(([, from]) => Object.keys(from).length)
+      .map(([el, from, to]) => el.animate([from, to], { duration: 460, easing: EASE_BASE, fill: 'forwards' }));
 
     controller?.pulseSpin?.(2.4);
     Promise.all(settleAnims.map(finished)).then(() => {
@@ -145,39 +220,20 @@ export function runHomeIntro({ toothReady = Promise.resolve(null) } = {}) {
     const brandMark = brandLockup?.querySelector('.hero-brand-mark');
     const brandLetters = [...(brandLockup?.querySelectorAll('.hero-brand-word span') || [])];
 
-    // Establish deterministic t=0 keyframes via WAAPI so nothing flashes before its beat.
-    track(
-      buildingWrap.animate(
-        [{ transform: 'translate3d(0, 104%, 0) scale(1.02)' }, { transform: 'translate3d(0, 104%, 0) scale(1.02)' }],
-        { duration: 1, fill: 'forwards' }
-      )
-    );
-    if (bgVeil) {
-      track(bgVeil.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'forwards' }));
-    }
-    if (monument) {
-      track(monument.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'forwards' }));
-    }
-    if (heroCopy) {
-      track(heroCopy.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'forwards' }));
-    }
-    if (heroFoot) {
-      track(heroFoot.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'forwards' }));
-    }
-    if (toothHotspot) {
-      track(toothHotspot.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'forwards' }));
-    }
-    track(toothStage.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'forwards' }));
+    // Hold every layer at its t=0 state so nothing flashes before its beat.
+    const hold = (el, frame) => el && track(el.animate([frame, frame], { duration: 1, fill: 'forwards' }));
+    hold(buildingWrap, PHOTO_CLOSED);
+    hold(bgVeil, { opacity: 0 });
+    hold(monument, { opacity: 0 });
+    hold(heroCopy, { opacity: 0 });
+    hold(heroFoot, { opacity: 0 });
+    hold(toothHotspot, { opacity: 0 });
+    hold(toothStage, { opacity: 0 });
 
-    // ---------------- BEAT 1: Centered Brand Lockup Reveal ----------------
+    // ---------------- BEAT 1: Centred brand lockup ----------------
     if (brandIntro && brandLockup) {
-      track(brandIntro.animate([{ opacity: 1 }, { opacity: 1 }], { duration: 1, fill: 'forwards' }));
-      track(
-        brandLockup.animate(
-          [{ transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 }, { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 }],
-          { duration: 1, fill: 'forwards' }
-        )
-      );
+      hold(brandIntro, { opacity: 1 });
+      hold(brandLockup, { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 });
       if (brandMark) {
         track(
           brandMark.animate(
@@ -206,7 +262,7 @@ export function runHomeIntro({ toothReady = Promise.resolve(null) } = {}) {
       if (aborted()) return;
     }
 
-    // ---------------- BEAT 2: Brand Docks to Navbar + Building Emerges Upward ----------------
+    // ---------------- BEAT 2: Lockup docks; the clinic photo opens ----------------
     if (brandIntro && brandLockup) {
       const headerBrand = document.querySelector('.site-header .brand');
       const fromRect = brandLockup.getBoundingClientRect();
@@ -226,12 +282,11 @@ export function runHomeIntro({ toothReady = Promise.resolve(null) } = {}) {
             { duration: 760, easing: EASE_BASE, fill: 'forwards' }
           )
         );
-        wait(460).then(() => {
+        atTime(dockAnim, 460).then(() => {
           if (aborted()) return;
           root.classList.add('is-intro-header-ready');
           track(brandIntro.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: EASE_BASE, fill: 'forwards' }));
         });
-        void dockAnim;
       } else {
         root.classList.add('is-intro-header-ready');
         track(brandIntro.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 360, easing: EASE_BASE, fill: 'forwards' }));
@@ -240,19 +295,12 @@ export function runHomeIntro({ toothReady = Promise.resolve(null) } = {}) {
       root.classList.add('is-intro-header-ready');
     }
 
-    // Building rises majestically upward from below the bottom of the screen
-    const buildingRise = track(
-      buildingWrap.animate(
-        [
-          { transform: 'translate3d(0, 104%, 0) scale(1.02)' },
-          { transform: 'translate3d(0, 21%, 0) scale(1)' },
-        ],
-        { duration: 1420, easing: EASE_OUT_EXPO, fill: 'forwards' }
-      )
+    const photoOpen = track(
+      buildingWrap.animate([PHOTO_CLOSED, PHOTO_OPEN], { duration: 1500, easing: EASE_OUT_EXPO, fill: 'forwards' })
     );
 
-    // ---------------- BEAT 3: Clinic Name Reveals Above the Building ----------------
-    await wait(640);
+    // ---------------- BEAT 3: Title card over the photo ----------------
+    await atTime(photoOpen, 480);
     if (aborted()) return;
 
     if (monument) {
@@ -281,150 +329,113 @@ export function runHomeIntro({ toothReady = Promise.resolve(null) } = {}) {
       }
     }
 
-    await finished(buildingRise);
+    await finished(photoOpen);
     if (aborted()) return;
-    await wait(320);
-    if (aborted()) return;
-
-    // ---------------- BEAT 4: 3D Rotating Tooth Emerges Behind Building -> Floats Right ----------------
-    await Promise.race([toothReady.catch(() => null), wait(MAX_WAIT_FOR_TOOTH)]);
+    await Promise.all([wait(380), Promise.race([toothReady.catch(() => null), wait(MAX_WAIT_FOR_TOOTH)])]);
     if (aborted()) return;
 
+    // ---------------- BEAT 4: The molar comes from the back to the front ----------------
     const vw = window.innerWidth || 1280;
     const vh = window.innerHeight || 800;
     const compact = vw <= 900;
 
-    // Measure #toothStage's natural settled right-side berth (before applying spatial transform)
-    const settledRect = toothStage.getBoundingClientRect();
-    const settledCx = settledRect.left + settledRect.width / 2;
-    const settledCy = settledRect.top + settledRect.height / 2;
+    // The stage's settled berth, measured before any transform is applied to it.
+    const home = toothStage.getBoundingClientRect();
+    const homeX = home.left + home.width / 2;
+    const homeY = home.top + home.height / 2;
 
-    // Start hidden behind the solid lower-center of the building (z-index 3 < building z-index 4)
-    const startDx = vw * 0.51 - settledCx;
-    const startDy = vh * 0.74 - settledCy;
+    const origin = photoPoint(buildingImg, ENTRANCE) || { x: vw * 0.5, y: vh * 0.6 };
+    const front = { x: vw * 0.5, y: vh * (compact ? 0.52 : 0.54) };
+    // Large enough to read as "in front", never wider than the screen allows.
+    const frontScale = Math.max(1.08, Math.min(compact ? 1.18 : 1.24, (vh * 0.7) / Math.max(home.height, 1), (vw * 0.92) / Math.max(home.width, 1)));
+    const frontZ = depthForScale(frontScale);
 
-    // Crest right above the building's central curved saddle so emergence from behind is unmistakable
-    const crestDx = vw * (compact ? 0.52 : 0.56) - settledCx;
-    const crestDy = vh * (compact ? 0.34 : 0.28) - settledCy;
+    const backFrame = depthTransform(origin.x - homeX, origin.y - homeY, BACK_Z);
+    const frontFrame = depthTransform(front.x - homeX, front.y - homeY, frontZ);
 
-    // Showcase float toward the right side of the viewport
-    const floatDx = vw * (compact ? 0.66 : 0.81) - settledCx;
-    const floatDy = vh * (compact ? 0.39 : 0.34) - settledCy;
+    controller?.pulseSpin?.(5.2);
 
-    const toothFlightDuration = 1580;
-    controller?.pulseSpin?.(4.6);
-
-    const toothEmerge = track(
+    const flightDuration = 1500;
+    const toothForward = track(
       toothStage.animate(
         [
-          { opacity: 1, transform: `translate3d(${startDx.toFixed(1)}px, ${startDy.toFixed(1)}px, 0) scale(0.52)` },
-          {
-            opacity: 1,
-            transform: `translate3d(${crestDx.toFixed(1)}px, ${crestDy.toFixed(1)}px, 0) scale(0.88)`,
-            offset: 0.46,
-          },
-          {
-            opacity: 1,
-            transform: `translate3d(${floatDx.toFixed(1)}px, ${floatDy.toFixed(1)}px, 0) scale(1.12)`,
-          },
+          { opacity: 0, transform: backFrame },
+          { opacity: 1, offset: 0.24 },
+          { opacity: 1, transform: frontFrame },
         ],
-        { duration: toothFlightDuration, easing: EASE_ARC, fill: 'forwards' }
+        { duration: flightDuration, easing: EASE_BASE, fill: 'forwards' }
       )
     );
 
-    // Promote tooth z-index in front of the building right as it clears the curved roofline
-    wait(Math.round(toothFlightDuration * 0.46)).then(() => {
-      if (aborted()) return;
-      root.classList.add('is-intro-tooth-front');
-    });
+    // The photo dims a little as the tooth comes forward: a focus pull.
+    if (bgVeil) {
+      track(bgVeil.animate([{ opacity: 0 }, { opacity: 0.55 }], { duration: flightDuration, easing: EASE_IN_OUT, fill: 'forwards' }));
+    }
 
-    await finished(toothEmerge);
+    // The title gives way before the tooth grows into its space.
+    if (monument) {
+      track(
+        monument.animate(
+          [
+            { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+            { opacity: 0, transform: 'translate3d(0, -16px, 0)' },
+          ],
+          { duration: 560, delay: 380, easing: EASE_BASE, fill: 'forwards' }
+        )
+      );
+    }
+
+    await finished(toothForward);
     if (aborted()) return;
-    await wait(220);
+    await wait(320);
     if (aborted()) return;
 
-    // ---------------- BEAT 5: Building Becomes Background & Tooth Animates Back to Right Side ----------------
+    // ---------------- BEAT 5: The molar takes its place; the hero settles ----------------
     root.classList.add('is-intro-settling');
     removeSkipListeners();
 
     controller?.pulseSpin?.(2.6);
 
-    const buildingSettle = track(
-      buildingWrap.animate(
+    const settleDuration = 1150;
+    const toothHome = track(
+      toothStage.animate(
         [
-          { transform: 'translate3d(0, 21%, 0) scale(1)' },
-          { transform: 'translate3d(0, 2%, 0) scale(1.06)' },
+          { opacity: 1, transform: frontFrame },
+          { opacity: 1, transform: depthTransform(0, 0, 0) },
         ],
-        { duration: 1180, easing: EASE_BASE, fill: 'forwards' }
+        { duration: settleDuration, easing: EASE_DEPART, fill: 'forwards' }
       )
+    );
+
+    const photoSettle = track(
+      buildingWrap.animate([PHOTO_OPEN, PHOTO_SETTLED], { duration: settleDuration, easing: EASE_BASE, fill: 'forwards' })
     );
 
     const veilIn = bgVeil
-      ? track(bgVeil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1080, easing: EASE_BASE, fill: 'forwards' }))
+      ? track(bgVeil.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: 900, easing: EASE_BASE, fill: 'forwards' }))
       : null;
 
-    const monumentOut = monument
-      ? track(
-          monument.animate(
-            [
-              { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
-              { opacity: 0, transform: 'translate3d(0, -28px, 0) scale(1.03)' },
-            ],
-            { duration: 680, easing: EASE_BASE, fill: 'forwards' }
+    const rise = (el, distance, delay, duration) =>
+      el
+        ? track(
+            el.animate(
+              [
+                { opacity: 0, transform: `translate3d(0, ${distance}px, 0)` },
+                { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+              ],
+              { duration, delay, easing: EASE_OUT_EXPO, fill: 'forwards' }
+            )
           )
-        )
-      : null;
+        : null;
 
-    const toothDock = track(
-      toothStage.animate(
-        [
-          { opacity: 1, transform: `translate3d(${floatDx.toFixed(1)}px, ${floatDy.toFixed(1)}px, 0) scale(1.12)` },
-          { opacity: 1, transform: 'translate3d(0px, 0px, 0) scale(1)' },
-        ],
-        { duration: 1180, easing: EASE_BASE, fill: 'forwards' }
-      )
-    );
+    const copyIn = rise(heroCopy, 28, 380, 860);
+    const hotspotIn = rise(toothHotspot, 12, 640, 700);
+    const footIn = rise(heroFoot, 20, 480, 820);
 
-    const copyIn = heroCopy
-      ? track(
-          heroCopy.animate(
-            [
-              { opacity: 0, transform: 'translate3d(0, 28px, 0)' },
-              { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-            ],
-            { duration: 860, delay: 180, easing: EASE_OUT_EXPO, fill: 'forwards' }
-          )
-        )
-      : null;
-
-    const hotspotIn = toothHotspot
-      ? track(
-          toothHotspot.animate(
-            [
-              { opacity: 0, transform: 'translate3d(16px, 12px, 0)' },
-              { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-            ],
-            { duration: 760, delay: 340, easing: EASE_OUT_EXPO, fill: 'forwards' }
-          )
-        )
-      : null;
-
-    const footIn = heroFoot
-      ? track(
-          heroFoot.animate(
-            [
-              { opacity: 0, transform: 'translate3d(0, 20px, 0)' },
-              { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-            ],
-            { duration: 820, delay: 380, easing: EASE_OUT_EXPO, fill: 'forwards' }
-          )
-        )
-      : null;
-
-    await Promise.all([buildingSettle, veilIn, monumentOut, toothDock, copyIn, hotspotIn, footIn].map(finished));
+    await Promise.all([toothHome, photoSettle, veilIn, copyIn, hotspotIn, footIn].map(finished));
     if (aborted()) return;
 
-    // Release WAAPI fill-forwards animations cleanly so native CSS & responsive layout govern rest state
+    // Release the fill-forwards animations so CSS and the responsive layout own the rest state.
     resetIntroClasses();
     clearTracked();
   }

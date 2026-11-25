@@ -38,8 +38,11 @@
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
-/* ---------- World tokens (same values as body.home-ap) ---------- */
-body.ap-page {
+/* ---------- World tokens (same values as body.home-ap) ----------
+   .ap-scope opts one region of a site-wide page into this world (the signed-out
+   Patient Portal gate) without restyling the rest of that page. */
+body.ap-page,
+.ap-scope {
   --ap-stone: #EEF2F0;      /* cool porcelain stone ground */
   --ap-white: #FFFFFF;
   --ap-mist: #E1EAE6;       /* sage-mist plates */
@@ -65,11 +68,13 @@ body.ap-page {
   accent-color: var(--ap-teal);
   scrollbar-color: #9DB2AD var(--ap-stone);
 }
-body.ap-page ::selection {
+body.ap-page ::selection,
+.ap-scope ::selection {
   background: var(--ap-ink);
   color: var(--ap-on-dark);
 }
-body.ap-page :focus-visible {
+body.ap-page :focus-visible,
+.ap-scope :focus-visible {
   outline: 2px solid var(--ap-teal);
   outline-offset: 3px;
 }
@@ -325,6 +330,109 @@ body.ap-page .sample-badge {
   color: var(--ap-ink);
 }
 
+/* ---------- Step path: numbered nodes joined by a hairline spine ----------
+   ol.path[data-scroll-path] > li.path-step > .path-node + .path-body.
+   assets/js/components/scroll-path.js lights each node (.is-lit) as it passes
+   a reading line and fills the connector after it (--seg, 0 to 1) in teal,
+   the colour of progress. The current step (.is-current) is filled teal. */
+.path-title {
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--ap-ink);
+  font: 600 1rem/1.4 var(--ap-sans);
+  color: var(--ap-ink);
+}
+.path {
+  margin: 0;
+  padding: 2rem 0 0;
+  list-style: none;
+}
+.path-step {
+  --node: 3rem;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--node) minmax(0, 1fr);
+  column-gap: 1.5rem;
+  padding-bottom: clamp(32px, 3.5vw, 48px);
+}
+.path-step:last-child {
+  padding-bottom: 0;
+}
+/* Connector: a hairline from this node down to the next, with a teal fill
+   drawn over it from the top as the reader scrolls. */
+.path-step:not(:last-child)::before,
+.path-step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--node) + 6px);
+  bottom: 6px;
+  left: calc(var(--node) / 2 - 0.5px);
+  width: 1px;
+}
+.path-step:not(:last-child)::before {
+  background: var(--ap-rule);
+}
+.path-step:not(:last-child)::after {
+  width: 2px;
+  left: calc(var(--node) / 2 - 1px);
+  background: var(--ap-teal);
+  transform: scaleY(var(--seg, 0));
+  transform-origin: top;
+}
+.path-node {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--node);
+  height: var(--node);
+  border: 1px solid var(--ap-rule);
+  border-radius: 50%;
+  background: var(--ap-stone);
+  color: var(--ap-ink-2);
+  font: 400 1.375rem/1 var(--ap-serif);
+  transition:
+    border-color 400ms var(--ap-ease),
+    color 400ms var(--ap-ease),
+    background-color 400ms var(--ap-ease);
+}
+.path-step.is-lit .path-node {
+  border-color: var(--ap-ink);
+  color: var(--ap-ink);
+}
+.path-step.is-current .path-node {
+  border-color: var(--ap-teal);
+  background: var(--ap-teal);
+  color: #FFFFFF;
+}
+.path-body {
+  padding-top: 0.55rem;
+}
+.path-body :is(h2, h3) {
+  font: 400 clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem)/1.25 var(--ap-serif);
+  color: var(--ap-ink);
+  text-wrap: balance;
+}
+.path-body p {
+  max-width: 44ch;
+  margin-top: 0.5rem;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--ap-ink-2);
+}
+.path-here {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.5rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  background: var(--ap-mist);
+  color: var(--ap-teal-deep);
+  font: 600 0.75rem/1.2 var(--ap-sans);
+  letter-spacing: 0.01em;
+  vertical-align: 0.2em;
+  white-space: nowrap;
+}
+
 /* ---------- Closing band: Deep Spruce ---------- */
 .ap-close {
   padding-block: clamp(88px, 11vw, 176px);
@@ -426,7 +534,8 @@ body.ap-page label {
   .ap-btn,
   .ap-btn svg,
   .ap-link,
-  .ap-plate picture img {
+  .ap-plate picture img,
+  .path-node {
     transition: none;
   }
   .ap-btn:hover svg,

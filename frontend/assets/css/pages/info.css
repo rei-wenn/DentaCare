@@ -1,0 +1,167 @@
+/* DentaCare - Information pages in the Apothecary Editorial world
+   (editorial.css): Privacy Policy and Terms of Care (body.doc-page) and the
+   404 page (body.lost-page). Ruled ledgers instead of cards; Marcellus for
+   headings and names, Manrope for everything read or pressed. */
+
+/* =====================================================================
+   Privacy and Terms: a ruled two-column ledger (heading | text)
+   ===================================================================== */
+/* The ledger's own spruce rule closes the page head, so the head drops its rule. */
+.doc-page .ap-page-head-inner {
+  border-bottom: 0;
+}
+.doc-body {
+  padding-block: 0 clamp(72px, 9vw, 144px);
+}
+.doc-list {
+  border-top: 1px solid var(--ap-ink);
+}
+.doc-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 1rem clamp(32px, 6vw, 112px);
+  align-items: baseline;
+  padding-block: clamp(28px, 3.5vw, 48px);
+  border-bottom: 1px solid var(--ap-rule);
+}
+.doc-row h2 {
+  max-width: 14ch;
+  font: 400 clamp(1.625rem, 1.3rem + 1vw, 2.25rem)/1.12 var(--ap-serif);
+  letter-spacing: -0.005em;
+  color: var(--ap-ink);
+  text-wrap: balance;
+}
+.doc-row p {
+  max-width: 60ch;
+  font-size: 1.125rem;
+  line-height: 1.7;
+  color: var(--ap-ink-2);
+}
+
+.doc-close {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 1rem clamp(32px, 6vw, 112px);
+  align-items: center;
+  padding-top: clamp(32px, 4vw, 56px);
+}
+.doc-close > p {
+  max-width: 22ch;
+  font: 400 1.375rem/1.25 var(--ap-serif);
+  color: var(--ap-ink);
+}
+.doc-close .ap-actions {
+  gap: 0.75rem 2rem;
+}
+
+/* =====================================================================
+   404: the page head, then a ruled index of places to go
+   ===================================================================== */
+.lost-head .ap-page-head-inner {
+  border-bottom: 0;
+}
+.lost-body {
+  padding-block: 0 clamp(72px, 9vw, 144px);
+}
+.lost-list {
+  display: grid;
+  border-top: 1px solid var(--ap-ink);
+}
+.lost-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr) auto;
+  align-items: center;
+  gap: 1rem clamp(24px, 4vw, 64px);
+  min-height: 6.5rem;
+  padding-block: 1.25rem;
+  border-bottom: 1px solid var(--ap-rule);
+  color: var(--ap-ink);
+  text-decoration: none;
+}
+.lost-row-name {
+  font: 400 clamp(1.5rem, 1.2rem + 1vw, 2.25rem)/1.1 var(--ap-serif);
+  transition: transform 500ms var(--ap-ease);
+}
+.lost-row-text {
+  max-width: 46ch;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--ap-ink-2);
+}
+.lost-row-arrow {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--ap-ink);
+  border-radius: 50%;
+  transition:
+    background-color 300ms var(--ap-ease),
+    border-color 300ms var(--ap-ease),
+    color 300ms var(--ap-ease);
+}
+.lost-row-arrow svg {
+  transition: transform 500ms var(--ap-ease);
+}
+.lost-row:hover .lost-row-name,
+.lost-row:focus-visible .lost-row-name {
+  transform: translateX(0.5rem);
+}
+.lost-row:hover .lost-row-arrow,
+.lost-row:focus-visible .lost-row-arrow {
+  border-color: var(--ap-teal);
+  background: var(--ap-teal);
+  color: #FFFFFF;
+}
+.lost-row:hover .lost-row-arrow svg,
+.lost-row:focus-visible .lost-row-arrow svg {
+  transform: translateX(2px);
+}
+.lost-row:focus-visible {
+  outline-offset: -2px;
+}
+
+/* =====================================================================
+   Responsive
+   ===================================================================== */
+@media (max-width: 900px) {
+  .doc-row,
+  .doc-close {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .doc-row h2 {
+    max-width: none;
+  }
+}
+@media (max-width: 760px) {
+  .lost-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.35rem 1rem;
+    min-height: 0;
+  }
+  .lost-row-name {
+    grid-column: 1;
+  }
+  .lost-row-text {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .lost-row-arrow {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lost-row-name,
+  .lost-row-arrow,
+  .lost-row-arrow svg {
+    transition: none;
+  }
+  .lost-row:hover .lost-row-name,
+  .lost-row:focus-visible .lost-row-name,
+  .lost-row:hover .lost-row-arrow svg,
+  .lost-row:focus-visible .lost-row-arrow svg {
+    transform: none;
+  }
+}

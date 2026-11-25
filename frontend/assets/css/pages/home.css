@@ -310,14 +310,14 @@ body.home-ap .close .ap-link:hover {
 }
 
 /* =====================================================================
-   1. Cinematic Hero:
+   1. Cinematic Hero (choreography in components/home-intro.js):
       - Beat 1-2: Brand lockup reveals center-screen, then docks to top bar
-      - Beat 2-3: Cutout clinic building emerges upward from bottom; monumental
-        "DentaCare Clinic" reveals above the building
-      - Beat 4: Existing 3D rotating molar emerges from behind the building and
-        floats toward the right side
-      - Beat 5 (Settled): Building expands into the veiled hero background while
-        the 3D molar animates back into its right-side stage beside hero copy
+      - Beat 2-3: The clinic's exterior photo opens upward from the bottom
+        edge; "DentaCare Clinic" settles over it as a title card
+      - Beat 4: The 3D molar travels in perspective from the back of the
+        scene (the clinic entrance) to the front and middle of the screen
+      - Beat 5 (Settled): The photo settles under the veil while the molar
+        glides to its stage beside the hero copy
    ===================================================================== */
 .hero {
   position: relative;
@@ -337,24 +337,24 @@ body.home-ap .close .ap-link:hover {
   pointer-events: none;
   overflow: hidden;
 }
+/* closest-side gradients reach full transparency inside their own box, so the
+   light never shows an oval edge on the dark field. */
 .hero-sky-glow {
   position: absolute;
-  top: -10%;
+  top: -24%;
   left: 50%;
-  width: min(1180px, 130vw);
-  height: 78vh;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 38%, rgba(34, 166, 179, 0.28), rgba(28, 74, 76, 0.24) 46%, rgba(7, 22, 25, 0) 76%);
+  width: min(1500px, 150vw);
+  height: 96vh;
+  background: radial-gradient(closest-side, rgba(34, 166, 179, 0.22), rgba(28, 74, 76, 0.12) 55%, rgba(7, 22, 25, 0) 100%);
   transform: translate3d(-50%, 0, 0);
 }
 .hero-horizon-glow {
   position: absolute;
-  bottom: 4%;
+  bottom: -18%;
   left: 50%;
-  width: min(1040px, 115vw);
-  height: 54vh;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 68%, rgba(158, 230, 200, 0.2), rgba(14, 124, 130, 0.14) 48%, rgba(7, 22, 25, 0) 76%);
+  width: min(1300px, 140vw);
+  height: 70vh;
+  background: radial-gradient(closest-side, rgba(158, 230, 200, 0.12), rgba(14, 124, 130, 0.08) 55%, rgba(7, 22, 25, 0) 100%);
   transform: translate3d(-50%, 0, 0);
 }
 
@@ -401,13 +401,13 @@ html.is-intro .hero-brand-intro {
   color: #9EE6C8;
 }
 
-/* Layer 2 (Intro Beat 3-4): Monumental clinic name revealed above the building */
+/* Layer 3 (Intro Beat 3-4): the clinic name as a title card over the photo */
 .hero-monument {
   position: absolute;
   top: clamp(82px, 12vh, 142px);
   left: 0;
   right: 0;
-  z-index: 2;
+  z-index: 3;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -426,45 +426,44 @@ html.is-intro .hero-monument {
   padding-block: 4px;
   font-family: var(--hp-serif);
   font-weight: 400;
-  font-size: clamp(2.5rem, 7.6vw, 6.5rem);
-  line-height: 1.02;
-  letter-spacing: -0.02em;
+  font-size: clamp(2.25rem, 5.4vw, 4.75rem);
+  line-height: 1.05;
+  letter-spacing: -0.015em;
   color: #F4FAFA;
-  text-shadow: 0 12px 40px rgba(5, 16, 19, 0.55);
+  text-wrap: balance;
+  text-shadow: 0 8px 32px rgba(5, 16, 19, 0.6);
 }
 .hero-monument-line {
   display: block;
 }
-.hero-monument-sub {
-  margin-top: 12px;
-  color: #9EE6C8;
-  font: 600 0.75rem/1rem var(--hp-sans);
-  letter-spacing: 0.28em;
-  text-transform: uppercase;
-}
 
-/* Cutout clinic building:
-   - Settled default: z-index 1 (behind veil, copy, and 3D tooth)
-   - Intro Beat 2-4: z-index 4 (foreground monolith in front of emerging tooth!) */
+/* The clinic exterior photo (Layer 1): full bleed behind the veil, copy and
+   tooth. Its 1.06 scale is the headroom the scroll parallax moves inside
+   (3% per edge, see wireParallax). The top shade keeps the header and the
+   intro title readable over the daylight sky. */
 .hero-building-wrap {
   position: absolute;
   inset: 0;
   z-index: 1;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
   pointer-events: none;
-  transform-origin: 50% 100%;
-  transform: translate3d(0, 2%, 0) scale(1.06);
-  will-change: transform;
+  transform: scale(1.06);
+  will-change: transform, clip-path;
 }
+/* Closed from the first paint while the intro is armed, so the photo never
+   flashes before the script opens it. */
 html.is-intro:not(.is-intro-settling) .hero-building-wrap {
-  z-index: 4;
+  clip-path: inset(100% 0% 0% 0%);
+}
+.hero-building-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(7, 22, 25, 0.78) 0%, rgba(7, 22, 25, 0.46) 26%, rgba(7, 22, 25, 0.08) 56%, rgba(7, 22, 25, 0.3) 100%);
 }
 .hero-building-pic {
   display: block;
   width: 100%;
-  height: 88%;
+  height: 100%;
   transform: translate3d(0, var(--parallax-y, 0px), 0);
 }
 .hero-building-img {
@@ -472,8 +471,8 @@ html.is-intro:not(.is-intro-settling) .hero-building-wrap {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 0%;
-  filter: drop-shadow(0 -16px 42px rgba(4, 14, 17, 0.62));
+  /* Keep the sign and the entrance in frame on wide screens */
+  object-position: 50% 62%;
 }
 
 /* Layer 2: Directional spruce architectural veil over the settled background building */
@@ -482,9 +481,11 @@ html.is-intro:not(.is-intro-settling) .hero-building-wrap {
   inset: 0;
   z-index: 2;
   pointer-events: none;
+  /* Near-solid behind the copy so the photo's signage never reads through the
+     text; the entrance and the tooth's stage stay lit on the right. */
   background:
-    linear-gradient(98deg, rgba(7, 22, 25, 0.9) 0%, rgba(7, 22, 25, 0.78) 44%, rgba(7, 22, 25, 0.36) 76%, rgba(7, 22, 25, 0.54) 100%),
-    linear-gradient(180deg, rgba(7, 22, 25, 0.56) 0%, rgba(7, 22, 25, 0.18) 38%, rgba(7, 22, 25, 0.9) 100%);
+    linear-gradient(98deg, rgba(7, 22, 25, 0.98) 0%, rgba(7, 22, 25, 0.97) 50%, rgba(7, 22, 25, 0.62) 63%, rgba(7, 22, 25, 0.32) 82%, rgba(7, 22, 25, 0.46) 100%),
+    linear-gradient(180deg, rgba(7, 22, 25, 0.5) 0%, rgba(7, 22, 25, 0.12) 36%, rgba(7, 22, 25, 0.9) 100%);
   opacity: 1;
   will-change: opacity;
 }
@@ -492,9 +493,8 @@ html.is-intro:not(.is-intro-settling) .hero-bg-veil {
   opacity: 0;
 }
 
-/* Note: .hero-inner, .hero-main, and .hero-visual intentionally create NO local
-   stacking context so #toothStage can sit behind .hero-building-wrap (z-index 3 < 4)
-   during emergence and promote in front (z-index 6) once it clears the roofline. */
+/* .hero-inner, .hero-main and .hero-visual create no stacking context, so the
+   tooth stage (z 6) layers against the photo, veil and title directly. */
 .hero-inner {
   display: flex;
   flex-direction: column;
@@ -531,8 +531,8 @@ html.is-intro:not(.is-intro-settling) .hero-bg-veil {
   transform-origin: 50% 50%;
   will-change: transform, opacity;
 }
-html.is-intro:not(.is-intro-tooth-front) .tooth-stage {
-  z-index: 3;
+html.is-intro:not(.is-intro-settling) .tooth-stage {
+  opacity: 0;
 }
 .tooth-stage.is-dragging {
   cursor: grabbing;
@@ -1583,6 +1583,10 @@ body.home-ap .site-footer {
   .hero-main {
     grid-template-columns: minmax(0, 1fr);
   }
+  .hero-bg-veil {
+    background:
+      linear-gradient(180deg, rgba(7, 22, 25, 0.9) 0%, rgba(7, 22, 25, 0.85) 44%, rgba(7, 22, 25, 0.5) 70%, rgba(7, 22, 25, 0.92) 100%);
+  }
   .split {
     gap: 40px;
   }
@@ -1590,11 +1594,11 @@ body.home-ap .site-footer {
     gap: 16px;
   }
   .tooth-stage {
-    height: clamp(280px, 68vw, 420px);
+    height: clamp(260px, 64vw, 400px);
   }
   .tooth-hotspot {
-    align-self: center;
-    margin-top: -12px;
+    align-self: flex-start;
+    margin-top: -8px;
   }
   .tooth-hotspot-pin {
     display: none;
@@ -1603,7 +1607,7 @@ body.home-ap .site-footer {
     flex-direction: column;
     align-items: flex-start;
     gap: 24px;
-    padding-right: 0;
+    padding-right: 76px;
   }
   .faq-head,
   .split-head {
@@ -1640,16 +1644,20 @@ body.home-ap .site-footer {
   .hero-inner {
     gap: 24px;
     padding-top: calc(var(--header-h) + 32px);
-    padding-bottom: 88px;
+    padding-bottom: 32px;
+  }
+  .tooth-hotspot {
+    max-width: calc(100% - 76px);
   }
   .hero-monument {
     top: clamp(76px, 11vh, 112px);
   }
   .hero-monument-name {
-    font-size: clamp(2.125rem, 9.5vw, 3.25rem);
+    font-size: clamp(2rem, 8.6vw, 3rem);
   }
   .hero-building-img {
-    object-position: 52% 0%;
+    /* Portrait crops keep the sign and the entrance, not the billboard */
+    object-position: 48% 50%;
   }
   .hero-title,
   .tagline-text,
@@ -1753,7 +1761,7 @@ body.home-ap .site-footer {
     transform: none;
   }
   .hero-building-wrap {
-    transform: translate3d(0, 2%, 0) scale(1.06);
+    transform: scale(1.06);
   }
   .hero-brand-intro,
   .hero-monument,

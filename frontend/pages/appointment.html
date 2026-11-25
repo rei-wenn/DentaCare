@@ -8,139 +8,210 @@
     <meta name="description" content="DentaCare Clinic: gentle, organized dental care with easy appointment scheduling." />
 
     <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="preload" href="assets/fonts/marcellus-400-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="assets/css/base.css" />
     <link rel="stylesheet" href="assets/css/layout.css" />
     <link rel="stylesheet" href="assets/css/components.css" />
+    <link rel="stylesheet" href="assets/css/editorial.css" />
     <link rel="stylesheet" href="assets/css/pages/booking.css" />
 
     <script type="importmap">
       { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
     </script>
   </head>
-  <body class="app-page">
+  <body class="ap-page booking-page">
     <div id="header-slot"></div>
     <main id="main-content">
-      <section class="booking-hero">
-        <h1 id="bookingTitle">Book an appointment</h1>
-        <p id="bookingSubtitle">Choose your dentist, service and schedule.</p>
+      <!-- Page head: title and lead (reschedule mode rewrites both) -->
+      <section class="ap-page-head booking-head" aria-labelledby="bookingTitle" data-reveal>
+        <div class="ap-wrap">
+          <div class="ap-page-head-inner">
+            <div>
+              <h1 class="ap-h1" id="bookingTitle">Book an appointment</h1>
+              <p class="ap-lead" id="bookingSubtitle">Choose a dentist, a treatment and an open time. The clinic desk confirms every request.</p>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- Shown to visitors who are not signed in -->
-      <section class="gate" id="gate" hidden>
-        <h2>You need an account to book</h2>
-        <p id="gateMsg">
-          Create a free account first so the clinic can confirm your visit and keep your appointments in one place.
-        </p>
-        <div class="row">
-          <a class="btn btn-solid" href="account/signup.html">Create an account</a>
-          <a class="btn btn-ghost" href="account/login.html?next=pages/appointment.html">I already have one, log in</a>
-        </div>
-      </section>
-
-      <section class="booking" id="bookingArea" hidden>
-        <div class="booking-card">
-          <!-- Animated 3-step stepper -->
-          <div class="stepper" id="bookingStepper" aria-label="Booking progress">
-            <div class="stepper-track">
-              <div class="stepper-fill" id="stepperFill"></div>
+      <section class="booking-gate" id="gate" aria-labelledby="gateTitle" hidden data-reveal>
+        <div class="ap-wrap gate-grid">
+          <div class="gate-copy">
+            <h2 class="ap-h3" id="gateTitle">Start with a free patient account</h2>
+            <p class="gate-text" id="gateMsg">
+              The clinic confirms each visit to a named patient, so booking begins with an account. It also keeps your visits, reminders and receipts in one place.
+            </p>
+            <div class="ap-actions">
+              <a class="ap-btn ap-btn--primary" href="account/signup.html?next=pages/appointment.html">
+                <span>Create an account</span>
+                <svg width="18" height="18" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg>
+              </a>
+              <a class="ap-link" href="account/login.html?next=pages/appointment.html">I already have an account</a>
             </div>
-            <ol class="stepper-steps">
-              <li class="stepper-step is-active" data-step="1">
-                <span class="stepper-num">1</span>
-                <span>Choose slot</span>
+            <p class="gate-alt">Rather talk to someone first? <a href="pages/contact.html">Contact the clinic desk</a></p>
+          </div>
+
+          <figure class="ap-plate gate-plate">
+            <picture>
+              <source type="image/webp" srcset="assets/images/photos/sterilizationArea-480.webp 480w, assets/images/photos/sterilizationArea-960.webp 960w, assets/images/photos/sterilizationArea-1440.webp 1440w" sizes="(max-width: 900px) 92vw, 44vw" />
+              <img src="assets/images/photos/sterilizationArea-960.jpg" width="960" height="717" decoding="async" loading="lazy" alt="The sterilization room: autoclaves on a long counter, wood cabinets and a hand-wash sink" data-parallax="0.04" />
+            </picture>
+            <figcaption>The sterilization room</figcaption>
+          </figure>
+
+          <div class="gate-path-wrap">
+            <h2 class="path-title" id="pathTitle">How booking works</h2>
+            <ol class="path" aria-labelledby="pathTitle" data-scroll-path>
+              <li class="path-step is-current" aria-current="step">
+                <span class="path-node" aria-hidden="true">1</span>
+                <div class="path-body">
+                  <h3>Create your account <span class="path-here">You are here</span></h3>
+                  <p>Email and a password, or continue with Google. You do this once.</p>
+                </div>
               </li>
-              <li class="stepper-step" data-step="2">
-                <span class="stepper-num">2</span>
-                <span>Review</span>
+              <li class="path-step">
+                <span class="path-node" aria-hidden="true">2</span>
+                <div class="path-body">
+                  <h3>Choose a dentist, treatment and time</h3>
+                  <p>Open times come straight from the clinic schedule, Monday to Saturday.</p>
+                </div>
               </li>
-              <li class="stepper-step" data-step="3">
-                <span class="stepper-num">3</span>
-                <span>Done</span>
+              <li class="path-step">
+                <span class="path-node" aria-hidden="true">3</span>
+                <div class="path-body">
+                  <h3>Review and send your request</h3>
+                  <p>Check the details and add a note for your dentist if you like.</p>
+                </div>
+              </li>
+              <li class="path-step">
+                <span class="path-node" aria-hidden="true">4</span>
+                <div class="path-body">
+                  <h3>The clinic confirms</h3>
+                  <p>Your visit shows as Pending until the front desk confirms it. Status emails tell you when it changes.</p>
+                </div>
               </li>
             </ol>
           </div>
-
-          <div class="form-status info" id="rescheduleBanner" hidden></div>
-
-          <h2 id="formHeading">Appointment details</h2>
-          <form id="bookForm" novalidate>
-            <label for="dentist">
-              Dentist
-              <select id="dentist">
-                <option value="">Choose a dentist</option>
-              </select>
-            </label>
-
-            <label for="service">
-              Service
-              <select id="service">
-                <option value="">Choose a service</option>
-              </select>
-            </label>
-
-            <div class="date-section">
-              <div class="date-section-head">
-                <span class="field-label">Choose a date (next 14 days)</span>
-                <label class="native-date-wrap" for="date">
-                  <span class="sr-only">Or pick any calendar date</span>
-                  <input type="date" id="date" />
-                </label>
-              </div>
-              <div class="date-strip" id="dateStrip" role="listbox" aria-label="Next 14 calendar days"></div>
-            </div>
-
-            <div class="slot-section">
-              <div class="slot-section-head">
-                <span class="field-label">Available times (Asia/Manila)</span>
-                <span class="badge" id="slotEndBadge" hidden></span>
-              </div>
-              <input type="hidden" id="time" value="" />
-              <div class="slot-groups" id="slotGroups" aria-live="polite"></div>
-            </div>
-
-            <label for="notes">
-              Notes (optional)
-              <textarea id="notes" rows="3" placeholder="Any sensitivity, goals, or questions for your dentist"></textarea>
-            </label>
-
-            <p class="form-msg" id="bookMsg" role="alert"></p>
-            <div class="row" id="alts"></div>
-            <button class="btn btn-solid" type="submit" id="reviewBtn">Review appointment</button>
-          </form>
-
-          <div id="review" hidden>
-            <h2 id="reviewHeading">Confirm appointment</h2>
-            <div class="reschedule-compare" id="rescheduleCompare" hidden></div>
-            <dl class="summary" id="summary"></dl>
-            <div class="row">
-              <button class="btn btn-solid" type="button" id="confirmBtn">Confirm appointment</button>
-              <button class="btn btn-ghost" type="button" id="editBtn">Edit</button>
-            </div>
-          </div>
-
-          <div id="done" hidden>
-            <span class="status-pill status-pill--pending" id="doneStatusPill">Pending confirmation</span>
-            <h2 id="doneHeading" style="margin-top: 0.65rem;">Appointment requested</h2>
-            <p id="doneEmailNote">It is saved as Pending until the clinic confirms it.</p>
-            <dl class="summary" id="doneSummary"></dl>
-            <div class="row done-actions">
-              <a class="btn btn-solid" id="gcalBtn" href="#" target="_blank" rel="noopener">Add to Google Calendar</a>
-              <button class="btn btn-ghost" type="button" id="icsBtn">Download .ics</button>
-              <a class="btn btn-ghost" href="account/portal.html">View in My Appointments</a>
-            </div>
-          </div>
         </div>
+      </section>
 
-        <aside class="booking-card">
-          <div class="aside-head">
-            <h2>Your appointments</h2>
-            <a class="link-btn" href="account/portal.html">Open Portal &rarr;</a>
+      <section class="booking" id="bookingArea" aria-label="Book a visit" hidden>
+        <div class="ap-wrap booking-grid">
+          <div class="booking-card booking-main">
+            <!-- 3-step progress -->
+            <div class="stepper" id="bookingStepper" aria-label="Booking progress">
+              <ol class="stepper-steps">
+                <li class="stepper-step is-active" data-step="1">
+                  <span class="stepper-num">1</span>
+                  <span>Choose a time</span>
+                </li>
+                <li class="stepper-step" data-step="2">
+                  <span class="stepper-num">2</span>
+                  <span>Review</span>
+                </li>
+                <li class="stepper-step" data-step="3">
+                  <span class="stepper-num">3</span>
+                  <span>Done</span>
+                </li>
+              </ol>
+              <div class="stepper-track" aria-hidden="true">
+                <div class="stepper-fill" id="stepperFill"></div>
+              </div>
+            </div>
+
+            <div class="form-status info" id="rescheduleBanner" hidden></div>
+
+            <div class="booking-pane" id="formPane">
+              <h2 class="booking-title" id="formHeading">Appointment details</h2>
+              <form id="bookForm" novalidate>
+                <fieldset class="booking-set">
+                  <legend>Who and what</legend>
+                  <div class="booking-pair">
+                    <label for="dentist">
+                      Dentist
+                      <select id="dentist">
+                        <option value="">Choose a dentist</option>
+                      </select>
+                    </label>
+
+                    <label for="service">
+                      Treatment
+                      <select id="service">
+                        <option value="">Choose a treatment</option>
+                      </select>
+                    </label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="booking-set date-section">
+                  <legend>Day</legend>
+                  <div class="date-section-head">
+                    <span class="field-label">The next 14 days</span>
+                    <label class="native-date-wrap" for="date">
+                      <span class="native-date-label">Another date</span>
+                      <input type="date" id="date" />
+                    </label>
+                  </div>
+                  <div class="date-strip" id="dateStrip" role="listbox" aria-label="Next 14 calendar days"></div>
+                </fieldset>
+
+                <fieldset class="booking-set slot-section">
+                  <legend>Time</legend>
+                  <div class="slot-section-head">
+                    <span class="field-label">Open times, Manila time</span>
+                    <span class="slot-end" id="slotEndBadge" hidden></span>
+                  </div>
+                  <input type="hidden" id="time" value="" />
+                  <div class="slot-groups" id="slotGroups" aria-live="polite"></div>
+                </fieldset>
+
+                <fieldset class="booking-set">
+                  <legend>A note for your dentist</legend>
+                  <label for="notes">
+                    <span class="sr-only">Notes (optional)</span>
+                    <textarea id="notes" rows="3" placeholder="Optional: sensitivity, goals, or questions"></textarea>
+                  </label>
+                </fieldset>
+
+                <p class="form-msg" id="bookMsg" role="alert"></p>
+                <div class="row" id="alts"></div>
+                <button class="ap-btn ap-btn--primary booking-submit" type="submit" id="reviewBtn">Review appointment</button>
+              </form>
+            </div>
+
+            <div class="booking-pane" id="review" hidden>
+              <h2 class="booking-title" id="reviewHeading">Confirm appointment</h2>
+              <div class="reschedule-compare" id="rescheduleCompare" hidden></div>
+              <dl class="summary" id="summary"></dl>
+              <div class="ap-actions">
+                <button class="ap-btn ap-btn--primary" type="button" id="confirmBtn">Confirm appointment</button>
+                <button class="ap-link" type="button" id="editBtn">Edit details</button>
+              </div>
+            </div>
+
+            <div class="booking-pane" id="done" hidden>
+              <span class="status-pill status-pill--pending" id="doneStatusPill">Pending confirmation</span>
+              <h2 class="booking-title" id="doneHeading">Appointment requested</h2>
+              <p class="booking-done-note" id="doneEmailNote">It is saved as Pending until the clinic confirms it.</p>
+              <dl class="summary" id="doneSummary"></dl>
+              <div class="ap-actions done-actions">
+                <a class="ap-btn ap-btn--primary" id="gcalBtn" href="#" target="_blank" rel="noopener">Add to Google Calendar</a>
+                <button class="ap-btn ap-btn--outline" type="button" id="icsBtn">Download .ics</button>
+                <a class="ap-link" href="account/portal.html">View in My Appointments</a>
+              </div>
+            </div>
           </div>
-          <ul class="appt-list" id="myAppts" aria-live="polite"></ul>
-        </aside>
+
+          <aside class="booking-aside" aria-labelledby="myApptsTitle">
+            <div class="aside-head">
+              <h2 id="myApptsTitle">Your appointments</h2>
+              <a class="ap-link" href="account/portal.html">Open Portal</a>
+            </div>
+            <ul class="appt-list" id="myAppts" aria-live="polite"></ul>
+          </aside>
+        </div>
       </section>
     </main>
 
@@ -157,6 +228,7 @@
 
     <script type="module" src="assets/js/components/site-layout.js"></script>
     <script type="module" src="assets/js/components/header-auth.js"></script>
+    <script type="module" src="assets/js/components/scroll-path.js"></script>
     <script type="module" src="assets/js/pages/booking.js"></script>
   </body>
 </html>

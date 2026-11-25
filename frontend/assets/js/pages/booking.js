@@ -419,7 +419,7 @@ async function initBooking() {
 
     fillSummary($('summary'), [
       ['Dentist', draft.dentistName],
-      ['Service', `${draft.serviceName} (${draft.durationMinutes} mins)`],
+      ['Treatment', `${draft.serviceName} (${draft.durationMinutes} mins)`],
       ['Date', fmtDate(draft.date)],
       ['Time', `${draft.time} – ${formatEndTime(draft.startsAt, draft.durationMinutes)}`],
       ['Notes', draft.notes || 'None'],
@@ -461,7 +461,7 @@ async function initBooking() {
 
       fillSummary($('doneSummary'), [
         ['Dentist', draft.dentistName],
-        ['Service', draft.serviceName],
+        ['Treatment', draft.serviceName],
         ['Date', fmtDate(draft.date)],
         ['Time', `${draft.time} – ${formatEndTime(draft.startsAt, draft.durationMinutes)}`],
       ]);

@@ -176,16 +176,19 @@ function wireMobileMenu(header) {
 // (#taglineRevealText) keep their own choreography in home.js.
 const LINE_TEXT_SELECTOR =
   'h1:not(.hero-title), h2:not(#taglineRevealText), h3, .lp-lead, .section-sub, .page-hero p, .about-text p, .mv p, .problem-item p, .benefit-item p, .proof-row p, .values-grid p, .final-cta-inner p, .cta-band p, .service p, .lp-card p, .dentist p, .gallery-grid figcaption, ' +
-  '.ap-h1, .ap-h2, .ap-h3, .ap-lead, .promises h3, .promises p, .how-steps h3, .how-steps p, .close-title, .close-text, .ap-close-text, .values-ledger p, .note-list p, .auth-aside-list li';
+  '.ap-h1, .ap-h2, .ap-h3, .ap-lead, .promises h3, .promises p, .how-steps h3, .how-steps p, .close-title, .close-text, .ap-close-text, .values-ledger p, .note-list p, .auth-aside-list li, ' +
+  '.gate-text, .path-body p, .doc-row p, .doc-close p, .lost-row-text';
 
 const LINE_GROUP_SELECTOR =
   '.lp-head, .problem-item, .benefit-item, .editorial-media-stage, .service, .how-steps > li, .timeline-box, .proof-row, .faq-head, .faq-item, .final-cta-card, .about-text, .about-photo, .mv > div, .dentist, .gallery-grid > figure, .values-grid > div, .services-toolbar, .contact-info, .map, #inquiryForm, ' +
   '.section-head, .split-copy, .promises > li, .index-row, .plate, .visit-head, .timeline-tabs, .visit-panels, .close-inner, ' +
-  '.ap-section-head, .ap-plate, .ap-close-inner, .about-story-copy, .values-ledger > li, .note-list > li, .inquiry-copy';
+  '.ap-section-head, .ap-plate, .ap-close-inner, .about-story-copy, .values-ledger > li, .note-list > li, .inquiry-copy, ' +
+  '.gate-copy, .path-step, .doc-row, .doc-close, .lost-row, .portal-gate-row';
 
 // Groups whose lines carry the motion on their own (no extra group fade/lift).
 const TEXT_ONLY_GROUP_SELECTOR =
-  '.lp-head, .faq-head, .about-text, .mv > div, .values-grid > div, .section-head, .split-copy, .visit-head, .ap-section-head, .about-story-copy, .inquiry-copy';
+  '.lp-head, .faq-head, .about-text, .mv > div, .values-grid > div, .section-head, .split-copy, .visit-head, .ap-section-head, .about-story-copy, .inquiry-copy, ' +
+  '.path-step, .doc-row';
 
 let isSplittingLines = false;
 
@@ -450,6 +453,21 @@ export function wireScrollReveal() {
 
   targets.forEach((section) => prepareSection(section));
 
+  // Sections that start [hidden] (a gate shown only after the sign-in check)
+  // could not be measured into lines yet; prepare them the moment they show,
+  // before the observer's first callback can mark them visible.
+  if (typeof MutationObserver !== 'undefined') {
+    const shown = new MutationObserver((records) => {
+      for (const { target } of records) {
+        if (target.hidden || target.dataset.reveal === 'visible') continue;
+        prepareSection(target);
+      }
+    });
+    targets
+      .filter((section) => section.hidden)
+      .forEach((section) => shown.observe(section, { attributes: true, attributeFilter: ['hidden'] }));
+  }
+
   // Watch dynamically hydrated grids (#homeServiceGrid, #servicesGrid, #teamGrid)
   if (typeof MutationObserver !== 'undefined') {
     const dynamicGrids = document.querySelectorAll('#homeServiceGrid, #servicesGrid, #teamGrid');
@@ -474,6 +492,16 @@ export function wireScrollReveal() {
       });
       dynamicGrids.forEach((g) => mo.observe(g, { childList: true }));
     }
+  }
+
+  // Lines measured before the web fonts arrived break in the wrong places once
+  // Manrope and Marcellus swap in (ragged one-word lines on phones): measure again.
+  if (document.fonts && document.fonts.status !== 'loaded') {
+    document.fonts.ready.then(() => {
+      targets.forEach((section) => {
+        if (!section.hidden) prepareSection(section, true);
+      });
+    });
   }
 
   // Re-split visual lines on viewport width change so responsive line wrapping stays exact

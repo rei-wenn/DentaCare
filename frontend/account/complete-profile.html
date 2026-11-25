@@ -9,71 +9,91 @@
     <meta name="description" content="DentaCare Clinic: gentle, organized dental care with easy appointment scheduling." />
 
     <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="preload" href="assets/fonts/marcellus-400-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="assets/css/base.css" />
     <link rel="stylesheet" href="assets/css/layout.css" />
     <link rel="stylesheet" href="assets/css/components.css" />
+    <link rel="stylesheet" href="assets/css/editorial.css" />
     <link rel="stylesheet" href="assets/css/pages/account.css" />
 
     <script type="importmap">
       { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
     </script>
   </head>
-  <body>
+  <body class="ap-page auth-editorial">
     <!-- PART 1: Site header (injected by assets/js/components/site-layout.js) -->
     <div id="header-slot"></div>
     <main class="auth-page" id="main-content">
-      <section class="auth-card" id="profileCard" hidden>
-        <h1>Complete your profile</h1>
-        <p class="auth-sub">
-          One quick step so our dental team knows who is booking.
-        </p>
+      <div class="auth-shell">
+        <aside class="auth-aside" aria-label="About this step">
+          <figure class="auth-aside-plate">
+            <picture>
+              <source type="image/webp" srcset="assets/images/photos/treatmentRoom-480.webp 480w, assets/images/photos/treatmentRoom-960.webp 960w" sizes="(max-width: 900px) 0px, 40vw" />
+              <img src="assets/images/photos/treatmentRoom-960.jpg" width="960" height="717" decoding="async" loading="lazy" alt="A calm treatment room with soft lighting" />
+            </picture>
+          </figure>
+          <div class="auth-aside-body">
+            <p class="auth-aside-title">One step before your first booking.</p>
+            <ul class="auth-aside-list">
+              <li>Your name tells the clinic who is booking</li>
+              <li>Phone and age are optional</li>
+              <li>You can change these later in your Patient Portal</li>
+            </ul>
+            <p class="auth-aside-motto">Where Healthy Smiles Begin</p>
+          </div>
+        </aside>
 
-        <div class="google-preview">
-          <img id="googleAvatar" class="google-avatar" alt="Google profile photo" referrerpolicy="no-referrer" hidden />
-          <div class="google-meta">
-            <span>Signed in with Google</span>
-            <strong id="googleEmail"></strong>
-          </div>
-        </div>
+        <section class="auth-card" id="profileCard" hidden>
+          <h1>Complete your profile</h1>
+          <p class="auth-sub">
+            One quick step so our dental team knows who is booking.
+          </p>
 
-        <form id="profileForm" novalidate>
-          <div class="field">
-            <label for="username">Username</label>
-            <input type="text" id="username" autocomplete="username" maxlength="20" spellcheck="false" />
-            <p class="field-hint">3–20 letters, numbers or underscores.</p>
-            <p class="field-msg" id="username-msg" aria-live="polite"></p>
-          </div>
-          <div class="field">
-            <label for="fullName">Full name</label>
-            <input type="text" id="fullName" autocomplete="name" maxlength="80" placeholder="Maria Santos" />
-            <p class="field-msg" id="fullName-msg" aria-live="polite"></p>
-          </div>
-          <div class="field-row">
-            <div class="field">
-              <label for="phone">Phone (optional)</label>
-              <input type="tel" id="phone" autocomplete="tel" maxlength="24" placeholder="+63 9XX XXX XXXX" />
-            </div>
-            <div class="field">
-              <label for="age">Age (optional)</label>
-              <input type="number" id="age" min="0" max="120" placeholder="28" />
-              <p class="field-msg" id="age-msg" aria-live="polite"></p>
+          <div class="google-preview">
+            <img id="googleAvatar" class="google-avatar" alt="Google profile photo" referrerpolicy="no-referrer" hidden />
+            <div class="google-meta">
+              <span>Signed in with Google</span>
+              <strong id="googleEmail"></strong>
             </div>
           </div>
-          <div class="form-status" id="status" role="alert"></div>
-          <button class="btn btn-solid btn-block" type="submit" id="submitBtn">Save and continue</button>
-        </form>
 
-        <p class="auth-alt">Not you? <button type="button" class="link-btn" id="logoutBtn">Log out</button></p>
-      </section>
+          <form id="profileForm" novalidate>
+            <div class="field">
+              <label for="username">Username</label>
+              <input type="text" id="username" autocomplete="username" maxlength="20" spellcheck="false" />
+              <p class="field-hint">3–20 letters, numbers or underscores.</p>
+              <p class="field-msg" id="username-msg" aria-live="polite"></p>
+            </div>
+            <div class="field">
+              <label for="fullName">Full name</label>
+              <input type="text" id="fullName" autocomplete="name" maxlength="80" placeholder="Maria Santos" />
+              <p class="field-msg" id="fullName-msg" aria-live="polite"></p>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="phone">Phone (optional)</label>
+                <input type="tel" id="phone" autocomplete="tel" maxlength="24" placeholder="+63 9XX XXX XXXX" />
+              </div>
+              <div class="field">
+                <label for="age">Age (optional)</label>
+                <input type="number" id="age" min="0" max="120" placeholder="28" />
+                <p class="field-msg" id="age-msg" aria-live="polite"></p>
+              </div>
+            </div>
+            <div class="form-status" id="status" role="alert"></div>
+            <button class="ap-btn ap-btn--primary auth-submit" type="submit" id="submitBtn">Save and continue</button>
+          </form>
 
-      <!-- Shown while checking the sign-in, or if Google sign-in failed -->
-      <section class="auth-card" id="waitCard">
-        <h1 id="waitTitle">Signing you in…</h1>
-        <div class="form-status" id="waitStatus" role="alert"></div>
-      </section>
+          <p class="auth-alt">Not you? <button type="button" class="link-btn" id="logoutBtn">Log out</button></p>
+        </section>
+
+        <!-- Shown while checking the sign-in, or if Google sign-in failed -->
+        <section class="auth-card auth-wait" id="waitCard">
+          <h1 id="waitTitle">Signing you in…</h1>
+          <div class="form-status" id="waitStatus" role="alert"></div>
+        </section>
+      </div>
     </main>
 
     <!-- PART 2: Site footer (injected by assets/js/components/site-layout.js) -->

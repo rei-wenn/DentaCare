@@ -8,52 +8,66 @@
     <meta name="description" content="How DentaCare Clinic stores and protects your patient account, dental appointments, and clinical records." />
 
     <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
-
+    <link rel="preload" href="assets/fonts/marcellus-400-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="assets/css/base.css" />
     <link rel="stylesheet" href="assets/css/layout.css" />
     <link rel="stylesheet" href="assets/css/components.css" />
+    <link rel="stylesheet" href="assets/css/editorial.css" />
+    <link rel="stylesheet" href="assets/css/pages/info.css" />
 
     <script type="importmap">
       { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
     </script>
   </head>
 
-  <body>
+  <body class="ap-page doc-page">
     <div id="header-slot"></div>
 
     <main id="main-content">
-      <section class="page-hero">
-        <h1 class="heading-2">Privacy Policy</h1>
-        <p class="body-3">How DentaCare Clinic keeps your contact details, visit schedule, and dental records safe.</p>
+      <section class="ap-page-head" aria-labelledby="docTitle" data-reveal>
+        <div class="ap-wrap">
+          <div class="ap-page-head-inner">
+            <div>
+              <h1 class="ap-h1" id="docTitle">Privacy Policy</h1>
+              <p class="ap-lead">How DentaCare Clinic keeps your contact details, visit schedule, and dental records safe.</p>
+            </div>
+          </div>
+        </div>
       </section>
 
-      <section class="page-content" style="max-width: 720px; margin: 0 auto; padding-bottom: 64px;">
-        <article class="panel" style="display: grid; gap: 24px;">
-          <div>
-            <h2 class="heading-5">Information we collect</h2>
-            <p class="body-3" style="margin-top: 8px; color: var(--muted);">
-              When you create a DentaCare patient account or book a visit, we collect your name, username, email address, phone number, and any clinical notes you choose to share for your dentist.
-            </p>
+      <section class="doc-body" aria-label="Policy" data-reveal>
+        <div class="ap-wrap">
+          <div class="doc-list">
+            <article class="doc-row" aria-labelledby="privCollect">
+              <h2 id="privCollect">Information we collect</h2>
+              <p>
+                When you create a DentaCare patient account or book a visit, we collect your name, username, email address, phone number, and any clinical notes you choose to share for your dentist.
+              </p>
+            </article>
+            <article class="doc-row" aria-labelledby="privUse">
+              <h2 id="privUse">How we use your details</h2>
+              <p>
+                Your details are used only to confirm appointments, send visit reminders, prepare your dentist before your slot, and maintain your treatment and billing records inside the Patient Portal.
+              </p>
+            </article>
+            <article class="doc-row" aria-labelledby="privAccess">
+              <h2 id="privAccess">Access and protection</h2>
+              <p>
+                Patient accounts are protected with row level database access rules so you can view only your own records and authorized clinic staff can manage scheduled care. You can update notification preferences or contact the clinic at any time to review your information.
+              </p>
+            </article>
           </div>
-          <div>
-            <h2 class="heading-5">How we use your details</h2>
-            <p class="body-3" style="margin-top: 8px; color: var(--muted);">
-              Your details are used only to confirm appointments, send visit reminders, prepare your dentist before your slot, and maintain your treatment and billing records inside the Patient Portal.
-            </p>
+
+          <div class="doc-close">
+            <p>Questions about the details the clinic keeps?</p>
+            <div class="ap-actions">
+              <a class="ap-link" href="pages/contact.html">Contact the clinic desk</a>
+              <a class="ap-link" href="pages/terms.html">Read the Terms of Care</a>
+              <a class="ap-link" href="index.html">Back to home</a>
+            </div>
           </div>
-          <div>
-            <h2 class="heading-5">Access and protection</h2>
-            <p class="body-3" style="margin-top: 8px; color: var(--muted);">
-              Patient accounts are protected with row level database access rules so you can view only your own records and authorized clinic staff can manage scheduled care. You can update notification preferences or contact the clinic at any time to review your information.
-            </p>
-          </div>
-          <div>
-            <a class="btn btn-solid button-md" href="index.html">Back to home</a>
-          </div>
-        </article>
+        </div>
       </section>
     </main>
 

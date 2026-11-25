@@ -1,315 +1,589 @@
-/* DentaCare - Booking page (pages/appointment.html) */
+/* DentaCare - Booking page (pages/appointment.html, body.ap-page.booking-page)
+   Apothecary Editorial world (editorial.css) applied to an operating surface:
+   a Marcellus page head over a spruce rule, then either the account gate
+   (signed out) or the booking form beside a ruled list of your appointments.
+   Teal stays on what acts or is chosen: the primary pills, the selected day
+   and time, the progress line and the current step. */
 
-.booking-hero {
-  padding: 2.6rem 5vw 2.4rem;
-  background: linear-gradient(180deg, var(--mint) 0%, var(--bg-canvas) 100%);
-  text-align: center;
+/* ---------- Page head ---------- */
+.booking-head .ap-page-head-inner {
+  padding-bottom: clamp(28px, 3.5vw, 48px);
 }
-.booking-hero h1 {
-  color: var(--ink);
-  font-size: clamp(1.7rem, 3vw, 2.15rem);
-  font-weight: 700;
-  letter-spacing: -0.015em;
-}
-.booking-hero p {
-  margin-top: 0.4rem;
-  color: var(--muted);
-  font-size: 0.95rem;
+.booking-head .ap-h1 {
+  max-width: none;
 }
 
-.booking {
+/* =====================================================================
+   1. Account gate (signed out)
+   ===================================================================== */
+.booking-gate {
+  padding-block: clamp(48px, 6vw, 96px) clamp(72px, 9vw, 144px);
+}
+.gate-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas:
+    "copy path"
+    "plate path";
+  grid-template-rows: auto 1fr;
+  column-gap: clamp(40px, 7vw, 128px);
+  row-gap: clamp(40px, 5vw, 72px);
   align-items: start;
-  gap: 1.5rem;
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 2rem 5vw 4rem;
+}
+.gate-copy {
+  grid-area: copy;
+}
+.gate-plate {
+  grid-area: plate;
+}
+.gate-path-wrap {
+  grid-area: path;
+}
+
+.gate-copy .ap-h3 {
+  max-width: 14ch;
+}
+.gate-text {
+  max-width: 44ch;
+  margin-top: 1.25rem;
+  font-size: 1.125rem;
+  line-height: 1.6;
+  color: var(--ap-ink-2);
+}
+.gate-copy .ap-actions {
+  margin-top: 2rem;
+}
+.gate-alt {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--ap-rule);
+  max-width: 44ch;
+  font-size: 0.9375rem;
+  color: var(--ap-ink-2);
+}
+.gate-alt a {
+  color: var(--ap-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+  transition:
+    color 300ms var(--ap-ease),
+    text-underline-offset 300ms var(--ap-ease);
+}
+.gate-alt a:hover {
+  color: var(--ap-teal-deep);
+  text-underline-offset: 0.18em;
+}
+
+.gate-plate picture {
+  aspect-ratio: 4 / 3;
+}
+
+/* The path sits level with the gate heading on wide screens. */
+.gate-path-wrap {
+  padding-top: 0.5rem;
+}
+
+/* =====================================================================
+   2. Booking (signed in)
+   ===================================================================== */
+.booking {
+  padding-block: clamp(40px, 5vw, 72px) clamp(72px, 9vw, 144px);
+}
+.booking-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.85fr);
+  align-items: start;
+  gap: clamp(28px, 4vw, 64px);
 }
 
 .booking-card {
-  padding: 1.45rem 1.5rem 1.6rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--bg-card);
-  box-shadow: var(--shadow-sm);
-}
-.booking-card h2 {
-  margin: 0 0 1rem;
-  color: var(--ink);
-  font-family: "Manrope", system-ui, sans-serif;
-  font-size: 1.08rem;
-  font-weight: 600;
-  line-height: 1.35;
-}
-.aside-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-.aside-head h2 {
-  margin: 0;
-}
-.aside-head .link-btn {
-  font-size: 0.85rem;
+  padding: clamp(22px, 3.2vw, 44px);
+  border: 1px solid var(--ap-rule);
+  border-radius: 12px;
+  background: var(--ap-white);
 }
 
-.booking-card label {
-  margin-bottom: 0.9rem;
-  color: var(--ink);
-  font-size: 0.85rem;
+.booking-title {
+  margin: 0 0 1.5rem;
+  font: 400 clamp(1.75rem, 1.4rem + 1vw, 2.25rem)/1.1 var(--ap-serif);
+  letter-spacing: -0.01em;
+  color: var(--ap-ink);
+  text-wrap: balance;
+}
+
+/* Step changes arrive from below and settle; the old pane is already gone. */
+@media (prefers-reduced-motion: no-preference) {
+  #bookForm:not([hidden]),
+  #review:not([hidden]),
+  #done:not([hidden]) {
+    animation: booking-pane-in 500ms var(--ap-ease) both;
+  }
+}
+@keyframes booking-pane-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* The form's heading leaves with the form. */
+#formPane:has(#bookForm[hidden]) {
+  display: none;
+}
+
+/* ---------- Progress ---------- */
+.stepper {
+  margin: 0 0 clamp(28px, 3.5vw, 44px);
+}
+.stepper-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0 0 0.9rem;
+  padding: 0;
+  list-style: none;
+}
+.stepper-step {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--ap-ink-2);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  transition: color 300ms var(--ap-ease);
+}
+.stepper-num {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--ap-rule);
+  border-radius: 50%;
+  background: var(--ap-white);
+  color: var(--ap-ink-2);
+  font: 400 1.125rem/1 var(--ap-serif);
+  transition:
+    background-color 300ms var(--ap-ease),
+    border-color 300ms var(--ap-ease),
+    color 300ms var(--ap-ease);
+}
+.stepper-step.is-active {
+  color: var(--ap-ink);
   font-weight: 600;
+}
+.stepper-step.is-active .stepper-num {
+  border-color: var(--ap-teal);
+  background: var(--ap-teal);
+  color: #FFFFFF;
+}
+.stepper-step.is-done {
+  color: var(--ap-ink);
+}
+.stepper-step.is-done .stepper-num {
+  border-color: var(--ap-ink);
+  color: var(--ap-ink);
+}
+.stepper-track {
+  position: relative;
+  height: 2px;
+  overflow: hidden;
+  background: var(--ap-mist);
+}
+.stepper-fill {
+  height: 100%;
+  width: var(--stepper-progress, 33%);
+  background: var(--ap-teal);
+  transition: width 600ms var(--ap-ease);
+}
+
+/* ---------- Form: ruled fieldsets ---------- */
+.booking-set {
+  min-width: 0;
+  margin: 0;
+  padding: 1.5rem 0 1.75rem;
+  border: 0;
+  border-top: 1px solid var(--ap-rule);
+}
+.booking-set:first-of-type {
+  border-top-color: var(--ap-ink);
+}
+.booking-set legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 1rem;
+  padding: 0;
+  font: 400 1.375rem/1.2 var(--ap-serif);
+  color: var(--ap-ink);
+}
+.booking-set legend + * {
+  clear: left;
+}
+.booking-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 1.25rem;
+}
+.booking-card label {
+  margin-bottom: 0;
+}
+.booking-card select,
+.booking-card textarea,
+.booking-card input:not([type="hidden"]) {
+  margin-top: 0.4rem;
+  font-size: 1rem;
+}
+.booking-card textarea {
+  min-height: 6.5rem;
 }
 .field-label {
   display: block;
-  color: var(--ink);
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-.booking-card input,
-.booking-card select,
-.booking-card textarea {
-  margin-top: 0.3rem;
-  padding: 0.55rem 0.7rem;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--bg-card);
-  font-size: 0.9rem;
-}
-.booking-card textarea {
-  resize: vertical;
-}
-.booking-card .btn {
-  min-height: var(--touch-min);
-  padding: 0.55rem 1rem;
-  border-width: 1.5px;
-  border-radius: var(--radius-sm);
-  font-size: 0.875rem;
-}
-.booking-card .form-msg {
-  font-size: 0.875rem;
-}
-.booking-card .row {
-  gap: 0.55rem;
+  color: var(--ap-ink-2);
+  font-size: 0.9375rem;
+  font-weight: 500;
 }
 
-/* ---------- 14-day Calendar Strip ---------- */
-.date-section {
-  margin-bottom: 1.15rem;
-}
-.date-section-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.55rem;
-}
-.native-date-wrap {
-  margin: 0 !important;
-}
-.native-date-wrap input[type="date"] {
-  width: auto;
-  margin: 0;
-  min-height: var(--touch-min);
-  padding: 0.4rem 0.65rem;
-  font-size: 0.85rem;
-}
-.date-strip {
-  display: flex;
-  gap: 0.45rem;
-  overflow-x: auto;
-  padding: 0.25rem 0.1rem 0.5rem;
-  scrollbar-width: thin;
-}
-.date-chip {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-width: 4.1rem;
-  min-height: 4.3rem;
-  padding: 0.45rem 0.5rem;
-  border: 1.5px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--bg-card);
-  color: var(--ink);
-  font: inherit;
-  cursor: pointer;
-  transition:
-    border-color var(--dur-fast) var(--ease-base),
-    background-color var(--dur-fast) var(--ease-base),
-    color var(--dur-fast) var(--ease-base),
-    box-shadow var(--dur-hover) var(--ease-base),
-    transform var(--dur-hover) var(--ease-base);
-}
-.date-chip:hover:not(:disabled) {
-  border-color: var(--teal);
-  background: var(--bg-tinted);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-sm);
-}
-.date-chip:active:not(:disabled) {
-  transform: scale(0.97);
-}
-.date-chip.is-selected,
-.date-chip.is-selected:hover:not(:disabled) {
-  border-color: var(--teal);
-  background: var(--teal);
-  color: var(--white);
-}
-.date-chip.is-today:not(.is-selected) {
-  border-color: #4FB3BE;
-}
-.date-chip:disabled {
-  opacity: 0.5;
-  background: var(--bg-tinted);
-  cursor: not-allowed;
-}
-.date-chip-day {
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  opacity: 0.85;
-}
-.date-chip-num {
-  font-size: 1.1rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-.date-chip-tag {
-  font-size: 0.75rem;
-  opacity: 0.85;
-}
-
-/* ---------- Grouped Time-Slot Pills ---------- */
-.slot-section {
-  margin-bottom: 1.15rem;
-}
+/* ---------- 14-day strip ---------- */
+.date-section-head,
 .slot-section-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.85rem;
+}
+.native-date-wrap {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 !important;
+}
+.native-date-label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ap-ink-2);
+}
+.booking-card .native-date-wrap input[type="date"] {
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.9375rem;
+}
+.date-strip {
+  display: flex;
   gap: 0.5rem;
-  margin-bottom: 0.6rem;
+  overflow-x: auto;
+  margin-inline: -0.25rem;
+  padding: 0.25rem 0.25rem 0.75rem;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: #9DB2AD transparent;
+}
+.date-chip {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.15rem;
+  min-width: 4.25rem;
+  min-height: 5.25rem;
+  padding: 0.5rem 0.4rem;
+  border: 1px solid var(--ap-rule);
+  border-radius: 4px;
+  background: var(--ap-white);
+  color: var(--ap-ink);
+  font: inherit;
+  scroll-snap-align: start;
+  cursor: pointer;
+  transition:
+    border-color 200ms var(--ap-ease),
+    background-color 200ms var(--ap-ease),
+    color 200ms var(--ap-ease);
+}
+.date-chip:hover:not(:disabled):not(.is-selected) {
+  border-color: var(--ap-ink);
+  background: var(--ap-stone);
+}
+.date-chip:active:not(:disabled) .date-chip-num {
+  transform: scale(0.94);
+}
+.date-chip.is-selected {
+  border-color: var(--ap-teal);
+  background: var(--ap-teal);
+  color: #FFFFFF;
+}
+.date-chip:disabled {
+  border-style: dashed;
+  background: transparent;
+  color: var(--ap-ink-2);
+  cursor: not-allowed;
+}
+.date-chip-day {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.date-chip-num {
+  font: 400 1.625rem/1.05 var(--ap-serif);
+  transition: transform 200ms var(--ap-ease);
+}
+.date-chip-tag {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--ap-ink-2);
+}
+.date-chip.is-today:not(.is-selected) .date-chip-tag {
+  color: var(--ap-teal-deep);
+  font-weight: 700;
+}
+.date-chip.is-selected .date-chip-tag {
+  color: #FFFFFF;
+}
+.date-chip:disabled .date-chip-num {
+  color: var(--ap-ink-2);
+}
+
+/* ---------- Time slots ---------- */
+.slot-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--ap-rule);
+  border-radius: 999px;
+  color: var(--ap-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.slot-end::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--ap-teal);
 }
 .slot-groups {
   display: grid;
-  gap: 0.9rem;
+  gap: 1.25rem;
 }
 .slot-group-title {
-  margin-bottom: 0.45rem;
-  color: var(--muted);
-  font-size: 0.8rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  margin-bottom: 0.6rem;
+  color: var(--ap-ink-2);
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 .slot-pill-grid {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+.booking-page .slot-pill {
+  min-width: 6.25rem;
+  border: 1px solid var(--ap-field);
+  background: var(--ap-white);
+  color: var(--ap-ink);
+  font: 600 0.9375rem/1 var(--ap-sans);
+  font-variant-numeric: tabular-nums;
+  box-shadow: none;
+}
+.booking-page .slot-pill:hover {
+  border-color: var(--ap-ink);
+  background: var(--ap-stone);
+  transform: none;
+  box-shadow: none;
+}
+.booking-page .slot-pill.is-selected,
+.booking-page .slot-pill[aria-pressed="true"] {
+  border-color: var(--ap-teal);
+  background: var(--ap-teal);
+  color: #FFFFFF;
+  box-shadow: none;
+  animation: booking-slot-press 300ms var(--ap-ease);
+}
+@keyframes booking-slot-press {
+  from {
+    transform: scale(0.95);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+.slot-groups .note {
+  padding: 1rem 1.1rem;
+  border-radius: 4px;
+  background: var(--ap-mist);
+  color: var(--ap-ink);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
 
-/* ---------- Review / Reschedule / Done ---------- */
+/* ---------- Submit, messages, alternatives ---------- */
+.booking-card .form-msg {
+  min-height: 1.4rem;
+  margin: 0 0 0.75rem;
+  font-size: 0.9375rem;
+}
 #alts {
+  flex-wrap: wrap;
+  gap: 0.5rem;
   margin-bottom: 1rem;
 }
-#review h2,
-#done h2 {
-  margin-top: 0;
+#alts:empty {
+  display: none;
 }
-#review > p,
-#done > p {
-  margin-bottom: 0.85rem;
-  color: var(--muted);
-  font-size: 0.9rem;
+#alts .btn {
+  min-height: 44px;
+  padding: 0 1.1rem;
+  border: 1px solid var(--ap-ink);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ap-ink);
+  font: 600 0.9375rem/1 var(--ap-sans);
+  box-shadow: none;
+}
+#alts .btn:hover {
+  background: var(--ap-ink);
+  color: var(--ap-on-dark);
+  transform: none;
+}
+.booking-submit {
+  min-width: 16rem;
+}
+.booking-page .form-status {
+  border-radius: 4px;
+}
+.booking-page .form-status.info {
+  border: 1px solid var(--ap-rule);
+  background: var(--ap-mist);
+  color: var(--ap-ink);
+}
+
+/* ---------- Review and done ---------- */
+.summary {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  margin: 0 0 2rem;
+  border-top: 1px solid var(--ap-ink);
+}
+.summary dt,
+.summary dd {
+  margin: 0;
+  padding: 0.95rem 0;
+  border-bottom: 1px solid var(--ap-rule);
+}
+.summary dt {
+  padding-right: 1rem;
+  color: var(--ap-ink-2);
+  font-size: 0.875rem;
+  font-weight: 500;
+  /* Same line box as the value beside it, so the two share a baseline. */
+  line-height: calc(1.0625rem * 1.5);
+}
+.summary dd {
+  color: var(--ap-ink);
+  font-size: 1.0625rem;
+  line-height: 1.5;
 }
 .reschedule-compare {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
-  margin-bottom: 1rem;
+  margin-bottom: 1.5rem;
 }
 .compare-box {
-  padding: 0.8rem 0.95rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  background: var(--bg-canvas);
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--ap-rule);
+  border-radius: 4px;
+  background: var(--ap-stone);
 }
 .compare-box--new {
-  border-color: var(--teal);
-  background: var(--bg-tinted);
+  border-color: var(--ap-teal);
+  background: var(--ap-white);
 }
 .compare-box strong {
   display: block;
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted);
+  color: var(--ap-ink-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.compare-box--new strong {
+  color: var(--ap-teal-deep);
 }
 .compare-box span {
   display: block;
-  margin-top: 0.2rem;
-  color: var(--ink);
-  font-weight: 600;
-  font-size: 0.9rem;
+  margin-top: 0.3rem;
+  color: var(--ap-ink);
+  font: 400 1.25rem/1.25 var(--ap-serif);
 }
-.summary {
-  margin: 0 0 1.25rem;
+#review .ap-actions,
+#done .ap-actions {
+  gap: 0.75rem 1.5rem;
 }
-.summary dt {
-  margin-top: 0.65rem;
-  color: var(--ink);
-  font-size: 0.82rem;
-  font-weight: 600;
+#done .status-pill {
+  margin-bottom: 1rem;
 }
-.summary dd {
-  margin: 0.1rem 0 0;
-  color: var(--muted);
-  font-size: 0.9rem;
+#done .booking-title {
+  margin-bottom: 0.75rem;
 }
-.done-actions {
-  margin-top: 1rem;
+.booking-done-note {
+  max-width: 52ch;
+  margin-bottom: 1.75rem;
+  color: var(--ap-ink-2);
+  font-size: 1rem;
+  line-height: 1.6;
 }
 
-/* ---------- "Your appointments" sidebar ---------- */
+/* ---------- Your appointments: a ruled list on stone, no card ---------- */
+.booking-aside {
+  position: sticky;
+  top: calc(var(--header-h, 68px) + 24px);
+}
+.aside-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--ap-ink);
+}
+.aside-head h2 {
+  font: 400 clamp(1.5rem, 1.3rem + 0.6vw, 1.875rem)/1.15 var(--ap-serif);
+  color: var(--ap-ink);
+}
+.aside-head .ap-link {
+  font-size: 0.9375rem;
+}
 .booking .appt-list {
   display: block;
   margin: 0;
   padding: 0;
+  list-style: none;
   color: inherit;
 }
 .booking .appt-list > li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.2rem 0.65rem;
-  padding: 0.85rem 0;
-  border-top: 1px solid var(--border-subtle);
+  gap: 0.2rem 1rem;
+  padding: 1.1rem 0;
+  border-bottom: 1px solid var(--ap-rule);
   border-radius: 0;
   background: transparent;
-  font-size: 0.875rem;
-  line-height: 1.5;
-}
-.booking .appt-list > li:first-child {
-  padding-top: 0;
-  border-top: 0;
-}
-.booking .appt-list > li:last-child {
-  padding-bottom: 0;
 }
 .appt-when {
-  color: var(--ink);
-  font-size: 0.9rem;
+  color: var(--ap-ink);
+  font-size: 1rem;
   font-weight: 600;
 }
 .appt-desc {
-  color: var(--muted);
-  font-size: 0.82rem;
+  color: var(--ap-ink-2);
+  font-size: 0.9375rem;
+  line-height: 1.5;
 }
 .appt-aside {
   display: flex;
@@ -317,91 +591,122 @@
   grid-column: 2;
   flex-direction: column;
   align-items: flex-end;
-  gap: 0.35rem;
+  gap: 0.25rem;
 }
 .appt-links {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.25rem;
 }
-.appt-resched {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--teal-dark);
-  text-decoration: underline;
-  text-underline-offset: 0.24em;
-  padding: 0.35rem 0.4rem;
-  transition:
-    color var(--dur-fast) var(--ease-base),
-    text-underline-offset var(--dur-fast) var(--ease-base);
-}
-.appt-resched:hover {
-  color: var(--ink);
-  text-underline-offset: 0.12em;
-}
+.appt-resched,
 .appt-cancel {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   margin: 0 !important;
-  padding: 0.35rem 0.5rem !important;
-  min-height: 36px;
+  padding: 0 0.45rem !important;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: 4px;
   background: none;
-  color: #b3261e;
-  font: inherit;
-  font-size: 0.8rem;
-  font-weight: 600;
+  font: 600 0.875rem/1 var(--ap-sans);
   text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
   cursor: pointer;
   transition:
-    background-color var(--dur-fast) var(--ease-base),
-    color var(--dur-fast) var(--ease-base);
+    color 200ms var(--ap-ease),
+    background-color 200ms var(--ap-ease),
+    text-underline-offset 200ms var(--ap-ease);
+}
+.appt-resched {
+  color: var(--ap-ink);
+}
+.appt-resched:hover {
+  color: var(--ap-teal-deep);
+  text-underline-offset: 0.18em;
+}
+.appt-cancel {
+  color: #B3261E;
 }
 .appt-cancel:hover {
-  background: #fdeceb;
-}
-.appt-cancel:focus-visible {
-  outline: 3px solid #f0a23b;
-  outline-offset: 2px;
+  background: #FDECEB;
 }
 .booking .appt-list > li.appt-empty {
   display: block;
-  padding: 0.4rem 0;
-  border-top: 0;
-  color: var(--muted);
+  padding: 1.25rem 0;
+  color: var(--ap-ink-2);
+  font-size: 0.9375rem;
 }
 .appt-note {
   grid-column: 1 / -1;
   margin: 0.25rem 0 0;
 }
 
+/* =====================================================================
+   Responsive
+   ===================================================================== */
 @media (max-width: 1000px) {
-  .booking {
+  .booking-grid {
     grid-template-columns: minmax(0, 1fr);
-    max-width: 680px;
+  }
+  .booking-aside {
+    position: static;
   }
 }
-@media (max-width: 760px) {
-  .booking-hero {
-    padding: 2rem 6vw 1.9rem;
+@media (max-width: 900px) {
+  .gate-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas:
+      "copy"
+      "path"
+      "plate";
   }
-  .booking {
-    padding: 1.5rem 5vw 3rem;
+  .gate-path-wrap {
+    padding-top: 0;
   }
-  .booking-card {
-    padding: 1.15rem 1.15rem 1.3rem;
-  }
+}
+@media (max-width: 600px) {
+  .booking-pair,
   .reschedule-compare {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .summary dt {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  .summary dd {
+    padding-top: 0.2rem;
+  }
+  .booking-submit,
+  #review .ap-btn,
+  #done .ap-btn {
+    width: 100%;
+  }
+  .gate-copy .ap-actions .ap-btn {
+    width: 100%;
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
   .date-chip,
+  .date-chip-num,
+  .stepper-step,
+  .stepper-num,
+  .stepper-fill,
+  .gate-alt a,
   .appt-resched,
   .appt-cancel {
     transition: none;
   }
-  .date-chip:hover:not(:disabled),
-  .date-chip:active:not(:disabled) {
+  .booking-page .slot-pill.is-selected,
+  .booking-page .slot-pill[aria-pressed="true"] {
+    animation: none;
+  }
+  .date-chip:active:not(:disabled) .date-chip-num {
     transform: none;
   }
 }

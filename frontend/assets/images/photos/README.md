@@ -6,7 +6,7 @@ spot keeps showing the placeholder, so the site never breaks.
 
 | File | Where it appears |
 |---|---|
-| `about.jpg` | Photo beside the welcome text (home, about) |
+| `about.jpg` | The clinic exterior: homepage hero backdrop (`about-960/1440/1920` .webp and .jpg) and the photo beside the welcome text (about) |
 | `checkup.jpg` | Check-up and Cleaning service card |
 | `fillings.jpg` | Fillings and Restoration service card |
 | `braces.jpg` | Braces and Alignment service card |
@@ -29,4 +29,4 @@ Use JPG, about 1600 px on the long side and under 300 KB each.
 | `assets/video/talk-1080.mp4`, `assets/video/talk-540.mp4` (homepage hero film) | Pexels video 4489266 (a patient talking with her dentist before treatment), downloaded at 1920x1080 and 960x540 and served from this site | Pexels License (free to use, no attribution required). Stock footage, not DentaCare's own clinic or staff: replace with the clinic's own film when available. |
 | `assets/video/talk-poster.jpg` (hero poster, og:image) | A frame of Pexels video 4489266, rendered from the local file and saved as JPEG | Pexels License, same as the film |
 | `treatmentRoom-*`, `receptionArea-*`, `sterilizationArea-*` | Existing project images used as homepage plates | As recorded for the site's photos |
-| `clinic-building-cut-1920.webp`, `clinic-building-cut-1080.webp`, `clinic-building-cut-1440.png` | Unsplash photo `KmIZcXz3ELA` by Mark König (`https://unsplash.com/photos/KmIZcXz3ELA`), sky removed to transparent alpha cutout and served locally | Unsplash License (free to use, no attribution required). Architectural hero backdrop, replace with DentaCare's own building photo when available. |
+| `clinic-building-cut-1920.webp`, `clinic-building-cut-1080.webp`, `clinic-building-cut-1440.png` | Unsplash photo `KmIZcXz3ELA` by Mark König (`https://unsplash.com/photos/KmIZcXz3ELA`), sky removed to transparent alpha cutout and served locally | Unsplash License (free to use, no attribution required). No longer used: the homepage hero now shows the clinic's own exterior (`about-*`). Safe to delete. |

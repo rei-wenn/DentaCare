@@ -331,3 +331,141 @@ transition: transform var(--dur-fast) var(--ease-out-expo), box-shadow var(--dur
     transition: none;
   }
 }
+
+/* =====================================================================
+   Editorial account steps (body.ap-page.auth-editorial): Reset password,
+   Complete profile and Welcome share the Log in / Sign up shell above.
+   ===================================================================== */
+
+/* Numbered aside steps (reset password): Marcellus numerals on spruce. */
+.auth-aside-steps {
+  counter-reset: aside-step;
+}
+.auth-aside-steps li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  align-items: baseline;
+  counter-increment: aside-step;
+}
+.auth-aside-steps li::before {
+  content: counter(aside-step);
+  font: 400 1.25rem/1 var(--ap-serif);
+  color: #FFFFFF;
+}
+
+/* While the sign-in is checked, or when a link has failed. */
+.auth-editorial .auth-wait h1 {
+  font-size: clamp(1.875rem, 1.5rem + 1.2vw, 2.5rem);
+}
+.auth-editorial .auth-wait .form-status {
+  margin: 1.5rem 0 0;
+}
+.auth-editorial .form-status {
+  border-radius: 4px;
+}
+.auth-editorial .form-status.info {
+  border-color: var(--ap-rule);
+  background: var(--ap-mist);
+}
+.auth-editorial .form-status a,
+.auth-editorial .form-status .link-btn {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.24em;
+}
+
+/* Google account preview (complete profile) */
+.auth-editorial .google-preview {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--ap-rule);
+  border-radius: 4px;
+  background: var(--ap-stone);
+}
+.auth-editorial .google-avatar {
+  border-color: var(--ap-ink);
+}
+.auth-editorial .google-meta {
+  color: var(--ap-ink-2);
+}
+.auth-editorial .auth-alt .link-btn {
+  color: var(--ap-ink);
+  text-decoration-thickness: 1px;
+}
+.auth-editorial .auth-alt .link-btn:hover {
+  color: var(--ap-teal-deep);
+}
+
+/* Welcome: a drawn check, then where the visitor stands on the way to a visit. */
+.auth-editorial .welcome-card {
+  text-align: left;
+}
+.auth-editorial .welcome-card .auth-badge {
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: 0 0 1.25rem;
+  border: 1px solid var(--ap-ink);
+  background: transparent;
+  color: var(--ap-ink);
+}
+.auth-editorial .welcome-card h1 {
+  font-size: clamp(2rem, 1.6rem + 1.4vw, 2.75rem);
+}
+.welcome-path {
+  margin: 0 0 2rem;
+  padding: 1.5rem 0 0;
+  border-top: 1px solid var(--ap-ink);
+}
+.welcome-path .path-step {
+  --node: 2.5rem;
+  column-gap: 1.1rem;
+  padding-bottom: 1.5rem;
+}
+.welcome-path .path-node {
+  background: var(--ap-white);
+  font-size: 1.125rem;
+}
+.welcome-path .path-body {
+  padding-top: 0.45rem;
+}
+.welcome-path .path-body h2 {
+  font-size: 1.25rem;
+}
+.welcome-path .path-body p {
+  font-size: 0.9375rem;
+}
+.welcome-path .path-step.is-done .path-here {
+  background: var(--ap-stone);
+  color: var(--ap-ink-2);
+}
+.auth-editorial .welcome-actions {
+  justify-content: flex-start;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-check {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: welcome-check 650ms var(--ap-ease) 300ms forwards;
+  }
+  .welcome-path .path-step.is-done::after {
+    animation: welcome-seg 800ms var(--ap-ease) 800ms both;
+  }
+}
+@keyframes welcome-check {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes welcome-seg {
+  from {
+    transform: scaleY(0);
+  }
+}
+@media (max-width: 480px) {
+  .auth-editorial .welcome-actions .ap-btn {
+    width: 100%;
+  }
+}
+.auth-editorial .form-status a + a,
+.auth-editorial .form-status a + .link-btn {
+  margin-left: 0.85rem;
+}

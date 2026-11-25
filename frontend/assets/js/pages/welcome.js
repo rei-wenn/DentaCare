@@ -47,7 +47,7 @@ try {
     location.replace(ROUTES.completeProfile);
   } else {
     $('welcomeName').textContent = displayName(profile);
-    const primaryCta = document.querySelector('#welcomeCard .welcome-actions a.btn-solid');
+    const primaryCta = document.querySelector('#welcomeCard .welcome-actions a.ap-btn--primary');
     if (primaryCta && next) {
       primaryCta.setAttribute('href', next);
       if (next !== ROUTES.book) primaryCta.textContent = 'Continue where you left off';

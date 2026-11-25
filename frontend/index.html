@@ -24,10 +24,10 @@
     <link rel="preload" href="assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link
       rel="preload"
-      href="assets/images/photos/clinic-building-cut-1920.webp"
+      href="assets/images/photos/about-1920.webp"
       as="image"
       type="image/webp"
-      imagesrcset="assets/images/photos/clinic-building-cut-1080.webp 1080w, assets/images/photos/clinic-building-cut-1920.webp 1920w"
+      imagesrcset="assets/images/photos/about-960.webp 960w, assets/images/photos/about-1440.webp 1440w, assets/images/photos/about-1920.webp 1920w"
       imagesizes="100vw"
     />
 
@@ -48,8 +48,8 @@
           if (!forced && location.hash) return;
           if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
           root.classList.add('is-intro');
-          setTimeout(function () {
-            root.classList.remove('is-intro', 'is-intro-tooth-front', 'is-intro-settling');
+          window.__dcIntroFailsafe = setTimeout(function () {
+            root.classList.remove('is-intro', 'is-intro-header-ready', 'is-intro-tooth-front', 'is-intro-settling');
           }, 11000);
         } catch (e) {}
       })();
@@ -143,8 +143,9 @@
     <div id="header-slot"></div>
 
     <main id="main-content">
-      <!-- 1. CINEMATIC HERO: rising clinic architecture, monumental clinic name,
-           and the 3D porcelain molar emerging from behind the building -->
+      <!-- 1. CINEMATIC HERO: the clinic's exterior opens into view under its tagline,
+           then the 3D porcelain molar travels from the back of the scene to the
+           front and on to its stage beside the copy -->
       <section class="hero" id="home" aria-labelledby="heroTitle">
         <!-- Atmospheric nocturnal spruce sky & horizon spotlight -->
         <div class="hero-sky" aria-hidden="true">
@@ -164,27 +165,30 @@
           </span>
         </div>
 
-        <!-- Beat 3 monumental clinic name revealed above the building -->
+        <!-- Beat 3 title card over the clinic photo. The sign on the building
+             already names the clinic, so the card carries the tagline. -->
         <div class="hero-monument" id="heroMonument" aria-hidden="true">
           <p class="hero-monument-name">
-            <span class="hero-monument-line">DentaCare Clinic</span>
+            <span class="hero-monument-line">Where healthy smiles begin.</span>
           </p>
-          <p class="hero-monument-sub">Where Healthy Smiles Begin</p>
         </div>
 
-        <!-- Cutout clinic building: rises from bottom in foreground, then settles into background -->
+        <!-- The clinic's own exterior photo: opens upward from the bottom edge during
+             the intro, then settles under the veil as the hero backdrop -->
         <div class="hero-building-wrap" id="heroBuildingWrap" aria-hidden="true">
           <picture class="hero-building-pic" data-parallax="0.04">
             <source
               type="image/webp"
-              srcset="assets/images/photos/clinic-building-cut-1080.webp 1080w, assets/images/photos/clinic-building-cut-1920.webp 1920w"
+              srcset="assets/images/photos/about-960.webp 960w, assets/images/photos/about-1440.webp 1440w, assets/images/photos/about-1920.webp 1920w"
               sizes="100vw"
             />
             <img
               class="hero-building-img"
-              src="assets/images/photos/clinic-building-cut-1440.png"
+              src="assets/images/photos/about-1440.jpg"
+              srcset="assets/images/photos/about-960.jpg 960w, assets/images/photos/about-1440.jpg 1440w, assets/images/photos/about-1920.jpg 1920w"
+              sizes="100vw"
               width="1920"
-              height="1279"
+              height="1434"
               decoding="async"
               fetchpriority="high"
               alt=""

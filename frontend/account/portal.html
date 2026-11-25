@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="assets/css/base.css" />
     <link rel="stylesheet" href="assets/css/layout.css" />
     <link rel="stylesheet" href="assets/css/components.css" />
+    <link rel="stylesheet" href="assets/css/editorial.css" />
     <link rel="stylesheet" href="assets/css/pages/portal.css" />
 
     <script type="importmap">
@@ -24,12 +25,39 @@
     <div id="header-slot"></div>
 
     <main id="main-content">
-      <section class="gate" id="portalGate" hidden>
-        <h2>Log in to open your Patient Portal</h2>
-        <p>View upcoming visits, treatment history, receipts, and email reminders in one place.</p>
-        <div class="row">
-          <a class="btn btn-solid" href="account/login.html?next=account/portal.html">Log in</a>
-          <a class="btn btn-ghost" href="account/signup.html">Create an account</a>
+      <!-- Signed out: the portal's front door, in the editorial world (.ap-scope) -->
+      <section class="ap-scope portal-gate" id="portalGate" aria-labelledby="portalGateTitle" hidden data-reveal>
+        <div class="ap-wrap">
+          <div class="portal-gate-head">
+            <h1 class="ap-h1" id="portalGateTitle">Your Patient Portal</h1>
+            <p class="ap-lead">Log in to see upcoming visits, treatment history, receipts, and email reminders in one place.</p>
+            <div class="ap-actions">
+              <a class="ap-btn ap-btn--primary" href="account/login.html?next=account/portal.html">
+                <span>Log in</span>
+                <svg width="18" height="18" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg>
+              </a>
+              <a class="ap-link" href="account/signup.html?next=account/portal.html">Create an account</a>
+            </div>
+          </div>
+
+          <dl class="portal-gate-list" aria-label="What the portal holds">
+            <div class="portal-gate-row">
+              <dt>My Appointments</dt>
+              <dd>Upcoming and past visits with their status. Reschedule or cancel online.</dd>
+            </div>
+            <div class="portal-gate-row">
+              <dt>Treatment History</dt>
+              <dd>Read-only clinical records your dentist logs after each visit.</dd>
+            </div>
+            <div class="portal-gate-row">
+              <dt>Bills &amp; Receipts</dt>
+              <dd>What each visit cost, what you have paid, and any balance.</dd>
+            </div>
+            <div class="portal-gate-row">
+              <dt>Profile &amp; Preferences</dt>
+              <dd>Your contact details and which emails the clinic sends you.</dd>
+            </div>
+          </dl>
         </div>
       </section>
 
