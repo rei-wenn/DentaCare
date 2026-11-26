@@ -4,7 +4,7 @@
 // once they exist (the phone, email and address also live in clinic_info).
 
 export const CLINIC_PHONE = '+63 900 000 0000';
-export const CLINIC_EMAIL = 'hello@dentacare.example';
+export const CLINIC_EMAIL = 'dentacare.clinic01@gmail.com';
 
 export const CLINIC_SOCIAL = [
   { label: 'Facebook', href: 'https://www.facebook.com/' },

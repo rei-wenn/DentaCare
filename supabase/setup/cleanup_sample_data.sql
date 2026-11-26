@@ -74,10 +74,14 @@ select * from deleted;
 
 
 -- ---------------------------------------------------------------------
--- STEP 3 (optional): replace the placeholder clinic phone and email.
--- Replace the two values below with the clinic's real details first.
+-- STEP 3: set the clinic's real contact email (shown on the Contact page).
 -- ---------------------------------------------------------------------
+update public.clinic_info
+set email = 'dentacare.clinic01@gmail.com'
+where id = 1;
+
+-- Optional: replace the placeholder phone too. Put the real number in,
+-- then remove the "--" at the start of the next three lines.
 -- update public.clinic_info
--- set phone = '+63 XXX XXX XXXX',            -- <-- real clinic phone
---     email = 'REAL_CLINIC_EMAIL_HERE'       -- <-- real clinic email
+-- set phone = '+63 XXX XXX XXXX'             -- <-- real clinic phone
 -- where id = 1;

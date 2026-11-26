@@ -13,7 +13,7 @@ export const STATIC_FALLBACK = {
     tagline: 'Better Care for Healthier Smiles',
     address: 'Batangas, Philippines',
     phone: '+63 900 000 0000',
-    email: 'hello@dentacare.example',
+    email: 'dentacare.clinic01@gmail.com',
     clinic_hours: [
       { days: 'Mon-Sat', hours: '9:00 AM - 5:00 PM' },
       { days: 'Sun', hours: 'Closed' },
