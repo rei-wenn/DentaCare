@@ -223,7 +223,7 @@ export function formatToolSummary(
       }
       const who = result.dentist?.full_name;
       return {
-        reply: `Sure! I'm taking you to the booking page${who ? ` with ${who} already selected` : ''}. Pick a time there and confirm it.`,
+        reply: `Certainly. I'm taking you to the booking page${who ? ` with ${who} already selected` : ''}. Pick a time there and confirm it.`,
         richCards: [bookingCard(result)].filter(Boolean) as RichCard[],
       };
     }

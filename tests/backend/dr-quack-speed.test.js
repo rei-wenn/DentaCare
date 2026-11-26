@@ -108,6 +108,55 @@ test('llm: a stalled main model gets a backup raced against it, and the first an
   assert.equal(mainAborted, true, 'the slow request is cancelled');
 });
 
+test('llm: a streaming main model that is only thinking still gets the backup (it has not started answering)', async () => {
+  resetLlmQuotaMemory();
+  const sse = (events, { hang = false } = {}) => {
+    const enc = new TextEncoder();
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          for (const e of events) controller.enqueue(enc.encode(`data: ${JSON.stringify(e)}\n\n`));
+          if (!hang) controller.close();
+        },
+      }),
+      { status: 200, headers: { 'content-type': 'text/event-stream' } }
+    );
+  };
+  const asked = [];
+  const deltas = [];
+  const started = Date.now();
+  const res = await ask(
+    async (_url, init) => {
+      const m = modelOf(init);
+      asked.push(m);
+      if (m === 'gemini-4-hydrogen') {
+        // Housekeeping and a thought arrive at once, then nothing: still thinking.
+        const res = sse(
+          [
+            { event_type: 'interaction.start' },
+            { event_type: 'step.start', index: 0, step: { type: 'thought' } },
+            { event_type: 'step.delta', index: 0, delta: { type: 'thought_summary', summary: 'Hmm' } },
+          ],
+          { hang: true }
+        );
+        init.signal.addEventListener('abort', () => res.body.cancel().catch(() => {}));
+        return res;
+      }
+      return sse([
+        { event_type: 'step.start', index: 0, step: { type: 'model_output' } },
+        { event_type: 'step.delta', index: 0, delta: { type: 'text', text: 'From the backup.' } },
+        { event_type: 'step.stop', index: 0 },
+      ]);
+    },
+    { model: 'gemini-4-hydrogen', hedgeAfterMs: 20, timeoutMs: 10_000, onDelta: (c) => deltas.push(c) }
+  );
+  assert.equal(res.text, 'From the backup.');
+  assert.equal(res.model, 'gemini-3.5-flash-lite');
+  assert.deepEqual(asked, ['gemini-4-hydrogen', 'gemini-3.5-flash-lite']);
+  assert.deepEqual(deltas, ['From the backup.'], 'only the winner streams to the user');
+  assert.ok(Date.now() - started < 1000, 'did not wait for the thinking model');
+});
+
 test('llm: a main model that answers before the hedge delay never touches the backup', async () => {
   resetLlmQuotaMemory();
   const asked = [];

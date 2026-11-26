@@ -221,7 +221,7 @@ export function splitGreeting(text) {
 export function withGreeting(result, greeting, key = 'reply') {
   if (!result || !greeting || typeof result[key] !== 'string') return result;
   // "Good evening! Sure! …" reads oddly; the greeting already does that job.
-  const body = result[key].replace(/^(sure|yes|okay|ok|of course|absolutely|great)[!,.]\s+/i, '');
+  const body = result[key].replace(/^(sure|certainly|yes|okay|ok|of course|absolutely|great|right away)[!,.]\s+/i, '');
   return { ...result, [key]: `${greeting}! ${body.charAt(0).toUpperCase()}${body.slice(1)}` };
 }
 
@@ -602,7 +602,7 @@ function instantPatientAnswer(raw, clinicData, { role = 'guest', history = [], n
     const who = matchedDentist ? dentistName(matchedDentist.full_name) : '';
     const what = matchedService ? ` for ${matchedService.name}` : '';
     return {
-      reply: `Sure! Tap below to open the booking page${who ? ` with ${who} already selected` : ''}${what}, where you can pick your preferred date and time.`,
+      reply: `Certainly. Tap below to open the booking page${who ? ` with ${who} already selected` : ''}${what}, where you can pick your preferred date and time.`,
       richCards: [{ type: 'cta', label: who ? `Book with ${who}` : 'Open the booking page', href }],
       suggestions: [
         { label: 'Check open times first', prompt: 'Check open slots this week' },

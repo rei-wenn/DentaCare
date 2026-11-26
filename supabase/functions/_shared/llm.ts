@@ -339,6 +339,9 @@ async function readGeminiSseStream(
   const argBuffers = new Map<number, string>();
   let activityMarked = false;
 
+  // "Started answering" means real output: the first words or a tool call.
+  // Stream housekeeping and thinking arrive at once even from a model that
+  // then takes seconds to answer, and must not stop the backup model being asked.
   const markActivity = () => {
     if (!activityMarked) {
       activityMarked = true;
@@ -355,7 +358,6 @@ async function readGeminiSseStream(
     } catch {
       return;
     }
-    markActivity();
     const eventType = payload?.event_type;
     if (eventType === 'error' || payload?.error) {
       const msg = payload?.error?.message ?? 'Gemini stream error';
@@ -364,6 +366,8 @@ async function readGeminiSseStream(
     if (eventType === 'step.start' && typeof payload.index === 'number' && payload.step) {
       const step = { ...payload.step };
       if (step.type === 'model_output' && !Array.isArray(step.content)) step.content = [];
+      if (step.type === 'function_call') markActivity();
+      if (step.type === 'model_output' && step.content.some((c: any) => c?.type === 'text' && c.text)) markActivity();
       stepMap.set(payload.index, step);
       return;
     }
@@ -381,8 +385,12 @@ async function readGeminiSseStream(
         const last = step.content[step.content.length - 1];
         if (last?.type === 'text') last.text += delta.text;
         else step.content.push({ type: 'text', text: delta.text });
-        if (delta.text) onDelta?.(delta.text);
+        if (delta.text) {
+          markActivity();
+          onDelta?.(delta.text);
+        }
       } else if (delta.type === 'arguments_delta' && typeof delta.arguments === 'string') {
+        markActivity();
         argBuffers.set(idx, (argBuffers.get(idx) ?? '') + delta.arguments);
       } else if (delta.type === 'thought_signature' && typeof delta.signature === 'string') {
         step.signature = (step.signature ?? '') + delta.signature;

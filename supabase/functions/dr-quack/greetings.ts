@@ -49,6 +49,6 @@ export function splitGreeting(text: string): { greeting: string | null; rest: st
 export function withGreeting(reply: string, greeting: string | null): string {
   if (!greeting || !reply) return reply;
   // "Good evening! Sure! …" reads oddly; the greeting already does that job.
-  const body = reply.replace(/^(sure|yes|okay|ok|of course|absolutely|great)[!,.]\s+/i, '');
+  const body = reply.replace(/^(sure|certainly|yes|okay|ok|of course|absolutely|great|right away)[!,.]\s+/i, '');
   return `${greeting}! ${body.charAt(0).toUpperCase()}${body.slice(1)}`;
 }

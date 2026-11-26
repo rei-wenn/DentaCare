@@ -635,11 +635,18 @@ export function createPatientMode(ui) {
     getStarters,
     async respond(text, { history }) {
       // 1. Zero-wait local answer when the exact answer is already loaded in the website.
-      const clinicData = await Promise.race([
-        getClinicData(),
-        new Promise((resolve) => setTimeout(() => resolve(null), 600)),
-      ]).catch(() => null);
-      const instant = tryInstantPatientReply(text, clinicData, { role: ui.role, history });
+      //    Greetings, safety advice and how the website works need no clinic data:
+      //    answered at once, before waiting (up to 600 ms) for the clinic's data.
+      const instantOptions = { role: ui.role, history };
+      let clinicData = null;
+      let instant = tryInstantPatientReply(text, null, instantOptions);
+      if (!instant) {
+        clinicData = await Promise.race([
+          getClinicData(),
+          new Promise((resolve) => setTimeout(() => resolve(null), 600)),
+        ]).catch(() => null);
+        if (clinicData) instant = tryInstantPatientReply(text, clinicData, instantOptions);
+      }
       if (instant) {
         if (instant.mood) ui.setMood(instant.mood);
         addBotReply(instant.reply, instant.richCards, null, instant.suggestions);
