@@ -180,13 +180,13 @@ const PATIENT_SELF_SERVICE_RE =
 
 /** Nothing to do with running the clinic. ("Prescription" and "dosage" stay: treatment records carry them.) */
 const STAFF_OFF_TOPIC_RE =
-  /\b(crypto|bitcoin|investing|forex|stock market|write (me )?(a |some )?code|python|javascript|programming|homework|essay|poem|recipe|weather|lottery|what (medicine|medication|antibiotic|painkiller)s? should i (take|use))\b/;
+  /\b(crypto|bitcoin|investing|forex|stock market|write (me )?(a |some )?code|python|javascript|programming|homework|essay|poem|recipe|weather|lottery|spotify|youtube|netflix|tiktok|playlists?|play (some |a |me )?(music|songs?)|songs?|movies?|video games?|what (medicine|medication|antibiotic|painkiller)s? should i (take|use))\b/;
 
 export const STAFF_PATIENT_REQUEST_REPLY =
   "That's the patient assistant's job, so I can't do it here. In staff mode I run clinic operations: schedules, appointments, patient records, bills, stock and inquiries. To check a patient's visits or bills, tell me their name.";
 
 export const STAFF_OFF_TOPIC_REPLY =
-  "Sorry, that's outside my responsibilities. As the staff copilot I only help run the clinic: schedules, appointments, patient records, bills, revenue, stock and inquiries.";
+  "Sorry, I can't help with that. It's outside my responsibilities and not part of my job: as the staff copilot I only help run the clinic: schedules, appointments, patient records, bills, revenue, stock and inquiries.";
 
 /** The staff copilot's refusal for a patient's own request, otherwise null. */
 export function staffPatientRequestRefusal(message: string): string | null {

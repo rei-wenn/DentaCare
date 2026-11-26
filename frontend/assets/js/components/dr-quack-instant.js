@@ -18,12 +18,12 @@ const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 const URGENT_RE = /\b(pain|toothache|ache|hurt|swell|swollen|fever|bleed|bleeding|trauma|knocked|emergency)\b/;
 const OUT_OF_SCOPE_RE =
-  /\b(prescribe|prescription|what (medicine|medication|antibiotic|painkiller)s? should i|dosage|how many mg|crypto|bitcoin|investing|forex|stock market|write (me )?(a |some )?code|python|javascript|programming|debug|homework|essay|poem|recipe|weather|lottery)\b/;
+  /\b(prescribe|prescription|what (medicine|medication|antibiotic|painkiller)s? should i|dosage|how many mg|crypto|bitcoin|investing|forex|stock market|write (me )?(a |some )?code|python|javascript|programming|debug|homework|essay|poem|recipe|weather|lottery|spotify|youtube|netflix|tiktok|playlists?|play (some |a |me )?(music|songs?)|songs?|movies?|video games?)\b/;
 
 // Topics that have nothing to do with running a dental clinic. Staff mode
 // keeps "prescription" and "dosage" (treatment records carry them).
 const STAFF_OFF_TOPIC_RE =
-  /\b(crypto|bitcoin|investing|forex|stock market|write (me )?(a |some )?code|python|javascript|programming|homework|essay|poem|recipe|weather|lottery|what (medicine|medication|antibiotic|painkiller)s? should i (take|use))\b/;
+  /\b(crypto|bitcoin|investing|forex|stock market|write (me )?(a |some )?code|python|javascript|programming|homework|essay|poem|recipe|weather|lottery|spotify|youtube|netflix|tiktok|playlists?|play (some |a |me )?(music|songs?)|songs?|movies?|video games?|what (medicine|medication|antibiotic|painkiller)s? should i (take|use))\b/;
 
 // The clinic's staff side: the admin dashboard and clinic operations. The
 // patient assistant never does these, whatever the wording. "My dashboard"
@@ -77,7 +77,7 @@ export function patientScopeRefusal(question, { role = 'guest' } = {}) {
   if (OUT_OF_SCOPE_RE.test(q)) {
     return {
       reply:
-        "Sorry, that's outside my responsibilities. I'm DentaCare's front desk assistant, so I only help with our treatments and fees, dentists, clinic hours, booking a visit, and your own appointments and bills.",
+        "Sorry, I can't help with that. It's outside my responsibilities and not part of my job: I'm DentaCare's front desk assistant, so I only help with our treatments and fees, dentists, clinic hours, booking a visit, and your own appointments and bills.",
       richCards: [],
       suggestions: [
         { label: 'Browse treatments', prompt: 'What services do you offer?' },
@@ -113,7 +113,7 @@ export function staffScopeRefusal(prompt) {
     return {
       mood: 'idle',
       text:
-        "Sorry, that's outside my responsibilities. As the staff copilot I only help run the clinic: schedules, appointments, patient records, bills, revenue, stock and inquiries.",
+        "Sorry, I can't help with that. It's outside my responsibilities and not part of my job: as the staff copilot I only help run the clinic: schedules, appointments, patient records, bills, revenue, stock and inquiries.",
       proposedSteps: [],
       stepperSteps: [],
       suggestions,

@@ -100,7 +100,7 @@ test('chat: without the model, booking and out-of-scope requests still behave', 
 test('patient prompt: strict out-of-scope rule and booking redirect', () => {
   const prompt = buildPatientSystemPrompt({ role: 'patient', now: new Date('2026-11-24T02:00:00Z') });
   assert.match(prompt, /You are ONLY a front desk assistant for DentaCare/);
-  assert.match(prompt, /politely decline, state that it is outside your responsibilities/);
+  assert.match(prompt, /politely decline: start with "Sorry, I can't…", state that it is outside your responsibilities and not part of your job/);
   assert.match(prompt, /tell the user you are taking them to the booking page\. Do not try to book it for them/);
 });
 

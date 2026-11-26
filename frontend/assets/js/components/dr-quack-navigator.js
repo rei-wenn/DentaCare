@@ -339,6 +339,42 @@ export function parseNavigationCommand(message, { role = 'guest', pageKey = null
   return resolveTarget(target, { role, pageKey, findHeading, preferSection });
 }
 
+// Words that make an unmatched "go to X" a clinic request worth asking the
+// assistant about ("go to Dr. Santos's schedule", "move to friday").
+const CLINIC_WORD_RE =
+  /\b(patients?|appointments?|appts?|schedules?|bookings?|book|bills?|billing|payments?|invoices?|receipts?|balances?|stock|inventory|suppl(y|ies)|items?|inquir\w*|enquir\w*|messages?|emails?|revenue|analytics|reports?|records?|charts?|dentists?|doctors?|dr|treatments?|services?|clinic|portal|dashboard|profile|account|calendar|today|tomorrow|yesterday|week|month|slots?|log ?in|sign ?(in|up)|password|faq|map|page|tab|section|form|prices?|fees?|visits?|overview|settings|staff|queue|pending|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d)\b/;
+// "switch to voice", "switch to tagalog": modes and languages, not places.
+const NOT_A_PLACE_RE = /^(voice|text|typing|chat|dark mode|light mode|dark|light|english|tagalog|filipino|taglish|bisaya|cebuano)$/;
+
+/**
+ * The place someone asked to go to or open that isn't part of DentaCare
+ * ("move to spotify", "open youtube", "take me to facebook"), as they wrote
+ * it, or null. Anything that could be a clinic request is left to the assistant.
+ */
+export function offSiteNavigationTarget(message, opts = {}) {
+  const raw = String(message || '');
+  if (/^\s*(what|which|who|whom|whose|why|how|when|is|are|does|do|did)\b/i.test(raw) || raw.length > 80) return null;
+  if (parseNavigationCommand(raw, opts)) return null;
+  const q = stripFillers(normalizeCommand(raw));
+  const m = q.match(STRONG_VERB_RE) || q.match(OPEN_VERB_RE);
+  if (!m) return null;
+  const target = m[1].replace(SITE_SUFFIX_RE, '').replace(ARTICLE_RE, '').trim();
+  if (!target || target.split(/\s+/).length > 4) return null;
+  if (CLINIC_WORD_RE.test(target) || NOT_A_PLACE_RE.test(target)) return null;
+  // Spell the name the way they typed it ("Spotify", "YouTube").
+  const typed = raw.match(new RegExp(`\\b${target.replace(/\s+/g, '\\W+')}\\b`, 'i'));
+  return typed ? typed[0] : target;
+}
+
+/** The refusal for an off-site move: sorry, can't, not part of the job, what it can do. */
+export function offSiteNavigationReply(target, { role = 'guest' } = {}) {
+  const name = /^[a-z]/.test(target) ? target.charAt(0).toUpperCase() + target.slice(1) : target;
+  if (role === 'admin') {
+    return `Sorry, I can’t open ${name}. That’s not part of my job: as the staff copilot I only help run the clinic and move you between the dashboard pages (Today, Appointments, Patients, Inquiries, Revenue, Bills, Stock and Analytics).`;
+  }
+  return `Sorry, I can’t open ${name}. That’s not part of my job: I’m DentaCare’s front desk assistant, so I only help with the clinic and can take you to our own pages, like Services, About, Contact or Booking.`;
+}
+
 function resolveTarget(rawTarget, { role, pageKey, findHeading, preferSection = false }) {
   const { text, container } = splitTarget(rawTarget);
   if (!text) return null;

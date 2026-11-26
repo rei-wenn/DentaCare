@@ -296,6 +296,8 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
     const smallTalk = explicitSteps?.length ? null : staffSmallTalk(goal, firstName);
     // A patient's own request ("my upcoming visits", "book me") belongs to the patient assistant.
     const patientRequest = explicitSteps?.length ? null : staffPatientRequestRefusal(goal);
+    // Not about running the clinic ("play some music", "open spotify"): declined at once.
+    const offTopic = explicitSteps?.length ? null : staffOffTopicRefusal(goal);
     let reply: string | null = null;
     // Set when the model switches the admin's view; the browser does the switch.
     const moved: { view: string | null; withAnswer: boolean } = { view: null, withAnswer: false };
@@ -306,6 +308,8 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
       reply = smallTalk;
     } else if (patientRequest) {
       reply = patientRequest;
+    } else if (offTopic) {
+      reply = offTopic;
     } else {
       const loop = await runAgentLoop({
         complete: ctx.llmCompletion,
@@ -353,9 +357,6 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
         reply = loop.text;
       } else if (moved.view && !steps.length) {
         reply = `Opening the ${STAFF_VIEW_LABELS[moved.view]} page…`;
-      } else if (!steps.length && staffOffTopicRefusal(goal)) {
-        // No model, and not a clinic question: decline instead of running a dashboard sweep.
-        reply = staffOffTopicRefusal(goal);
       } else if (!steps.length) {
         // No model available: run the offline planner.
         const offline = buildStructuredPlan(goal, (body?.context ?? {}) as Record<string, unknown>);

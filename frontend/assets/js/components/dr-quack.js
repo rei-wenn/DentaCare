@@ -42,6 +42,8 @@ import {
   findHeadingOnPage,
   formatScreenScan,
   locateSection,
+  offSiteNavigationReply,
+  offSiteNavigationTarget,
   pageAbout,
   pageByKey,
   pageKeyFromPath,
@@ -1086,6 +1088,12 @@ export function mountDrQuack() {
     if (command) {
       const reply = await navigateTo(command);
       if (reply) return reply;
+    }
+    // "Move to spotify": not a place on this site, and not Dr. Quack's job.
+    const offSite = offSiteNavigationTarget(text, { role, pageKey: currentPageKey(), findHeading });
+    if (offSite) {
+      setMood('idle');
+      return say(offSiteNavigationReply(offSite, { role }));
     }
     const answer = screenQuestionReply(text, readScreen(), { role });
     return answer ? say(answer) : null;

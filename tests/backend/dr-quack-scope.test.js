@@ -113,3 +113,17 @@ test('both prompts spell out the other assistant’s job as out of scope', () =>
   assert.match(staff, /patient assistant's job, not yours/);
   assert.match(staff, /outside your responsibilities/);
 });
+
+test('staff copilot declines "play some music" before the model is asked', async () => {
+  let called = false;
+  const llm = async () => {
+    called = true;
+    return { text: 'Today’s clinic briefing…', toolCalls: [], provider: 'gemini', model: 'm' };
+  };
+  const { body, client } = await ask('Play some music on Spotify', { user: ADMIN, role: 'admin', llm });
+  assert.equal(body.reply, STAFF_OFF_TOPIC_REPLY);
+  assert.match(body.reply, /^Sorry, I can't help with that\. .*not part of my job/);
+  assert.equal(called, false, 'no model round');
+  assert.equal(body.run, undefined);
+  assert.equal(client.rpcCalls.length, 0, 'no dashboard sweep');
+});

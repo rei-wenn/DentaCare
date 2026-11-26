@@ -242,3 +242,28 @@ test('the conversation is handed to the next page once, and only while fresh', (
   saveCarryOver(state, { storage, now: 1000 });
   assert.equal(takeCarryOver({ storage, now: 1000 + 61_000 }), null, 'an abandoned move is ignored');
 });
+
+test('a move to somewhere that is not part of DentaCare is declined, clinic requests are not', async () => {
+  const { offSiteNavigationTarget, offSiteNavigationReply } = await import('../frontend/assets/js/components/dr-quack-navigator.js');
+  const admin = { role: 'admin', pageKey: 'admin' };
+  assert.equal(offSiteNavigationTarget('Move to spotify', admin), 'spotify');
+  assert.equal(offSiteNavigationTarget('open YouTube please', admin), 'YouTube');
+  assert.equal(offSiteNavigationTarget('can you take me to facebook', { role: 'guest', pageKey: 'home' }), 'facebook');
+  assert.equal(
+    offSiteNavigationReply('spotify', { role: 'admin' }),
+    'Sorry, I can’t open Spotify. That’s not part of my job: as the staff copilot I only help run the clinic and move you between the dashboard pages (Today, Appointments, Patients, Inquiries, Revenue, Bills, Stock and Analytics).'
+  );
+  assert.match(offSiteNavigationReply('facebook'), /^Sorry, I can’t open Facebook\. That’s not part of my job: I’m DentaCare’s front desk assistant/);
+  for (const ask of [
+    'go to stock',                       // a real view: navigation, not a refusal
+    'go to the services page',
+    "go to Dr. Santos's schedule",       // a clinic request for the assistant
+    'move to friday',
+    'open slots this week',
+    'switch to voice',
+    'what is spotify?',
+    'show me spotify',
+  ]) {
+    assert.equal(offSiteNavigationTarget(ask, admin), null, ask);
+  }
+});

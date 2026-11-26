@@ -237,6 +237,18 @@ function answerFromStore(prompt, store) {
     };
   }
 
+  // Only a request for the day's status gets the briefing. Anything else is
+  // not something this offline fallback can answer, so it says so plainly.
+  if (!/\b(brief\w*|overview|summary|status|today|kpis?|dashboard|snapshot|numbers|how are we)\b/.test(q)) {
+    return {
+      mood: 'idle',
+      text: 'Sorry, I can’t answer that right now: I couldn’t reach the assistant, and offline I only know the dashboard numbers. Try again in a moment, or ask for the morning briefing.',
+      nav: '',
+      stepperSteps: [],
+      proposedSteps: [],
+    };
+  }
+
   return {
     mood: pending.length || lowStock.length ? 'alert' : 'idle',
     text:

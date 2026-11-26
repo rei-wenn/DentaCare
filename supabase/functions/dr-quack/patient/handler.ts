@@ -227,10 +227,10 @@ export function formatToolSummary(
 
 /** Clearly not a dental front-desk question: prescriptions, money, code, homework. */
 const OUT_OF_SCOPE_RE =
-  /\b(prescribe|prescription|what (medicine|medication|antibiotic|painkiller)s? should i|dosage|how many mg|crypto|bitcoin|investing|forex|stock market|write (me )?(a |some )?code|python|javascript|programming|debug|homework|essay|poem|recipe|weather|lottery)\b/;
+  /\b(prescribe|prescription|what (medicine|medication|antibiotic|painkiller)s? should i|dosage|how many mg|crypto|bitcoin|investing|forex|stock market|write (me )?(a |some )?code|python|javascript|programming|debug|homework|essay|poem|recipe|weather|lottery|spotify|youtube|netflix|tiktok|playlists?|play (some |a |me )?(music|songs?)|songs?|movies?|video games?)\b/;
 
 export const OUT_OF_SCOPE_REPLY =
-  "Sorry, that's outside my responsibilities. I'm DentaCare's front desk assistant, so I can only help with our clinic: treatments and prices, our dentists, opening hours, booking a visit, and your own appointments and bills. For medicine or a diagnosis, please talk to a dentist or doctor directly. Is there anything about your dental visit I can help with?";
+  "Sorry, I can't help with that. It's outside my responsibilities and not part of my job: I'm DentaCare's front desk assistant, so I can only help with our clinic: treatments and prices, our dentists, opening hours, booking a visit, and your own appointments and bills. For medicine or a diagnosis, please talk to a dentist or doctor directly. Is there anything about your dental visit I can help with?";
 
 /**
  * The clinic's staff side (admin dashboard, inventory, revenue, every patient's
