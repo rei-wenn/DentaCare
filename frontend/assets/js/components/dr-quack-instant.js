@@ -175,6 +175,13 @@ function formatClinicHours(clinicInfo) {
 
 // ---------- Greetings ----------
 
+/**
+ * "Who are you?", "What can you do?", "How can you help me?": the only time
+ * Dr. Quack lists what he can do. A plain hello never does.
+ */
+export const WHAT_CAN_YOU_DO_RE =
+  /^(who are you|what are you|what (can|do) you do|what you can do|what can you (help( me)?|do) (with|for me)|how (can|do|will) you help( me)?|what do you help with|what (are|is) your (features|capabilities|purpose|job))[\s,!.?]*(dr\.? ?quack)?[\s,!.?]*$/;
+
 const HELLO_HEAD_RE = /^(hi|hello|helo|hallo|hey|hiya|yo|kumusta|musta)\b/;
 const TIME_GREETING_HEAD_RE = /^good (morning|afternoon|evening|day)\b/;
 // Words that ride along with a greeting: "hello po", "hi there", "good evening, Dr. Quack".
@@ -211,6 +218,8 @@ export function splitGreeting(text) {
     } else break;
     rest = rest.slice(m[0].length).replace(/^[\s,!.?~-]+/, '');
   }
+  // Just "Dr. Quack?": being called by name is a hello too.
+  if (!hello && !time && /^(dr\.?|doctor|doc) ?quack[\s,!.?~]*$/i.test(original)) return { greeting: 'Hi', rest: '' };
   if (!hello && !time) return { greeting: null, rest: original };
   const word = hello ? HELLO_WORDS[hello] : null;
   const greeting = time ? (word ? `${word}, good ${time}` : `Good ${time}`) : word;
@@ -473,11 +482,8 @@ function instantPatientAnswer(raw, clinicData, { role = 'guest', history = [], n
     return {
       reply: hasHistory
         ? `${greet}! What can I help you with?`
-        : `${greet}! I'm Dr. Quack, DentaCare's virtual front desk. ${
-            role === 'patient'
-              ? 'I can check your upcoming visits and bills, find open times, or answer questions about treatments and fees.'
-              : 'I can share our treatments and fees, clinic hours, dentist schedules, or help you book a visit.'
-          } What can I do for you?`,
+        : // What Dr. Quack can do is told only when asked ("What can you do?").
+          `${greet}! I'm Dr. Quack, DentaCare's virtual front desk. What can I do for you?`,
       richCards: [],
       suggestions:
         role === 'patient'
@@ -509,7 +515,7 @@ function instantPatientAnswer(raw, clinicData, { role = 'guest', history = [], n
     return { reply: 'Take care, and keep smiling!', richCards: [], suggestions: [] };
   }
 
-  if (/^(who are you|what (can|do) you do|what are you)[\s,!.?]*$/.test(q)) {
+  if (WHAT_CAN_YOU_DO_RE.test(q)) {
     return {
       reply:
         "I'm Dr. Quack, DentaCare's virtual front desk. I can answer questions about our treatments and fees, dentists, clinic hours, and open times — and for signed-in patients, look up visits, bills, and records or prepare reschedules and cancellations.",
@@ -803,7 +809,7 @@ export function tryInstantStaffReply(prompt, store, { history = [] } = {}) {
     const greet = greeting;
     return {
       mood: 'idle',
-      text: `${greet}! Your dashboard data is loaded — I can run an instant morning briefing, stock sweep, inquiry triage, conflict check, or EOD billing summary, or plan custom changes.`,
+      text: `${greet}! Your dashboard is loaded. What can I do for you?`,
       proposedSteps: [],
       stepperSteps: [],
       suggestions: [

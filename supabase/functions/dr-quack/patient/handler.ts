@@ -300,7 +300,10 @@ const PAIN_RE = /pain|ache|hurt|swell|swollen|fever|bleed|trauma|knocked|can'?t 
 const TAIL = String.raw`[\s,!.]*(there|po|doc|dr\.? ?quack)?[\s,!.?]*$`;
 const THANKS_RE = new RegExp(String.raw`^(thanks|thank you|ty|salamat|thx)\b[\s,!.]*(so much|a lot)?` + TAIL);
 const HOW_ARE_YOU_RE = new RegExp(String.raw`^(how are you|how'?s it going|kumusta ka)( doing)?( today)?` + TAIL);
-const WHO_ARE_YOU_RE = new RegExp(String.raw`^(who are you|what (can|do) you do|what are you)` + TAIL);
+const WHO_ARE_YOU_RE = new RegExp(
+  String.raw`^(who are you|what are you|what (can|do) you do|what you can do|what can you (help( me)?|do) (with|for me)|how (can|do|will) you help( me)?|what do you help with|what (are|is) your (features|capabilities|purpose|job))` +
+    TAIL
+);
 const BYE_RE = new RegExp(String.raw`^(bye|goodbye|see you( later| soon)?)\b` + TAIL);
 
 /**
@@ -320,7 +323,8 @@ export function smallTalkReply(
   if (greeting && !rest) {
     // Mid-conversation, a greeting gets a greeting back, not the introduction again.
     if (alreadyTalking) return `${greeting}${hi}! What can I help you with?`;
-    return `${greeting}${hi}! I'm Dr. Quack, the clinic's virtual front desk. ${role === 'patient' ? 'I can check your upcoming visits and bills, find an open time, or answer questions about a treatment.' : 'I can tell you about our treatments, prices and hours, or find an open time for you.'} What can I do for you?`;
+    // What Dr. Quack can do is told only when asked ("What can you do?").
+    return `${greeting}${hi}! I'm Dr. Quack, the clinic's virtual front desk. What can I do for you?`;
   }
   // "Hello good evening, how are you?": the greeting back, then the small talk.
   const greet = (reply: string) => (greeting ? withGreeting(reply, `${greeting}${hi}`) : reply);

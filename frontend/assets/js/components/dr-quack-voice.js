@@ -179,6 +179,17 @@ export function tidyTranscript(input) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/**
+ * True when the whole message just calls Dr. Quack: "Hi Dr. Quack", "hey
+ * doctor quack", "Good morning, Dr. Quack", "Dr. Quack?". Nothing else is
+ * coming, so it is sent (and answered) without the usual pause.
+ */
+export function isCallToDrQuack(input) {
+  return /^((hi|hello|helo|hallo|hey|hiya|yo|good (morning|afternoon|evening|day))[\s,!.]+(there[\s,!.]+)?)?dr\. quack[\s,!.?~]*$/i.test(
+    tidyTranscript(input)
+  );
+}
+
 /** Length of the word starting at `index` (for engines that omit charLength). */
 export function wordLengthAt(text, index) {
   const m = String(text).slice(index).match(/^\S+/);
@@ -296,6 +307,8 @@ const ERROR_MESSAGES = {
 const SWITCH_TO_RECORDER = new Set(['network', 'service-not-allowed', 'language-not-supported']);
 /** Silence after speech that ends a spoken message. */
 const PAUSE_AFTER_SPEECH_MS = 1500;
+/** Silence after "Hi Dr. Quack" on its own: a call, so answer it at once. */
+const PAUSE_AFTER_CALL_MS = 350;
 
 function readStickyEngine() {
   try {
@@ -403,17 +416,21 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
   }
 
   // ---------- Speech-to-text ----------
-  function listen() {
+  /**
+   * `quietIfSilent`: when nothing is said, stop without an "I didn't catch
+   * that" (used when Dr. Quack opens the mic by himself after a greeting).
+   */
+  function listen({ quietIfSilent = false } = {}) {
     if (listening || transcribing) return true;
     stopSpeaking();
     const engine = sttEngine();
-    if (engine === 'recorder') return listenWithRecorder();
-    if (engine === 'browser') return listenWithBrowser();
+    if (engine === 'recorder') return listenWithRecorder({ quietIfSilent });
+    if (engine === 'browser') return listenWithBrowser({ quietIfSilent });
     onError?.('Voice input isn’t supported in this browser. You can still type, and I’ll talk back.');
     return false;
   }
 
-  function listenWithBrowser() {
+  function listenWithBrowser(opts = {}) {
     const token = ++listenToken;
     recognition = new SpeechRecognitionImpl();
     recognition.lang = recognitionLang;
@@ -442,14 +459,19 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
         else interim = joinWords(interim, piece);
       }
       lastInterim = interim;
-      onInterim?.(tidyTranscript(joinWords(finalText, interim)));
+      const heard = tidyTranscript(joinWords(finalText, interim));
+      onInterim?.(heard);
       if (keepListening) {
-        // Mid-word (interim) waits longer than after a finished phrase.
+        // Mid-word (interim) waits longer than after a finished phrase, and
+        // "Hi Dr. Quack" on its own hardly waits at all.
         clearTimeout(pauseTimer);
         const current = recognition;
-        pauseTimer = setTimeout(() => {
-          if (token === listenToken && current === recognition) current?.stop();
-        }, interim ? PAUSE_AFTER_SPEECH_MS + 600 : PAUSE_AFTER_SPEECH_MS);
+        pauseTimer = setTimeout(
+          () => {
+            if (token === listenToken && current === recognition) current?.stop();
+          },
+          isCallToDrQuack(heard) ? PAUSE_AFTER_CALL_MS : interim ? PAUSE_AFTER_SPEECH_MS + 600 : PAUSE_AFTER_SPEECH_MS
+        );
       }
     };
     recognition.onerror = (event) => {
@@ -467,6 +489,7 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
         switching = true;
         return;
       }
+      if (event.error === 'no-speech' && opts.quietIfSilent) return;
       onError?.(ERROR_MESSAGES[event.error] || 'Voice input stopped unexpectedly. Please try again or type.');
     };
     recognition.onend = () => {
@@ -476,11 +499,11 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
       recognition = null;
       emit();
       if (retryInUsEnglish) {
-        listenWithBrowser();
+        listenWithBrowser(opts);
         return;
       }
       if (switching) {
-        listenWithRecorder();
+        listenWithRecorder(opts);
         return;
       }
       // Stopped before the last words were finalised: keep what was heard.
@@ -496,13 +519,13 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
       return true;
     } catch {
       recognition = null;
-      if (canRecord() && !serverSttOff) return listenWithRecorder();
+      if (canRecord() && !serverSttOff) return listenWithRecorder(opts);
       onError?.('Voice input couldn’t start. Please try again or type.');
       return false;
     }
   }
 
-  function listenWithRecorder() {
+  function listenWithRecorder(opts = {}) {
     const token = ++listenToken;
     listening = true;
     emit();
@@ -516,6 +539,7 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
         listening = false;
         if (result.error) {
           emit();
+          if (result.error === 'no-speech' && opts.quietIfSilent) return;
           onError?.(ERROR_MESSAGES[result.error] || 'Voice input stopped unexpectedly. Please try again or type.');
           return;
         }
@@ -539,7 +563,7 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
           sttFailures = 0;
           onFinal?.(text);
         } else if (res?.ok) {
-          onError?.(ERROR_MESSAGES['no-speech']);
+          if (!opts.quietIfSilent) onError?.(ERROR_MESSAGES['no-speech']);
         } else {
           // Out of quota or down: after two failures, go back to the browser's recogniser.
           if (res?.unavailable || ++sttFailures >= 2) serverSttOff = true;

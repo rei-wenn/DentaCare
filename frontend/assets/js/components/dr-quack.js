@@ -36,7 +36,8 @@ import { createPatientMode } from './dr-quack-patient.js';
 import { renderReply } from './dr-quack-format.js';
 import { prepareWordReveal } from './dr-quack-reveal.js';
 import { createStaffMode } from './dr-quack-staff.js';
-import { createVoiceIO, getSpeechSupport, listeningLang } from './dr-quack-voice.js';
+import { createVoiceIO, getSpeechSupport, isCallToDrQuack, listeningLang } from './dr-quack-voice.js';
+import { createWakeListener, wakeSupported, watchMicrophone } from './dr-quack-wake.js';
 import { correctDentistNames } from './dr-quack-names.js';
 import {
   findHeadingOnPage,
@@ -339,6 +340,12 @@ export function mountDrQuack() {
   let speechOverride = null;
   let speechGen = 0;
   let speechChain = Promise.resolve();
+  // Hands-free ("Hi Dr. Quack"): on wherever the browser can listen and the
+  // mic is allowed. `wake` is the background listener.
+  let wakeOn = false;
+  let micState = 'unknown';
+  let wake = null;
+  let wakeRearmTimer = 0;
 
   const prefersReducedMotion = () =>
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
@@ -395,6 +402,76 @@ export function mountDrQuack() {
     else if (voiceError) setVoiceStatus(voiceError, 'error');
     else setVoiceStatus(idleVoiceHint());
     syncSend();
+    syncWake();
+  }
+
+  // ---------- Hands-free: "Hi Dr. Quack" ----------
+  const chatIsQuiet = () =>
+    !isBusy && !leaving && !voice.listening && !voice.speaking && !voice.transcribing;
+
+  /**
+   * The background listener runs only while hands-free is on and the chat is
+   * quiet: never while Dr. Quack talks (he would hear himself) or while the
+   * chat's own mic is open (one recogniser at a time).
+   */
+  function syncWake() {
+    if (!wake) return;
+    clearTimeout(wakeRearmTimer);
+    if (!wakeOn) {
+      wake.stop();
+      return;
+    }
+    if (!wake.enabled) {
+      wake.pause();
+      wake.start();
+    }
+    if (!chatIsQuiet()) {
+      wake.pause();
+      return;
+    }
+    // Listen again a moment after any queued speech has finished.
+    const chain = speechChain;
+    wakeRearmTimer = setTimeout(() => {
+      chain.then(() => {
+        if (chain !== speechChain) syncWake();
+        else if (wakeOn && chatIsQuiet()) wake.resume();
+      });
+    }, 600);
+  }
+
+  function syncWakeUi() {
+    fab.classList.toggle('is-wake', wakeOn);
+    if (mode) fabSubText.textContent = wakeOn ? 'Say “Hi Dr. Quack”' : mode.copy.fabSub;
+  }
+
+  function setWakeOn(on) {
+    if (on && !wakeSupported()) return;
+    wakeOn = on;
+    syncWakeUi();
+    syncWake();
+  }
+
+  /** "Hi Dr. Quack" was said: open the chat and answer out loud. */
+  async function answerCall(text) {
+    if (!mode || isBusy || leaving) {
+      syncWake();
+      return;
+    }
+    if (!docked && !isOpen()) {
+      pokeDuck(fabMark);
+      setOpen(true);
+    }
+    if (ioMode !== 'voice') setIoMode('voice');
+    await handleUserPrompt(text);
+    // A bare "Hi Dr. Quack" ends on "What can I do for you?": listen for the answer.
+    if (!isCallToDrQuack(text)) return;
+    await speechChain;
+    if (isOpen() && ioMode === 'voice' && speechSupport.stt && chatIsQuiet()) {
+      wake?.pause();
+      voiceError = '';
+      // Nothing said back? Then nothing more happens: no "I didn't catch that".
+      voice.listen({ quietIfSilent: true });
+    }
   }
 
   function syncMuteUi() {
@@ -432,13 +509,20 @@ export function mountDrQuack() {
     },
     async onFinal(text) {
       input.value = '';
-      handleUserPrompt(await spellHeardNames(text));
+      // "Hi Dr. Quack" names no dentist: answer it without waiting for clinic data.
+      handleUserPrompt(isCallToDrQuack(text) ? text : await spellHeardNames(text));
     },
     onState: (state) => syncVoiceUi(state),
     onError(message) {
       voiceError = message;
       syncVoiceUi();
     },
+  });
+
+  wake = createWakeListener({
+    onWake: (text) => answerCall(text),
+    // Mic blocked or the speech service is down: hands-free quietly stays off.
+    onBlocked: () => setWakeOn(false),
   });
 
   /** Stops anything being said now or queued to be said next. */
@@ -849,7 +933,7 @@ export function mountDrQuack() {
     const { copy } = mode;
     panel.dataset.mode = mode.key;
     fab.dataset.mode = mode.key;
-    fabSubText.textContent = copy.fabSub;
+    fabSubText.textContent = wakeOn ? 'Say “Hi Dr. Quack”' : copy.fabSub;
     fab.setAttribute('aria-label', `Ask Dr. Quack, ${copy.subtitle}`);
     headSub.textContent = copy.subtitle;
     input.placeholder = ioMode === 'voice' ? copy.voicePlaceholder : copy.placeholder;
@@ -1226,6 +1310,9 @@ export function mountDrQuack() {
     if (open) {
       // Warm up cached website clinic data so instant answers respond in < 20 ms.
       getClinicData().catch(() => {});
+      // Mic not allowed yet: the browser asks now, while the person is
+      // looking at Dr. Quack, rather than out of nowhere on page load.
+      if (!wakeOn && micState !== 'denied') setWakeOn(true);
       if (isNarrow()) panel.focus({ preventScroll: true });
       else input.focus({ preventScroll: true });
       // A fresh conversation opens on Dr. Quack's greeting; an ongoing one on its latest turn.
@@ -1316,6 +1403,8 @@ export function mountDrQuack() {
       return;
     }
     voiceError = '';
+    // One recogniser at a time: hands-free waits while the mic button listens.
+    wake.pause();
     voice.listen();
   });
 
@@ -1358,6 +1447,16 @@ export function mountDrQuack() {
   // Render patient mode at once, then switch if Supabase says otherwise.
   applyRole('guest');
   setIoMode(ioPrefs.mode);
+  // Hands-free is on by default: with the mic already allowed, Dr. Quack
+  // listens for "Hi Dr. Quack" from the moment the page loads, no click needed.
+  // Otherwise the browser asks for the mic the first time the chat is opened.
+  if (wakeSupported()) {
+    watchMicrophone((state) => {
+      micState = state;
+      if (state === 'granted') setWakeOn(true);
+      else if (state === 'denied') setWakeOn(false);
+    });
+  }
   // Taken now (read once), picked up once the role is known: Dr. Quack just
   // moved the person here, so the conversation carries on and says where they are.
   const arrival = takeCarryOver();
