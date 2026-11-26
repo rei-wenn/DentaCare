@@ -2,6 +2,7 @@
 // Used when the model is unavailable or gathered data without writing an
 // answer, so a staff question still gets the actual numbers and names
 // instead of "All read-only checks completed."
+import { splitGreeting } from '../greetings.ts';
 import { manilaLabel } from '../patient/lookups.ts';
 
 type StepLike = {
@@ -146,18 +147,18 @@ export function summarizeStaffSteps(steps: StepLike[]): string {
   return lines.join('\n\n') || 'I checked, but there was nothing to report.';
 }
 
-/** Greetings and small talk get a reply, not a database sweep. */
-/** Answers "good morning" with "Good morning", anything else with "Hi". */
+/** The greeting to say back, as it was given: "hello good evening" gives "Hello, good evening". */
 export function greetingWord(q: string): string {
-  const m = q.match(/good (morning|afternoon|evening)/i);
-  return m ? `Good ${m[1].toLowerCase()}` : 'Hi';
+  return splitGreeting(q).greeting ?? 'Hi';
 }
 
+/** Greetings and small talk get a reply, not a database sweep. */
 export function staffSmallTalk(message: string, firstName: string | null): string | null {
   const q = message.trim().toLowerCase();
   const hi = firstName ? `, ${firstName}` : '';
-  if (/^(hi|hello|hey|good (morning|afternoon|evening)|yo|kumusta)\b[!.\s]*$/.test(q) || /^(hi|hello|hey) (dr\.? ?)?quack[!.\s]*$/.test(q)) {
-    return `${greetingWord(q)}${hi}! What can I help with? I can brief you on today's schedule, pending confirmations, stock, bills or inquiries, or look up a patient.`;
+  const { greeting, rest } = splitGreeting(q);
+  if (greeting && !rest) {
+    return `${greeting}${hi}! What can I help with? I can brief you on today's schedule, pending confirmations, stock, bills or inquiries, or look up a patient.`;
   }
   // Whole-message small talk only: "thanks, now show today's schedule" is a request.
   if (/^(thanks|thank you|ty|salamat|thx)\b[\s,!.]*(so much|a lot)?[\s,!.]*(dr\.? ?quack)?[\s,!.]*$/.test(q)) return `Anytime${hi}! Anything else?`;

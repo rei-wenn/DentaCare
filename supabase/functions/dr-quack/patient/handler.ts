@@ -37,7 +37,8 @@ import {
   manilaLabel,
   unknownDentistReply,
 } from './lookups.ts';
-import { greetingWord } from '../admin/summary.ts';
+import { splitGreeting, withGreeting } from '../greetings.ts';
+import { ASKS_WHO_RE, isRosterQuestion, rosterReply } from './roster.ts';
 import { loadClinicFacts } from './facts.ts';
 import { buildPatientSystemPrompt, detectPromptInjection } from './prompt.ts';
 import { MODEL_HIDDEN_TOOLS, MUTATING_TOOLS, PATIENT_TOOL_SPECS, executePatientTool } from './tools.ts';
@@ -275,15 +276,15 @@ const PAIN_RE = /pain|ache|hurt|swell|swollen|fever|bleed|trauma|knocked|can'?t 
 
 // Whole-message small talk only: "Hi, what are your hours?" is a question and goes to the model.
 const TAIL = String.raw`[\s,!.]*(there|po|doc|dr\.? ?quack)?[\s,!.?]*$`;
-const GREETING_RE = new RegExp(String.raw`^(hi|hello|hey|good (morning|afternoon|evening)|kumusta|musta|yo)\b` + TAIL);
 const THANKS_RE = new RegExp(String.raw`^(thanks|thank you|ty|salamat|thx)\b[\s,!.]*(so much|a lot)?` + TAIL);
-const HOW_ARE_YOU_RE = new RegExp(String.raw`^((hi|hello|hey)[\s,!.]*)?(how are you|how'?s it going)( doing)?( today)?` + TAIL);
+const HOW_ARE_YOU_RE = new RegExp(String.raw`^(how are you|how'?s it going|kumusta ka)( doing)?( today)?` + TAIL);
 const WHO_ARE_YOU_RE = new RegExp(String.raw`^(who are you|what (can|do) you do|what are you)` + TAIL);
 const BYE_RE = new RegExp(String.raw`^(bye|goodbye|see you( later| soon)?)\b` + TAIL);
 
 /**
  * The reply to a message that is only small talk ("hi", "thanks", "bye"), or
  * null when it asks something. Answered without the model, so a hello comes back at once.
+ * A greeting is said back the way it was given ("Hello, good evening!").
  */
 export function smallTalkReply(
   message: string,
@@ -292,20 +293,23 @@ export function smallTalkReply(
   /** True once the assistant has already replied in this conversation. */
   alreadyTalking = false
 ): string | null {
-  const q = message.trim().toLowerCase();
+  const { greeting, rest } = splitGreeting(message.trim().toLowerCase());
   const hi = firstName ? `, ${firstName}` : '';
-  if (GREETING_RE.test(q)) {
-    const hello = greetingWord(q);
+  if (greeting && !rest) {
     // Mid-conversation, a greeting gets a greeting back, not the introduction again.
-    if (alreadyTalking) return `${hello}${hi}! What can I help you with?`;
-    return `${hello}${hi}! I'm Dr. Quack, the clinic's virtual front desk. ${role === 'patient' ? 'I can check your upcoming visits and bills, find an open time, or answer questions about a treatment.' : 'I can tell you about our treatments, prices and hours, or find an open time for you.'} What can I do for you?`;
+    if (alreadyTalking) return `${greeting}${hi}! What can I help you with?`;
+    return `${greeting}${hi}! I'm Dr. Quack, the clinic's virtual front desk. ${role === 'patient' ? 'I can check your upcoming visits and bills, find an open time, or answer questions about a treatment.' : 'I can tell you about our treatments, prices and hours, or find an open time for you.'} What can I do for you?`;
   }
-  if (THANKS_RE.test(q)) return `You're very welcome${hi}! Anything else I can help with?`;
-  if (HOW_ARE_YOU_RE.test(q)) return "I'm doing great, thanks for asking! Ready to help. What do you need today?";
-  if (WHO_ARE_YOU_RE.test(q)) {
-    return "I'm Dr. Quack, DentaCare's virtual front desk. I can explain treatments and prices, share clinic hours, check open times, and for signed-in patients, look up visits, bills and records or help book, move or cancel a visit.";
+  // "Hello good evening, how are you?": the greeting back, then the small talk.
+  const greet = (reply: string) => (greeting ? withGreeting(reply, `${greeting}${hi}`) : reply);
+  if (THANKS_RE.test(rest)) return `You're very welcome${hi}! Anything else I can help with?`;
+  if (HOW_ARE_YOU_RE.test(rest)) return greet("I'm doing great, thanks for asking! Ready to help. What do you need today?");
+  if (WHO_ARE_YOU_RE.test(rest)) {
+    return greet(
+      "I'm Dr. Quack, DentaCare's virtual front desk. I can explain treatments and prices, share clinic hours, check open times, and for signed-in patients, look up visits, bills and records or help book, move or cancel a visit."
+    );
   }
-  if (BYE_RE.test(q)) return 'Take care, and keep smiling!';
+  if (BYE_RE.test(rest)) return 'Take care, and keep smiling!';
   return null;
 }
 
@@ -318,6 +322,12 @@ async function offlineReply(
   /** True once the assistant has already replied in this conversation. */
   alreadyTalking = false
 ): Promise<{ reply: string; richCards: RichCard[]; toolName?: string; toolResult?: Record<string, unknown> }> {
+  // "Hello, good evening! Who is in today?": say the greeting back, then answer.
+  const { greeting, rest } = splitGreeting(message);
+  if (greeting && rest) {
+    const answer = await offlineReply(rest, role, firstName, runTool, alreadyTalking);
+    return { ...answer, reply: withGreeting(answer.reply, greeting) };
+  }
   const q = message.toLowerCase();
   const hi = firstName ? `, ${firstName}` : '';
   const answerWith = async (toolName: string, args: Record<string, unknown> = {}) => {
@@ -363,6 +373,13 @@ async function offlineReply(
     }
   }
 
+  // "Who is the available dentist today?": the dentists in that day, with their hours.
+  if (isRosterQuestion(q)) {
+    const result = (await runTool('list_dentists')) as Record<string, any>;
+    const roster = rosterReply(q, Array.isArray(result.dentists) ? result.dentists : []);
+    if (roster) return { ...roster, toolName: 'list_dentists', toolResult: result };
+  }
+
   // "Do you know who Dr. Kasal me is?": that dentist, or the team if no one has that name.
   const askedName = dentistNameInQuestion(q);
   if (askedName) {
@@ -403,7 +420,8 @@ async function offlineReply(
     if (role !== 'patient') return { reply: 'Please log in first so I can look up your appointments. I never share visit details without a signed-in account.', richCards: [{ type: 'cta', label: 'Log in', href: 'account/login.html' }] };
     return answerWith('get_my_appointments');
   }
-  if (/price|cost|fee|how much|service|treatment|clean|braces|extract|whiten|x-?ray|filling|root canal/.test(q)) {
+  // "Who does my treatment?" asks for a dentist, not the fee list.
+  if (!ASKS_WHO_RE.test(q) && /price|cost|fee|how much|service|treatment|clean|braces|extract|whiten|x-?ray|filling|root canal/.test(q)) {
     return answerWith('list_services');
   }
   if (/dentist|doctor|team|ortho/.test(q)) return answerWith('list_dentists');

@@ -172,6 +172,211 @@ function formatClinicHours(clinicInfo) {
     .join(' · ');
 }
 
+// ---------- Greetings ----------
+
+const HELLO_HEAD_RE = /^(hi|hello|helo|hallo|hey|hiya|yo|kumusta|musta)\b/;
+const TIME_GREETING_HEAD_RE = /^good (morning|afternoon|evening|day)\b/;
+// Words that ride along with a greeting: "hello po", "hi there", "good evening, Dr. Quack".
+const GREETING_FILLER_HEAD_RE = /^(there|po|doc|doctor|everyone|dr\.? ?quack|quack)\b/;
+const HELLO_WORDS = {
+  hi: 'Hi',
+  hiya: 'Hi',
+  yo: 'Hi',
+  kumusta: 'Hi',
+  musta: 'Hi',
+  hey: 'Hey',
+  hello: 'Hello',
+  helo: 'Hello',
+  hallo: 'Hello',
+};
+
+/**
+ * Splits an opening greeting off a message: "Hello good evening, who is in
+ * today?" gives { greeting: 'Hello, good evening', rest: 'who is in today?' }.
+ * `greeting` is the greeting to say back (null when the message has none).
+ */
+export function splitGreeting(text) {
+  const original = String(text || '').trim();
+  let rest = original;
+  let hello = null;
+  let time = null;
+  for (;;) {
+    const lower = rest.toLowerCase();
+    let m = null;
+    if (!hello && (m = lower.match(HELLO_HEAD_RE))) hello = m[1];
+    else if (!time && (m = lower.match(TIME_GREETING_HEAD_RE))) time = m[1];
+    else if ((hello || time) && (m = lower.match(GREETING_FILLER_HEAD_RE))) {
+      // "po", "doc", "Dr. Quack": part of the greeting, not the question.
+    } else break;
+    rest = rest.slice(m[0].length).replace(/^[\s,!.?~-]+/, '');
+  }
+  if (!hello && !time) return { greeting: null, rest: original };
+  const word = hello ? HELLO_WORDS[hello] : null;
+  const greeting = time ? (word ? `${word}, good ${time}` : `Good ${time}`) : word;
+  return { greeting, rest };
+}
+
+/** Puts the person's greeting in front of an answer: "Good evening! Today (Thursday)…". */
+export function withGreeting(result, greeting, key = 'reply') {
+  if (!result || !greeting || typeof result[key] !== 'string') return result;
+  // "Good evening! Sure! …" reads oddly; the greeting already does that job.
+  const body = result[key].replace(/^(sure|yes|okay|ok|of course|absolutely|great)[!,.]\s+/i, '');
+  return { ...result, [key]: `${greeting}! ${body.charAt(0).toUpperCase()}${body.slice(1)}` };
+}
+
+// ---------- Which dentists are in on a given day ----------
+
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const ROSTER_DAY_RE =
+  /\b(today|now|right now|tonight|this (morning|afternoon|evening)|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/;
+const ON_DUTY_RE = /\b(available|free|working|works?|in|on duty|on call|around|there|open|accommodate|attend)\b/;
+const DENTIST_WORD_RE = /\b(dentists?|doctors?|docs?|dr|dra|dentista)\b/;
+// Asking for open times is a live slot check, not a roster question.
+const OPEN_TIMES_RE = /\b(slots?|openings?|open times?|what times?|when\b.*\bfree)\b/;
+
+/** "Who is the available dentist today?" asks for a person, so a fee list is the wrong answer. */
+export const ASKS_WHO_RE = /\bwho\b|\bwhich (dentists?|doctors?)\b/;
+
+/** Day of week (0 = Sunday) and minutes past midnight in Manila. */
+function manilaClock(now = new Date()) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Manila',
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(now)
+      .map((p) => [p.type, p.value])
+  );
+  return { day: DAY_LABELS.indexOf(parts.weekday), minutes: (Number(parts.hour) % 24) * 60 + Number(parts.minute) };
+}
+
+const minutesOf = (hhmm) => {
+  const m = String(hhmm || '').match(/^(\d{1,2}):(\d{2})/);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
+};
+
+function shiftsOn(dentist, day) {
+  return (Array.isArray(dentist?.schedules) ? dentist.schedules : [])
+    .filter((s) => Number(s.day_of_week) === day && s.is_active !== false)
+    .sort((a, b) => minutesOf(a.start_time) - minutesOf(b.start_time));
+}
+
+const lowerFirst = (text) => `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+
+const shiftHours = (shifts) => shifts.map((s) => `${hhmmTo12h(s.start_time)}–${hhmmTo12h(s.end_time)}`).join(' and ');
+
+/** The day a question is about: today (the default), tomorrow, or a weekday name. */
+function rosterDay(q, clock) {
+  if (/\btomorrow\b/.test(q)) {
+    const day = (clock.day + 1) % 7;
+    return { day, isToday: false, label: `Tomorrow (${DAY_NAMES[day]})` };
+  }
+  const named = DAY_NAMES.findIndex((d) => new RegExp(`\\b${d.toLowerCase()}s?\\b`).test(q));
+  if (named >= 0 && named !== clock.day) return { day: named, isToday: false, label: `On ${DAY_NAMES[named]}` };
+  return { day: clock.day, isToday: true, label: `Today (${DAY_NAMES[clock.day]})` };
+}
+
+/** The next day after `fromDay` with at least one dentist in, within a week. */
+function nextDayIn(dentists, fromDay, clock) {
+  for (let k = 1; k <= 7; k++) {
+    const day = (fromDay + k) % 7;
+    const people = dentists.map((d) => ({ d, shifts: shiftsOn(d, day) })).filter((x) => x.shifts.length);
+    if (people.length) {
+      const label = day === (clock.day + 1) % 7 ? `tomorrow (${DAY_NAMES[day]})` : `on ${DAY_NAMES[day]}`;
+      return { day, label, people };
+    }
+  }
+  return null;
+}
+
+/**
+ * Answers "who is the available dentist today?", "is there a doctor in
+ * tomorrow?" or "is Dr. Montalbo in today?" from each dentist's weekly hours.
+ * Today's answer leaves out dentists who have already finished. Returns null
+ * when the message is not that question or no weekly hours are loaded.
+ */
+export function dentistRosterReply(question, clinicData, { now = new Date() } = {}) {
+  const q = String(question || '')
+    .toLowerCase()
+    .replace(/\bdr\.? ?quack\b/g, ' ');
+  if (!ROSTER_DAY_RE.test(q) || !ON_DUTY_RE.test(q) || OPEN_TIMES_RE.test(q)) return null;
+  const dentists = Array.isArray(clinicData?.dentists) ? clinicData.dentists : [];
+  if (!dentists.some((d) => Array.isArray(d.schedules) && d.schedules.length)) return null;
+  const named = matchDentistInPrompt(q, dentists);
+  // "Is Dr. Lim free on Friday?" asks for open times: the live slot check answers that.
+  if (named ? /\bfree\b/.test(q) : !(DENTIST_WORD_RE.test(q) || /\bwho\b/.test(q))) return null;
+
+  const services = Array.isArray(clinicData?.services) ? clinicData.services : [];
+  const service = matchServiceInPrompt(q, services);
+  const serviceId = service && !String(service.id).startsWith('sample-') ? service.id : undefined;
+  const bookCard = (d) => ({
+    type: 'cta',
+    label: `Book with ${dentistName(d.full_name)}`,
+    href: route(ROUTES.book, { dentist: d.id, service: serviceId }),
+  });
+  const line = ({ d, shifts }) =>
+    `• **${dentistName(d.full_name)}** — ${d.specialization || 'General Dentistry'}, ${shiftHours(shifts)}`;
+  const clock = manilaClock(now);
+  const target = rosterDay(q, clock);
+  const stillIn = (shifts) => !target.isToday || shifts.some((s) => minutesOf(s.end_time) > clock.minutes);
+  const pickTime = `Tap a name to see their open times${service ? ` for ${service.name}` : ''} and book.`;
+  const suggestions = [
+    {
+      label: target.isToday ? 'Open times today' : 'Check open times',
+      prompt: target.isToday ? 'What open times are there today?' : 'Check open slots this week',
+    },
+    { label: 'Browse treatments & fees', prompt: 'What services do you offer?' },
+  ];
+
+  if (named) {
+    const name = dentistName(named.full_name);
+    const shifts = shiftsOn(named, target.day);
+    if (!(Array.isArray(named.schedules) && named.schedules.length)) return null;
+    if (shifts.length && stillIn(shifts)) {
+      return {
+        reply: `Yes, ${name} is in ${lowerFirst(target.label)}, ${shiftHours(shifts)}. Tap below to see their open times and book.`,
+        richCards: [bookCard(named)],
+        suggestions,
+      };
+    }
+    const next = nextDayIn([named], target.day, clock);
+    const lead = shifts.length
+      ? `${name} has finished for today (${shiftHours(shifts)}).`
+      : `${name} isn't in ${lowerFirst(target.label)}.`;
+    return {
+      reply: `${lead}${next ? ` They're next in ${next.label}, ${shiftHours(next.people[0].shifts)}.` : ''}`,
+      richCards: [bookCard(named)],
+      suggestions,
+    };
+  }
+
+  const onDay = dentists.map((d) => ({ d, shifts: shiftsOn(d, target.day) })).filter((x) => x.shifts.length);
+  const inNow = onDay.filter((x) => stillIn(x.shifts));
+  if (inNow.length) {
+    return {
+      reply: `${target.label}, ${inNow.length === 1 ? 'this dentist is' : 'these dentists are'} in:\n${inNow
+        .map(line)
+        .join('\n')}\n${pickTime}`,
+      richCards: inNow.slice(0, 3).map((x) => bookCard(x.d)),
+      suggestions,
+    };
+  }
+  const next = nextDayIn(dentists, target.day, clock);
+  const lead = onDay.length
+    ? `Our dentists have finished for today (${DAY_NAMES[target.day]}).`
+    : `No dentists are in ${lowerFirst(target.label)}.`;
+  return {
+    reply: next
+      ? `${lead} The next dentists in are ${next.label}:\n${next.people.map(line).join('\n')}\n${pickTime}`
+      : lead,
+    richCards: (next?.people ?? []).slice(0, 3).map((x) => bookCard(x.d)),
+    suggestions: next ? suggestions.slice(1) : suggestions,
+  };
+}
+
 /** Matches a treatment mentioned in text by full name or distinctive keyword. */
 export function matchServiceInPrompt(q, services = []) {
   return (
@@ -224,13 +429,17 @@ function isMultiPartOrConversational(raw, hasHistory) {
  * live slot checks, personal account lookups, or conversational Gemini reasoning
  * will give a better answer.
  */
-export function tryInstantPatientReply(
-  question,
-  clinicData,
-  { role = 'guest', history = [] } = {}
-) {
+export function tryInstantPatientReply(question, clinicData, options = {}) {
   const raw = String(question || '').trim();
   if (!raw) return null;
+  // "Hello, good evening! Who is in today?": say the greeting back, then answer.
+  const { greeting, rest } = splitGreeting(raw);
+  if (greeting && rest) return withGreeting(instantPatientAnswer(rest, clinicData, options), greeting);
+  return instantPatientAnswer(raw, clinicData, options, greeting);
+}
+
+/** `greeting` is set when the whole message is a greeting ("Hello good evening"). */
+function instantPatientAnswer(raw, clinicData, { role = 'guest', history = [], now = new Date() } = {}, greeting = null) {
   const q = raw.toLowerCase();
   const hasHistory = Array.isArray(history) && history.some((m) => m?.role === 'assistant');
 
@@ -255,12 +464,11 @@ export function tryInstantPatientReply(
   // at once, even before clinic data has loaded.
   const refusal = patientScopeRefusal(q, { role });
   if (refusal) return refusal;
-  if (!clinicData) return null;
 
-  // 2. Greetings, thanks, farewells, identity
-  if (/^(hi|hello|hey|good (morning|afternoon|evening)|kumusta|musta|yo)\b[\s,!.]*(there|po|doc|dr\.? ?quack)?[\s,!.?]*$/.test(q)) {
-    const m = q.match(/good (morning|afternoon|evening)/);
-    const greet = m ? `Good ${m[1]}` : 'Hi';
+  // 2. Greetings, thanks, farewells, identity. A greeting is said back the way
+  // it was given ("Hello, good evening!") and needs no clinic data.
+  if (greeting) {
+    const greet = greeting;
     return {
       reply: hasHistory
         ? `${greet}! What can I help you with?`
@@ -312,6 +520,23 @@ export function tryInstantPatientReply(
       ],
     };
   }
+
+  if (/^(how are you|how'?s it going|kumusta ka)( doing)?( today| po)?[\s,!.?]*$/.test(q)) {
+    return {
+      reply: "I'm doing great, thanks for asking! What can I help you with today?",
+      richCards: [],
+      suggestions: [
+        { label: 'Browse treatments & fees', prompt: 'What services do you offer?' },
+        { label: 'Who is in today?', prompt: 'Which dentists are available today?' },
+      ],
+    };
+  }
+
+  if (!clinicData) return null;
+
+  // "Who is the available dentist today?": the dentists in that day, with their hours.
+  const roster = dentistRosterReply(q, clinicData, { now });
+  if (roster) return roster;
 
   // 3. Escalate anything personal (for signed-in patients), live-slot based, advisory, or multi-turn
   if (PERSONAL_PATIENT_RE.test(q)) {
@@ -431,9 +656,10 @@ export function tryInstantPatientReply(
     };
   }
 
-  // 8. Full treatments / prices list
+  // 8. Full treatments / prices list ("who …?" asks for a dentist, even when it mentions a treatment)
   if (
     services.length &&
+    !ASKS_WHO_RE.test(q) &&
     /\b(services?|treatments?|procedures?|offer|offered|prices?|costs?|fees?|rates?|how much)\b/.test(q)
   ) {
     const lines = services
@@ -542,10 +768,10 @@ export function tryInstantStaffReply(prompt, store, { history = [] } = {}) {
   const q = raw.toLowerCase();
   const hasHistory = Array.isArray(history) && history.some((m) => m?.role === 'assistant');
 
-  // Greetings & small talk
-  if (/^(hi|hello|hey|good (morning|afternoon|evening)|yo|kumusta)\b[\s,!.]*(dr\.? ?quack)?[\s,!.?]*$/.test(q)) {
-    const m = q.match(/good (morning|afternoon|evening)/);
-    const greet = m ? `Good ${m[1]}` : 'Hi';
+  // Greetings & small talk: the greeting is said back as given ("Hello, good evening!").
+  const { greeting, rest } = splitGreeting(raw);
+  if (greeting && !rest) {
+    const greet = greeting;
     return {
       mood: 'idle',
       text: `${greet}! Your dashboard data is loaded — I can run an instant morning briefing, stock sweep, inquiry triage, conflict check, or EOD billing summary, or plan custom changes.`,

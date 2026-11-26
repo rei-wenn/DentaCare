@@ -143,7 +143,7 @@ test('conversation: guests do not get personal tools, and greetings get a real r
   resetRateLimitMemory();
   const offline = await handler(post('', { message: 'hello' }), { userClient: createClient(), serviceClient: null });
   const body = await offline.json();
-  assert.match(body.reply, /^Hi! I'm Dr. Quack/);
+  assert.match(body.reply, /^Hello! I'm Dr. Quack/, 'the greeting comes back as given');
   assert.doesNotMatch(body.reply, /Quack!/);
   assert.doesNotMatch(body.reply, /error|unavailable/i);
 });
@@ -444,8 +444,11 @@ test('conversation: a bare "hi" is answered at once, without waiting on the mode
   };
 
   assert.match(await ask('hi'), /^Hi! I'm Dr\. Quack/);
-  assert.match(await ask('Hello Dr. Quack!'), /^Hi! I'm Dr\. Quack/);
+  // The greeting comes back the way it was given.
+  assert.match(await ask('Hello Dr. Quack!'), /^Hello! I'm Dr\. Quack/);
   assert.match(await ask('good evening po'), /^Good evening!/);
+  assert.match(await ask('Hello good evening'), /^Hello, good evening! I'm Dr\. Quack/);
+  assert.match(await ask('hi, how are you?'), /^Hi! I'm doing great/);
   assert.match(await ask('thank you so much!'), /very welcome/);
   assert.match(await ask('how are you?'), /doing great/);
   assert.match(await ask('bye'), /keep smiling/);
@@ -456,7 +459,7 @@ test('conversation: a bare "hi" is answered at once, without waiting on the mode
   );
   assert.match(
     await ask('hey', { headers: { Authorization: 'Bearer admin-jwt' }, client: createClient({ user: ADMIN, role: 'admin' }) }),
-    /^Hi, Ana! What can I help with\?/,
+    /^Hey, Ana! What can I help with\?/,
     'staff small talk is instant too'
   );
 
