@@ -203,25 +203,23 @@ if (form) {
     submit.disabled = true;
     say('Sending…');
 
+    // The id is made here, not read back: only staff may read inquiries, so asking
+    // the database to return the new row makes it reject the whole insert.
+    const inquiryId = globalThis.crypto?.randomUUID?.() || null;
     const row = { name: from, email: address, message: text };
+    if (inquiryId) row.id = inquiryId;
     if (tel) row.phone = tel;
     if (topic) row.subject = topic;
 
-    let { data: inserted, error } = await supabase
-      .from('inquiries')
-      .insert(row)
-      .select('id, created_at')
-      .maybeSingle();
+    let { error } = await supabase.from('inquiries').insert(row);
 
     // Database not migrated yet (no phone/subject columns): keep the details
     // by folding them into the message, so no inquiry is ever lost.
     if (error && (tel || topic) && /column|schema cache|PGRST204|42703/i.test(`${error.code} ${error.message}`)) {
       const header = [topic && `Subject: ${topic}`, tel && `Phone: ${tel}`].filter(Boolean).join('\n');
-      ({ data: inserted, error } = await supabase
-        .from('inquiries')
-        .insert({ name: from, email: address, message: `${header}\n\n${text}` })
-        .select('id, created_at')
-        .maybeSingle());
+      const fallback = { name: from, email: address, message: `${header}\n\n${text}` };
+      if (inquiryId) fallback.id = inquiryId;
+      ({ error } = await supabase.from('inquiries').insert(fallback));
     }
 
     submit.disabled = false;
@@ -230,8 +228,8 @@ if (form) {
       return;
     }
 
-    const shortRef = inserted?.id
-      ? `INQ-${String(inserted.id).slice(0, 8).toUpperCase()}`
+    const shortRef = inquiryId
+      ? `INQ-${inquiryId.slice(0, 8).toUpperCase()}`
       : `INQ-${todayInManila().replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`;
 
     form.reset();
