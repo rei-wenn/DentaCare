@@ -94,5 +94,44 @@ export function renderReply(container, text, doc = document) {
       container.append(listEl);
     }
   }
+  markZeros(container, doc);
   return container;
+}
+
+export const ZERO_CLASS = 'dq-zero';
+
+/**
+ * Wraps every digit 0 in <span class="dq-zero"> so CSS can draw a slash
+ * through it: "0" (zero) never looks like "O" (the letter) in a phone number,
+ * email or code. The text itself stays "0" for copying and screen readers.
+ */
+export function markZeros(root, doc = document) {
+  const walker = doc.createTreeWalker(root, 4 /* NodeFilter.SHOW_TEXT */);
+  const textNodes = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (n.data.includes('0') && !n.parentElement?.classList?.contains(ZERO_CLASS)) textNodes.push(n);
+  }
+  for (const textNode of textNodes) {
+    const frag = doc.createDocumentFragment();
+    for (const part of textNode.data.split(/(0)/)) {
+      if (!part) continue;
+      if (part === '0') {
+        const zero = doc.createElement('span');
+        zero.className = ZERO_CLASS;
+        zero.textContent = '0';
+        frag.append(zero);
+      } else {
+        frag.append(doc.createTextNode(part));
+      }
+    }
+    textNode.replaceWith(frag);
+  }
+  return root;
+}
+
+/** Undoes markZeros: plain text again, adjacent pieces merged back together. */
+export function unmarkZeros(root) {
+  for (const zero of root.querySelectorAll(`.${ZERO_CLASS}`)) zero.replaceWith(zero.textContent);
+  root.normalize();
+  return root;
 }

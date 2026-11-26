@@ -268,3 +268,21 @@ test('dr-quack voice (browser): speakable text, sentence chunks and a friendly v
   assert.match(pickFriendlyVoice(voices, 'en-PH').name, /David/, 'the male voice, not Rosa');
   assert.equal(pickFriendlyVoice([{ name: 'Google Deutsch', lang: 'de-DE' }]), null);
 });
+
+test('voice: a zero in a phone number or email is read as "zero", never the letter O', () => {
+  const contact = 'Phone: +63 900 000 0000. Email: dentacare.clinic01@gmail.com.';
+  const expected =
+    'Phone: plus six three, nine zero zero, zero zero zero, zero zero zero zero. Email: dentacare.clinic zero one@gmail.com.';
+  assert.equal(toSpeakable(contact), expected);
+  assert.equal(toSpeechText(contact), expected);
+  assert.equal(
+    toSpeakable('Call 0917-123-4567.'),
+    'Call zero nine one seven, one two three, four five six seven.'
+  );
+  assert.equal(toSpeakable('You have 0 unpaid bills.'), 'You have zero unpaid bills.');
+  // Amounts, times and dates keep reading as numbers.
+  for (const same of ['Cleaning is 800 pesos.', 'We open at 9:00 AM to 5:00 PM.', 'On 2026-01-05 at 10:30 AM.']) {
+    assert.equal(toSpeakable(same), same);
+    assert.equal(toSpeechText(same), same);
+  }
+});

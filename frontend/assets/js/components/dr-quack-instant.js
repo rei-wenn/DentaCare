@@ -701,12 +701,16 @@ function instantPatientAnswer(raw, clinicData, { role = 'guest', history = [], n
   // 10. Clinic hours, location, phone, email
   if (clinicInfo && /\b(hours?|open|opening|close|closing|sunday|location|address|where|located|phone|call|email|contact)\b/.test(q)) {
     const hours = formatClinicHours(clinicInfo);
+    const asked = askedClinicFields(q);
     const parts = [
-      hours ? `**Clinic hours:** ${hours} (Manila time).` : 'We see patients Monday to Saturday and are closed on Sundays.',
-      clinicInfo.address ? `**Location:** ${clinicInfo.address}.` : null,
-      clinicInfo.phone ? `**Phone:** ${clinicInfo.phone}.` : null,
-      clinicInfo.email ? `**Email:** ${clinicInfo.email}.` : null,
+      asked.hours
+        ? hours ? `**Clinic hours:** ${hours} (Manila time).` : 'We see patients Monday to Saturday and are closed on Sundays.'
+        : null,
+      asked.address && clinicInfo.address ? `**Location:** ${clinicInfo.address}.` : null,
+      asked.phone && clinicInfo.phone ? `**Phone:** ${clinicInfo.phone}.` : null,
+      asked.email && clinicInfo.email ? `**Email:** ${clinicInfo.email}.` : null,
     ].filter(Boolean);
+    if (!parts.length) parts.push('The front desk can help with that. You can reach us through the Contact page.');
     return {
       reply: parts.join(' '),
       richCards: [
@@ -721,6 +725,23 @@ function instantPatientAnswer(raw, clinicData, { role = 'guest', history = [], n
   }
 
   return null;
+}
+
+/**
+ * Which clinic details a question asks for, so the answer carries only those.
+ * "Contact" means how to reach us (phone and email), not the address or hours.
+ * A question that names none of them ("clinic info?") gets every detail.
+ */
+export function askedClinicFields(question) {
+  const q = String(question || '').toLowerCase();
+  const asked = {
+    hours: /\b(hours?|open(ing)?|close[sd]?|closing|sundays?|saturdays?|weekends?|what time)\b/.test(q),
+    address: /\b(location|address|where|located|directions?|map|find you|get there)\b/.test(q),
+    phone: /\b(phone|call|telephone|mobile|number|contact|reach)\b/.test(q),
+    email: /\b(e-?mail|mail|contact|reach)\b/.test(q),
+  };
+  if (!Object.values(asked).some(Boolean)) return { hours: true, address: true, phone: true, email: true };
+  return asked;
 }
 
 const STAFF_CUSTOM_WRITE_RE =

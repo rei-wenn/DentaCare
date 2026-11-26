@@ -532,6 +532,27 @@
   word-break: break-word;
 }
 
+/* Slashed zero: "0" (zero) never reads as "O" (the letter) in a phone
+   number, email or code. Manrope has no slashed-zero glyph, so the slash is
+   drawn: a thin diagonal stroke in the text colour, inside the digit. */
+.dq-zero {
+  position: relative;
+  display: inline-block;
+}
+
+.dq-zero::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.09em;
+  height: 0.62em;
+  background: currentColor;
+  border-radius: 1px;
+  transform: translate(-50%, -48%) rotate(32deg);
+  pointer-events: none;
+}
+
 .dq-bubble--bot {
   max-width: calc(100% - 38px);
   padding-top: 3px;

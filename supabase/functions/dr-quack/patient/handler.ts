@@ -83,9 +83,28 @@ function slotsBookingCard(result: Record<string, any>): RichCard | null {
  * unavailable, after an on-screen confirmation, and when the model ran tools
  * but wrote nothing.
  */
+/**
+ * Which clinic details a question asks for, so the answer carries only those.
+ * "Contact" means how to reach us (phone and email), not the address or hours.
+ * A question that names none of them gets every detail.
+ */
+export function askedClinicFields(question: string): { hours: boolean; address: boolean; phone: boolean; email: boolean } {
+  const q = String(question || '').toLowerCase();
+  const asked = {
+    hours: /\b(hours?|open(ing)?|close[sd]?|closing|sundays?|saturdays?|weekends?|what time)\b/.test(q),
+    address: /\b(location|address|where|located|directions?|map|find you|get there)\b/.test(q),
+    phone: /\b(phone|call|telephone|mobile|number|contact|reach)\b/.test(q),
+    email: /\b(e-?mail|mail|contact|reach)\b/.test(q),
+  };
+  if (!Object.values(asked).some(Boolean)) return { hours: true, address: true, phone: true, email: true };
+  return asked;
+}
+
 export function formatToolSummary(
   toolName: string,
-  result: Record<string, any>
+  result: Record<string, any>,
+  /** The user's question, so clinic details answer only what was asked. */
+  question = ''
 ): { reply: string; richCards: RichCard[] } {
   if (result.requiresConfirmation) {
     const verb = CONFIRM_VERB[String(result.toolName ?? toolName)] ?? 'go ahead';
@@ -126,11 +145,12 @@ export function formatToolSummary(
       const hours = Array.isArray(info.clinic_hours) && info.clinic_hours.length
         ? info.clinic_hours.map((h: any) => `${h.days}: ${h.hours}`).join(' · ')
         : null;
+      const asked = askedClinicFields(question);
       const parts = [
-        hours ? `We're open ${hours} (Philippine time).` : null,
-        info.address ? `You'll find us at ${info.address}.` : null,
-        info.phone ? `Phone: ${info.phone}.` : null,
-        info.email ? `Email: ${info.email}.` : null,
+        asked.hours && hours ? `We're open ${hours} (Philippine time).` : null,
+        asked.address && info.address ? `You'll find us at ${info.address}.` : null,
+        asked.phone && info.phone ? `Phone: ${info.phone}.` : null,
+        asked.email && info.email ? `Email: ${info.email}.` : null,
       ].filter(Boolean);
       return {
         reply: parts.length ? parts.join(' ') : "I couldn't load the clinic details just now. Please try again in a moment.",
@@ -334,7 +354,7 @@ async function offlineReply(
   const hi = firstName ? `, ${firstName}` : '';
   const answerWith = async (toolName: string, args: Record<string, unknown> = {}) => {
     const toolResult = await runTool(toolName, args);
-    return { ...formatToolSummary(toolName, toolResult as Record<string, any>), toolName, toolResult };
+    return { ...formatToolSummary(toolName, toolResult as Record<string, any>, message), toolName, toolResult };
   };
 
   if (PAIN_RE.test(q)) {
@@ -721,7 +741,7 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
     } else if (runs.length) {
       // The model gathered data but wrote nothing (outage mid-answer, round cap): answer from the data.
       const last = runs[runs.length - 1];
-      const formatted = formatToolSummary(last.name, last.result as Record<string, any>);
+      const formatted = formatToolSummary(last.name, last.result as Record<string, any>, rawMessage);
       replyText = formatted.reply;
       if (formatted.richCards.length) richCards = formatted.richCards;
       toolResult = last.result;

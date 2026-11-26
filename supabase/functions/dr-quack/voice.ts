@@ -76,6 +76,28 @@ const DAY_NAMES: Record<string, string> = {
   Sun: 'Sunday',
 };
 
+const DIGIT_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const sayDigits = (digits: string) => [...digits].map((d) => DIGIT_WORDS[Number(d)]).join(' ');
+
+/**
+ * Speech engines read a 0 in a phone number or code as the letter "oh".
+ * Phone numbers (10 or more digits) are read digit by digit with "zero",
+ * group by group, and any other number that starts with 0 ("0", "0917", the
+ * "01" in clinic01@gmail.com) is
+ * spelled out the same way. Amounts and times ("800 pesos", "9:00 AM") are left alone.
+ */
+export function speakZeros(input: unknown): string {
+  return String(input ?? '')
+    .replace(/(?<![\w+])(\+?\(?\d[\d ()-]{8,}\d)(?!\w)/g, (match: string) => {
+      const groups = match.split(/\D+/).filter(Boolean);
+      if (groups.join('').length < 10) return match;
+      return `${match.startsWith('+') ? 'plus ' : ''}${groups.map(sayDigits).join(', ')}`;
+    })
+    .replace(/(?<![\d.:,/-])0\d*(?![\d:/]|[.-]\d)/g, (digits: string, at: number, text: string) =>
+      `${/[a-z]/i.test(text[at - 1] ?? '') ? ' ' : ''}${sayDigits(digits)}`
+    );
+}
+
 /**
  * Turns a chat reply into something a speech engine reads naturally: drops
  * markdown, links and bullet glyphs, spells out the peso sign and joins lines
@@ -98,6 +120,7 @@ export function toSpeechText(input: unknown, maxChars = MAX_SPEECH_CHARS): strin
     .replace(/\bAsia\/Manila\b/g, 'Manila time')
     .replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/g, (d) => DAY_NAMES[d])
     .replace(/\s+·\s+/g, '. ');
+  text = speakZeros(text);
 
   const lines = text
     .split(/\r?\n/)

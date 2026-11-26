@@ -9,6 +9,7 @@
 // end. Progress comes from the voice as a 0..1 fraction of the reply said.
 //
 // Strict DOM construction: text nodes and spans only, never innerHTML.
+import { markZeros, unmarkZeros } from './dr-quack-format.js';
 
 const WORD_CLASS = 'dq-w';
 const SHOWN_CLASS = 'is-on';
@@ -24,6 +25,8 @@ const TYPE_BURST_AFTER = 4;
 
 /** Wrap every word under `root` in a hidden span. Returns the spans in reading order. */
 function wrapWords(root, doc) {
+  // Slashed zeros split "0000" into pieces: join the text up so each word is one span.
+  unmarkZeros(root);
   const words = [];
   const walker = doc.createTreeWalker(root, 4 /* NodeFilter.SHOW_TEXT */);
   const textNodes = [];
@@ -40,6 +43,7 @@ function wrapWords(root, doc) {
         const span = doc.createElement('span');
         span.className = WORD_CLASS;
         span.textContent = part;
+        markZeros(span, doc);
         frag.append(span);
         words.push(span);
       }
