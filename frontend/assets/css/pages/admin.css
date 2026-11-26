@@ -1402,6 +1402,11 @@ button.email-status--failed:hover {
   background: var(--bg-canvas) !important;
   padding: 0.85rem 1rem !important;
 }
+/* The log row's one cell is also its "last" cell, which .table-end pins and right-aligns. */
+.table-end .stock-log-row td:last-child {
+  position: static;
+  text-align: left;
+}
 .movement-log-list {
   margin: 0;
   padding-left: 1.2rem;
@@ -2287,6 +2292,14 @@ body.staff-app textarea {
   flex: none;
   width: 0.95rem;
   height: 0.95rem;
+}
+/* "Collected (last 7 days)": the period reads as part of the label, one weight lighter. */
+.trend-name {
+  min-width: 0;
+}
+.trend-period {
+  font-weight: 500;
+  white-space: nowrap; /* "(last 7 days)" moves to the next line whole, never split */
 }
 .spark {
   grid-area: spark;
