@@ -211,3 +211,15 @@ test('instant staff answers: playbooks and dashboard queries answer locally with
   assert.match(staffCtx, /Nitrile Gloves/);
   assert.match(buildPatientPageContext(WEBSITE_CLINIC_DATA), /Dr\. Bianca A\. Montalbo/);
 });
+
+test('"Open the chat" opens the chat: an order to open or close something is never an hours question', async () => {
+  const { isOpenCloseCommand } = await import('../frontend/assets/js/components/dr-quack-instant.js');
+  for (const ask of ['Open the chat', 'open the chat please', 'Robi, close the window', 'close it', 'can you open braces']) {
+    assert.ok(isOpenCloseCommand(ask), ask);
+    assert.doesNotMatch(tryInstantPatientReply(ask, WEBSITE_CLINIC_DATA)?.reply || '', /Clinic hours/, ask);
+  }
+  for (const ask of ['Are you open on Sunday?', 'open today?', 'what time do you close', 'close on holidays?']) {
+    assert.ok(!isOpenCloseCommand(ask), ask);
+  }
+  assert.match(tryInstantPatientReply('Are you open on Sunday?', WEBSITE_CLINIC_DATA).reply, /Clinic hours/);
+});

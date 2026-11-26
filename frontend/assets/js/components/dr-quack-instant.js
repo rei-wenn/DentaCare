@@ -439,6 +439,17 @@ function isMultiPartOrConversational(raw, hasHistory) {
  * live slot checks, personal account lookups, or conversational Gemini reasoning
  * will give a better answer.
  */
+/**
+ * "Open the chat", "close the window", "open braces": an order to open or
+ * close something, not a question about opening hours. "Open on Sunday?" and
+ * "close today?" still ask about the hours.
+ */
+export function isOpenCloseCommand(message) {
+  return /^(?:(?:hey|hi|ok|okay|robi|please|pls|kindly|can you|could you|would you)[\s,]+)*(?:open|close|shut)\b(?!.*\b(?:hours?|today|tonight|tomorrow|now|time|when|until|till|late|early|sundays?|mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|weekends?|holidays?)\b)/i.test(
+    String(message || '').trim()
+  );
+}
+
 export function tryInstantPatientReply(question, clinicData, options = {}) {
   const raw = String(question || '').trim();
   if (!raw) return null;
@@ -712,8 +723,12 @@ function instantPatientAnswer(raw, clinicData, { role = 'guest', history = [], n
     };
   }
 
-  // 10. Clinic hours, location, phone, email
-  if (clinicInfo && /\b(hours?|open|opening|close|closing|sunday|location|address|where|located|phone|call|email|contact)\b/.test(q)) {
+  // 10. Clinic hours, location, phone, email ("open the chat" is a command, not "are you open?")
+  if (
+    clinicInfo &&
+    !isOpenCloseCommand(q) &&
+    /\b(hours?|open|opening|close|closing|sunday|location|address|where|located|phone|call|email|contact)\b/.test(q)
+  ) {
     const hours = formatClinicHours(clinicInfo);
     const asked = askedClinicFields(q);
     const parts = [

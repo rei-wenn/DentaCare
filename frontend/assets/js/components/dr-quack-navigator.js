@@ -266,7 +266,8 @@ const CONTAINER_RE =
 const ARTICLE_RE = /^(?:the|my|our|your|this|that|a|an)\s+/;
 const SITE_SUFFIX_RE = /\s+(?:of|on|in)\s+(?:the\s+|this\s+|your\s+)?(?:website|site)$/;
 
-function stripFillers(text) {
+/** Drops what people put around a request ("hey Robi, can you please … for me"). */
+export function stripFillers(text) {
   let s = text;
   for (let i = 0; i < 6; i++) {
     const next = s.replace(LEAD_RE, '').replace(TRAIL_RE, '').trim();
@@ -437,7 +438,8 @@ export function navigationFromServer(nav, role = 'guest') {
 
 const TEXT_SELECTOR = 'h1, h2, h3, h4, p, li, dt, dd, th, td, figcaption, blockquote, summary, caption, legend, label';
 
-function isShown(el, exclude) {
+/** On screen: rendered, not hidden from view, and not inside `exclude` (Robi's own panel). */
+export function isShown(el, exclude) {
   if (!el || (exclude && exclude.contains(el))) return false;
   if (el.closest('[aria-hidden="true"], [hidden], .sr-only')) return false;
   return el.getClientRects().length > 0;
@@ -510,7 +512,10 @@ export function scanScreen({ doc = document, win = window, exclude = null, role 
   const pageKey = pageKeyFromPath(win.location?.pathname || '');
   const page = pageByKey(pageKey);
   const staffView = pageKey === 'admin' ? staffViewByKey(view || (win.location?.hash || '').slice(1) || 'overview') : null;
-  const root = doc.querySelector('main') || doc.body;
+  // A window open on top (a treatment's details, the photo viewer) is what the
+  // person is looking at: the page behind it is dimmed and can't be used.
+  const dialog = [...doc.querySelectorAll('dialog[open]')].filter((d) => !(exclude && exclude.contains(d))).pop() || null;
+  const root = dialog || doc.querySelector('main') || doc.body;
   const viewport = win.innerHeight || doc.documentElement?.clientHeight || 800;
 
   const headings = [];
@@ -569,11 +574,19 @@ export function scanScreen({ doc = document, win = window, exclude = null, role 
     path: win.location?.pathname || '',
     title: cleanText(doc.title, 80),
     view: staffView ? staffView.label : '',
+    dialog: dialog ? dialogTitle(dialog) : '',
     inView,
     headings: headings.slice(0, 14),
     visibleText: pieces.join(' / ').slice(0, 1400),
     role,
   };
+}
+
+/** A window's name: its heading, else its accessible label. */
+export function dialogTitle(dialog) {
+  if (!dialog) return '';
+  const heading = dialog.querySelector?.('h1, h2, h3');
+  return (heading && headingText(heading)) || cleanText(dialog.getAttribute?.('aria-label'), 90);
 }
 
 /** The scan as compact text for the assistant's page context. */
@@ -582,6 +595,7 @@ export function formatScreenScan(scan, { maxChars = 1500 } = {}) {
   const where = scan.view ? `${scan.pageLabel} › ${scan.view}` : scan.pageLabel;
   const lines = [
     `Screen: ${where} page (${scan.path || '/'})${scan.title ? `, titled "${scan.title}"` : ''}`,
+    scan.dialog ? `Open on top: the "${scan.dialog}" window (the visible text below is from it)` : '',
     scan.inView ? `In view now: "${scan.inView}"` : '',
     scan.headings?.length ? `Page sections: ${scan.headings.join(' · ')}` : '',
     scan.visibleText ? `Visible text: ${scan.visibleText}` : '',
@@ -611,8 +625,12 @@ export function screenQuestionReply(message, scan, { role = 'guest' } = {}) {
       : `the “${scan.title || scan.pageLabel}” page`;
 
   if (WHERE_AM_I_RE.test(q)) {
+    if (scan.dialog) return `You’re on ${where}, with “${scan.dialog}” open on top.`;
     const about = scan.view ? '' : pageAbout(page, role);
     return `You’re on ${where}.${about ? ` ${about}` : ''}`;
+  }
+  if (WHATS_HERE_RE.test(q) && scan.dialog) {
+    return `You’re on ${where}, looking at “${scan.dialog}”. Say “close it” to go back to the page.`;
   }
   if (WHATS_HERE_RE.test(q)) {
     const looking = scan.inView ? `, looking at “${scan.inView}”` : '';

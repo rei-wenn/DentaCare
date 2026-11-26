@@ -165,7 +165,7 @@ Edge Function. The signed-in user's Supabase role picks the mode:
 
 | Role | Mode | Can do |
 |---|---|---|
-| Guest (signed out) | Patient | Services, dentists, hours, open times, send an inquiry |
+| Guest (signed out) | Patient | Services, dentists, hours, open times, send an inquiry; use the public pages for them (show, open, search, sort, close) |
 | Patient | Patient | All of the above, plus own appointments, bills and treatment records; book, reschedule, cancel after confirming |
 | Admin | Staff | Briefings, dashboard stats, appointments by date/patient/dentist, patient records, billing, revenue, inventory, inquiries; writes only after approval, every one audited |
 
@@ -223,6 +223,27 @@ Postgres RLS: assistant_conversations / assistant_messages scoped to
   channel on each `assistant_messages` row. Voice never confirms a booking
   or approves a staff change; those still need a tap on screen. Browsers
   without speech recognition (e.g. Firefox) keep spoken replies and typing.
+- **Using the site for the person (patient mode).** `dr-quack-actions.js`
+  does on the visitor's own screen what they could do with a tap on the
+  public pages: open a treatment's details, close the window on top, show the
+  dentists or one dentist, show / search / sort the treatment list, open the
+  clinic photos, open an FAQ question (and read its answer), press a button
+  or link by its label. Plain requests ("open the braces details", "show me
+  the dentists") are recognised in the browser; anything phrased otherwise
+  reaches the model, which can call the `page_action` tool (checked in
+  `patient/tools.ts`, carried out in the browser). An action that belongs on
+  another page moves there first and finishes on arrival. Robi never presses
+  anything that books, confirms, sends, pays, cancels or signs out, never
+  leaves the site, never reads clinic data this way, and never drives the
+  staff dashboard: staff keep their own assistant and tools.
+- **Interrupting.** `dr-quack-interrupt.js`: "stop", "wait", "be quiet",
+  "stop listening", "say that again", "mute", "switch to text", "new chat"
+  are Robi's own controls, run in the browser at once, even mid-answer. While
+  Robi talks (or works on an answer in a voice conversation) a small listener
+  on desktop Chrome, Edge and Safari hears "stop" or "Robi, …" with a new
+  question and cuts in; what Robi is saying is checked against what it hears,
+  so his own voice never counts. The send button turns into Stop while an
+  answer is coming. A stopped answer is dropped, never shown late.
 
 ## Adding a page
 

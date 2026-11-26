@@ -12,7 +12,70 @@ export const PUBLIC_TOOLS = [
   'open_booking_page',
   'submit_clinic_inquiry',
   'navigate_to_page',
+  'page_action',
 ] as const;
+
+/**
+ * Things Robi can do on the public website for the person, on their own
+ * screen (the browser does them: frontend/assets/js/components/dr-quack-actions.js,
+ * PAGE_ACTIONS). Only what anyone could do with a tap; never a booking,
+ * confirmation, message, payment or cancellation, and never clinic data.
+ * Staff mode never has this tool.
+ */
+export const PAGE_ACTIONS: Readonly<Record<string, string>> = Object.freeze({
+  open_service: "open a treatment's details window (target: the treatment, e.g. \"braces\")",
+  close: 'close the window open on top (treatment details, photo viewer)',
+  show_dentists: 'bring the dentists into view',
+  show_dentist: 'show one dentist (target: their name, e.g. "Dr. Casalme")',
+  show_services: 'bring the treatments into view',
+  search_services: 'filter the treatment list on the Services page (target: the words)',
+  clear_search: "clear the Services page's search",
+  sort_services: 'sort the treatment list (target: "duration" or "popular")',
+  open_photo: 'open the clinic photos on the About page (target, optional: "reception", "treatment room", "sterilization")',
+  next_photo: 'the next clinic photo, while the photo viewer is open',
+  previous_photo: 'the previous clinic photo, while the photo viewer is open',
+  open_faq: 'open one FAQ question and read its answer (target: words from the question, e.g. "walk in", "payments")',
+  click: 'press a button or link on the screen by its label (target: the label)',
+});
+
+const PAGE_ACTIONS_NEEDING_TARGET = new Set(['open_service', 'show_dentist', 'search_services', 'sort_services', 'open_faq', 'click']);
+
+/** Buttons Robi never presses (kept in step with RISKY_LABEL_RE in dr-quack-actions.js). */
+const RISKY_LABEL_RE =
+  /\b(confirm\w*|submit\w*|send\w*|delete\w*|remove\w*|cancel\w*|pay|paying|payment|purchase|buy|checkout|log ?out|logout|sign ?out|signout|save\w*|update\w*|approve\w*|reject\w*|decline\w*|reschedule\w*|resend|reset|book (?:now|it|this|that)|place order|deactivate|unsubscribe)\b/i;
+
+/** Checks a page_action call. The action itself happens in the browser. */
+export function pageAction(args: Record<string, unknown>): Record<string, unknown> {
+  const action = String(args?.action ?? '').trim();
+  if (!Object.hasOwn(PAGE_ACTIONS, action)) {
+    return { ok: false, error: `There is no "${action}" page action. Use one of: ${Object.keys(PAGE_ACTIONS).join(', ')}.` };
+  }
+  let target = String(args?.target ?? '')
+    .replace(/[^\p{L}\p{N} &'.:-]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60);
+  if (PAGE_ACTIONS_NEEDING_TARGET.has(action) && !target) {
+    return { ok: false, error: `${action} needs a target: ${PAGE_ACTIONS[action]}.` };
+  }
+  if (action === 'sort_services') {
+    const q = target.toLowerCase();
+    target = /duration|length|time|short|quick|fast|minute/.test(q) ? 'duration' : /popular|featured|default|recommend/.test(q) ? 'popular' : '';
+    if (!target) return { ok: false, error: 'sort_services sorts by "duration" or "popular".' };
+  }
+  if (action === 'click' && RISKY_LABEL_RE.test(target)) {
+    return {
+      ok: false,
+      error: `Robi never presses "${target}": anything that books, confirms, sends, pays, cancels or signs out needs the person's own tap. Tell them which button to tap.`,
+    };
+  }
+  return {
+    ok: true,
+    action,
+    ...(target ? { target } : {}),
+    note: "The website is doing this on the user's screen now and will say what happened. Do not describe the result.",
+  };
+}
 
 /**
  * Website pages Robi may move a visitor or patient to, by key (the
@@ -150,6 +213,28 @@ export const PATIENT_TOOL_SPECS: LlmToolSpec[] = [
         },
       },
       required: ['page'],
+    },
+  },
+  {
+    name: 'page_action',
+    description:
+      "Do something on the DentaCare website for the person, on their own screen, the way they would with a tap: open a treatment's details, close the window on top, show the dentists or one dentist, show the treatments, search or sort the treatment list, open the clinic photos, open an FAQ question, or press a button or link by its label. Use it when they ask you to show, open, close, search, filter, sort, expand or press something on the site (\"pull up the root canal details\", \"let me see Dr. Montalbo\", \"show me the clinic photos\"). The website goes to the right page by itself. It never books, confirms, sends, pays, cancels or deletes anything, and it never reads clinic data: answer questions about data in words instead.",
+    parameters: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: Object.keys(PAGE_ACTIONS),
+          description: Object.entries(PAGE_ACTIONS)
+            .map(([name, what]) => `${name}: ${what}`)
+            .join('; '),
+        },
+        target: {
+          type: 'string',
+          description: 'What the action applies to, in a few words (see each action). Leave out when the action needs none.',
+        },
+      },
+      required: ['action'],
     },
   },
   {
@@ -442,6 +527,10 @@ export async function executePatientTool({
 
     case 'navigate_to_page': {
       return navigatePage(args);
+    }
+
+    case 'page_action': {
+      return pageAction(args);
     }
 
     case 'submit_clinic_inquiry': {

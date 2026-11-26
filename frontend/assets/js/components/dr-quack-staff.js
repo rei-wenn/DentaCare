@@ -605,7 +605,8 @@ export function createStaffMode(ui) {
         history,
         ...(pageContext ? { pageContext } : {}),
       });
-      if (res.roleChanged) return null;
+      // Stopped by the staff member meanwhile ("stop", the Stop button): nothing more is shown.
+      if (res.roleChanged || res.cancelled) return null;
 
       // The assistant switched the view ("I need to see who still owes us").
       const view = res.ok && STAFF_VIEW_KEYS.includes(res.data.navigation?.view) ? res.data.navigation.view : null;

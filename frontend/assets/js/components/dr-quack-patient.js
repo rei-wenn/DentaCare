@@ -12,11 +12,13 @@ import {
   ASKS_WHO_RE,
   buildPatientPageContext,
   dentistRosterReply,
+  isOpenCloseCommand,
   patientScopeRefusal,
   splitGreeting,
   tryInstantPatientReply,
   withGreeting,
 } from './dr-quack-instant.js';
+import { actionFromServer } from './dr-quack-actions.js';
 import { dentistNameInQuestion, findDentistsByName, unknownDentistReply } from './dr-quack-names.js';
 import { navigationFromServer } from './dr-quack-navigator.js';
 import { siteGuideReply } from './dr-quack-site-guide.js';
@@ -253,7 +255,7 @@ async function fallbackAnswer(question, role, greeting = null) {
     };
   }
 
-  if (/hour|open|close|sunday|when/.test(q)) {
+  if (!isOpenCloseCommand(q) && /hour|open|close|sunday|when/.test(q)) {
     return {
       reply:
         'The clinic sees patients Monday to Saturday and is closed on Sundays. Exact opening hours are not confirmed on this page, so please check with the front desk before you travel.',
@@ -620,11 +622,11 @@ export function createPatientMode(ui) {
       // Voice mode: a bright, bouncy voice; bookings still need a tap on Confirm.
       voiceStyle: 'cheerful',
       voicePlaceholder: 'Just talk to me, or type…',
-      voiceHint: 'Tap the mic and talk to me. I’ll keep listening until you tap End.',
+      voiceHint: 'Tap the mic and talk to me. Say “stop” any time to cut in; I’ll keep listening until you tap End.',
       voiceGreeting: 'Hello, I’m Robi, the clinic’s virtual front desk. I’m listening, so just tell me what you need.',
       welcomeTitle: 'How can I help?',
       welcomeText:
-        'I’m Robi, the clinic’s virtual front desk. I can check real open times, explain a treatment, or help you get ready for a visit.',
+        'I’m Robi, the clinic’s virtual front desk. I can check real open times, explain a treatment, or show you around: try “show me the dentists” or “open the braces details”.',
       welcomeNote: 'General guidance only — your dentist confirms any treatment plan.',
       disclaimer: [
         'Robi is an AI assistant, not a dentist. For pain or swelling, ',
@@ -634,6 +636,8 @@ export function createPatientMode(ui) {
     },
     getStarters,
     async respond(text, { history }) {
+      // False once the person stops this answer ("stop", the Stop button): nothing more is shown.
+      const live = ui.turnGuard?.() ?? (() => true);
       // 1. Zero-wait local answer when the exact answer is already loaded in the website.
       //    Greetings, safety advice and how the website works need no clinic data:
       //    answered at once, before waiting (up to 600 ms) for the clinic's data.
@@ -645,6 +649,7 @@ export function createPatientMode(ui) {
           getClinicData(),
           new Promise((resolve) => setTimeout(() => resolve(null), 600)),
         ]).catch(() => null);
+        if (!live()) return null;
         if (clinicData) instant = tryInstantPatientReply(text, clinicData, instantOptions);
       }
       if (instant) {
@@ -657,10 +662,20 @@ export function createPatientMode(ui) {
       //    person's screen and the live website data as page context.
       const pageContext = buildPatientPageContext(clinicData, ui.screenContext?.() || '');
       const res = await ui.call({ message: text, history, ...(pageContext ? { pageContext } : {}) });
-      if (res.roleChanged) return null;
+      if (res.roleChanged || res.cancelled || !live()) return null;
 
       if (res.ok) {
         const d = res.data;
+        // The assistant chose to do something on the page ("pull up the root canal details").
+        const action = d.pageAction ? actionFromServer(d.pageAction, ui.role) : null;
+        if (action && typeof ui.act === 'function') {
+          const answered = d.pageAction.withAnswer && d.reply;
+          if (answered) addBotReply(d.reply, d.richCards, null, null);
+          // What Robi says next is what actually happened on the page, not the server's guess.
+          else ui.dropSpeech?.();
+          const said = await ui.act(action, { announce: !answered });
+          return [answered ? d.reply : '', said].filter(Boolean).join(' ') || d.reply || null;
+        }
         // The assistant chose to move the person ("I'd like to read your privacy policy").
         const target = d.navigation ? navigationFromServer(d.navigation, ui.role) : null;
         if (target) {
@@ -689,6 +704,7 @@ export function createPatientMode(ui) {
       if (code === 'RATE_LIMITED') {
         // Busy minute: answer from the clinic's public data instead of refusing.
         const offline = await generateFallbackReply(text, ui.role);
+        if (!live()) return null;
         if (offline.mood) ui.setMood(offline.mood);
         addBotReply(offline.reply, offline.richCards);
         return offline.reply;
@@ -700,6 +716,7 @@ export function createPatientMode(ui) {
       }
 
       const fallback = await generateFallbackReply(text, ui.role);
+      if (!live()) return null;
       if (fallback.mood) ui.setMood(fallback.mood);
       addBotReply(fallback.reply, fallback.richCards);
       return fallback.reply;

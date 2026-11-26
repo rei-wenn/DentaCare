@@ -229,6 +229,9 @@ export function formatToolSummary(
     }
     case 'navigate_to_page':
       return { reply: `Opening the ${result.label ?? 'requested'} page…`, richCards: [] };
+    case 'page_action':
+      // The browser does it and says what happened; this line only goes into the history.
+      return { reply: 'Doing that on your screen now…', richCards: [] };
     case 'book_appointment':
     case 'reschedule_my_appointment': {
       const when = manilaLabel(result.appointment?.starts_at);
@@ -295,6 +298,10 @@ export function staffOnlyRefusal(message: string, role: 'guest' | 'patient'): st
 }
 
 const PAIN_RE = /pain|ache|hurt|swell|swollen|fever|bleed|trauma|knocked|can'?t (breathe|swallow)|emergency/;
+
+/** "Open the chat", "close it": an order, not a question about opening hours (as isOpenCloseCommand in the browser). */
+const OPEN_CLOSE_COMMAND_RE =
+  /^(?:(?:hey|hi|ok|okay|robi|please|pls|kindly|can you|could you|would you)[\s,]+)*(?:open|close|shut)\b(?!.*\b(?:hours?|today|tonight|tomorrow|now|time|when|until|till|late|early|sundays?|mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|weekends?|holidays?)\b)/i;
 
 // Whole-message small talk only: "Hi, what are your hours?" is a question and goes to the model.
 const TAIL = String.raw`[\s,!.]*(there|po|doc|robi)?[\s,!.?]*$`;
@@ -451,7 +458,10 @@ async function offlineReply(
     return answerWith('list_services');
   }
   if (/dentist|doctor|team|ortho/.test(q)) return answerWith('list_dentists');
-  if (/hour|open|close|location|address|where|contact|phone|email/.test(q)) return answerWith('get_clinic_info');
+  // "Open the chat" / "close the window" are orders to the website, not "are you open?".
+  if (!OPEN_CLOSE_COMMAND_RE.test(q) && /hour|open|close|location|address|where|contact|phone|email/.test(q)) {
+    return answerWith('get_clinic_info');
+  }
   if (/book|slot|available|appointment/.test(q)) {
     return {
       reply: 'Happy to help you book! Which treatment do you need, and what day works for you? I can also check across all our dentists.',
@@ -580,6 +590,7 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
   let richCards: RichCard[] = [];
   let usedToolNames: string[] = [];
   let navigation: { page: string; section?: string; withAnswer: boolean } | null = null;
+  let pageActionOut: { action: string; target?: string; withAnswer: boolean } | null = null;
 
   const runTool = (toolName: string, args: Record<string, unknown> = {}, confirmationToken: string | null = null) =>
     executePatientTool({
@@ -700,15 +711,17 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
           parallelTools: true,
           onDelta: ctx.channel === 'voice' ? undefined : ctx.onStreamDelta,
           onToolStart: (names) => ctx.onStreamStatus?.(describeToolActivity(names)),
-          // The booking button, the Confirm card and a page move already say what happens next: no
-          // second model round to word it. Anything else in the round that failed still goes back to
-          // the model to explain.
+          // The booking button, the Confirm card, a page move and a page action already say what
+          // happens next: no second model round to word it. Anything else in the round that failed
+          // still goes back to the model to explain.
           stopAfterRound: (runs) =>
             runs.length > 0 &&
             (pendingConfirmation
               ? runs.every((r) => (r.result as any)?.ok !== false)
               : runs.every(
-                  (r) => (r.name === 'open_booking_page' || r.name === 'navigate_to_page') && (r.result as any)?.ok
+                  (r) =>
+                    (r.name === 'open_booking_page' || r.name === 'navigate_to_page' || r.name === 'page_action') &&
+                    (r.result as any)?.ok
                 )),
         });
 
@@ -721,6 +734,16 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
       navigation = {
         page: result.page,
         ...(result.section ? { section: result.section } : {}),
+        withAnswer: Boolean(loop.text),
+      };
+    }
+    // The model used the page for them ("open the braces details"): the browser does it and says what happened.
+    const acted = [...runs].reverse().find((r) => r.name === 'page_action' && (r.result as any)?.ok);
+    if (acted && !navigation) {
+      const result = acted.result as Record<string, any>;
+      pageActionOut = {
+        action: result.action,
+        ...(result.target ? { target: result.target } : {}),
         withAnswer: Boolean(loop.text),
       };
     }
@@ -775,7 +798,7 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
   });
 
   const requiresConfirmation = Boolean((toolResult as Record<string, unknown> | null)?.requiresConfirmation);
-  const suggestions: SuggestionChip[] = navigation
+  const suggestions: SuggestionChip[] = navigation || pageActionOut
     ? []
     : buildFollowUpSuggestions({
         role,
@@ -793,6 +816,7 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
     rateRemaining: rate.remaining,
   };
   if (navigation) payload.navigation = navigation;
+  if (pageActionOut) payload.pageAction = pageActionOut;
 
   if (toolResult) {
     const result = toolResult as Record<string, unknown>;

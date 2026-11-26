@@ -17,6 +17,7 @@ const TOOL_STATUS_LABELS: Record<string, string> = {
   check_available_slots: 'Checking open times…',
   open_booking_page: 'Preparing booking link…',
   navigate_to_page: 'Opening the page…',
+  page_action: 'Working on your screen…',
   open_dashboard_view: 'Switching view…',
   submit_clinic_inquiry: 'Preparing your message…',
   get_my_appointments: 'Looking up your visits…',

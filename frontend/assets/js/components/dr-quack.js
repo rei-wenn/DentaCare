@@ -25,6 +25,19 @@
 // "Go to the services page", "open the FAQ", "scroll to the top" move the
 // person there; a move to another page hands the conversation over, and the
 // panel reopens there saying where they are now.
+//
+// Hands on the page (dr-quack-actions.js): "show me the dentists", "open the
+// braces details", "search for whitening", "open the question about
+// payments", "click View details" are done on the person's own screen, on the
+// page they belong to. Only what anyone can do with a tap on the public
+// pages: never booking, confirming, sending, paying or cancelling, and never
+// clinic data. Staff keep their own assistant on the dashboard.
+//
+// Interrupting (dr-quack-interrupt.js): "stop", "wait", "be quiet", "stop
+// listening", "say that again" are Robi's own controls, run at once. While he
+// talks or works on an answer, a small listener hears "stop" (or "Robi, …"
+// with a new question) and cuts in; a typed message or the Stop button does
+// the same. An answer that is cut off is dropped, never shown late.
 // Strict DOM construction: createElement/textContent only.
 import { getProfile, getSession } from '../core/auth.js';
 import { getClinicData } from '../core/clinic-data.js';
@@ -37,9 +50,11 @@ import { createPatientMode } from './dr-quack-patient.js';
 import { renderReply } from './dr-quack-format.js';
 import { prepareWordReveal } from './dr-quack-reveal.js';
 import { createStaffMode } from './dr-quack-staff.js';
-import { createVoiceIO, getSpeechSupport, isCallToRobi, listeningLang } from './dr-quack-voice.js';
+import { createVoiceIO, getSpeechSupport, isCallToRobi, listeningLang, toSpeakable } from './dr-quack-voice.js';
 import { createWakeListener, wakeSupported, watchMicrophone } from './dr-quack-wake.js';
 import { correctDentistNames } from './dr-quack-names.js';
+import { createInterruptListener, interruptSupported, parseControlCommand } from './dr-quack-interrupt.js';
+import { openDialogEl, parseSiteAction, runSiteAction } from './dr-quack-actions.js';
 import {
   findHeadingOnPage,
   formatScreenScan,
@@ -397,6 +412,18 @@ export function mountDrQuack() {
   let liveFailures = 0;
   // True while a heard message is being tidied up before it is sent.
   let sendingHeard = false;
+  // The answer being worked on (0 when none). Stopping it moves this on, so a
+  // reply that arrives later for the old turn is dropped.
+  let activeTurn = 0;
+  let turnSeq = 0;
+  // What Robi has just said or is saying (the interrupt listener's echo check),
+  // and his last reply, for "say that again".
+  let recentSpeech = '';
+  let lastBotSpeech = '';
+  // A short note for the voice status line after a control ("Stopped.").
+  let voiceNotice = '';
+  let interrupt = null;
+  let interruptStopTimer = 0;
 
   const prefersReducedMotion = () =>
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
@@ -412,8 +439,15 @@ export function mountDrQuack() {
   }
 
   function syncSend() {
-    send.disabled = isBusy || leaving || voice.listening || voice.transcribing || !input.value.trim();
-    send.setAttribute('aria-label', isBusy ? 'Sending message' : 'Send message');
+    // While Robi works on an answer the send button stops him (or sends the new message instead).
+    const stoppable = isBusy && !leaving;
+    send.disabled = !stoppable && (leaving || voice.listening || voice.transcribing || !input.value.trim());
+    if (send.dataset.state !== (stoppable ? 'stop' : 'send')) {
+      send.dataset.state = stoppable ? 'stop' : 'send';
+      send.replaceChildren(createIcon(stoppable ? 'stop' : 'send', 18));
+    }
+    send.setAttribute('aria-label', stoppable ? 'Stop Robi' : 'Send message');
+    send.title = stoppable ? 'Stop' : '';
     mic.disabled = isBusy || voice.transcribing || !speechSupport.stt;
   }
 
@@ -445,24 +479,74 @@ export function mountDrQuack() {
     mic.setAttribute('aria-label', listening ? 'Send what I said now' : 'Start speaking');
     composer.classList.toggle('is-listening', listening || transcribing);
     input.readOnly = listening || transcribing;
-    stopVoiceBtn.hidden = !speaking;
+    // Stop cuts in on Robi talking, or on an answer he is still working on.
+    stopVoiceBtn.hidden = !speaking && !isBusy;
+    stopVoiceBtn.setAttribute('aria-label', speaking ? 'Stop Robi talking' : 'Stop Robi');
     endVoiceBtn.hidden = !voiceLive;
     panel.classList.toggle('is-voice-live', voiceLive);
     fab.classList.toggle('is-live', voiceLive);
     setVoiceState(listening || transcribing ? 'listening' : speaking ? 'speaking' : '');
+    const notice = voiceNotice ? `${voiceNotice} ` : '';
+    const sayStop = interruptWanted({ speaking: true }) ? 'Say “stop” or tap Stop' : 'Tap Stop';
     if (listening) {
       setVoiceStatus(
-        voiceLive ? 'Listening… I’ll answer when you pause. Tap End to finish.' : 'Listening… I’ll send it when you pause.',
+        `${notice}${voiceLive ? 'Listening… I’ll answer when you pause. Tap End to finish.' : 'Listening… I’ll send it when you pause.'}`,
         'live'
       );
     } else if (transcribing) setVoiceStatus('Got it. Working out what you said…', 'live');
-    else if (speaking) setVoiceStatus('Robi is talking. Tap Stop to interrupt.', 'live');
+    else if (speaking) setVoiceStatus(`Robi is talking. ${sayStop} to interrupt.`, 'live');
     else if (voiceError) setVoiceStatus(voiceError, 'error');
-    else if (voiceLive) setVoiceStatus('Voice chat is on. I’ll listen again in a moment.', 'live');
+    else if (isBusy && voiceLive) setVoiceStatus(`Working on it… ${sayStop} to cancel.`, 'live');
+    else if (voiceLive) setVoiceStatus(`${notice}Voice chat is on. I’ll listen again in a moment.`, 'live');
+    else if (voiceNotice) setVoiceStatus(voiceNotice);
     else setVoiceStatus(idleVoiceHint());
     syncSend();
+    syncInterrupt({ listening, speaking, transcribing });
     syncWake();
     syncWakeUi();
+  }
+
+  // ---------- Interrupting: "stop" while Robi talks ----------
+  /**
+   * The interrupt listener runs only while Robi talks (or, in a voice
+   * conversation, works on an answer), where the mic is allowed and the
+   * browser can listen alongside his voice. Never while the chat's own mic is open.
+   */
+  function interruptWanted({
+    listening = voice.listening,
+    speaking = voice.speaking,
+    transcribing = voice.transcribing,
+  } = {}) {
+    if (!interrupt || listening || transcribing || leaving || pageHidden() || micState === 'denied') return false;
+    if (!voiceLive && !wakeOn) return false;
+    return speaking || (isBusy && voiceLive);
+  }
+
+  function syncInterrupt(state) {
+    if (!interrupt) return;
+    clearTimeout(interruptStopTimer);
+    if (interruptWanted(state)) {
+      interrupt.start();
+    } else if (state?.listening || state?.transcribing) {
+      // The chat's mic needs the microphone now: one recogniser at a time.
+      interrupt.stop();
+    } else {
+      // Between two sentences or replies the voice stops for a moment: don't drop the ear for that.
+      interruptStopTimer = setTimeout(() => {
+        if (!interruptWanted()) interrupt.stop();
+      }, 200);
+    }
+  }
+
+  /** Something was heard over Robi: a control ("stop"), or a new question for him. */
+  function onInterrupt(command) {
+    if (command.kind === 'ask') {
+      stopSpeech();
+      cancelTurn({ note: false });
+      sendHeard(command.text);
+      return;
+    }
+    runControl(command, { source: 'interrupt' });
   }
 
   // ---------- Hands-free: "Hi Robi" ----------
@@ -512,6 +596,7 @@ export function mountDrQuack() {
         liveListenAt = Date.now();
         // A tidy-up message from the last turn gives way to the live mic.
         voiceError = '';
+        interrupt?.stop();
         voice.listen({ quietIfSilent: true });
       });
     }, liveRearmMs);
@@ -625,23 +710,10 @@ export function mountDrQuack() {
       if (voice.listening || !text) input.value = text;
       syncSend();
     },
-    async onFinal(text) {
+    onFinal(text) {
       input.value = '';
       liveFailures = 0;
-      // "Hi Robi" names no dentist: answer it without waiting for clinic data.
-      if (isCallToRobi(text)) {
-        handleUserPrompt(text);
-        return;
-      }
-      // Held "busy" while names are checked, so a live mic doesn't reopen in between.
-      sendingHeard = true;
-      let spelled = text;
-      try {
-        spelled = await spellHeardNames(text);
-      } finally {
-        sendingHeard = false;
-      }
-      handleUserPrompt(spelled);
+      sendHeard(text);
     },
     onState: (state) => syncVoiceUi(state),
     onError(message) {
@@ -657,11 +729,38 @@ export function mountDrQuack() {
     },
   });
 
+  /** Sends what the person said: dentist names spelled right first ("dr kasal me" is Dr. Casalme). */
+  async function sendHeard(text) {
+    // "Hi Robi" and "stop" name no dentist: act on them without waiting for clinic data.
+    const control = parseControlCommand(text);
+    if (isCallToRobi(text) || (control && controlApplies(control))) {
+      handleUserPrompt(text, { heard: true });
+      return;
+    }
+    // Held "busy" while names are checked, so a live mic doesn't reopen in between.
+    sendingHeard = true;
+    let spelled = text;
+    try {
+      spelled = await spellHeardNames(text);
+    } finally {
+      sendingHeard = false;
+    }
+    handleUserPrompt(spelled, { heard: true });
+  }
+
   wake = createWakeListener({
     onWake: (text) => answerCall(text),
     // Mic blocked or the speech service is down: hands-free quietly stays off.
     onBlocked: () => setWakeOn(false),
   });
+
+  interrupt = interruptSupported()
+    ? createInterruptListener({
+        lang: listeningLang(document.documentElement.lang),
+        getSpoken: () => recentSpeech,
+        onCommand: (command) => onInterrupt(command),
+      })
+    : null;
 
   /** Stops anything being said now or queued to be said next. */
   function stopSpeech() {
@@ -670,6 +769,9 @@ export function mountDrQuack() {
     voice.stopSpeaking();
     revealPendingReplies();
   }
+
+  /** True while Robi is saying something, or has something queued to say. */
+  const isTalking = () => voice.speaking || pendingReveals.size > 0;
 
   function silenceVoice() {
     voice.cancelListening();
@@ -692,6 +794,8 @@ export function mountDrQuack() {
       return;
     }
     const gen = speechGen;
+    // Kept for the interrupt listener: Robi's own words coming back are not the person.
+    recentSpeech = `${recentSpeech} ${toSpeakable(text)}`.slice(-1500);
     speechChain = speechChain
       .then(() => {
         if (gen !== speechGen) return null;
@@ -934,6 +1038,7 @@ export function mountDrQuack() {
       if (typeof decorate === 'function') decorate(bubble);
       const spoken = speechOverride || text;
       speechOverride = null;
+      if (record && spoken) lastBotSpeech = spoken;
       if (speechSupport.tts && spoken) {
         const tools = node('div', 'dq-bubble-tools');
         const replay = node('button', 'dq-replay');
@@ -975,6 +1080,7 @@ export function mountDrQuack() {
       // The server's speakable copy belongs to the first reply after its call.
       const spoken = speechOverride || text;
       speechOverride = null;
+      if (record && spoken) lastBotSpeech = spoken;
       if (speechSupport.tts && spoken) {
         const tools = node('div', 'dq-bubble-tools');
         const replay = node('button', 'dq-replay');
@@ -1091,6 +1197,8 @@ export function mountDrQuack() {
   }
 
   function startConversation() {
+    // An answer still on its way belongs to the old conversation: drop it.
+    cancelTurn({ note: false });
     silenceVoice();
     voiceError = '';
     speechOverride = null;
@@ -1193,6 +1301,73 @@ export function mountDrQuack() {
 
   const pageUrl = (path) => new URL(path, document.baseURI).href;
 
+  // ---------- Using the page for the person ----------
+  /** The clinic's dentists (cached), for dentist names; never holds an action up for long. */
+  async function clinicDentists() {
+    const data = await Promise.race([getClinicData(), wait(1500).then(() => null)]).catch(() => null);
+    return Array.isArray(data?.dentists) ? data.dentists : [];
+  }
+
+  const siteEnv = (extra = {}) => ({
+    doc: document,
+    win: window,
+    exclude: panel,
+    behavior: scrollBehavior(),
+    pageKey: currentPageKey(),
+    role,
+    getDentists: clinicDentists,
+    ...extra,
+  });
+
+  /**
+   * A window Robi opened (a treatment's details, a photo) sits over the
+   * whole page, chat included: the chat steps aside while it is open and
+   * comes back when it closes. A voice conversation carries on meanwhile.
+   */
+  function stepAsideFor(dialog) {
+    if (!dialog || docked || panel.hidden) return;
+    panel.hidden = true;
+    fab.setAttribute('aria-expanded', 'false');
+    dialog.addEventListener(
+      'close',
+      () => {
+        if (!docked && panel.hidden) setOpen(true);
+      },
+      { once: true }
+    );
+  }
+
+  /**
+   * Does something on the page for the person ("open the braces details").
+   * Goes to the page it belongs on first when needed, and picks it up there.
+   * Returns what Robi said. `announce: false` says only a failure (the
+   * assistant's reply already said what is happening).
+   */
+  async function performSiteAction(action, { announce = true } = {}) {
+    // "Close it" with no window open means the chat itself (a voice conversation carries on).
+    if (action?.action === 'close' && !docked && !openDialogEl(document, panel)) {
+      const text = voiceLive ? 'Okay. I’m still listening.' : 'Okay. Tap me or say “Hi Robi” when you need me.';
+      addMessage('bot', text, null, { quiet: !voiceLive, record: false });
+      setOpen(false);
+      return text;
+    }
+    const result = await runSiteAction(action, siteEnv());
+    if (!result) return null;
+    if (result.move) {
+      const page = pageByKey(result.move.page);
+      if (!page) return null;
+      return leave({ kind: 'action', page: page.key, action }, `Opening ${pagePhrase(page)}…`, () =>
+        location.assign(pageUrl(page.route))
+      );
+    }
+    if (result.follow) {
+      return leave({ kind: 'link' }, `Opening “${result.follow.label}”…`, () => location.assign(result.follow.href));
+    }
+    if (result.dialog) stepAsideFor(result.dialog);
+    if (!result.ok) setMood('idle');
+    return announce || !result.ok ? say(result.text) : result.text;
+  }
+
   /**
    * Carries out a navigation command (from the person's words, or the
    * assistant's navigate tool). Returns what Robi said, or null.
@@ -1254,12 +1429,22 @@ export function mountDrQuack() {
         ? `Please log in to open ${pagePhrase(wanted)}. You’re now on the Log in page.`
         : `${capitalize(pagePhrase(wanted))} isn’t available right now, so you’re on ${pagePhrase(page)}.`;
     }
-    if (target?.kind === 'section') {
-      // Let the page finish laying out (cards, maps) before scrolling to the part asked for.
+    // Let the page finish laying out (cards, maps) before scrolling to, or using, the part asked for.
+    const settled = async () => {
       if (document.readyState !== 'complete') {
         await new Promise((resolve) => window.addEventListener('load', resolve, { once: true }));
       }
       await wait(250);
+    };
+    if (target?.kind === 'action') {
+      // Moved here to do something ("open the braces details"): do it now.
+      await settled();
+      const result = await runSiteAction(target.action, siteEnv({ arrived: true }));
+      if (result?.dialog) stepAsideFor(result.dialog);
+      if (result?.text) return `You’re now on ${pagePhrase(page)}. ${result.text}`;
+    }
+    if (target?.kind === 'section') {
+      await settled();
       const shown = await showSection(target.section);
       if (shown) {
         return shown.kind === 'tab'
@@ -1308,6 +1493,16 @@ export function mountDrQuack() {
    * here. Returns the reply, or null when the assistant should answer.
    */
   async function handleScreenRequest(text) {
+    // "Open the braces details", "show me the dentists", "close it": done on the page itself.
+    const action = parseSiteAction(text, {
+      role,
+      pageKey: currentPageKey(),
+      openDialog: openDialogEl(document, panel)?.id || '',
+    });
+    if (action) {
+      const reply = await performSiteAction(action);
+      if (reply) return reply;
+    }
     const command = parseNavigationCommand(text, { role, pageKey: currentPageKey(), findHeading });
     if (command) {
       const reply = await navigateTo(command);
@@ -1346,23 +1541,47 @@ export function mountDrQuack() {
     screenContext: () => formatScreenScan(readScreen()),
     /** Moves the person (a command from navigator / the assistant). Resolves to what was said. */
     navigate: (command, opts) => navigateTo(command, opts),
+    /** Does something on the page for the person (an action from the assistant). Resolves to what was said. */
+    act: (action, opts) => performSiteAction(action, opts),
+    /**
+     * For the answer being worked on now: a check that is false once the
+     * person has stopped it (or moved on), so nothing from it is shown late.
+     */
+    turnGuard() {
+      const turn = activeTurn;
+      return () => turn === activeTurn;
+    },
+    /** Drops the server's spoken copy of its reply (the shown words are Robi's own instead). */
+    dropSpeech() {
+      speechOverride = null;
+    },
     /** Calls the assistant with live SSE token streaming & tool status updates. */
     async call(payload = {}, path = '') {
       const canStreamText = !path && !payload.toolCall && !willSpeak();
+      // Stopped while the answer was on its way: whatever comes back is dropped.
+      const turn = activeTurn;
+      const stale = () => turn !== 0 && turn !== activeTurn;
       const res = await callDrQuack(
         { conversationId: context.conversationId, channel: ioMode, ...payload },
         {
           path,
           roleHint: role,
-          onStatus: (label) => setLiveToolStatus(label),
+          onStatus: (label) => {
+            if (!stale()) setLiveToolStatus(label);
+          },
           onDelta: canStreamText
             ? (chunk) => {
+                if (stale()) return;
                 setLiveToolStatus('');
                 beginStreamBubble().push(chunk);
               }
             : null,
         }
       );
+      if (stale()) {
+        if (res.ok && res.data?.conversationId && !res.data.role) context.conversationId = res.data.conversationId;
+        return { ok: false, status: 0, error: null, cancelled: true };
+      }
       setLiveToolStatus('');
       if (res.ok) {
         speechOverride = typeof res.data.speech === 'string' && res.data.speech ? res.data.speech : null;
@@ -1386,17 +1605,187 @@ export function mountDrQuack() {
   };
 
   // ---------- Conversation ----------
-  async function handleUserPrompt(text) {
+  /**
+   * Stops the answer Robi is working on: the typing dots go, and whatever
+   * comes back for it later is dropped. `note` leaves a short "stopped" line
+   * in the chat. Returns false when there was nothing to stop.
+   */
+  function cancelTurn({ note = true } = {}) {
+    if (!activeTurn) return false;
+    activeTurn = 0;
+    activeTypingRow?.remove();
+    activeTypingRow = null;
+    activeStreamTurn?.discard();
+    setLiveToolStatus('');
+    isBusy = false;
+    speechOverride = null;
+    messages.removeAttribute('aria-busy');
+    // The question went unanswered: it isn't left hanging in what the assistant sees next time.
+    if (context.history[context.history.length - 1]?.role === 'user') context.history.pop();
+    setMood('idle');
+    if (note) addMessage('bot', 'Okay, I’ve stopped.', null, { quiet: true, record: false });
+    syncVoiceUi();
+    return true;
+  }
+
+  /** Shows a short reply to a control in the chat (spoken when `speak`). */
+  function controlReply(text, { speak = false } = {}) {
+    addMessage('bot', text, null, { quiet: !speak, record: false });
+  }
+
+  /**
+   * Robi's own controls ("stop", "mute", "say that again"), run at once.
+   * `source`: 'message' (typed, or a whole spoken message) or 'interrupt'
+   * (heard over Robi while he talks or works): an interruption leaves only a
+   * note on the voice status line, not a chat message.
+   */
+  /** "Cancel" and "never mind" are controls only while there is something to stop. */
+  const controlApplies = ({ kind }) => kind !== 'cancel' || isTalking() || isBusy;
+
+  let noticeTimer = 0;
+  function runControl({ kind }, { source = 'message' } = {}) {
+    const fromMessage = source === 'message';
+    const talking = isTalking();
+    const busy = isBusy;
+    const notice = (text) => {
+      voiceNotice = text;
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => {
+        voiceNotice = '';
+        syncVoiceUi();
+      }, 5000);
+      syncVoiceUi();
+    };
+    switch (kind) {
+      case 'cancel':
+      case 'stop': {
+        if (talking || busy) {
+          stopSpeech();
+          cancelTurn({ note: busy });
+          notice('Stopped.');
+        } else if (voiceLive) {
+          // Nothing to stop: in a voice conversation, "stop" ends the listening.
+          setVoiceLive(false);
+          if (fromMessage) controlReply('Okay, I’ve stopped listening. Tap the mic when you need me.');
+        } else if (fromMessage) {
+          controlReply('Okay.');
+        }
+        return;
+      }
+      case 'wait': {
+        // Hold on: stop talking (the answer being worked on still comes).
+        if (talking) stopSpeech();
+        notice('Take your time.');
+        if (fromMessage && !talking) controlReply('Take your time. I’m here when you’re ready.');
+        return;
+      }
+      case 'end':
+      case 'bye': {
+        stopSpeech();
+        cancelTurn({ note: false });
+        const wasLive = voiceLive;
+        setVoiceLive(false);
+        voiceNotice = '';
+        if (kind === 'bye') controlReply('Take care, and keep smiling!', { speak: true });
+        else if (fromMessage || wasLive) controlReply('Voice chat ended. Tap the mic whenever you want to talk again.');
+        syncVoiceUi();
+        return;
+      }
+      case 'text': {
+        cancelTurn({ note: false });
+        setIoMode('text');
+        controlReply('Switched to text. Type whenever you’re ready.');
+        if (!isNarrow()) input.focus({ preventScroll: true });
+        return;
+      }
+      case 'voice': {
+        if (!speechSupport.stt && !speechSupport.tts) {
+          controlReply('Voice isn’t supported in this browser, so we’ll keep to text.');
+          return;
+        }
+        setIoMode('voice', { greet: false });
+        setVoiceLive(true);
+        controlReply('Voice is on. I’m listening.', { speak: true });
+        return;
+      }
+      case 'mute': {
+        muted = true;
+        stopSpeech();
+        saveIoPrefs({ mode: ioMode, muted });
+        syncMuteUi();
+        notice('Muted.');
+        if (fromMessage) controlReply('Muted. My replies will show as text.');
+        return;
+      }
+      case 'unmute': {
+        muted = false;
+        saveIoPrefs({ mode: ioMode, muted });
+        syncMuteUi();
+        voiceNotice = '';
+        syncVoiceUi();
+        controlReply(ioMode === 'voice' ? 'My voice is back on.' : 'Voice replies are on. Switch to Voice to hear me.', {
+          speak: true,
+        });
+        return;
+      }
+      case 'repeat': {
+        if (!lastBotSpeech) {
+          controlReply('I haven’t said anything yet. What can I help you with?');
+          return;
+        }
+        stopSpeech();
+        if (speechSupport.tts && !muted) speakReply(lastBotSpeech, { force: true });
+        else controlReply(lastBotSpeech);
+        return;
+      }
+      case 'new_chat': {
+        startConversation();
+        if (!isNarrow()) input.focus({ preventScroll: true });
+        return;
+      }
+      case 'minimize': {
+        setOpen(false);
+        return;
+      }
+      case 'open': {
+        const wasOpen = docked || isOpen();
+        setOpen(true);
+        if (fromMessage) {
+          controlReply(wasOpen ? 'The chat is open. What can I help you with?' : 'Here I am. What can I help you with?', {
+            speak: true,
+          });
+        }
+        return;
+      }
+    }
+  }
+
+  async function handleUserPrompt(text, { heard = false } = {}) {
     if (!mode) return;
     const clean = String(text || '').trim().slice(0, mode.copy.maxChars);
-    if (!clean || isBusy || leaving) return;
+    if (!clean || leaving) return;
+    // "Stop", "mute", "say that again": Robi's own controls, even while an answer is coming.
+    const control = parseControlCommand(clean);
+    if (control && controlApplies(control)) {
+      input.value = '';
+      settleWelcome();
+      addMessage('user', clean, null, { record: false });
+      runControl(control, { source: 'message' });
+      syncSend();
+      return;
+    }
+    if (isBusy) return;
     // A new question interrupts whatever Robi was saying.
     voice.cancelListening();
     stopSpeech();
     speechOverride = null;
     voiceError = '';
+    voiceNotice = '';
+    recentSpeech = '';
     liveToolLabel = '';
     isBusy = true;
+    const turn = ++turnSeq;
+    activeTurn = turn;
     settleWelcome();
     input.value = '';
     syncSend();
@@ -1410,28 +1799,37 @@ export function mountDrQuack() {
     activeTypingRow = typing;
     messages.setAttribute('aria-busy', 'true');
     setMood('thinking');
+    // In a voice conversation, "stop" can be said while Robi works on it.
+    syncVoiceUi();
 
     try {
-      // "Go to the services page", "where am I?": handled here at once; anything else goes to the mode.
+      // "Open the braces details", "go to the services page", "where am I?": handled here at once;
+      // anything else goes to the mode.
       const replyText = (await handleScreenRequest(clean)) ?? (await mode.respond(clean, { history }));
-      if (replyText && activeContext === context) {
+      if (replyText && activeContext === context && turn === activeTurn) {
         context.history.push({ role: 'assistant', content: String(replyText) });
         context.history = context.history.slice(-MAX_HISTORY_TURNS);
       }
     } catch {
-      activeStreamTurn?.discard();
-      setMood('alert');
-      addMessage('bot', 'I couldn’t reach the clinic just now. Please try again in a moment.');
+      if (turn === activeTurn) {
+        activeStreamTurn?.discard();
+        setMood('alert');
+        addMessage('bot', 'I couldn’t reach the clinic just now. Please try again in a moment.');
+      }
     } finally {
       typing.remove();
       if (activeTypingRow === typing) activeTypingRow = null;
-      activeStreamTurn?.discard();
-      setLiveToolStatus('');
-      isBusy = false;
-      speechOverride = null;
-      messages.removeAttribute('aria-busy');
-      if (currentMood === 'thinking') setMood('idle');
-      syncVoiceUi();
+      // Stopped meanwhile: the newer state already stands.
+      if (turn === activeTurn) {
+        activeTurn = 0;
+        activeStreamTurn?.discard();
+        setLiveToolStatus('');
+        isBusy = false;
+        speechOverride = null;
+        messages.removeAttribute('aria-busy');
+        if (currentMood === 'thinking') setMood('idle');
+        syncVoiceUi();
+      }
     }
   }
 
@@ -1529,6 +1927,11 @@ export function mountDrQuack() {
     event.preventDefault();
     const value = input.value;
     input.value = '';
+    // While an answer is coming, the button stops it; a new message typed meanwhile is sent instead.
+    if (isBusy && !parseControlCommand(value)) {
+      stopSpeech();
+      cancelTurn({ note: !value.trim() });
+    }
     syncSend();
     handleUserPrompt(value);
   });
@@ -1554,6 +1957,7 @@ export function mountDrQuack() {
     voiceError = '';
     // One recogniser at a time: hands-free waits while the mic button listens.
     wake.pause();
+    interrupt?.stop();
     // In voice mode the mic starts a conversation that keeps listening.
     if (ioMode === 'voice') {
       setVoiceLive(true);
@@ -1590,7 +1994,9 @@ export function mountDrQuack() {
   });
 
   stopVoiceBtn.addEventListener('click', () => {
+    const busy = isBusy;
     stopSpeech();
+    cancelTurn({ note: busy });
     (speechSupport.stt ? mic : input).focus({ preventScroll: true });
   });
 
@@ -1602,6 +2008,7 @@ export function mountDrQuack() {
 
   // A hidden tab lets go of the mic; the conversation picks up when it is back.
   document.addEventListener('visibilitychange', () => {
+    if (pageHidden()) interrupt?.stop();
     if (!voiceLive) return;
     if (pageHidden()) {
       clearTimeout(liveRearmTimer);
