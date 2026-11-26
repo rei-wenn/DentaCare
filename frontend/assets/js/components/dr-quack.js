@@ -18,9 +18,17 @@
 // voice comes from the server, or the device's closest match. Chat messages
 // are tagged channel: 'voice' so replies come back short and spoken. Voice
 // never approves or confirms anything: that always takes a tap on screen.
+//
+// Eyes and hands (dr-quack-navigator.js): Dr. Quack reads the screen the
+// person is looking at, so "where am I?" and "explain this part" are answered
+// from the real page, and every message to the assistant carries that scan.
+// "Go to the services page", "open the FAQ", "scroll to the top" move the
+// person there; a move to another page hands the conversation over, and the
+// panel reopens there saying where they are now.
 // Strict DOM construction: createElement/textContent only.
 import { getProfile, getSession } from '../core/auth.js';
 import { getClinicData } from '../core/clinic-data.js';
+import { ROUTES } from '../core/routes.js';
 import { supabase } from '../core/supabase.js';
 import { callDrQuack, transcribeSpeech } from './dr-quack-client.js';
 import { DR_QUACK_MOODS, createDuckSvg, pokeDuck, setDuckVoiceState } from './dr-quack-avatar.js';
@@ -30,11 +38,40 @@ import { prepareWordReveal } from './dr-quack-reveal.js';
 import { createStaffMode } from './dr-quack-staff.js';
 import { createVoiceIO, getSpeechSupport, listeningLang } from './dr-quack-voice.js';
 import { correctDentistNames } from './dr-quack-names.js';
+import {
+  findHeadingOnPage,
+  formatScreenScan,
+  locateSection,
+  pageAbout,
+  pageByKey,
+  pageKeyFromPath,
+  pagePhrase,
+  parseNavigationCommand,
+  saveCarryOver,
+  scanScreen,
+  screenQuestionReply,
+  scrollTargetFor,
+  sectionLabel,
+  staffViewByKey,
+  takeCarryOver,
+} from './dr-quack-navigator.js';
 
 export { DR_QUACK_MOODS, createDuckSvg, pokeDuck, setDuckVoiceState };
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const MAX_HISTORY_TURNS = 12;
+// Messages re-shown after Dr. Quack moves the person to another page.
+const MAX_CARRIED_MESSAGES = 16;
+// Long enough to read "Opening the Services page…" before the page changes.
+const NAV_DELAY_MS = 450;
+const SCROLL_REPLIES = {
+  top: 'You’re at the top of the page.',
+  bottom: 'You’re at the bottom of the page.',
+  up: 'Scrolled up.',
+  down: 'Scrolled down.',
+};
+const capitalize = (text) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const NARROW_QUERY = '(max-width: 640px)';
 const IO_PREFS_KEY = 'dentacare:dr-quack-io';
 // How long the celebration plays before Dr. Quack settles back to idle.
@@ -273,8 +310,11 @@ export function mountDrQuack() {
   // One conversation context per role session; replaced whenever the role changes.
   let role = null;
   let mode = null;
-  let context = { conversationId: null, history: [] };
+  // `transcript` is what the chat shows (text only), carried to the next page on a move.
+  let context = { conversationId: null, history: [], transcript: [] };
   let isBusy = false;
+  // True between "Opening the … page" and the page actually changing.
+  let leaving = false;
   let welcomeEl = null;
   let docked = false;
   let currentMood = null;
@@ -312,7 +352,7 @@ export function mountDrQuack() {
   }
 
   function syncSend() {
-    send.disabled = isBusy || voice.listening || voice.transcribing || !input.value.trim();
+    send.disabled = isBusy || leaving || voice.listening || voice.transcribing || !input.value.trim();
     send.setAttribute('aria-label', isBusy ? 'Sending message' : 'Send message');
     mic.disabled = isBusy || voice.transcribing || !speechSupport.stt;
   }
@@ -652,8 +692,16 @@ export function mountDrQuack() {
     return activeStreamTurn;
   }
 
-  function addMessage(who, text, decorate = null, { suggestions = null } = {}) {
+  /**
+   * `quiet`: shown but never read aloud (restored history, page-move notes).
+   * `record`: false keeps a passing note out of what is carried to the next page.
+   */
+  function addMessage(who, text, decorate = null, { suggestions = null, quiet = false, record = true } = {}) {
     if (who === 'user') clearPriorSuggestions();
+    if (record && text) {
+      context.transcript.push({ who, text: String(text).slice(0, 2000) });
+      if (context.transcript.length > MAX_CARRIED_MESSAGES) context.transcript.shift();
+    }
 
     // If tokens were already streaming live into a bot bubble, finalize it in place.
     if (who === 'bot' && activeStreamTurn && !willSpeak()) {
@@ -718,7 +766,7 @@ export function mountDrQuack() {
         bubble.append(tools);
       }
       renderSuggestions(bubble, suggestions);
-      if (willSpeak() && spoken) {
+      if (!quiet && willSpeak() && spoken) {
         messages.append(turn);
         speakReply(spoken, revealAsSpoken(turn, bubble));
         return bubble;
@@ -821,7 +869,7 @@ export function mountDrQuack() {
     silenceVoice();
     voiceError = '';
     speechOverride = null;
-    context = { conversationId: null, history: [] };
+    context = { conversationId: null, history: [], transcript: [] };
     isBusy = false;
     setMood('idle');
     renderWelcome();
@@ -848,6 +896,201 @@ export function mountDrQuack() {
     applyRole(await resolveClientRole(), opts);
   }
 
+  // ---------- Reading the screen and moving around the site ----------
+  const currentPageKey = () => pageKeyFromPath(location.pathname);
+  const currentView = () => (currentPageKey() === 'admin' ? location.hash.slice(1) || 'overview' : '');
+  const findHeading = (query) => findHeadingOnPage(query, { exclude: panel });
+  const scrollBehavior = () => (prefersReducedMotion() ? 'auto' : 'smooth');
+
+  /** What the person sees right now (never what they typed into a form). */
+  function readScreen() {
+    return scanScreen({ exclude: panel, role, view: currentView() });
+  }
+
+  function say(text) {
+    addMessage('bot', text);
+    return text;
+  }
+
+  function scrollPage(to) {
+    const behavior = scrollBehavior();
+    if (to === 'top') window.scrollTo({ top: 0, behavior });
+    else if (to === 'bottom') window.scrollTo({ top: document.documentElement.scrollHeight, behavior });
+    else window.scrollBy({ top: Math.round(window.innerHeight * 0.8) * (to === 'up' ? -1 : 1), behavior });
+  }
+
+  /**
+   * Brings a section of this page into view (or selects a portal tab).
+   * Returns { kind, label }, or null when this page doesn't have it.
+   */
+  async function showSection(section) {
+    if (!section) return null;
+    if (section.tab) {
+      const tab = document.getElementById(section.tab);
+      if (!tab || !tab.getClientRects().length) return null;
+      // The portal wires its tabs once the account loads: retry briefly until one takes.
+      for (let i = 0; i < 10 && tab.getAttribute('aria-selected') !== 'true'; i++) {
+        tab.click();
+        if (tab.getAttribute('aria-selected') !== 'true') await wait(200);
+      }
+      tab.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
+      return { kind: 'tab', label: tab.textContent.replace(/\s+/g, ' ').trim() };
+    }
+    const el = locateSection(section, { exclude: panel });
+    if (!el) return null;
+    scrollTargetFor(el, { viewport: window.innerHeight }).scrollIntoView({ block: 'start', behavior: scrollBehavior() });
+    return { kind: 'section', label: sectionLabel(el) || section.query || 'that section' };
+  }
+
+  /** Says "Opening …", hands the conversation to the next page, then goes there. */
+  function leave(target, departure, go) {
+    leaving = true;
+    syncSend();
+    addMessage('bot', departure, null, { quiet: true, record: false });
+    saveCarryOver({
+      role,
+      conversationId: context.conversationId,
+      history: context.history.slice(-MAX_HISTORY_TURNS),
+      transcript: context.transcript.slice(-MAX_CARRIED_MESSAGES),
+      target,
+    });
+    setTimeout(() => {
+      try {
+        go();
+      } catch {
+        leaving = false;
+        syncSend();
+      }
+    }, NAV_DELAY_MS);
+    return departure;
+  }
+
+  const pageUrl = (path) => new URL(path, document.baseURI).href;
+
+  /**
+   * Carries out a navigation command (from the person's words, or the
+   * assistant's navigate tool). Returns what Dr. Quack said, or null.
+   * `announce: false` moves without a message (the reply already said it).
+   */
+  async function navigateTo(command, { announce = true } = {}) {
+    const tell = (text) => (announce ? say(text) : text);
+    const here = currentPageKey();
+
+    if (command?.kind === 'scroll') {
+      scrollPage(command.to);
+      return tell(SCROLL_REPLIES[command.to] || SCROLL_REPLIES.down);
+    }
+    if (command?.kind === 'back') {
+      if (window.history.length <= 1) return tell('There’s no previous page to go back to in this tab.');
+      return leave({ kind: 'back' }, 'Going back to the previous page…', () => window.history.back());
+    }
+    if (command?.kind === 'view') {
+      const view = staffViewByKey(command.view);
+      if (!view) return null;
+      if (here === 'admin' && typeof workspace.onNavigate === 'function') {
+        const already = currentView() === view.key;
+        workspace.onNavigate(view.key);
+        return tell(already ? `You’re already on the ${view.label} page.` : `You’re now on the ${view.label} page.`);
+      }
+      return leave(command, `Opening the ${view.label} page…`, () => location.assign(pageUrl(`${ROUTES.admin}#${view.key}`)));
+    }
+
+    const page = pageByKey(command?.page);
+    if (!page) return null;
+    if (page.key === here) {
+      if (command.kind === 'section') {
+        const shown = await showSection(command.section);
+        if (shown) {
+          return tell(shown.kind === 'tab' ? `You’re now on the “${shown.label}” tab.` : `You’re now at “${shown.label}”.`);
+        }
+        return tell(`I couldn’t find “${command.section?.query || 'that'}” on this page.`);
+      }
+      return tell(`You’re already on ${pagePhrase(page)}.`);
+    }
+    return leave(command, `Opening ${pagePhrase(page)}…`, () => location.assign(pageUrl(page.route)));
+  }
+
+  /** Where the person is after a move, in one or two exact sentences. */
+  async function arrivalText(target) {
+    const page = pageByKey(currentPageKey());
+    if (target?.kind === 'back') {
+      return page ? `You’re back on ${pagePhrase(page)}.` : 'You’re back on the previous page.';
+    }
+    if (target?.kind === 'view') {
+      const view = staffViewByKey(currentView());
+      return view ? `You’re now on the ${view.label} page.` : `You’re now on ${pagePhrase(page)}.`;
+    }
+    if (!page) return 'You’re now on the new page.';
+    const wanted = pageByKey(target?.page);
+    if (wanted && wanted.key !== page.key) {
+      // The page sent them on (e.g. it needs a sign-in): say where they really are.
+      return page.key === 'login'
+        ? `Please log in to open ${pagePhrase(wanted)}. You’re now on the Log in page.`
+        : `${capitalize(pagePhrase(wanted))} isn’t available right now, so you’re on ${pagePhrase(page)}.`;
+    }
+    if (target?.kind === 'section') {
+      // Let the page finish laying out (cards, maps) before scrolling to the part asked for.
+      if (document.readyState !== 'complete') {
+        await new Promise((resolve) => window.addEventListener('load', resolve, { once: true }));
+      }
+      await wait(250);
+      const shown = await showSection(target.section);
+      if (shown) {
+        return shown.kind === 'tab'
+          ? `You’re now on ${pagePhrase(page)}, on the “${shown.label}” tab.`
+          : `You’re now on ${pagePhrase(page)}, at “${shown.label}”.`;
+      }
+    }
+    const about = pageAbout(page, role);
+    return `You’re now on ${pagePhrase(page)}.${about ? ` ${about}` : ''}`;
+  }
+
+  /** Picks the conversation up on the new page and says where the person is now. */
+  async function arrive(carry) {
+    leaving = false;
+    const sameRole = carry.role === role;
+    settleWelcome();
+    if (sameRole) {
+      // Rebuilt from the hand-over (a page restored by "back" still shows its old chat).
+      context = {
+        conversationId: typeof carry.conversationId === 'string' ? carry.conversationId : null,
+        history: (Array.isArray(carry.history) ? carry.history : [])
+          .filter((m) => (m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string')
+          .slice(-MAX_HISTORY_TURNS),
+        transcript: [],
+      };
+      messages.textContent = '';
+      (Array.isArray(carry.transcript) ? carry.transcript : [])
+        .slice(-MAX_CARRIED_MESSAGES)
+        .forEach((m) => {
+          if ((m?.who === 'user' || m?.who === 'bot') && typeof m.text === 'string' && m.text) {
+            addMessage(m.who, m.text, null, { quiet: true });
+          }
+        });
+    }
+    setOpen(true);
+    const text = await arrivalText(carry.target);
+    addMessage('bot', text, null, { quiet: true });
+    if (sameRole) context.history.push({ role: 'assistant', content: text });
+    // In voice mode, say it too (a browser may hold speech back until the next tap).
+    speakReply(text);
+    syncSend();
+  }
+
+  /**
+   * Navigation commands and questions about the screen itself, answered
+   * here. Returns the reply, or null when the assistant should answer.
+   */
+  async function handleScreenRequest(text) {
+    const command = parseNavigationCommand(text, { role, pageKey: currentPageKey(), findHeading });
+    if (command) {
+      const reply = await navigateTo(command);
+      if (reply) return reply;
+    }
+    const answer = screenQuestionReply(text, readScreen(), { role });
+    return answer ? say(answer) : null;
+  }
+
   // ---------- The API each mode works through ----------
   const ui = {
     icon: createIcon,
@@ -867,6 +1110,10 @@ export function mountDrQuack() {
       return ioMode;
     },
     send: (prompt) => handleUserPrompt(prompt),
+    /** A compact scan of the person's screen, sent with each message as page context. */
+    screenContext: () => formatScreenScan(readScreen()),
+    /** Moves the person (a command from navigator / the assistant). Resolves to what was said. */
+    navigate: (command, opts) => navigateTo(command, opts),
     /** Calls the assistant with live SSE token streaming & tool status updates. */
     async call(payload = {}, path = '') {
       const canStreamText = !path && !payload.toolCall && !willSpeak();
@@ -910,7 +1157,7 @@ export function mountDrQuack() {
   async function handleUserPrompt(text) {
     if (!mode) return;
     const clean = String(text || '').trim().slice(0, mode.copy.maxChars);
-    if (!clean || isBusy) return;
+    if (!clean || isBusy || leaving) return;
     // A new question interrupts whatever Dr. Quack was saying.
     voice.cancelListening();
     stopSpeech();
@@ -933,7 +1180,8 @@ export function mountDrQuack() {
     setMood('thinking');
 
     try {
-      const replyText = await mode.respond(clean, { history });
+      // "Go to the services page", "where am I?": handled here at once; anything else goes to the mode.
+      const replyText = (await handleScreenRequest(clean)) ?? (await mode.respond(clean, { history }));
       if (replyText && activeContext === context) {
         context.history.push({ role: 'assistant', content: String(replyText) });
         context.history = context.history.slice(-MAX_HISTORY_TURNS);
@@ -1102,9 +1350,25 @@ export function mountDrQuack() {
   // Render patient mode at once, then switch if Supabase says otherwise.
   applyRole('guest');
   setIoMode(ioPrefs.mode);
-  syncRole();
+  // Taken now (read once), picked up once the role is known: Dr. Quack just
+  // moved the person here, so the conversation carries on and says where they are.
+  const arrival = takeCarryOver();
+  syncRole()
+    .catch(() => {})
+    .then(() => {
+      if (arrival) arrive(arrival);
+    });
   supabase.auth.onAuthStateChange?.(() => {
     syncRole({ announce: true });
+  });
+  // "Go back" can restore the previous page from the browser's cache without
+  // re-running this script: pick the hand-over up there too.
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    leaving = false;
+    syncSend();
+    const carried = takeCarryOver();
+    if (carried) arrive(carried);
   });
 
   instance = {

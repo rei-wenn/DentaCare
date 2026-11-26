@@ -1135,29 +1135,45 @@ export function tryInstantStaffReply(prompt, store, { history = [] } = {}) {
   return null;
 }
 
-/** Compact summary of the current public/patient page so Gemini never re-asks what is on screen. */
-export function buildPatientPageContext(clinicData) {
+/**
+ * Compact summary of the current public/patient page so Gemini never re-asks
+ * what is on screen. `screen` is the scan of what the person can see
+ * (dr-quack-navigator.js formatScreenScan); it leads, the loaded data follows.
+ */
+export function buildPatientPageContext(clinicData, screen = '') {
   const path = typeof location !== 'undefined' ? location.pathname + location.search : '';
   const parts = [];
-  if (path) parts.push(`Page: ${path}`);
+  if (screen) parts.push(String(screen).slice(0, 1500));
+  else if (path) parts.push(`Page: ${path}`);
+  const data = [];
   if (clinicData?.dentists?.length) {
-    parts.push(
+    data.push(
       `Loaded dentists: ${clinicData.dentists.map((d) => `${dentistName(d.full_name)} [id=${d.id}]`).join(', ')}`
     );
   }
   if (clinicData?.services?.length) {
-    parts.push(
+    data.push(
       `Loaded services: ${clinicData.services
         .slice(0, 8)
         .map((s) => `${s.name} (${pesoWords(s.price)})`)
         .join(', ')}`
     );
   }
-  return parts.join(' | ').slice(0, 1000);
+  if (data.length) parts.push(data.join(' | ').slice(0, 800));
+  return parts.join('\n').slice(0, 2300);
 }
 
-/** Compact live dashboard snapshot sent to Gemini when a staff prompt needs complex reasoning. */
-export function buildStaffPageContext(store) {
+/**
+ * Compact live dashboard snapshot sent to Gemini when a staff prompt needs
+ * complex reasoning, after the scan of the view on screen when given.
+ */
+export function buildStaffPageContext(store, screen = '') {
+  const snapshot = buildStaffStoreSnapshot(store);
+  const scan = screen ? String(screen).slice(0, 1100) : '';
+  return [scan, snapshot].filter(Boolean).join('\n').slice(0, 2300);
+}
+
+function buildStaffStoreSnapshot(store) {
   if (!store || (!store.loadedAt && !Array.isArray(store.appts))) return '';
   const todayVisits = Array.isArray(store.today) ? store.today : [];
   const appts = Array.isArray(store.appts) ? store.appts : [];

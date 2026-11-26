@@ -34,6 +34,8 @@ import {
   DR_QUACK_TOOLS,
   DR_QUACK_TOOL_NAMES,
   MAX_TOOL_STEPS,
+  OPEN_DASHBOARD_VIEW_TOOL,
+  STAFF_VIEW_LABELS,
   buildStepPreviewDiff,
   executeQuackTool,
   getToolDefinition,
@@ -295,6 +297,8 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
     // A patient's own request ("my upcoming visits", "book me") belongs to the patient assistant.
     const patientRequest = explicitSteps?.length ? null : staffPatientRequestRefusal(goal);
     let reply: string | null = null;
+    // Set when the model switches the admin's view; the browser does the switch.
+    const moved: { view: string | null; withAnswer: boolean } = { view: null, withAnswer: false };
     if (explicitSteps && explicitSteps.length > 0) {
       assertStepLimit(explicitSteps.length);
       for (const spec of explicitSteps) await recordStep(spec);
@@ -317,11 +321,23 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
           ...normalizeConversationHistory(body?.history),
           { role: 'user' as const, content: goal },
         ].slice(-MAX_HISTORY_TURNS),
-        tools: DR_QUACK_TOOLS,
+        tools: [...DR_QUACK_TOOLS, OPEN_DASHBOARD_VIEW_TOOL],
         parallelTools: true,
         onDelta: ctx.channel === 'voice' ? undefined : ctx.onStreamDelta,
         onToolStart: (names) => ctx.onStreamStatus?.(describeToolActivity(names)),
+        // A view switch alone needs no second round to word it: the browser says where they are.
+        stopAfterRound: (runs) =>
+          runs.length > 0 && runs.every((r) => r.name === OPEN_DASHBOARD_VIEW_TOOL.name && (r.result as any)?.ok),
         executeTool: async (call) => {
+          if (call.name === OPEN_DASHBOARD_VIEW_TOOL.name) {
+            // Screen only: no data read or written, so never a plan step or an audit entry.
+            const view = String(call.args?.view ?? '');
+            if (!STAFF_VIEW_LABELS[view]) {
+              return { result: { ok: false, error: `There is no "${view}" view. Use one of: ${Object.keys(STAFF_VIEW_LABELS).join(', ')}.` } };
+            }
+            moved.view = view;
+            return { result: { ok: true, view, label: STAFF_VIEW_LABELS[view], note: 'The screen is switching to this view now.' } };
+          }
           if (!DR_QUACK_TOOL_NAMES.includes(call.name)) {
             return { result: { ok: false, error: `There is no "${call.name}" tool.` } };
           }
@@ -332,8 +348,11 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
         },
       });
 
+      moved.withAnswer = Boolean(loop.text);
       if (loop.text) {
         reply = loop.text;
+      } else if (moved.view && !steps.length) {
+        reply = `Opening the ${STAFF_VIEW_LABELS[moved.view]} page…`;
       } else if (!steps.length && staffOffTopicRefusal(goal)) {
         // No model, and not a clinic question: decline instead of running a dashboard sweep.
         reply = staffOffTopicRefusal(goal);
@@ -346,6 +365,7 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
     }
 
     if (!reply) reply = summarizeStaffSteps(steps);
+    const navigation = moved.view ? { view: moved.view, withAnswer: moved.withAnswer } : undefined;
 
     const conversationOwner = { role: 'admin' as const, userId: admin.user.id, sessionTokenHash: null };
     if (!steps.length) {
@@ -359,8 +379,10 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
         richCards: [],
         channel: ctx.channel,
       });
-      const suggestions = buildFollowUpSuggestions({ role: 'admin', message: goal, toolNames: [] });
-      return { payload: { ok: true, conversationId, reply, suggestions, rateRemaining: rate.remaining } };
+      const suggestions = navigation ? [] : buildFollowUpSuggestions({ role: 'admin', message: goal, toolNames: [] });
+      return {
+        payload: { ok: true, conversationId, reply, suggestions, rateRemaining: rate.remaining, ...(navigation ? { navigation } : {}) },
+      };
     }
 
     const hasAwaitingApproval = steps.some((s) => s.status === 'awaiting_approval');
@@ -400,6 +422,7 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
         run: persistedRun,
         suggestions,
         rateRemaining: rate.remaining,
+        ...(navigation ? { navigation } : {}),
       },
     };
   }

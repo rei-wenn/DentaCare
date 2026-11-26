@@ -11,7 +11,48 @@ export const PUBLIC_TOOLS = [
   'check_available_slots',
   'open_booking_page',
   'submit_clinic_inquiry',
+  'navigate_to_page',
 ] as const;
+
+/**
+ * Website pages Dr. Quack may move a visitor or patient to, by key (the
+ * browser maps each key to its own address; the model never supplies a URL).
+ * Must match SITE_PAGES in frontend/assets/js/components/dr-quack-navigator.js.
+ */
+export const SITE_PAGE_LABELS: Readonly<Record<string, string>> = Object.freeze({
+  home: 'Home',
+  services: 'Services',
+  about: 'About',
+  contact: 'Contact',
+  book: 'Booking',
+  portal: 'Patient Portal',
+  login: 'Log in',
+  signup: 'Sign up',
+  resetPassword: 'Reset password',
+  privacy: 'Privacy Policy',
+  terms: 'Terms of Care',
+});
+
+/** Checks a navigate_to_page call. The move itself happens in the browser. */
+export function navigatePage(args: Record<string, unknown>): Record<string, unknown> {
+  const page = String(args?.page ?? '').trim();
+  const label = SITE_PAGE_LABELS[page];
+  if (!label) {
+    return { ok: false, error: `There is no "${page}" page. Use one of: ${Object.keys(SITE_PAGE_LABELS).join(', ')}.` };
+  }
+  const section = String(args?.section ?? '')
+    .replace(/[^\p{L}\p{N} &'-]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60);
+  return {
+    ok: true,
+    page,
+    label,
+    ...(section ? { section } : {}),
+    note: 'The website is taking the user to this page now. Do not describe the page in detail.',
+  };
+}
 
 /**
  * Kept for on-screen taps (and older chats), but never offered to the model:
@@ -93,6 +134,22 @@ export const PATIENT_TOOL_SPECS: LlmToolSpec[] = [
         service: { type: 'string', description: 'Treatment, if they said which (e.g. "cleaning").' },
         date: { type: 'string', description: 'Preferred date, YYYY-MM-DD (Asia/Manila), if they gave one.' },
       },
+    },
+  },
+  {
+    name: 'navigate_to_page',
+    description:
+      'Take the person to another page of the DentaCare website, or to a part of one. Use ONLY when they ask to go to, open, visit, see or be taken to a page or section ("take me to the services page", "I want to read your privacy policy", "show me where the FAQ is"). Never use it to answer a question about clinic data. Pages: home, services (treatment list), about (story, dentists/team, facilities), contact (address, hours, map, inquiry form, FAQ), book (booking), portal (the patient\'s appointments, records, bills, profile), login, signup, resetPassword, privacy, terms.',
+    parameters: {
+      type: 'object',
+      properties: {
+        page: { type: 'string', enum: Object.keys(SITE_PAGE_LABELS), description: 'The page to open.' },
+        section: {
+          type: 'string',
+          description: 'Optional part of that page to scroll to, in a few words (e.g. "faq", "team", "map", "bills", "braces"). Leave out for the top of the page.',
+        },
+      },
+      required: ['page'],
     },
   },
   {
@@ -381,6 +438,10 @@ export async function executePatientTool({
 
     case 'open_booking_page': {
       return bookingPageLink(userClient, args);
+    }
+
+    case 'navigate_to_page': {
+      return navigatePage(args);
     }
 
     case 'submit_clinic_inquiry': {

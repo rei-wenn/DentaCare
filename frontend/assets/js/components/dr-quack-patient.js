@@ -18,6 +18,7 @@ import {
   withGreeting,
 } from './dr-quack-instant.js';
 import { dentistNameInQuestion, findDentistsByName, unknownDentistReply } from './dr-quack-names.js';
+import { navigationFromServer } from './dr-quack-navigator.js';
 
 const MAX_MESSAGE_CHARS = 1000;
 
@@ -637,13 +638,22 @@ export function createPatientMode(ui) {
         return instant.reply;
       }
 
-      // 2. Otherwise stream from Gemini Interactions API with live website page context.
-      const pageContext = buildPatientPageContext(clinicData);
+      // 2. Otherwise stream from Gemini Interactions API with the scan of the
+      //    person's screen and the live website data as page context.
+      const pageContext = buildPatientPageContext(clinicData, ui.screenContext?.() || '');
       const res = await ui.call({ message: text, history, ...(pageContext ? { pageContext } : {}) });
       if (res.roleChanged) return null;
 
       if (res.ok) {
         const d = res.data;
+        // The assistant chose to move the person ("I'd like to read your privacy policy").
+        const target = d.navigation ? navigationFromServer(d.navigation, ui.role) : null;
+        if (target) {
+          const answered = d.navigation.withAnswer && d.reply;
+          if (answered) addBotReply(d.reply, d.richCards, null, null);
+          const said = await ui.navigate(target);
+          return [answered ? d.reply : '', said].filter(Boolean).join(' ') || d.reply || null;
+        }
         if (URGENT_PATTERN.test(text.toLowerCase())) ui.setMood('alert');
         addBotReply(
           d.reply,

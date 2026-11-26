@@ -207,6 +207,8 @@ export function formatToolSummary(
         richCards: [bookingCard(result)].filter(Boolean) as RichCard[],
       };
     }
+    case 'navigate_to_page':
+      return { reply: `Opening the ${result.label ?? 'requested'} page…`, richCards: [] };
     case 'book_appointment':
     case 'reschedule_my_appointment': {
       const when = manilaLabel(result.appointment?.starts_at);
@@ -553,6 +555,7 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
   let replyText = '';
   let richCards: RichCard[] = [];
   let usedToolNames: string[] = [];
+  let navigation: { page: string; section?: string; withAnswer: boolean } | null = null;
 
   const runTool = (toolName: string, args: Record<string, unknown> = {}, confirmationToken: string | null = null) =>
     executePatientTool({
@@ -673,17 +676,30 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
           parallelTools: true,
           onDelta: ctx.channel === 'voice' ? undefined : ctx.onStreamDelta,
           onToolStart: (names) => ctx.onStreamStatus?.(describeToolActivity(names)),
-          // The booking button and the Confirm card already say what happens next: no second model
-          // round to word it. Anything else in the round that failed still goes back to the model to explain.
+          // The booking button, the Confirm card and a page move already say what happens next: no
+          // second model round to word it. Anything else in the round that failed still goes back to
+          // the model to explain.
           stopAfterRound: (runs) =>
             runs.length > 0 &&
             (pendingConfirmation
               ? runs.every((r) => (r.result as any)?.ok !== false)
-              : runs.every((r) => r.name === 'open_booking_page' && (r.result as any)?.ok)),
+              : runs.every(
+                  (r) => (r.name === 'open_booking_page' || r.name === 'navigate_to_page') && (r.result as any)?.ok
+                )),
         });
 
     const runs: ToolRun[] = loop.toolRuns;
     usedToolNames = runs.map((r) => r.name);
+    // The model moved the person: the browser does the move and says where they are.
+    const moved = [...runs].reverse().find((r) => r.name === 'navigate_to_page' && (r.result as any)?.ok);
+    if (moved) {
+      const result = moved.result as Record<string, any>;
+      navigation = {
+        page: result.page,
+        ...(result.section ? { section: result.section } : {}),
+        withAnswer: Boolean(loop.text),
+      };
+    }
     for (const run of runs) {
       if (pendingConfirmation) break;
       const card =
@@ -735,12 +751,14 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
   });
 
   const requiresConfirmation = Boolean((toolResult as Record<string, unknown> | null)?.requiresConfirmation);
-  const suggestions: SuggestionChip[] = buildFollowUpSuggestions({
-    role,
-    message: rawMessage,
-    toolNames: usedToolNames,
-    requiresConfirmation,
-  });
+  const suggestions: SuggestionChip[] = navigation
+    ? []
+    : buildFollowUpSuggestions({
+        role,
+        message: rawMessage,
+        toolNames: usedToolNames,
+        requiresConfirmation,
+      });
 
   const payload: Record<string, unknown> = {
     ok: true,
@@ -750,6 +768,7 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
     suggestions,
     rateRemaining: rate.remaining,
   };
+  if (navigation) payload.navigation = navigation;
 
   if (toolResult) {
     const result = toolResult as Record<string, unknown>;
