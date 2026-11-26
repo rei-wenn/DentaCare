@@ -196,7 +196,7 @@ body.home-ap.hero-under .site-header:not(.is-open) .brand .care {
     text-decoration-color var(--dur-hover) var(--ease-base);
 }
 
-/* Secondary actions (Log in, My Portal, Log Out) read as text links. */
+/* Secondary actions (Log in, Sign up, My Portal, Log Out) read as text links. */
 .site-header .auth .btn-ghost {
   padding-inline: var(--space-50);
   text-decoration: underline;

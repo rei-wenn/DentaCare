@@ -1772,9 +1772,6 @@ body.home-ap .site-footer {
     backdrop-filter: blur(24px);
     -webkit-backdrop-filter: blur(24px);
   }
-  body.home-ap.hero-under .site-header .nav-panel {
-    background: rgba(8, 24, 27, 0.96);
-  }
 }
 @media (max-width: 900px) {
   .split,

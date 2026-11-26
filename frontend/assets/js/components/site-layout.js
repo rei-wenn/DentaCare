@@ -52,6 +52,7 @@ function renderLayout() {
       `<nav aria-label="Main">${links}</nav>` +
       '<div class="auth">' +
       `<a class="btn btn-ghost" href="${ROUTES.login}">Log in</a>` +
+      `<a class="btn btn-ghost" href="${ROUTES.signup}">Sign up</a>` +
       `<a class="btn btn-solid" href="${ROUTES.book}">Book an appointment</a>` +
       '</div></div>' +
       '<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="siteNavPanel" aria-label="Open menu">' +

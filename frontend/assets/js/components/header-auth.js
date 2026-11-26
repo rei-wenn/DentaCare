@@ -1,5 +1,5 @@
-// Header sign-in state (every page). Signed out: Log in / Book an appointment
-// (sign-up is linked from the login and booking pages).
+// Header sign-in state (every page). Signed out: Log in / Sign up / Book an
+// appointment (drawn by components/site-layout.js).
 // Signed in: avatar pill, My Portal (for patients), Book, Dashboard (for admins),
 // "Finish sign-up" (for Google users without a username), and Log Out.
 import {
