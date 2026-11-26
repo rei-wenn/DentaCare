@@ -88,7 +88,7 @@ function lowerThinking(level: string): string {
  * model is asked too and the first answer wins.
  * LLM_HEDGE_MS overrides it; 0 turns it off.
  */
-const DEFAULT_HEDGE_MS = 3500;
+const DEFAULT_HEDGE_MS = 2500;
 
 /**
  * How long to skip a model after a 429. A daily cap (the free tier's

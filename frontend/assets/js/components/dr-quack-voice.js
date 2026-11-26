@@ -8,7 +8,7 @@
 //               without Google's speech service: they fail with "network") and
 //               switched to automatically when the recogniser fails that way.
 //   speak()   text-to-speech in ONE voice, "Jarvis": a formal British (en-GB)
-//             male, pitch 0.85, rate 0.9. Always the browser's own speech
+//             male, pitch 0.88, rate 1.06. Always the browser's own speech
 //             engine (Web Speech API), never server audio, so a reply can't
 //             switch voices halfway. The British voice is chosen once and kept
 //             for every message (see pickAssistantVoice).
@@ -58,10 +58,11 @@ export function getSpeechSupport() {
 }
 
 /**
- * Same voice for everyone, a little lower than the device default and
- * unhurried: patients get a measured pace, staff a brisker briefing.
+ * Same voice for everyone: a little lower than the device default, at a
+ * brisk, crisp conversational pace (a touch quicker than the default, still
+ * clear), the way Jarvis talks. Below 1.0 it dragged.
  */
-export const JARVIS_VOICE = Object.freeze({ pitch: 0.85, rate: 0.9 });
+export const JARVIS_VOICE = Object.freeze({ pitch: 0.88, rate: 1.06 });
 
 /** Every style is the same Jarvis delivery, so patients and staff hear one voice. */
 export const VOICE_STYLES = Object.freeze({
@@ -132,7 +133,7 @@ export function toSpeakable(input, maxChars = 600) {
 /** How long a sentence waits for word timings before it is shown whole. */
 const SENTENCE_FALLBACK_MS = 600;
 /** How long the first reply waits for the browser to list its voices (Chrome loads them late). */
-const VOICE_WAIT_MS = 1500;
+const VOICE_WAIT_MS = 1000;
 
 /**
  * Splits a reply into a short lead (the first sentence or two, at least
@@ -704,7 +705,9 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
 
   // ---------- Text-to-speech ----------
   /**
-   * The Jarvis voice, one sentence per utterance. Where the engine
+   * The Jarvis voice, one sentence per utterance. Every sentence is queued
+   * with the engine up front, so it goes straight from one to the next with
+   * no wait in between. Where the engine
    * reports word boundaries, progress follows each word as it is said;
    * where it doesn't, each sentence counts as said the moment it starts, so
    * the text still appears sentence by sentence in step with the voice.
@@ -716,13 +719,17 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
     const chunks = splitForSpeech(spoken.slice(from), 1);
     const total = spoken.length || 1;
     let boundaries = false;
+    if (!chunks.length) return Promise.resolve(true);
     return new Promise((resolve) => {
-      let index = 0;
+      let finished = false;
+      const settle = (ok) => {
+        if (finished) return;
+        finished = true;
+        resolve(ok);
+      };
       let offset = from;
-      const next = () => {
-        if (token !== speakToken) return resolve(false);
-        if (index >= chunks.length) return resolve(true);
-        const chunk = chunks[index++];
+      chunks.forEach((chunk, index) => {
+        const last = index === chunks.length - 1;
         const start = Math.max(spoken.indexOf(chunk, offset), offset);
         const end = start + chunk.length;
         offset = end;
@@ -734,6 +741,7 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
         utterance.rate = rate;
         let fallback = 0;
         utterance.onstart = () => {
+          if (token !== speakToken) return;
           started();
           // Engines that report words send the first one just after start.
           // If none comes, show the whole sentence while it is being said.
@@ -748,13 +756,18 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
         };
         utterance.onend = () => {
           clearTimeout(fallback);
+          if (token !== speakToken) return settle(false);
           progress(end / total);
-          next();
+          if (last) settle(true);
         };
-        utterance.onerror = () => resolve(false);
+        utterance.onerror = () => {
+          clearTimeout(fallback);
+          // A sentence failed: drop the rest of the queue too, so the voice and the text stay together.
+          if (!finished && token === speakToken) synth.cancel();
+          settle(false);
+        };
         synth.speak(utterance);
-      };
-      next();
+      });
     });
   }
 

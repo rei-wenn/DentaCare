@@ -204,7 +204,8 @@ test('dr-quack voice (browser): device fallback prefers a British male voice, a 
   assert.match(pickAssistantVoice(voices.slice(0, 4), 'en-PH').name, /UK English Male/, '"Female" is not read as male');
   assert.match(pickAssistantVoice([{ name: 'Moira', lang: 'en-IE' }, { name: 'Daniel', lang: 'en-GB' }]).name, /Daniel/);
   assert.match(pickAssistantVoice(voices.slice(0, 3), 'en-PH').name, /David/, 'a male voice wins over a female one');
-  assert.ok(VOICE_STYLES.cheerful.pitch < 1 && VOICE_STYLES.cheerful.rate < 1, 'a little lower and slower');
+  assert.ok(VOICE_STYLES.cheerful.pitch < 1, 'a little lower');
+  assert.ok(VOICE_STYLES.cheerful.rate >= 1 && VOICE_STYLES.cheerful.rate <= 1.15, 'brisk, never dragging, still clear');
 });
 
 test('dr-quack voice (browser): broken recognisers use the recorder, which picks a format the server takes', () => {

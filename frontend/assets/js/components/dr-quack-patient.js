@@ -19,6 +19,7 @@ import {
 } from './dr-quack-instant.js';
 import { dentistNameInQuestion, findDentistsByName, unknownDentistReply } from './dr-quack-names.js';
 import { navigationFromServer } from './dr-quack-navigator.js';
+import { siteGuideReply } from './dr-quack-site-guide.js';
 
 const MAX_MESSAGE_CHARS = 1000;
 
@@ -123,6 +124,11 @@ async function fallbackAnswer(question, role, greeting = null) {
   if (!URGENT_PATTERN.test(q)) {
     const refusal = patientScopeRefusal(q, { role });
     if (refusal) return refusal;
+  }
+  // Using the website (accounts, log-in, booking steps, the portal): exact steps.
+  if (!URGENT_PATTERN.test(q)) {
+    const guide = siteGuideReply(q, { role });
+    if (guide) return { reply: guide.reply, richCards: guide.richCards };
   }
   const data = await getClinicData();
 
@@ -285,9 +291,11 @@ async function fallbackAnswer(question, role, greeting = null) {
     };
   }
 
+  // Nothing on the website answers it: say so plainly instead of a generic menu.
   return {
-    reply: 'I can help you find a real open time, explain a treatment, or get you ready for a visit. What would you like to check?',
-    richCards: [{ type: 'cta', label: 'Book an appointment', href: ROUTES.book }],
+    reply:
+      "I couldn't find an answer to that on the DentaCare website. The front desk can help: reach them through the Contact page.",
+    richCards: [{ type: 'cta', label: 'Contact the front desk', href: ROUTES.contact }],
   };
 }
 

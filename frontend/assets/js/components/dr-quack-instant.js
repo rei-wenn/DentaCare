@@ -13,6 +13,7 @@
 import { dentistName, fmtDate, fmtTime, peso, todayInManila } from '../core/format.js';
 import { ROUTES, route } from '../core/routes.js';
 import { dentistNameInQuestion, findDentistsByName, unknownDentistReply } from './dr-quack-names.js';
+import { siteGuideReply } from './dr-quack-site-guide.js';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -530,6 +531,13 @@ function instantPatientAnswer(raw, clinicData, { role = 'guest', history = [], n
         { label: 'Who is in today?', prompt: 'Which dentists are available today?' },
       ],
     };
+  }
+
+  // "How can I create an account?", "I forgot my password": the website's own
+  // steps, exact, with no clinic data needed.
+  if (!isMultiPartOrConversational(raw, hasHistory)) {
+    const guide = siteGuideReply(q, { role });
+    if (guide) return { reply: guide.reply, richCards: guide.richCards, suggestions: [] };
   }
 
   if (!clinicData) return null;
