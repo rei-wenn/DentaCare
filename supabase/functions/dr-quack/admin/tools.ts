@@ -355,6 +355,39 @@ const QUACK_TOOL_ALIASES: Record<string, string> = {
   retry_failed_emails: 'retry_failed_email',
 };
 
+/**
+ * The staff dashboard's views (admin/index.html#<key>) and their nav labels.
+ * Must match STAFF_VIEWS in frontend/assets/js/components/dr-quack-navigator.js.
+ */
+export const STAFF_VIEW_LABELS: Readonly<Record<string, string>> = Object.freeze({
+  overview: 'Today',
+  appointments: 'Appointments',
+  patients: 'Patients',
+  inquiries: 'Inquiries',
+  revenue: 'Revenue',
+  bills: 'Bills',
+  stock: 'Stock',
+  analytics: 'Analytics',
+  'dr-quack': 'Dr. Quack',
+});
+
+/**
+ * Switches the dashboard view on the admin's screen. Not a clinic tool: it
+ * reads and writes nothing, is never a plan step, and the browser does the switch.
+ */
+export const OPEN_DASHBOARD_VIEW_TOOL: LlmToolSpec = {
+  name: 'open_dashboard_view',
+  description:
+    'Switch the admin\'s screen to a dashboard view. Use ONLY when they ask to go to, open, show or switch to a view or page ("go to stock", "open the bills page", "take me to inquiries"). Views: overview (Today), appointments, patients, inquiries, revenue, bills, stock, analytics, dr-quack.',
+  parameters: {
+    type: 'object',
+    properties: {
+      view: { type: 'string', enum: Object.keys(STAFF_VIEW_LABELS), description: 'The view to show.' },
+    },
+    required: ['view'],
+  },
+};
+
 export const DR_QUACK_TOOL_NAMES = [
   ...DR_QUACK_TOOLS.map((t) => t.name),
   ...Object.keys(QUACK_TOOL_ALIASES),

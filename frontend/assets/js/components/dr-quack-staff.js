@@ -11,6 +11,7 @@ import { peso, todayInManila } from '../core/format.js';
 import { ROUTES } from '../core/routes.js';
 import { supabase } from '../core/supabase.js';
 import { buildStaffPageContext, tryInstantStaffReply } from './dr-quack-instant.js';
+import { STAFF_VIEW_KEYS } from './dr-quack-navigator.js';
 import { showToast } from './toast.js';
 
 const MAX_GOAL_CHARS = 600;
@@ -584,14 +585,25 @@ export function createStaffMode(ui) {
         return instant.text;
       }
 
-      // 2. Otherwise stream from Gemini Interactions API with live dashboard snapshot.
-      const pageContext = buildStaffPageContext(store);
+      // 2. Otherwise stream from Gemini Interactions API with the scan of the
+      //    view on screen and the live dashboard snapshot.
+      const pageContext = buildStaffPageContext(store, ui.screenContext?.() || '');
       const res = await ui.call({
         message: text,
         history,
         ...(pageContext ? { pageContext } : {}),
       });
       if (res.roleChanged) return null;
+
+      // The assistant switched the view ("I need to see who still owes us").
+      const view = res.ok && STAFF_VIEW_KEYS.includes(res.data.navigation?.view) ? res.data.navigation.view : null;
+      if (view && !res.data.run && !res.data.navigation.withAnswer) {
+        ui.setMood('idle');
+        return ui.navigate({ kind: 'view', view });
+      }
+      // With an answer or a plan to approve, switch only in place: leaving the
+      // page would drop a plan that is waiting for approval.
+      if (view && typeof ui.workspace.onNavigate === 'function') ui.workspace.onNavigate(view);
 
       if (res.ok && res.data.run) {
         const run = res.data.run;

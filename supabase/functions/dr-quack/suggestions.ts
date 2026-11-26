@@ -7,7 +7,8 @@ export type SuggestionChip = {
   prompt: string;
 };
 
-const MAX_PAGE_CONTEXT_CHARS = 1200;
+// Room for the scan of the person's screen plus the live data snapshot.
+export const MAX_PAGE_CONTEXT_CHARS = 2400;
 
 const TOOL_STATUS_LABELS: Record<string, string> = {
   list_services: 'Checking treatments…',
@@ -15,6 +16,8 @@ const TOOL_STATUS_LABELS: Record<string, string> = {
   get_clinic_info: 'Checking clinic hours…',
   check_available_slots: 'Checking open times…',
   open_booking_page: 'Preparing booking link…',
+  navigate_to_page: 'Opening the page…',
+  open_dashboard_view: 'Switching view…',
   submit_clinic_inquiry: 'Preparing your message…',
   get_my_appointments: 'Looking up your visits…',
   get_my_bills: 'Checking your bills…',
@@ -69,9 +72,11 @@ export function sanitizePageContext(raw: unknown): string {
       : typeof raw === 'object'
         ? JSON.stringify(raw)
         : '';
+  // Line breaks are kept: the screen scan is one fact per line.
   const clean = text
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' ')
-    .replace(/\s+/g, ' ')
+    .replace(/[ \t\r]+/g, ' ')
+    .replace(/\n\s*/g, '\n')
     .trim()
     .slice(0, MAX_PAGE_CONTEXT_CHARS);
   if (!clean) return '';

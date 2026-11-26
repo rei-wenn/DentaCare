@@ -150,7 +150,8 @@ test('dr-quack roles: patients cannot reach staff mode by hint, path or tool', a
   assert.equal((await staffTool.json()).error.code, 'UNKNOWN_TOOL');
 
   // Even if the model asks for a staff tool, patient mode refuses to run it.
-  const llmEscalation = await handler(post('', { message: 'restock gloves' }, auth), {
+  // ("restock gloves" itself is refused before the model; this wording reaches it.)
+  const llmEscalation = await handler(post('', { message: 'we need more gloves' }, auth), {
     ...deps,
     llmCompletion: async () => ({
       text: null,

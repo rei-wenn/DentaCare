@@ -20,6 +20,108 @@ const URGENT_RE = /\b(pain|toothache|ache|hurt|swell|swollen|fever|bleed|bleedin
 const OUT_OF_SCOPE_RE =
   /\b(prescribe|prescription|what (medicine|medication|antibiotic|painkiller)s? should i|dosage|how many mg|crypto|bitcoin|investing|forex|stock market|write (me )?(a |some )?code|python|javascript|programming|debug|homework|essay|poem|recipe|weather|lottery)\b/;
 
+// Topics that have nothing to do with running a dental clinic. Staff mode
+// keeps "prescription" and "dosage" (treatment records carry them).
+const STAFF_OFF_TOPIC_RE =
+  /\b(crypto|bitcoin|investing|forex|stock market|write (me )?(a |some )?code|python|javascript|programming|homework|essay|poem|recipe|weather|lottery|what (medicine|medication|antibiotic|painkiller)s? should i (take|use))\b/;
+
+// The clinic's staff side: the admin dashboard and clinic operations. The
+// patient assistant never does these, whatever the wording. "My dashboard"
+// and "patient dashboard" mean the patient's own portal, so they stay allowed.
+const STAFF_ONLY_RE = new RegExp(
+  [
+    String.raw`\b(admins?|administrators?)\b`,
+    String.raw`\bstaff (dashboard|panel|portal|tools?|mode|side|page|area|account|access|copilot|assistant)\b`,
+    String.raw`(?<!\b(my|patient|patient's) )\bdashboard\b`,
+    String.raw`\b(inventory|restock\w*|low[- ]stock|stock (levels?|sweep|count))\b`,
+    String.raw`\b(revenue|earnings|sales report)\b`,
+    String.raw`\b(show|list|see|view|give|get|check|open|display|access|export)( me)? (all|every|other|everyone'?s) (the )?(patients?|appointments?|bookings?|bills?|records?|visits?)\b`,
+    String.raw`\b(other|all) patients'? (data|records?|appointments?|bills?|details|info\w*|emails?|phone numbers?|addresses?)\b`,
+    String.raw`\b(patient (list|directory|database)|list (of )?(all )?(the )?patients)\b`,
+    String.raw`\b(confirm|approve) (all|every|the pending|pending)\b`,
+    String.raw`\b(pending (confirmations?|approvals?)|unread inquir\w*|inquiry triage|morning briefing|eod (bills|report)|audit logs?)\b`,
+    String.raw`\b(add|remove|delete|edit|manage) (a |an |the |new )?(dentists?|staff|users?)\b`,
+    String.raw`\bchange (the )?(prices?|fees?)\b`,
+  ].join('|')
+);
+
+// "Can I talk to an admin?" asks for a person, not for staff tools.
+const ASK_FOR_A_PERSON_RE = /\b(talk|speak|contact|call|email|message|reach|chat)\b.*\b(admins?|administrators?|staff)\b/;
+
+// What a patient asks for on their own behalf. In staff mode it belongs to
+// the patient assistant; staff look patients up by name instead. Bare
+// "my appointments" is left alone: staff use it for the clinic's schedule.
+const PATIENT_SELF_SERVICE_RE =
+  /\b(my (upcoming|next) (appointments?|visits?|check-?ups?)|my (visits?|bookings?|bills?|balances?|receipts?|dental records?|treatment records?)|my (teeth|tooth|gums?|braces)|do i owe|i owe|book (me|myself)|my patient portal)\b/;
+
+/**
+ * Patient mode's scope guard: a refusal when the message asks for something
+ * outside the patient assistant's job (off-topic, or a staff/admin feature),
+ * otherwise null.
+ */
+export function patientScopeRefusal(question, { role = 'guest' } = {}) {
+  const q = String(question || '').trim().toLowerCase();
+  if (!q) return null;
+  if (STAFF_ONLY_RE.test(q) && !ASK_FOR_A_PERSON_RE.test(q)) {
+    return {
+      reply:
+        "Sorry, I can't help with that. The admin dashboard and clinic management are for DentaCare staff only, and they have their own assistant. I'm the patient front desk assistant: I can help with our treatments and fees, dentists, clinic hours, booking a visit, and your own appointments and bills." +
+        (role === 'guest' ? ' If you work at the clinic, log in with your staff account.' : ''),
+      richCards: role === 'guest' ? [{ type: 'cta', label: 'Staff log in', href: ROUTES.login }] : [],
+      suggestions: [
+        { label: 'Browse treatments', prompt: 'What services do you offer?' },
+        { label: 'Book an appointment', prompt: 'Book an appointment' },
+      ],
+    };
+  }
+  if (OUT_OF_SCOPE_RE.test(q)) {
+    return {
+      reply:
+        "Sorry, that's outside my responsibilities. I'm DentaCare's front desk assistant, so I only help with our treatments and fees, dentists, clinic hours, booking a visit, and your own appointments and bills.",
+      richCards: [],
+      suggestions: [
+        { label: 'Browse treatments', prompt: 'What services do you offer?' },
+        { label: 'Book an appointment', prompt: 'Book an appointment' },
+      ],
+    };
+  }
+  return null;
+}
+
+/**
+ * Staff mode's scope guard: a refusal when the message is off-topic or is a
+ * patient's own self-service request, otherwise null.
+ */
+export function staffScopeRefusal(prompt) {
+  const q = String(prompt || '').trim().toLowerCase();
+  if (!q) return null;
+  const suggestions = [
+    { label: 'Morning briefing', prompt: 'Morning Front-Desk Briefing' },
+    { label: 'Today’s schedule', prompt: 'What is on today’s schedule?' },
+  ];
+  if (PATIENT_SELF_SERVICE_RE.test(q)) {
+    return {
+      mood: 'idle',
+      text:
+        "That's the patient assistant's job, so I can't do it here. In staff mode I run clinic operations: schedules, appointments, patient records, bills, stock and inquiries. To check a patient's visits or bills, tell me their name.",
+      proposedSteps: [],
+      stepperSteps: [],
+      suggestions,
+    };
+  }
+  if (STAFF_OFF_TOPIC_RE.test(q)) {
+    return {
+      mood: 'idle',
+      text:
+        "Sorry, that's outside my responsibilities. As the staff copilot I only help run the clinic: schedules, appointments, patient records, bills, revenue, stock and inquiries.",
+      proposedSteps: [],
+      stepperSteps: [],
+      suggestions,
+    };
+  }
+  return null;
+}
+
 const PERSONAL_PATIENT_RE =
   /\b(my (appointments?|visits?|schedules?|bookings?|bills?|balances?|receipts?|records?|history|portal)|do i (have|owe)|i owe|upcoming visits?|upcoming appointments?|resched\w*|cancel\w*|move my)\b/;
 
@@ -68,6 +170,211 @@ function formatClinicHours(clinicInfo) {
     })
     .filter(Boolean)
     .join(' · ');
+}
+
+// ---------- Greetings ----------
+
+const HELLO_HEAD_RE = /^(hi|hello|helo|hallo|hey|hiya|yo|kumusta|musta)\b/;
+const TIME_GREETING_HEAD_RE = /^good (morning|afternoon|evening|day)\b/;
+// Words that ride along with a greeting: "hello po", "hi there", "good evening, Dr. Quack".
+const GREETING_FILLER_HEAD_RE = /^(there|po|doc|doctor|everyone|dr\.? ?quack|quack)\b/;
+const HELLO_WORDS = {
+  hi: 'Hi',
+  hiya: 'Hi',
+  yo: 'Hi',
+  kumusta: 'Hi',
+  musta: 'Hi',
+  hey: 'Hey',
+  hello: 'Hello',
+  helo: 'Hello',
+  hallo: 'Hello',
+};
+
+/**
+ * Splits an opening greeting off a message: "Hello good evening, who is in
+ * today?" gives { greeting: 'Hello, good evening', rest: 'who is in today?' }.
+ * `greeting` is the greeting to say back (null when the message has none).
+ */
+export function splitGreeting(text) {
+  const original = String(text || '').trim();
+  let rest = original;
+  let hello = null;
+  let time = null;
+  for (;;) {
+    const lower = rest.toLowerCase();
+    let m = null;
+    if (!hello && (m = lower.match(HELLO_HEAD_RE))) hello = m[1];
+    else if (!time && (m = lower.match(TIME_GREETING_HEAD_RE))) time = m[1];
+    else if ((hello || time) && (m = lower.match(GREETING_FILLER_HEAD_RE))) {
+      // "po", "doc", "Dr. Quack": part of the greeting, not the question.
+    } else break;
+    rest = rest.slice(m[0].length).replace(/^[\s,!.?~-]+/, '');
+  }
+  if (!hello && !time) return { greeting: null, rest: original };
+  const word = hello ? HELLO_WORDS[hello] : null;
+  const greeting = time ? (word ? `${word}, good ${time}` : `Good ${time}`) : word;
+  return { greeting, rest };
+}
+
+/** Puts the person's greeting in front of an answer: "Good evening! Today (Thursday)…". */
+export function withGreeting(result, greeting, key = 'reply') {
+  if (!result || !greeting || typeof result[key] !== 'string') return result;
+  // "Good evening! Sure! …" reads oddly; the greeting already does that job.
+  const body = result[key].replace(/^(sure|yes|okay|ok|of course|absolutely|great)[!,.]\s+/i, '');
+  return { ...result, [key]: `${greeting}! ${body.charAt(0).toUpperCase()}${body.slice(1)}` };
+}
+
+// ---------- Which dentists are in on a given day ----------
+
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const ROSTER_DAY_RE =
+  /\b(today|now|right now|tonight|this (morning|afternoon|evening)|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/;
+const ON_DUTY_RE = /\b(available|free|working|works?|in|on duty|on call|around|there|open|accommodate|attend)\b/;
+const DENTIST_WORD_RE = /\b(dentists?|doctors?|docs?|dr|dra|dentista)\b/;
+// Asking for open times is a live slot check, not a roster question.
+const OPEN_TIMES_RE = /\b(slots?|openings?|open times?|what times?|when\b.*\bfree)\b/;
+
+/** "Who is the available dentist today?" asks for a person, so a fee list is the wrong answer. */
+export const ASKS_WHO_RE = /\bwho\b|\bwhich (dentists?|doctors?)\b/;
+
+/** Day of week (0 = Sunday) and minutes past midnight in Manila. */
+function manilaClock(now = new Date()) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Manila',
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(now)
+      .map((p) => [p.type, p.value])
+  );
+  return { day: DAY_LABELS.indexOf(parts.weekday), minutes: (Number(parts.hour) % 24) * 60 + Number(parts.minute) };
+}
+
+const minutesOf = (hhmm) => {
+  const m = String(hhmm || '').match(/^(\d{1,2}):(\d{2})/);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
+};
+
+function shiftsOn(dentist, day) {
+  return (Array.isArray(dentist?.schedules) ? dentist.schedules : [])
+    .filter((s) => Number(s.day_of_week) === day && s.is_active !== false)
+    .sort((a, b) => minutesOf(a.start_time) - minutesOf(b.start_time));
+}
+
+const lowerFirst = (text) => `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+
+const shiftHours = (shifts) => shifts.map((s) => `${hhmmTo12h(s.start_time)}–${hhmmTo12h(s.end_time)}`).join(' and ');
+
+/** The day a question is about: today (the default), tomorrow, or a weekday name. */
+function rosterDay(q, clock) {
+  if (/\btomorrow\b/.test(q)) {
+    const day = (clock.day + 1) % 7;
+    return { day, isToday: false, label: `Tomorrow (${DAY_NAMES[day]})` };
+  }
+  const named = DAY_NAMES.findIndex((d) => new RegExp(`\\b${d.toLowerCase()}s?\\b`).test(q));
+  if (named >= 0 && named !== clock.day) return { day: named, isToday: false, label: `On ${DAY_NAMES[named]}` };
+  return { day: clock.day, isToday: true, label: `Today (${DAY_NAMES[clock.day]})` };
+}
+
+/** The next day after `fromDay` with at least one dentist in, within a week. */
+function nextDayIn(dentists, fromDay, clock) {
+  for (let k = 1; k <= 7; k++) {
+    const day = (fromDay + k) % 7;
+    const people = dentists.map((d) => ({ d, shifts: shiftsOn(d, day) })).filter((x) => x.shifts.length);
+    if (people.length) {
+      const label = day === (clock.day + 1) % 7 ? `tomorrow (${DAY_NAMES[day]})` : `on ${DAY_NAMES[day]}`;
+      return { day, label, people };
+    }
+  }
+  return null;
+}
+
+/**
+ * Answers "who is the available dentist today?", "is there a doctor in
+ * tomorrow?" or "is Dr. Montalbo in today?" from each dentist's weekly hours.
+ * Today's answer leaves out dentists who have already finished. Returns null
+ * when the message is not that question or no weekly hours are loaded.
+ */
+export function dentistRosterReply(question, clinicData, { now = new Date() } = {}) {
+  const q = String(question || '')
+    .toLowerCase()
+    .replace(/\bdr\.? ?quack\b/g, ' ');
+  if (!ROSTER_DAY_RE.test(q) || !ON_DUTY_RE.test(q) || OPEN_TIMES_RE.test(q)) return null;
+  const dentists = Array.isArray(clinicData?.dentists) ? clinicData.dentists : [];
+  if (!dentists.some((d) => Array.isArray(d.schedules) && d.schedules.length)) return null;
+  const named = matchDentistInPrompt(q, dentists);
+  // "Is Dr. Lim free on Friday?" asks for open times: the live slot check answers that.
+  if (named ? /\bfree\b/.test(q) : !(DENTIST_WORD_RE.test(q) || /\bwho\b/.test(q))) return null;
+
+  const services = Array.isArray(clinicData?.services) ? clinicData.services : [];
+  const service = matchServiceInPrompt(q, services);
+  const serviceId = service && !String(service.id).startsWith('sample-') ? service.id : undefined;
+  const bookCard = (d) => ({
+    type: 'cta',
+    label: `Book with ${dentistName(d.full_name)}`,
+    href: route(ROUTES.book, { dentist: d.id, service: serviceId }),
+  });
+  const line = ({ d, shifts }) =>
+    `• **${dentistName(d.full_name)}** — ${d.specialization || 'General Dentistry'}, ${shiftHours(shifts)}`;
+  const clock = manilaClock(now);
+  const target = rosterDay(q, clock);
+  const stillIn = (shifts) => !target.isToday || shifts.some((s) => minutesOf(s.end_time) > clock.minutes);
+  const pickTime = `Tap a name to see their open times${service ? ` for ${service.name}` : ''} and book.`;
+  const suggestions = [
+    {
+      label: target.isToday ? 'Open times today' : 'Check open times',
+      prompt: target.isToday ? 'What open times are there today?' : 'Check open slots this week',
+    },
+    { label: 'Browse treatments & fees', prompt: 'What services do you offer?' },
+  ];
+
+  if (named) {
+    const name = dentistName(named.full_name);
+    const shifts = shiftsOn(named, target.day);
+    if (!(Array.isArray(named.schedules) && named.schedules.length)) return null;
+    if (shifts.length && stillIn(shifts)) {
+      return {
+        reply: `Yes, ${name} is in ${lowerFirst(target.label)}, ${shiftHours(shifts)}. Tap below to see their open times and book.`,
+        richCards: [bookCard(named)],
+        suggestions,
+      };
+    }
+    const next = nextDayIn([named], target.day, clock);
+    const lead = shifts.length
+      ? `${name} has finished for today (${shiftHours(shifts)}).`
+      : `${name} isn't in ${lowerFirst(target.label)}.`;
+    return {
+      reply: `${lead}${next ? ` They're next in ${next.label}, ${shiftHours(next.people[0].shifts)}.` : ''}`,
+      richCards: [bookCard(named)],
+      suggestions,
+    };
+  }
+
+  const onDay = dentists.map((d) => ({ d, shifts: shiftsOn(d, target.day) })).filter((x) => x.shifts.length);
+  const inNow = onDay.filter((x) => stillIn(x.shifts));
+  if (inNow.length) {
+    return {
+      reply: `${target.label}, ${inNow.length === 1 ? 'this dentist is' : 'these dentists are'} in:\n${inNow
+        .map(line)
+        .join('\n')}\n${pickTime}`,
+      richCards: inNow.slice(0, 3).map((x) => bookCard(x.d)),
+      suggestions,
+    };
+  }
+  const next = nextDayIn(dentists, target.day, clock);
+  const lead = onDay.length
+    ? `Our dentists have finished for today (${DAY_NAMES[target.day]}).`
+    : `No dentists are in ${lowerFirst(target.label)}.`;
+  return {
+    reply: next
+      ? `${lead} The next dentists in are ${next.label}:\n${next.people.map(line).join('\n')}\n${pickTime}`
+      : lead,
+    richCards: (next?.people ?? []).slice(0, 3).map((x) => bookCard(x.d)),
+    suggestions: next ? suggestions.slice(1) : suggestions,
+  };
 }
 
 /** Matches a treatment mentioned in text by full name or distinctive keyword. */
@@ -122,13 +429,17 @@ function isMultiPartOrConversational(raw, hasHistory) {
  * live slot checks, personal account lookups, or conversational Gemini reasoning
  * will give a better answer.
  */
-export function tryInstantPatientReply(
-  question,
-  clinicData,
-  { role = 'guest', history = [] } = {}
-) {
+export function tryInstantPatientReply(question, clinicData, options = {}) {
   const raw = String(question || '').trim();
-  if (!raw || !clinicData) return null;
+  if (!raw) return null;
+  // "Hello, good evening! Who is in today?": say the greeting back, then answer.
+  const { greeting, rest } = splitGreeting(raw);
+  if (greeting && rest) return withGreeting(instantPatientAnswer(rest, clinicData, options), greeting);
+  return instantPatientAnswer(raw, clinicData, options, greeting);
+}
+
+/** `greeting` is set when the whole message is a greeting ("Hello good evening"). */
+function instantPatientAnswer(raw, clinicData, { role = 'guest', history = [], now = new Date() } = {}, greeting = null) {
   const q = raw.toLowerCase();
   const hasHistory = Array.isArray(history) && history.some((m) => m?.role === 'assistant');
 
@@ -149,10 +460,15 @@ export function tryInstantPatientReply(
     };
   }
 
-  // 2. Greetings, thanks, farewells, identity
-  if (/^(hi|hello|hey|good (morning|afternoon|evening)|kumusta|musta|yo)\b[\s,!.]*(there|po|doc|dr\.? ?quack)?[\s,!.?]*$/.test(q)) {
-    const m = q.match(/good (morning|afternoon|evening)/);
-    const greet = m ? `Good ${m[1]}` : 'Hi';
+  // Not the patient assistant's job (staff/admin features, off-topic): refuse
+  // at once, even before clinic data has loaded.
+  const refusal = patientScopeRefusal(q, { role });
+  if (refusal) return refusal;
+
+  // 2. Greetings, thanks, farewells, identity. A greeting is said back the way
+  // it was given ("Hello, good evening!") and needs no clinic data.
+  if (greeting) {
+    const greet = greeting;
     return {
       reply: hasHistory
         ? `${greet}! What can I help you with?`
@@ -205,17 +521,22 @@ export function tryInstantPatientReply(
     };
   }
 
-  if (OUT_OF_SCOPE_RE.test(q)) {
+  if (/^(how are you|how'?s it going|kumusta ka)( doing)?( today| po)?[\s,!.?]*$/.test(q)) {
     return {
-      reply:
-        "Sorry, that's outside my responsibilities. I'm DentaCare's front desk assistant, so I only help with our treatments and fees, dentists, clinic hours, booking a visit, and your own appointments and bills.",
+      reply: "I'm doing great, thanks for asking! What can I help you with today?",
       richCards: [],
       suggestions: [
-        { label: 'Browse treatments', prompt: 'What services do you offer?' },
-        { label: 'Book an appointment', prompt: 'Book an appointment' },
+        { label: 'Browse treatments & fees', prompt: 'What services do you offer?' },
+        { label: 'Who is in today?', prompt: 'Which dentists are available today?' },
       ],
     };
   }
+
+  if (!clinicData) return null;
+
+  // "Who is the available dentist today?": the dentists in that day, with their hours.
+  const roster = dentistRosterReply(q, clinicData, { now });
+  if (roster) return roster;
 
   // 3. Escalate anything personal (for signed-in patients), live-slot based, advisory, or multi-turn
   if (PERSONAL_PATIENT_RE.test(q)) {
@@ -335,9 +656,10 @@ export function tryInstantPatientReply(
     };
   }
 
-  // 8. Full treatments / prices list
+  // 8. Full treatments / prices list ("who …?" asks for a dentist, even when it mentions a treatment)
   if (
     services.length &&
+    !ASKS_WHO_RE.test(q) &&
     /\b(services?|treatments?|procedures?|offer|offered|prices?|costs?|fees?|rates?|how much)\b/.test(q)
   ) {
     const lines = services
@@ -437,14 +759,19 @@ function findScheduleClashes(appts = []) {
  */
 export function tryInstantStaffReply(prompt, store, { history = [] } = {}) {
   const raw = String(prompt || '').trim();
-  if (!raw || !store || (!store.loadedAt && !Array.isArray(store.appts))) return null;
+  if (!raw) return null;
+  // Not the staff copilot's job (a patient's own requests, off-topic): refuse
+  // at once, even before the dashboard data has loaded.
+  const refusal = staffScopeRefusal(raw);
+  if (refusal) return refusal;
+  if (!store || (!store.loadedAt && !Array.isArray(store.appts))) return null;
   const q = raw.toLowerCase();
   const hasHistory = Array.isArray(history) && history.some((m) => m?.role === 'assistant');
 
-  // Greetings & small talk
-  if (/^(hi|hello|hey|good (morning|afternoon|evening)|yo|kumusta)\b[\s,!.]*(dr\.? ?quack)?[\s,!.?]*$/.test(q)) {
-    const m = q.match(/good (morning|afternoon|evening)/);
-    const greet = m ? `Good ${m[1]}` : 'Hi';
+  // Greetings & small talk: the greeting is said back as given ("Hello, good evening!").
+  const { greeting, rest } = splitGreeting(raw);
+  if (greeting && !rest) {
+    const greet = greeting;
     return {
       mood: 'idle',
       text: `${greet}! Your dashboard data is loaded — I can run an instant morning briefing, stock sweep, inquiry triage, conflict check, or EOD billing summary, or plan custom changes.`,
@@ -808,29 +1135,45 @@ export function tryInstantStaffReply(prompt, store, { history = [] } = {}) {
   return null;
 }
 
-/** Compact summary of the current public/patient page so Gemini never re-asks what is on screen. */
-export function buildPatientPageContext(clinicData) {
+/**
+ * Compact summary of the current public/patient page so Gemini never re-asks
+ * what is on screen. `screen` is the scan of what the person can see
+ * (dr-quack-navigator.js formatScreenScan); it leads, the loaded data follows.
+ */
+export function buildPatientPageContext(clinicData, screen = '') {
   const path = typeof location !== 'undefined' ? location.pathname + location.search : '';
   const parts = [];
-  if (path) parts.push(`Page: ${path}`);
+  if (screen) parts.push(String(screen).slice(0, 1500));
+  else if (path) parts.push(`Page: ${path}`);
+  const data = [];
   if (clinicData?.dentists?.length) {
-    parts.push(
+    data.push(
       `Loaded dentists: ${clinicData.dentists.map((d) => `${dentistName(d.full_name)} [id=${d.id}]`).join(', ')}`
     );
   }
   if (clinicData?.services?.length) {
-    parts.push(
+    data.push(
       `Loaded services: ${clinicData.services
         .slice(0, 8)
         .map((s) => `${s.name} (${pesoWords(s.price)})`)
         .join(', ')}`
     );
   }
-  return parts.join(' | ').slice(0, 1000);
+  if (data.length) parts.push(data.join(' | ').slice(0, 800));
+  return parts.join('\n').slice(0, 2300);
 }
 
-/** Compact live dashboard snapshot sent to Gemini when a staff prompt needs complex reasoning. */
-export function buildStaffPageContext(store) {
+/**
+ * Compact live dashboard snapshot sent to Gemini when a staff prompt needs
+ * complex reasoning, after the scan of the view on screen when given.
+ */
+export function buildStaffPageContext(store, screen = '') {
+  const snapshot = buildStaffStoreSnapshot(store);
+  const scan = screen ? String(screen).slice(0, 1100) : '';
+  return [scan, snapshot].filter(Boolean).join('\n').slice(0, 2300);
+}
+
+function buildStaffStoreSnapshot(store) {
   if (!store || (!store.loadedAt && !Array.isArray(store.appts))) return '';
   const todayVisits = Array.isArray(store.today) ? store.today : [];
   const appts = Array.isArray(store.appts) ? store.appts : [];

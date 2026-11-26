@@ -8,8 +8,17 @@ import { getClinicData } from '../core/clinic-data.js';
 import { fmtDate, fmtTime, todayInManila, dentistName } from '../core/format.js';
 import { ROUTES, route } from '../core/routes.js';
 import { supabase } from '../core/supabase.js';
-import { buildPatientPageContext, tryInstantPatientReply } from './dr-quack-instant.js';
+import {
+  ASKS_WHO_RE,
+  buildPatientPageContext,
+  dentistRosterReply,
+  patientScopeRefusal,
+  splitGreeting,
+  tryInstantPatientReply,
+  withGreeting,
+} from './dr-quack-instant.js';
 import { dentistNameInQuestion, findDentistsByName, unknownDentistReply } from './dr-quack-names.js';
+import { navigationFromServer } from './dr-quack-navigator.js';
 
 const MAX_MESSAGE_CHARS = 1000;
 
@@ -100,8 +109,21 @@ export function findDentistInText(q, dentists = []) {
 }
 
 /** Offline answers from public clinic data, used when the server can't be reached. */
-async function generateFallbackReply(question) {
+async function generateFallbackReply(question, role = 'guest') {
+  // "Hello, good evening! Who is in today?": say the greeting back, then answer.
+  const { greeting, rest } = splitGreeting(question);
+  if (greeting && rest) return withGreeting(await fallbackAnswer(rest, role), greeting);
+  return fallbackAnswer(String(question || ''), role, greeting);
+}
+
+/** `greeting` is set when the whole message is a greeting ("Hello good evening"). */
+async function fallbackAnswer(question, role, greeting = null) {
   const q = String(question || '').toLowerCase();
+  // Staff/admin features and off-topic asks are refused, never met with the generic menu.
+  if (!URGENT_PATTERN.test(q)) {
+    const refusal = patientScopeRefusal(q, { role });
+    if (refusal) return refusal;
+  }
   const data = await getClinicData();
 
   if (URGENT_PATTERN.test(q)) {
@@ -123,16 +145,19 @@ async function generateFallbackReply(question) {
     };
   }
 
-  if (/^(hi|hello|hey|good (morning|afternoon|evening))\b/.test(q)) {
+  if (greeting) {
     return {
-      reply:
-        "Hello! I'm Dr. Quack, the clinic's virtual front desk. I can check real open times, explain a treatment, or help you prepare for a visit. What would you like to do?",
+      reply: `${greeting}! I'm Dr. Quack, the clinic's virtual front desk. I can check real open times, explain a treatment, or help you prepare for a visit. What would you like to do?`,
       richCards: [
         { type: 'cta', label: 'Find an open time', href: ROUTES.book },
         { type: 'cta', label: 'Browse treatments', href: ROUTES.services },
       ],
     };
   }
+
+  // "Who is the available dentist today?": the dentists in that day, with their hours.
+  const roster = dentistRosterReply(q, data);
+  if (roster) return roster;
 
   const services = data.services || [];
   const dentists = data.dentists || [];
@@ -154,7 +179,8 @@ async function generateFallbackReply(question) {
   }
 
   // "What services are available?" lists treatments; it is not a booking.
-  if (SERVICES_PATTERN.test(q) && !wantsToBook && !matchedService) {
+  // "Who does my treatment?" asks for a dentist, so it falls through to the team.
+  if (SERVICES_PATTERN.test(q) && !wantsToBook && !matchedService && !ASKS_WHO_RE.test(q)) {
     const lines = services.map((s) => `• ${s.name} (~${s.duration_minutes ?? 30} min)`).join('\n');
     return {
       reply: lines
@@ -612,13 +638,22 @@ export function createPatientMode(ui) {
         return instant.reply;
       }
 
-      // 2. Otherwise stream from Gemini Interactions API with live website page context.
-      const pageContext = buildPatientPageContext(clinicData);
+      // 2. Otherwise stream from Gemini Interactions API with the scan of the
+      //    person's screen and the live website data as page context.
+      const pageContext = buildPatientPageContext(clinicData, ui.screenContext?.() || '');
       const res = await ui.call({ message: text, history, ...(pageContext ? { pageContext } : {}) });
       if (res.roleChanged) return null;
 
       if (res.ok) {
         const d = res.data;
+        // The assistant chose to move the person ("I'd like to read your privacy policy").
+        const target = d.navigation ? navigationFromServer(d.navigation, ui.role) : null;
+        if (target) {
+          const answered = d.navigation.withAnswer && d.reply;
+          if (answered) addBotReply(d.reply, d.richCards, null, null);
+          const said = await ui.navigate(target);
+          return [answered ? d.reply : '', said].filter(Boolean).join(' ') || d.reply || null;
+        }
         if (URGENT_PATTERN.test(text.toLowerCase())) ui.setMood('alert');
         addBotReply(
           d.reply,
@@ -638,7 +673,7 @@ export function createPatientMode(ui) {
       }
       if (code === 'RATE_LIMITED') {
         // Busy minute: answer from the clinic's public data instead of refusing.
-        const offline = await generateFallbackReply(text);
+        const offline = await generateFallbackReply(text, ui.role);
         if (offline.mood) ui.setMood(offline.mood);
         addBotReply(offline.reply, offline.richCards);
         return offline.reply;
@@ -649,7 +684,7 @@ export function createPatientMode(ui) {
         return null;
       }
 
-      const fallback = await generateFallbackReply(text);
+      const fallback = await generateFallbackReply(text, ui.role);
       if (fallback.mood) ui.setMood(fallback.mood);
       addBotReply(fallback.reply, fallback.richCards);
       return fallback.reply;

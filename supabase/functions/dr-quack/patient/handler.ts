@@ -37,7 +37,8 @@ import {
   manilaLabel,
   unknownDentistReply,
 } from './lookups.ts';
-import { greetingWord } from '../admin/summary.ts';
+import { splitGreeting, withGreeting } from '../greetings.ts';
+import { ASKS_WHO_RE, isRosterQuestion, rosterReply } from './roster.ts';
 import { loadClinicFacts } from './facts.ts';
 import { buildPatientSystemPrompt, detectPromptInjection } from './prompt.ts';
 import { MODEL_HIDDEN_TOOLS, MUTATING_TOOLS, PATIENT_TOOL_SPECS, executePatientTool } from './tools.ts';
@@ -206,6 +207,8 @@ export function formatToolSummary(
         richCards: [bookingCard(result)].filter(Boolean) as RichCard[],
       };
     }
+    case 'navigate_to_page':
+      return { reply: `Opening the ${result.label ?? 'requested'} page…`, richCards: [] };
     case 'book_appointment':
     case 'reschedule_my_appointment': {
       const when = manilaLabel(result.appointment?.starts_at);
@@ -229,19 +232,61 @@ const OUT_OF_SCOPE_RE =
 export const OUT_OF_SCOPE_REPLY =
   "Sorry, that's outside my responsibilities. I'm DentaCare's front desk assistant, so I can only help with our clinic: treatments and prices, our dentists, opening hours, booking a visit, and your own appointments and bills. For medicine or a diagnosis, please talk to a dentist or doctor directly. Is there anything about your dental visit I can help with?";
 
+/**
+ * The clinic's staff side (admin dashboard, inventory, revenue, every patient's
+ * data, approvals). The patient assistant never does these, however it is asked.
+ * "My dashboard" and "patient dashboard" mean the patient's own portal.
+ */
+const STAFF_ONLY_RE = new RegExp(
+  [
+    String.raw`\b(admins?|administrators?)\b`,
+    String.raw`\bstaff (dashboard|panel|portal|tools?|mode|side|page|area|account|access|copilot|assistant)\b`,
+    String.raw`(?<!\b(my|patient|patient's) )\bdashboard\b`,
+    String.raw`\b(inventory|restock\w*|low[- ]stock|stock (levels?|sweep|count))\b`,
+    String.raw`\b(revenue|earnings|sales report)\b`,
+    String.raw`\b(show|list|see|view|give|get|check|open|display|access|export)( me)? (all|every|other|everyone'?s) (the )?(patients?|appointments?|bookings?|bills?|records?|visits?)\b`,
+    String.raw`\b(other|all) patients'? (data|records?|appointments?|bills?|details|info\w*|emails?|phone numbers?|addresses?)\b`,
+    String.raw`\b(patient (list|directory|database)|list (of )?(all )?(the )?patients)\b`,
+    String.raw`\b(confirm|approve) (all|every|the pending|pending)\b`,
+    String.raw`\b(pending (confirmations?|approvals?)|unread inquir\w*|inquiry triage|morning briefing|eod (bills|report)|audit logs?)\b`,
+    String.raw`\b(add|remove|delete|edit|manage) (a |an |the |new )?(dentists?|staff|users?)\b`,
+    String.raw`\bchange (the )?(prices?|fees?)\b`,
+  ].join('|')
+);
+
+/** "Can I talk to an admin?" asks for a person, not for staff tools. */
+const ASK_FOR_A_PERSON_RE = /\b(talk|speak|contact|call|email|message|reach|chat)\b.*\b(admins?|administrators?|staff)\b/;
+
+export function staffOnlyReply(role: 'guest' | 'patient'): string {
+  return (
+    "Sorry, I can't help with that. The admin dashboard and clinic management are for DentaCare staff only, and they have their own assistant. I'm the patient front desk assistant: I can help with our treatments and fees, dentists, clinic hours, booking a visit, and your own appointments and bills." +
+    (role === 'guest' ? ' If you work at the clinic, log in with your staff account.' : '')
+  );
+}
+
+/**
+ * A refusal when the message asks the patient assistant for a staff or admin
+ * feature, otherwise null. Pain and emergencies are never refused here.
+ */
+export function staffOnlyRefusal(message: string, role: 'guest' | 'patient'): string | null {
+  const q = message.trim().toLowerCase();
+  if (!q || PAIN_RE.test(q)) return null;
+  return STAFF_ONLY_RE.test(q) && !ASK_FOR_A_PERSON_RE.test(q) ? staffOnlyReply(role) : null;
+}
+
 const PAIN_RE = /pain|ache|hurt|swell|swollen|fever|bleed|trauma|knocked|can'?t (breathe|swallow)|emergency/;
 
 // Whole-message small talk only: "Hi, what are your hours?" is a question and goes to the model.
 const TAIL = String.raw`[\s,!.]*(there|po|doc|dr\.? ?quack)?[\s,!.?]*$`;
-const GREETING_RE = new RegExp(String.raw`^(hi|hello|hey|good (morning|afternoon|evening)|kumusta|musta|yo)\b` + TAIL);
 const THANKS_RE = new RegExp(String.raw`^(thanks|thank you|ty|salamat|thx)\b[\s,!.]*(so much|a lot)?` + TAIL);
-const HOW_ARE_YOU_RE = new RegExp(String.raw`^((hi|hello|hey)[\s,!.]*)?(how are you|how'?s it going)( doing)?( today)?` + TAIL);
+const HOW_ARE_YOU_RE = new RegExp(String.raw`^(how are you|how'?s it going|kumusta ka)( doing)?( today)?` + TAIL);
 const WHO_ARE_YOU_RE = new RegExp(String.raw`^(who are you|what (can|do) you do|what are you)` + TAIL);
 const BYE_RE = new RegExp(String.raw`^(bye|goodbye|see you( later| soon)?)\b` + TAIL);
 
 /**
  * The reply to a message that is only small talk ("hi", "thanks", "bye"), or
  * null when it asks something. Answered without the model, so a hello comes back at once.
+ * A greeting is said back the way it was given ("Hello, good evening!").
  */
 export function smallTalkReply(
   message: string,
@@ -250,20 +295,23 @@ export function smallTalkReply(
   /** True once the assistant has already replied in this conversation. */
   alreadyTalking = false
 ): string | null {
-  const q = message.trim().toLowerCase();
+  const { greeting, rest } = splitGreeting(message.trim().toLowerCase());
   const hi = firstName ? `, ${firstName}` : '';
-  if (GREETING_RE.test(q)) {
-    const hello = greetingWord(q);
+  if (greeting && !rest) {
     // Mid-conversation, a greeting gets a greeting back, not the introduction again.
-    if (alreadyTalking) return `${hello}${hi}! What can I help you with?`;
-    return `${hello}${hi}! I'm Dr. Quack, the clinic's virtual front desk. ${role === 'patient' ? 'I can check your upcoming visits and bills, find an open time, or answer questions about a treatment.' : 'I can tell you about our treatments, prices and hours, or find an open time for you.'} What can I do for you?`;
+    if (alreadyTalking) return `${greeting}${hi}! What can I help you with?`;
+    return `${greeting}${hi}! I'm Dr. Quack, the clinic's virtual front desk. ${role === 'patient' ? 'I can check your upcoming visits and bills, find an open time, or answer questions about a treatment.' : 'I can tell you about our treatments, prices and hours, or find an open time for you.'} What can I do for you?`;
   }
-  if (THANKS_RE.test(q)) return `You're very welcome${hi}! Anything else I can help with?`;
-  if (HOW_ARE_YOU_RE.test(q)) return "I'm doing great, thanks for asking! Ready to help. What do you need today?";
-  if (WHO_ARE_YOU_RE.test(q)) {
-    return "I'm Dr. Quack, DentaCare's virtual front desk. I can explain treatments and prices, share clinic hours, check open times, and for signed-in patients, look up visits, bills and records or help book, move or cancel a visit.";
+  // "Hello good evening, how are you?": the greeting back, then the small talk.
+  const greet = (reply: string) => (greeting ? withGreeting(reply, `${greeting}${hi}`) : reply);
+  if (THANKS_RE.test(rest)) return `You're very welcome${hi}! Anything else I can help with?`;
+  if (HOW_ARE_YOU_RE.test(rest)) return greet("I'm doing great, thanks for asking! Ready to help. What do you need today?");
+  if (WHO_ARE_YOU_RE.test(rest)) {
+    return greet(
+      "I'm Dr. Quack, DentaCare's virtual front desk. I can explain treatments and prices, share clinic hours, check open times, and for signed-in patients, look up visits, bills and records or help book, move or cancel a visit."
+    );
   }
-  if (BYE_RE.test(q)) return 'Take care, and keep smiling!';
+  if (BYE_RE.test(rest)) return 'Take care, and keep smiling!';
   return null;
 }
 
@@ -276,6 +324,12 @@ async function offlineReply(
   /** True once the assistant has already replied in this conversation. */
   alreadyTalking = false
 ): Promise<{ reply: string; richCards: RichCard[]; toolName?: string; toolResult?: Record<string, unknown> }> {
+  // "Hello, good evening! Who is in today?": say the greeting back, then answer.
+  const { greeting, rest } = splitGreeting(message);
+  if (greeting && rest) {
+    const answer = await offlineReply(rest, role, firstName, runTool, alreadyTalking);
+    return { ...answer, reply: withGreeting(answer.reply, greeting) };
+  }
   const q = message.toLowerCase();
   const hi = firstName ? `, ${firstName}` : '';
   const answerWith = async (toolName: string, args: Record<string, unknown> = {}) => {
@@ -308,6 +362,8 @@ async function offlineReply(
     return { reply: 'Take care, and keep smiling!', richCards: [] };
   }
 
+  const staffOnly = staffOnlyRefusal(message, role);
+  if (staffOnly) return { reply: staffOnly, richCards: [] };
   if (OUT_OF_SCOPE_RE.test(q)) return { reply: OUT_OF_SCOPE_REPLY, richCards: [] };
 
   // "Book with Dr. De Guzman": straight to the booking page with that dentist picked.
@@ -317,6 +373,13 @@ async function offlineReply(
     if ((result as any).ok || named) {
       return { ...formatToolSummary('open_booking_page', result as Record<string, any>), toolName: 'open_booking_page', toolResult: result };
     }
+  }
+
+  // "Who is the available dentist today?": the dentists in that day, with their hours.
+  if (isRosterQuestion(q)) {
+    const result = (await runTool('list_dentists')) as Record<string, any>;
+    const roster = rosterReply(q, Array.isArray(result.dentists) ? result.dentists : []);
+    if (roster) return { ...roster, toolName: 'list_dentists', toolResult: result };
   }
 
   // "Do you know who Dr. Kasal me is?": that dentist, or the team if no one has that name.
@@ -359,7 +422,8 @@ async function offlineReply(
     if (role !== 'patient') return { reply: 'Please log in first so I can look up your appointments. I never share visit details without a signed-in account.', richCards: [{ type: 'cta', label: 'Log in', href: 'account/login.html' }] };
     return answerWith('get_my_appointments');
   }
-  if (/price|cost|fee|how much|service|treatment|clean|braces|extract|whiten|x-?ray|filling|root canal/.test(q)) {
+  // "Who does my treatment?" asks for a dentist, not the fee list.
+  if (!ASKS_WHO_RE.test(q) && /price|cost|fee|how much|service|treatment|clean|braces|extract|whiten|x-?ray|filling|root canal/.test(q)) {
     return answerWith('list_services');
   }
   if (/dentist|doctor|team|ortho/.test(q)) return answerWith('list_dentists');
@@ -470,11 +534,28 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
     };
   }
 
+  // Staff/admin features are not the patient assistant's job: a fixed refusal,
+  // decided here rather than left to the model. (Other off-topic asks are
+  // declined by the model, which can tell "weather" from "bad weather closing".)
+  const scopeRefusal = explicitToolCall?.name ? null : staffOnlyRefusal(rawMessage, role);
+  if (scopeRefusal) {
+    return {
+      payload: {
+        ok: true,
+        refused: true,
+        reply: scopeRefusal,
+        richCards: [],
+        rateRemaining: rate.remaining,
+      },
+    };
+  }
+
   const firstName = firstNameOf(caller.profile?.full_name);
   let toolResult: Record<string, unknown> | null = null;
   let replyText = '';
   let richCards: RichCard[] = [];
   let usedToolNames: string[] = [];
+  let navigation: { page: string; section?: string; withAnswer: boolean } | null = null;
 
   const runTool = (toolName: string, args: Record<string, unknown> = {}, confirmationToken: string | null = null) =>
     executePatientTool({
@@ -595,17 +676,30 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
           parallelTools: true,
           onDelta: ctx.channel === 'voice' ? undefined : ctx.onStreamDelta,
           onToolStart: (names) => ctx.onStreamStatus?.(describeToolActivity(names)),
-          // The booking button and the Confirm card already say what happens next: no second model
-          // round to word it. Anything else in the round that failed still goes back to the model to explain.
+          // The booking button, the Confirm card and a page move already say what happens next: no
+          // second model round to word it. Anything else in the round that failed still goes back to
+          // the model to explain.
           stopAfterRound: (runs) =>
             runs.length > 0 &&
             (pendingConfirmation
               ? runs.every((r) => (r.result as any)?.ok !== false)
-              : runs.every((r) => r.name === 'open_booking_page' && (r.result as any)?.ok)),
+              : runs.every(
+                  (r) => (r.name === 'open_booking_page' || r.name === 'navigate_to_page') && (r.result as any)?.ok
+                )),
         });
 
     const runs: ToolRun[] = loop.toolRuns;
     usedToolNames = runs.map((r) => r.name);
+    // The model moved the person: the browser does the move and says where they are.
+    const moved = [...runs].reverse().find((r) => r.name === 'navigate_to_page' && (r.result as any)?.ok);
+    if (moved) {
+      const result = moved.result as Record<string, any>;
+      navigation = {
+        page: result.page,
+        ...(result.section ? { section: result.section } : {}),
+        withAnswer: Boolean(loop.text),
+      };
+    }
     for (const run of runs) {
       if (pendingConfirmation) break;
       const card =
@@ -657,12 +751,14 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
   });
 
   const requiresConfirmation = Boolean((toolResult as Record<string, unknown> | null)?.requiresConfirmation);
-  const suggestions: SuggestionChip[] = buildFollowUpSuggestions({
-    role,
-    message: rawMessage,
-    toolNames: usedToolNames,
-    requiresConfirmation,
-  });
+  const suggestions: SuggestionChip[] = navigation
+    ? []
+    : buildFollowUpSuggestions({
+        role,
+        message: rawMessage,
+        toolNames: usedToolNames,
+        requiresConfirmation,
+      });
 
   const payload: Record<string, unknown> = {
     ok: true,
@@ -672,6 +768,7 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
     suggestions,
     rateRemaining: rate.remaining,
   };
+  if (navigation) payload.navigation = navigation;
 
   if (toolResult) {
     const result = toolResult as Record<string, unknown>;
