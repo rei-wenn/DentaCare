@@ -1,4 +1,4 @@
-// Dr. Quack, patient mode: for website visitors and signed-in patients.
+// Robi, patient mode: for website visitors and signed-in patients.
 // Capabilities: clinic services, hours, dentists, real open times, the
 // caller's own appointments and bills, and booking/rescheduling/cancelling
 // behind an explicit confirmation step (HMAC token issued by the server).
@@ -65,7 +65,7 @@ async function fetchLiveSlotsForPreview(service, dentists) {
   return null;
 }
 
-// Pain, swelling, bleeding and the like: Dr. Quack shows a heads-up.
+// Pain, swelling, bleeding and the like: Robi shows a heads-up.
 const URGENT_PATTERN = /pain|toothache|ache|hurt|swell|swollen|fever|bleed|trauma|emergency/;
 
 // What the person is after, so the offline answers match the question.
@@ -136,7 +136,7 @@ async function fallbackAnswer(question, role, greeting = null) {
     return {
       mood: 'alert',
       reply:
-        "I'm sorry you're uncomfortable. I'm Dr. Quack, an AI assistant (not a dentist), so I cannot diagnose conditions or prescribe medication. For severe facial swelling, high fever, heavy bleeding, or trouble breathing or swallowing, please seek urgent emergency care immediately. Otherwise, book an urgent check-up or contact our front desk.",
+        "I'm sorry you're uncomfortable. I'm Robi, an AI assistant (not a dentist), so I cannot diagnose conditions or prescribe medication. For severe facial swelling, high fever, heavy bleeding, or trouble breathing or swallowing, please seek urgent emergency care immediately. Otherwise, book an urgent check-up or contact our front desk.",
       richCards: [
         { type: 'cta', label: 'Book an urgent check-up', href: ROUTES.book },
         { type: 'cta', label: 'Contact the front desk', href: ROUTES.contact },
@@ -153,7 +153,7 @@ async function fallbackAnswer(question, role, greeting = null) {
 
   if (greeting) {
     return {
-      reply: `${greeting}! I'm Dr. Quack, the clinic's virtual front desk. I can check real open times, explain a treatment, or help you prepare for a visit. What would you like to do?`,
+      reply: `${greeting}! I'm Robi, the clinic's virtual front desk. I can check real open times, explain a treatment, or help you prepare for a visit. What would you like to do?`,
       richCards: [
         { type: 'cta', label: 'Find an open time', href: ROUTES.book },
         { type: 'cta', label: 'Browse treatments', href: ROUTES.services },
@@ -312,7 +312,7 @@ function getStarters({ role, path }) {
       {
         icon: 'chat',
         label: 'Not sure what you need?',
-        hint: 'Describe it and Dr. Quack will narrow it down',
+        hint: 'Describe it and Robi will narrow it down',
         prompt: 'I am not sure which dental treatment fits my needs. Can you help me choose?',
       },
       { icon: 'calendar', label: 'Find an open time', hint: 'See this week’s real slots', prompt: 'Check open slots this week' },
@@ -377,7 +377,7 @@ export function createPatientMode(ui) {
         await confirmFn(box);
       });
       actions.append(okBtn);
-      // Dr. Quack holds up the clipboard until the person decides.
+      // Robi holds up the clipboard until the person decides.
       ui.setMood('awaiting_approval');
     }
     const cancelBtn = el('button', 'btn btn-ghost', 'Not now');
@@ -496,7 +496,7 @@ export function createPatientMode(ui) {
       dentistId: card.dentist.id,
       serviceId: card.service.id,
       startsAt,
-      notes: 'Booked via Dr. Quack',
+      notes: 'Booked via Robi',
     };
     renderConfirmation({
       hostBubble: bubble,
@@ -619,15 +619,15 @@ export function createPatientMode(ui) {
       maxChars: MAX_MESSAGE_CHARS,
       // Voice mode: a bright, bouncy voice; bookings still need a tap on Confirm.
       voiceStyle: 'cheerful',
-      voicePlaceholder: 'Tap the mic and ask away, or type…',
-      voiceHint: 'Tap the mic and talk to me. I’ll answer out loud.',
-      voiceGreeting: 'Hello, I’m Dr. Quack, the clinic’s virtual front desk. Tap the mic whenever you’re ready.',
+      voicePlaceholder: 'Just talk to me, or type…',
+      voiceHint: 'Tap the mic and talk to me. I’ll keep listening until you tap End.',
+      voiceGreeting: 'Hello, I’m Robi, the clinic’s virtual front desk. I’m listening, so just tell me what you need.',
       welcomeTitle: 'How can I help?',
       welcomeText:
-        'I’m Dr. Quack, the clinic’s virtual front desk. I can check real open times, explain a treatment, or help you get ready for a visit.',
+        'I’m Robi, the clinic’s virtual front desk. I can check real open times, explain a treatment, or help you get ready for a visit.',
       welcomeNote: 'General guidance only — your dentist confirms any treatment plan.',
       disclaimer: [
-        'Dr. Quack is an AI assistant, not a dentist. For pain or swelling, ',
+        'Robi is an AI assistant, not a dentist. For pain or swelling, ',
         { href: ROUTES.contact, label: 'contact the clinic' },
         '.',
       ],

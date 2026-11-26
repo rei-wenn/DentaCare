@@ -1,4 +1,4 @@
-// Server-side speech for Dr. Quack: speech-to-text and text-to-speech through
+// Server-side speech for Robi: speech-to-text and text-to-speech through
 // the same model provider (and key) as the chat.
 //
 // Uses Gemini Interactions API (`gemini-3.5-transcribe` / `gemini-3.5-flash-lite`
@@ -135,7 +135,7 @@ async function request(
 const TRANSCRIBE_PROMPT =
   'Transcribe this short voice message to a dental clinic assistant exactly as spoken. ' +
   'It is usually English, sometimes Filipino or Taglish; keep the language used. ' +
-  'The assistant is called Dr. Quack: write "doctor quack" (or anything close, like "doc quack") as "Dr. Quack". ' +
+  'The assistant is called Robi: write "robbie", "roby" or anything close as "Robi". ' +
   'Write the spoken title "doctor" before a name as "Dr." (Dr. Casalme, Dr. De Guzman) and the plain word as "doctor". ' +
   'Expect dental words: dentist, appointment, cleaning, braces, root canal, extraction, filling, whitening, check-up. ' +
   'Use normal capitalisation and punctuation. ' +
@@ -214,7 +214,7 @@ export async function transcribeAudio({
 
   const customVocab = [
     'DentaCare',
-    'Dr. Quack',
+    'Robi',
     ...new Set(vocabulary.map((t) => String(t ?? '').trim()).filter(Boolean)),
   ].slice(0, 80);
   const sttModel = getEnv('DR_QUACK_STT_MODEL') ?? 'gemini-3.5-transcribe';

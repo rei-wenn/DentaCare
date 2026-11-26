@@ -54,9 +54,11 @@ test('the voice starts on a short lead sentence while the rest is still being ma
 });
 
 test('transcripts write "doctor" the way the person meant it', () => {
-  assert.equal(tidyTranscript('hi doctor quack'), 'Hi Dr. Quack');
-  assert.equal(tidyTranscript('dock quack what are your hours'), 'Dr. Quack what are your hours');
-  assert.equal(tidyTranscript('Hello dr quack, is doctor Casalme free?'), 'Hello Dr. Quack, is Dr. Casalme free?');
+  assert.equal(tidyTranscript('hi robbie'), 'Hi Robi');
+  assert.equal(tidyTranscript('roby what are your hours'), 'Robi what are your hours');
+  assert.equal(tidyTranscript('Hello Robbie, is doctor Casalme free?'), 'Hello Robi, is Dr. Casalme free?');
+  // Names that only start like it stay as said.
+  assert.equal(tidyTranscript('ask Robinson about robes'), 'Ask Robinson about robes');
   assert.equal(tidyTranscript('do you know dr kasal me'), 'Do you know Dr. Kasal me');
   assert.equal(tidyTranscript('Doktor Montalbo please'), 'Dr. Montalbo please');
   assert.equal(tidyTranscript('I need to see a doctor'), 'I need to see a doctor');

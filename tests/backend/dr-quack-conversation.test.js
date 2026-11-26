@@ -1,4 +1,4 @@
-// Dr. Quack as an active, conversational assistant: tool results go back to
+// Robi as an active, conversational assistant: tool results go back to
 // the model so it answers from real data, staff chat answers questions
 // directly (no plan run for small talk), the model can prepare but never
 // confirm a patient change, and the provider layer sends valid requests.
@@ -143,7 +143,7 @@ test('conversation: guests do not get personal tools, and greetings get a real r
   resetRateLimitMemory();
   const offline = await handler(post('', { message: 'hello' }), { userClient: createClient(), serviceClient: null });
   const body = await offline.json();
-  assert.match(body.reply, /^Hello! I'm Dr. Quack/, 'the greeting comes back as given');
+  assert.match(body.reply, /^Hello! I'm Robi/, 'the greeting comes back as given');
   assert.doesNotMatch(body.reply, /Quack!/);
   assert.doesNotMatch(body.reply, /error|unavailable/i);
 });
@@ -171,7 +171,7 @@ test('conversation: offline patient questions are answered from live data, not r
     userClient: createClient(),
     serviceClient: null,
   });
-  assert.doesNotMatch((await hours.json()).reply, /I'm Dr\. Quack, DentaCare's virtual front desk/);
+  assert.doesNotMatch((await hours.json()).reply, /I'm Robi, DentaCare's virtual front desk/);
 });
 
 test('conversation: the model can prepare a cancellation but only an on-screen tap confirms it', async () => {
@@ -443,11 +443,11 @@ test('conversation: a bare "hi" is answered at once, without waiting on the mode
     return (await res.json()).reply;
   };
 
-  assert.match(await ask('hi'), /^Hi! I'm Dr\. Quack/);
+  assert.match(await ask('hi'), /^Hi! I'm Robi/);
   // The greeting comes back the way it was given.
-  assert.match(await ask('Hello Dr. Quack!'), /^Hello! I'm Dr\. Quack/);
+  assert.match(await ask('Hello Robi!'), /^Hello! I'm Robi/);
   assert.match(await ask('good evening po'), /^Good evening!/);
-  assert.match(await ask('Hello good evening'), /^Hello, good evening! I'm Dr\. Quack/);
+  assert.match(await ask('Hello good evening'), /^Hello, good evening! I'm Robi/);
   assert.match(await ask('hi, how are you?'), /^Hi! I'm doing great/);
   assert.match(await ask('thank you so much!'), /very welcome/);
   assert.match(await ask('how are you?'), /doing great/);

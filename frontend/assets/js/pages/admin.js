@@ -2,7 +2,7 @@
 // Architecture:
 //  - Single-fetch shared `adminStore` consumed by Overview, Appointments, Patients,
 //    Bills (admin-billing.js), Stock (admin-stock.js), Records (admin-records.js),
-//    Analytics, and Dr. Quack staff mode (dr-quack.js, the shared assistant).
+//    Analytics, and Robi staff mode (dr-quack.js, the shared assistant).
 //  - Uses accessible dialogs/toasts and strict DOM construction (textContent/createElement only).
 import { supabase } from '../core/supabase.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../core/config.js';
@@ -1379,7 +1379,7 @@ function exportRevenueCsv() {
   );
 }
 
-// ---------- Today: the Dr. Quack card ----------
+// ---------- Today: the Robi card ----------
 // Questions the staff assistant answers from the dashboard's own data.
 const QUACK_SUGGESTIONS = [
   "Show me today's schedule and who hasn't confirmed yet.",
@@ -1466,7 +1466,7 @@ function showView(name) {
     // Keep the path: the page's <base href="../"> would resolve a bare "#name" to the site root.
     history.replaceState(null, '', location.pathname + location.search + '#' + name);
   }
-  // The Dr. Quack view hosts the same assistant panel, docked.
+  // The Robi view hosts the same assistant panel, docked.
   quackApi?.dockInto(name === 'dr-quack' ? $('drQuackFullHost') : null);
 }
 
@@ -1698,7 +1698,7 @@ function wireControls() {
   );
   $('exportRevenueCsv')?.addEventListener('click', exportRevenueCsv);
 
-  // Power-user keyboard shortcuts: / to search, R to refresh, Q to toggle Dr. Quack
+  // Power-user keyboard shortcuts: / to search, R to refresh, Q to toggle Robi
   document.addEventListener('keydown', (event) => {
     const tag = (document.activeElement?.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select' || event.metaKey || event.ctrlKey || event.altKey) {
@@ -1744,7 +1744,7 @@ function wireControls() {
     });
   }
 
-  // Dr. Quack is mounted site-wide; the dashboard lends it live data, its trigger and a dock.
+  // Robi is mounted site-wide; the dashboard lends it live data, its trigger and a dock.
   quackApi = attachStaffWorkspace({ getStore: getAdminStore, onNavigate: showView, onRefresh: refreshAll });
   if (!$('view-dr-quack')?.hidden) quackApi.dockInto($('drQuackFullHost'));
   wireQuackCard();

@@ -10,14 +10,14 @@ import {
   setAvatarVoiceState,
 } from '../frontend/assets/js/components/dr-quack-avatar.js';
 
-test('Dr. Quack avatar: exports the six moods and two voice states, frozen', () => {
+test('Robi avatar: exports the six moods and two voice states, frozen', () => {
   assert.deepEqual(DR_QUACK_MOODS, ['idle', 'thinking', 'working', 'awaiting_approval', 'celebrating', 'alert']);
   assert.deepEqual(DR_QUACK_VOICE_STATES, ['listening', 'speaking']);
   assert.ok(Object.isFrozen(DR_QUACK_MOODS));
   assert.ok(Object.isFrozen(DR_QUACK_VOICE_STATES));
 });
 
-test('Dr. Quack avatar: setAvatarVoiceState sets the slot and clears anything unknown', () => {
+test('Robi avatar: setAvatarVoiceState sets the slot and clears anything unknown', () => {
   const slot = { dataset: {} };
   setAvatarVoiceState(slot, 'speaking');
   assert.equal(slot.dataset.voice, 'speaking');
@@ -30,7 +30,7 @@ test('Dr. Quack avatar: setAvatarVoiceState sets the slot and clears anything un
   assert.doesNotThrow(() => setAvatarVoiceState(null, 'speaking'));
 });
 
-test('Dr. Quack avatar: pokeAvatar plays once and clears itself', async () => {
+test('Robi avatar: pokeAvatar plays once and clears itself', async () => {
   const classes = new Set();
   const slot = {
     offsetWidth: 40,
@@ -46,7 +46,7 @@ test('Dr. Quack avatar: pokeAvatar plays once and clears itself', async () => {
   assert.doesNotThrow(() => pokeAvatar(null));
 });
 
-test('Dr. Quack avatar: stylesheet keeps the poke and amber ring, and stills them under reduced motion', () => {
+test('Robi avatar: stylesheet keeps the poke and amber ring, and stills them under reduced motion', () => {
   const css = fs.readFileSync(path.resolve('frontend/assets/css/components/dr-quack.css'), 'utf8');
   for (const keyframes of ['dqPokeMark', 'dqPokeRipple', 'dqRingPulse', 'dqDotPulse']) {
     assert.ok(css.includes(`@keyframes ${keyframes} `), `dr-quack.css is missing @keyframes ${keyframes}`);

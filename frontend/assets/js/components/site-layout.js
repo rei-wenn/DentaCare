@@ -608,7 +608,7 @@ export function announcePolite(message) {
 
 renderLayout();
 
-// Auto-mount Dr. Quack, the one assistant, on every page. It picks patient or
+// Auto-mount Robi, the one assistant, on every page. It picks patient or
 // staff mode from the signed-in user's Supabase role.
 if (typeof document !== 'undefined') {
   import('./dr-quack.js')

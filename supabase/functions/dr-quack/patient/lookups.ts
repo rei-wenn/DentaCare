@@ -120,7 +120,7 @@ export function findDentistsByName<T extends { full_name?: unknown }>(dentists: 
 }
 
 const NOT_A_NAME = new Set(
-  'is are was were be the a an of for to in on at and or who what which that this can could do does did will would should may might i you me my we our your here there quack available free near open working today tomorrow'.split(' ')
+  'is are was were be the a an of for to in on at and or who what which that this can could do does did will would should may might i you me my we our your here there robi available free near open working today tomorrow'.split(' ')
 );
 
 /** The name after "Dr."/"Doctor" in a question ("do you know who dr kasal me" → "kasal me"), if any. */
@@ -252,7 +252,7 @@ export const BOOKING_PAGE = 'pages/appointment.html';
 
 /**
  * A link to the booking page with the named dentist (and treatment, if given)
- * already picked. Dr. Quack hands people this instead of booking in the chat.
+ * already picked. Robi hands people this instead of booking in the chat.
  */
 export async function bookingPageLink(userClient: any, args: Record<string, unknown>) {
   const dentistRef = String(args.dentistId ?? args.dentist ?? '').trim();

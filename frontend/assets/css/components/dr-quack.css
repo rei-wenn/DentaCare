@@ -1,12 +1,13 @@
-/* Dr. Quack — DentaCare's one AI assistant.
+/* Robi — DentaCare's one AI assistant.
    One chat shell for everyone; the signed-in role picks the mode:
    patient mode (visitors and patients) and staff mode (admins).
    Sections: shell (launcher, panel, conversation, slips, confirmation,
    composer, mobile sheet), docked workspace mode, avatar frames and the
    tooth orb, staff plan cards.
 
-   The look is the clinic's front desk: white paper on porcelain, hairline
-   rules instead of stacked cards, one flat shadow for the floating panel.
+   The look is frosted glass: the panel blurs the page behind it, a soft
+   blue light glows along its sides (the orb's colour), and hairline rules
+   stand in for stacked cards.
    Teal fills only what acts (send, the chosen slot, the selected mode);
    amber is the keyboard focus ring and "needs you", nothing else. */
 
@@ -30,7 +31,7 @@
   --dq-radius: var(--rounded-2xl);
   --dq-radius-inner: var(--rounded-xl);
   /* The launcher orb's size; the panel and toasts sit just above it. */
-  --dq-orb: 76px;
+  --dq-orb: 96px;
 }
 
 /* ---------- Launcher ----------
@@ -70,7 +71,7 @@
   height: 100%;
 }
 
-/* "Ask Dr. Quack": a callout to the orb's left, hidden until hover/focus. */
+/* "Ask Robi": a callout to the orb's left, hidden until hover/focus. */
 .dq-fab-text {
   position: absolute;
   top: 50%;
@@ -98,6 +99,17 @@
   opacity: 1;
   transform: translate(0, -50%);
   pointer-events: auto;
+}
+
+/* A voice conversation with the panel closed: the callout stays out, so it
+   is always clear the mic is still on ("Listening", "Talking"). */
+.dq-fab.is-live[aria-expanded='false'] .dq-fab-text {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+.dq-fab.is-live .dq-live-dot {
+  animation: dqDotPulse 1.2s ease-in-out infinite;
 }
 
 /* While the panel is open, the panel already says who is talking. */
@@ -130,22 +142,64 @@
   background: var(--dq-live);
 }
 
-/* ---------- Panel shell ---------- */
+/* ---------- Panel shell ----------
+   Frosted glass: the page shows through, blurred, under a milky white that
+   keeps text at full contrast. Blue light, the orb's, glows along both
+   sides. Inside, surfaces are translucent white so the glass reads through. */
 .dq-panel {
+  --dq-glow: 56, 150, 255;
+  --dq-glass: rgba(247, 251, 253, 0.74);
+  --dq-surface: rgba(255, 255, 255, 0.66);
+  --dq-canvas: rgba(255, 255, 255, 0.3);
+  --dq-mist: rgba(226, 241, 247, 0.78);
+  --dq-hair: rgba(19, 46, 49, 0.08);
   position: fixed;
   right: var(--space-300);
   bottom: calc(var(--space-300) + var(--dq-orb) + var(--space-200));
   z-index: 85;
   display: flex;
   flex-direction: column;
-  width: min(400px, calc(100vw - 48px));
-  height: min(640px, calc(100dvh - 8rem));
+  width: min(440px, calc(100vw - 48px));
+  height: min(700px, calc(100dvh - 10rem));
   overflow: hidden;
   border-radius: var(--dq-radius);
-  background: var(--dq-surface);
+  background:
+    linear-gradient(
+      90deg,
+      rgba(var(--dq-glow), 0.13),
+      rgba(var(--dq-glow), 0) 18%,
+      rgba(var(--dq-glow), 0) 82%,
+      rgba(var(--dq-glow), 0.13)
+    ),
+    var(--dq-glass);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  backdrop-filter: blur(24px) saturate(170%);
   color: var(--dq-ink);
-  box-shadow: var(--shadow-lg);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    inset 0 0 0 1px rgba(var(--dq-glow), 0.28),
+    -12px 0 34px -16px rgba(var(--dq-glow), 0.55),
+    12px 0 34px -16px rgba(var(--dq-glow), 0.55),
+    0 24px 48px -12px rgba(19, 46, 49, 0.28);
   animation: dqPanelIn var(--dur-med) var(--ease-base) both;
+}
+
+/* No blur available, or the person asks for less transparency: solid. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .dq-panel {
+    --dq-glass: rgba(247, 251, 253, 0.97);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .dq-panel {
+    --dq-glass: #f7fbfd;
+    --dq-surface: #ffffff;
+    --dq-canvas: #f3f7f8;
+    --dq-mist: #e2f1f7;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 .dq-panel[hidden] {
@@ -172,7 +226,7 @@
   flex: none;
   padding: 12px 10px 12px 16px;
   border-bottom: 1px solid var(--dq-hair);
-  background: var(--dq-surface);
+  background: rgba(255, 255, 255, 0.35);
   color: var(--dq-ink);
 }
 
@@ -184,8 +238,8 @@
 }
 
 .dq-head-avatar {
-  width: 40px;
-  height: 40px;
+  width: 48px;
+  height: 48px;
 }
 
 .dq-head-text {
@@ -307,7 +361,7 @@
   padding: 0;
 }
 
-/* The floating panel keeps its header room for Dr. Quack's status label
+/* The floating panel keeps its header room for Robi's status label
    ("Needs review" is the longest), so New chat is icon-only there, as on
    phones. The docked workspace has room for the word. */
 .dq-panel:not(.is-docked) .dq-new-chat {
@@ -341,7 +395,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 20px 16px 16px;
-  background: var(--dq-canvas);
+  background: transparent;
   scrollbar-width: thin;
   scrollbar-color: var(--color-support-mid) transparent;
 }
@@ -351,7 +405,8 @@
 }
 
 .dq-messages::-webkit-scrollbar-thumb {
-  border: 3px solid var(--dq-canvas);
+  border: 3px solid transparent;
+  background-clip: padding-box;
   border-radius: var(--rounded-full);
   background: var(--color-support-mid);
 }
@@ -368,7 +423,7 @@
   animation: dqTurnIn var(--dur-med) var(--ease-base) both;
 }
 
-/* Dr. Quack greets beside the welcome copy, so the starters stay in view. */
+/* Robi greets beside the welcome copy, so the starters stay in view. */
 .dq-welcome-hero {
   display: flex;
   align-items: center;
@@ -377,13 +432,13 @@
 
 /* The welcome card's orb, the largest face in the panel. */
 .dq-welcome-mark {
-  width: 76px;
-  height: 76px;
+  width: 88px;
+  height: 88px;
 }
 
 .dq-panel.is-docked .dq-welcome-mark {
-  width: 88px;
-  height: 88px;
+  width: 104px;
+  height: 104px;
 }
 
 .dq-welcome-copy {
@@ -668,7 +723,7 @@
   color: #ffffff;
 }
 
-/* ---------- Typing: Dr. Quack, thinking, beside the dots ---------- */
+/* ---------- Typing: Robi, thinking, beside the dots ---------- */
 .dq-typing-row {
   display: flex;
   align-items: center;
@@ -987,7 +1042,7 @@
   flex: none;
   padding: 12px 12px calc(10px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--dq-hair);
-  background: var(--dq-surface);
+  background: rgba(255, 255, 255, 0.35);
 }
 
 .dq-composer {
@@ -996,7 +1051,7 @@
   padding: 4px 6px 6px;
   border: 1px solid var(--dq-field);
   border-radius: var(--dq-radius);
-  background: var(--dq-surface);
+  background: rgba(255, 255, 255, 0.86);
   cursor: text;
   transition:
     border-color var(--dur-fast) var(--ease-base),
@@ -1227,6 +1282,18 @@
   color: var(--dq-teal-deep);
 }
 
+/* End: the way out of a voice conversation, in the orb's blue. */
+.dq-voice-end {
+  background: rgba(56, 150, 255, 0.12);
+  color: #1d4fb8;
+  box-shadow: inset 0 0 0 1px rgba(56, 150, 255, 0.3);
+}
+
+.dq-voice-end:hover:not(:disabled) {
+  background: rgba(56, 150, 255, 0.2);
+  color: #163f94;
+}
+
 .dq-mic {
   display: none;
   place-items: center;
@@ -1429,13 +1496,13 @@
 
 /* ---------- Keep toasts clear of the launcher ---------- */
 body:has(.dq-fab) .toast-region {
-  bottom: calc(var(--space-300) + 76px + var(--space-200));
+  bottom: calc(var(--space-300) + 96px + var(--space-200));
 }
 
 /* ---------- Small screens: bottom sheet ---------- */
 @media (max-width: 640px) {
   .dq-fab {
-    --dq-orb: 64px;
+    --dq-orb: 76px;
     right: 16px;
     bottom: 16px;
   }
@@ -1480,7 +1547,7 @@ body:has(.dq-fab) .toast-region {
   }
 
   body:has(.dq-fab) .toast-region {
-    bottom: 5.5rem;
+    bottom: 6.25rem;
   }
 }
 
@@ -1550,7 +1617,11 @@ body.dq-has-trigger .dq-fab {
   width: 100%;
   height: min(680px, calc(100dvh - 14rem));
   min-height: 460px;
-  box-shadow: 0 0 0 1px var(--dq-line);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    inset 0 0 0 1px rgba(var(--dq-glow), 0.28),
+    0 0 0 1px var(--dq-line),
+    0 0 28px -12px rgba(var(--dq-glow), 0.45);
   animation: none;
 }
 
@@ -1563,7 +1634,7 @@ body.dq-has-trigger .dq-fab {
     overflow: auto;
   }
 }
-/* ---------- Dr. Quack's face: avatar frames ----------
+/* ---------- Robi's face: avatar frames ----------
    Every face is the tooth orb ("Tooth orb" below): the launcher, the panel
    header, the welcome card, each reply, the staff trigger and the staff
    dashboard card. These frames only size and place it, and carry the poke
@@ -1706,10 +1777,10 @@ body.dq-has-trigger .dq-fab {
 }
 
 /* ---------- Tooth orb ----------
-   Dr. Quack's face (dr-quack-orb.js): a white molar in a ring of glowing
+   Robi's face (dr-quack-orb.js): a white molar in a ring of glowing
    blue light. The blue and cyan ribbons turn in opposite directions round the
    tooth, the halo and the bright core circle breathe, and a spark runs the
-   tilted orbit across the roots. While Dr. Quack is busy or talking, or the
+   tilted orbit across the roots. While Robi is busy or talking, or the
    orb is hovered, a faster turn joins in; it is paused rather than removed
    at rest, so the light never jumps. */
 .dq-orb {
@@ -1819,10 +1890,10 @@ body.dq-has-trigger .dq-fab {
 @keyframes dqOrbCore {
   0%,
   100% {
-    opacity: 0.5;
+    opacity: 0.4;
   }
   50% {
-    opacity: 1;
+    opacity: 0.85;
   }
 }
 

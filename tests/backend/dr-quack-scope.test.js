@@ -1,4 +1,4 @@
-// Server side of Dr. Quack's two jobs: the patient assistant refuses staff and
+// Server side of Robi's two jobs: the patient assistant refuses staff and
 // admin work, and the staff copilot refuses a patient's own requests, with a
 // fixed reply decided before the model is asked.
 import test from 'node:test';

@@ -1,4 +1,4 @@
-// Website-first instant answers + live page context snapshots for Dr. Quack.
+// Website-first instant answers + live page context snapshots for Robi.
 //
 // Why this exists: services, fees, durations, dentists, weekly schedules,
 // clinic hours, and (on the staff dashboard) today's schedule, pending visits,
@@ -177,15 +177,15 @@ function formatClinicHours(clinicInfo) {
 
 /**
  * "Who are you?", "What can you do?", "How can you help me?": the only time
- * Dr. Quack lists what he can do. A plain hello never does.
+ * Robi lists what he can do. A plain hello never does.
  */
 export const WHAT_CAN_YOU_DO_RE =
-  /^(who are you|what are you|what (can|do) you do|what you can do|what can you (help( me)?|do) (with|for me)|how (can|do|will) you help( me)?|what do you help with|what (are|is) your (features|capabilities|purpose|job))[\s,!.?]*(dr\.? ?quack)?[\s,!.?]*$/;
+  /^(who are you|what are you|what (can|do) you do|what you can do|what can you (help( me)?|do) (with|for me)|how (can|do|will) you help( me)?|what do you help with|what (are|is) your (features|capabilities|purpose|job))[\s,!.?]*(robi)?[\s,!.?]*$/;
 
 const HELLO_HEAD_RE = /^(hi|hello|helo|hallo|hey|hiya|yo|kumusta|musta)\b/;
 const TIME_GREETING_HEAD_RE = /^good (morning|afternoon|evening|day)\b/;
-// Words that ride along with a greeting: "hello po", "hi there", "good evening, Dr. Quack".
-const GREETING_FILLER_HEAD_RE = /^(there|po|doc|doctor|everyone|dr\.? ?quack|quack)\b/;
+// Words that ride along with a greeting: "hello po", "hi there", "good evening, Robi".
+const GREETING_FILLER_HEAD_RE = /^(there|po|doc|doctor|everyone|robi)\b/;
 const HELLO_WORDS = {
   hi: 'Hi',
   hiya: 'Hi',
@@ -214,12 +214,12 @@ export function splitGreeting(text) {
     if (!hello && (m = lower.match(HELLO_HEAD_RE))) hello = m[1];
     else if (!time && (m = lower.match(TIME_GREETING_HEAD_RE))) time = m[1];
     else if ((hello || time) && (m = lower.match(GREETING_FILLER_HEAD_RE))) {
-      // "po", "doc", "Dr. Quack": part of the greeting, not the question.
+      // "po", "doc", "Robi": part of the greeting, not the question.
     } else break;
     rest = rest.slice(m[0].length).replace(/^[\s,!.?~-]+/, '');
   }
-  // Just "Dr. Quack?": being called by name is a hello too.
-  if (!hello && !time && /^(dr\.?|doctor|doc) ?quack[\s,!.?~]*$/i.test(original)) return { greeting: 'Hi', rest: '' };
+  // Just "Robi?": being called by name is a hello too.
+  if (!hello && !time && /^robi[\s,!.?~]*$/i.test(original)) return { greeting: 'Hi', rest: '' };
   if (!hello && !time) return { greeting: null, rest: original };
   const word = hello ? HELLO_WORDS[hello] : null;
   const greeting = time ? (word ? `${word}, good ${time}` : `Good ${time}`) : word;
@@ -311,7 +311,7 @@ function nextDayIn(dentists, fromDay, clock) {
 export function dentistRosterReply(question, clinicData, { now = new Date() } = {}) {
   const q = String(question || '')
     .toLowerCase()
-    .replace(/\bdr\.? ?quack\b/g, ' ');
+    .replace(/\brobi\b/g, ' ');
   if (!ROSTER_DAY_RE.test(q) || !ON_DUTY_RE.test(q) || OPEN_TIMES_RE.test(q)) return null;
   const dentists = Array.isArray(clinicData?.dentists) ? clinicData.dentists : [];
   if (!dentists.some((d) => Array.isArray(d.schedules) && d.schedules.length)) return null;
@@ -458,7 +458,7 @@ function instantPatientAnswer(raw, clinicData, { role = 'guest', history = [], n
     return {
       mood: 'alert',
       reply:
-        "I'm really sorry you're in discomfort. I'm Dr. Quack, an AI assistant (not a dentist), so I can't diagnose or prescribe. Rinse gently with lukewarm water and avoid chewing on that side. For trouble breathing or swallowing, heavy bleeding, high fever, or spreading swelling, please seek urgent emergency care immediately — otherwise, book an urgent check-up or contact our front desk.",
+        "I'm really sorry you're in discomfort. I'm Robi, an AI assistant (not a dentist), so I can't diagnose or prescribe. Rinse gently with lukewarm water and avoid chewing on that side. For trouble breathing or swallowing, heavy bleeding, high fever, or spreading swelling, please seek urgent emergency care immediately — otherwise, book an urgent check-up or contact our front desk.",
       richCards: [
         { type: 'cta', label: 'Book an urgent check-up', href: ROUTES.book },
         { type: 'cta', label: 'Contact the front desk', href: ROUTES.contact },
@@ -482,8 +482,8 @@ function instantPatientAnswer(raw, clinicData, { role = 'guest', history = [], n
     return {
       reply: hasHistory
         ? `${greet}! What can I help you with?`
-        : // What Dr. Quack can do is told only when asked ("What can you do?").
-          `${greet}! I'm Dr. Quack, DentaCare's virtual front desk. What can I do for you?`,
+        : // What Robi can do is told only when asked ("What can you do?").
+          `${greet}! I'm Robi, DentaCare's virtual front desk. What can I do for you?`,
       richCards: [],
       suggestions:
         role === 'patient'
@@ -500,7 +500,7 @@ function instantPatientAnswer(raw, clinicData, { role = 'guest', history = [], n
     };
   }
 
-  if (/^(thanks|thank you|ty|salamat|thx)\b[\s,!.]*(so much|a lot)?[\s,!.]*(dr\.? ?quack)?[\s,!.?]*$/.test(q)) {
+  if (/^(thanks|thank you|ty|salamat|thx)\b[\s,!.]*(so much|a lot)?[\s,!.]*(robi)?[\s,!.?]*$/.test(q)) {
     return {
       reply: "You're very welcome! Anything else I can help with?",
       richCards: [],
@@ -511,14 +511,14 @@ function instantPatientAnswer(raw, clinicData, { role = 'guest', history = [], n
     };
   }
 
-  if (/^(bye|goodbye|see you( later| soon)?)\b[\s,!.]*(dr\.? ?quack)?[\s,!.?]*$/.test(q)) {
+  if (/^(bye|goodbye|see you( later| soon)?)\b[\s,!.]*(robi)?[\s,!.?]*$/.test(q)) {
     return { reply: 'Take care, and keep smiling!', richCards: [], suggestions: [] };
   }
 
   if (WHAT_CAN_YOU_DO_RE.test(q)) {
     return {
       reply:
-        "I'm Dr. Quack, DentaCare's virtual front desk. I can answer questions about our treatments and fees, dentists, clinic hours, and open times — and for signed-in patients, look up visits, bills, and records or prepare reschedules and cancellations.",
+        "I'm Robi, DentaCare's virtual front desk. I can answer questions about our treatments and fees, dentists, clinic hours, and open times — and for signed-in patients, look up visits, bills, and records or prepare reschedules and cancellations.",
       richCards: [],
       suggestions: [
         { label: 'Browse treatments', prompt: 'What services do you offer?' },
@@ -820,7 +820,7 @@ export function tryInstantStaffReply(prompt, store, { history = [] } = {}) {
     };
   }
 
-  if (/^(thanks|thank you|ty|salamat|thx)\b[\s,!.]*(so much|a lot)?[\s,!.]*(dr\.? ?quack)?[\s,!.?]*$/.test(q)) {
+  if (/^(thanks|thank you|ty|salamat|thx)\b[\s,!.]*(so much|a lot)?[\s,!.]*(robi)?[\s,!.?]*$/.test(q)) {
     return {
       mood: 'idle',
       text: 'Anytime! What would you like to check next?',
@@ -1019,7 +1019,7 @@ export function tryInstantStaffReply(prompt, store, { history = [] } = {}) {
         id: `local-restock-${idx}`,
         label: `Restock +${delta} ${i.unit || 'pcs'} of ${itemName}`,
         toolName: 'adjust_inventory',
-        args: { itemId: i.id, delta, action: 'stock_in', notes: 'Dr. Quack restock plan' },
+        args: { itemId: i.id, delta, action: 'stock_in', notes: 'Robi restock plan' },
         target: `${itemName} (currently ${qty} ${i.unit || 'pcs'}, min ${min})`,
         change: `Increase stock quantity by +${delta} ${i.unit || 'pcs'}`,
         sideEffect: 'Logs stock_in in inventory_logs & admin_audit_logs',

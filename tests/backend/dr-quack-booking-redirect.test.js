@@ -1,4 +1,4 @@
-// Dr. Quack sends people to the booking page (with their dentist picked)
+// Robi sends people to the booking page (with their dentist picked)
 // instead of booking inside the chat, and politely declines anything that
 // isn't the clinic's front desk.
 import test from 'node:test';
@@ -120,7 +120,7 @@ test('dentist names: misspelled or misheard names still find the dentist', async
   assert.deepEqual(find('Strange'), []);
 
   assert.equal(dentistNameInQuestion('do you know who dr kasal me'), 'kasal me');
-  assert.equal(dentistNameInQuestion('Is Dr. Quack a real dentist?'), null);
+  assert.equal(dentistNameInQuestion('Is Robi a real dentist?'), null);
   assert.equal(dentistNameInQuestion('which doctor is best for braces?'), null);
   assert.equal(
     unknownDentistReply(['Dr. A', 'Dr. B', 'Dr. C']),

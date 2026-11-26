@@ -1,4 +1,4 @@
-// Website-first instant answers + real-time SSE streaming tests for Dr. Quack.
+// Website-first instant answers + real-time SSE streaming tests for Robi.
 // Verifies that questions whose exact answers are already in the website's
 // cached clinic data (patients/guests) or live dashboard store (admins) respond
 // in < 20 ms with zero network calls, while personal, slot-checking, advisory,

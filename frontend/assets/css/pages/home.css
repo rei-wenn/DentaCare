@@ -760,7 +760,7 @@ html.is-intro:not(.is-intro-settling) .hero-copy {
   gap: 32px;
   padding-top: 24px;
   border-top: 1px solid var(--hp-rule);
-  padding-right: clamp(0px, 12vw, 160px); /* keep clear of floating Dr. Quack launcher */
+  padding-right: clamp(0px, 12vw, 160px); /* keep clear of floating Robi launcher */
   will-change: transform, opacity;
 }
 html.is-intro:not(.is-intro-settling) .hero-foot {

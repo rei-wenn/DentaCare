@@ -1,4 +1,4 @@
-// Dr. Quack server speech: /transcribe and /speak work for every role, are
+// Robi server speech: /transcribe and /speak work for every role, are
 // validated and rate limited, fall back cleanly without a model key, and the
 // voice is the calm, Irish-accented assistant on both server and device.
 import test from 'node:test';
@@ -241,9 +241,9 @@ test('dr-quack offline: "Hi, what are your hours?" is answered as a question, no
 
 test('dr-quack never quacks: prompts forbid it, offline replies skip it, and model output is filtered', async () => {
   const { removeDuckNoises } = await import('../../supabase/functions/dr-quack/voice.ts');
-  assert.equal(removeDuckNoises("Hi! Quack! I'm Dr. Quack, the front desk."), "Hi! I'm Dr. Quack, the front desk.");
+  assert.equal(removeDuckNoises("Hi! Quack! I'm Robi, the front desk."), "Hi! I'm Robi, the front desk.");
   assert.equal(removeDuckNoises('Take care! Quack quack!'), 'Take care!');
-  assert.equal(removeDuckNoises('Ask Dr. Quack or Dr Quack anything.'), 'Ask Dr. Quack or Dr Quack anything.');
+  assert.equal(removeDuckNoises('Ask Robi or Dr Quack anything.'), 'Ask Robi or Dr Quack anything.');
 
   const { buildPatientSystemPrompt } = await import('../../supabase/functions/dr-quack/patient/prompt.ts');
   const { buildStaffSystemPrompt } = await import('../../supabase/functions/dr-quack/admin/prompt.ts');
@@ -251,8 +251,8 @@ test('dr-quack never quacks: prompts forbid it, offline replies skip it, and mod
     buildPatientSystemPrompt({ role: 'guest', firstName: null, now: new Date() }),
     buildStaffSystemPrompt({ firstName: null, now: new Date() }),
   ]) {
-    assert.match(prompt, /Never say "Quack"/);
-    assert.doesNotMatch(prompt, /white duck|occasional light "Quack/);
+    assert.match(prompt, /You are Robi/);
+    assert.doesNotMatch(prompt, /Quack|duck/);
   }
 
   resetRateLimitMemory();
@@ -273,7 +273,7 @@ test('dr-quack offline: a second greeting gets a greeting back, not the introduc
       message: 'good morning',
       history: [
         { role: 'user', content: 'hello' },
-        { role: 'assistant', content: "Hi! I'm Dr. Quack, the clinic's virtual front desk." },
+        { role: 'assistant', content: "Hi! I'm Robi, the clinic's virtual front desk." },
       ],
     }),
     { userClient: createClient(), serviceClient: null, llmCompletion: noModel }

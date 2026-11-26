@@ -1,4 +1,4 @@
-// Dr. Quack role routing: one endpoint, server-resolved roles, separate
+// Robi role routing: one endpoint, server-resolved roles, separate
 // capabilities and conversation contexts per role.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -78,9 +78,9 @@ function post(pathname, body, headers = {}) {
   });
 }
 
-test('dr-quack roles: the assistant is called Dr. Quack for every role, with a patient or staff mode', () => {
+test('dr-quack roles: the assistant is called Robi for every role, with a patient or staff mode', () => {
   for (const persona of Object.values(ASSISTANT_PERSONAS)) {
-    assert.equal(persona.name, 'Dr. Quack');
+    assert.equal(persona.name, 'Robi');
   }
   assert.equal(ASSISTANT_PERSONAS.guest.mode, 'patient');
   assert.equal(ASSISTANT_PERSONAS.patient.mode, 'patient');
@@ -123,7 +123,7 @@ test('dr-quack roles: session endpoint tells each caller which mode to render', 
     const body = await res.json();
     assert.equal(body.role, role);
     assert.equal(body.persona.mode, mode);
-    assert.equal(body.persona.name, 'Dr. Quack');
+    assert.equal(body.persona.name, 'Robi');
   }
 });
 

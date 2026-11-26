@@ -1,15 +1,15 @@
-// "Hi Dr. Quack" hands-free, on by default: once the mic is allowed, the
+// "Hi Robi" hands-free, on by default: once the mic is allowed, the
 // browser's speech recogniser listens in the background, and saying
-// "Hi Dr. Quack" (optionally followed by a question) opens the chat and
+// "Hi Robi" (optionally followed by a question) opens the chat and
 // answers, with no click needed.
 //
 // Only the browser's own recogniser (Chrome, Edge, Safari) is used: hands-free
 // never streams the microphone to DentaCare's server. Browsers where that
 // recogniser does not work do not offer hands-free at all.
 
-import { browserRecognitionLikelyBroken, isCallToDrQuack, listeningLang, tidyTranscript } from './dr-quack-voice.js';
+import { browserRecognitionLikelyBroken, isCallToRobi, listeningLang, tidyTranscript } from './dr-quack-voice.js';
 
-/** Silence after "Hi Dr. Quack" on its own before it is answered. */
+/** Silence after "Hi Robi" on its own before it is answered. */
 const CALL_PAUSE_MS = 350;
 /** Silence that ends a question asked straight after the call. */
 const QUESTION_PAUSE_MS = 1500;
@@ -21,14 +21,14 @@ const MAX_FAILURES = 6;
 /** Old speech kept while waiting for the call; keeps the transcript short. */
 const MAX_HEARD_CHARS = 240;
 
-// A greeting, then "Dr. Quack" (as tidyTranscript spells it), then anything else said.
+// A greeting, then "Robi" (as tidyTranscript spells it), then anything else said.
 const WAKE_RE =
-  /(?:^|[\s,.!?])((?:hi|hello|helo|hallo|hey|hiya|good (?:morning|afternoon|evening|day))[\s,!.]+(?:there[\s,!.]+)?dr\. quack\b.*)$/i;
+  /(?:^|[\s,.!?])((?:hi|hello|helo|hallo|hey|hiya|good (?:morning|afternoon|evening|day))[\s,!.]+(?:there[\s,!.]+)?robi\b.*)$/i;
 
 /**
- * Finds the call in what the recogniser heard: "um hey doctor quack what are
- * your hours" gives "Hey Dr. Quack what are your hours". Null without a call.
- * A greeting is needed, so talking *about* Dr. Quack never opens the chat.
+ * Finds the call in what the recogniser heard: "um hey robbie what are
+ * your hours" gives "Hey Robi what are your hours". Null without a call.
+ * A greeting is needed, so talking *about* Robi never opens the chat.
  */
 export function findWakeCall(heard) {
   const match = tidyTranscript(heard).match(WAKE_RE);
@@ -42,7 +42,7 @@ function recognitionClass() {
   return window.SpeechRecognition || window.webkitSpeechRecognition || null;
 }
 
-/** True when this browser can listen for "Hi Dr. Quack" by itself. */
+/** True when this browser can listen for "Hi Robi" by itself. */
 export function wakeSupported(nav = typeof navigator !== 'undefined' ? navigator : null) {
   return !!recognitionClass() && !browserRecognitionLikelyBroken(nav);
 }
@@ -65,12 +65,12 @@ export async function watchMicrophone(onChange, nav = typeof navigator !== 'unde
 
 /**
  * One background listener per page.
- *   onWake(text)      "Hi Dr. Quack" or "Hi Dr. Quack, what are your hours?" was said
+ *   onWake(text)      "Hi Robi" or "Hi Robi, what are your hours?" was said
  *   onBlocked(reason) the microphone is blocked or the speech service keeps failing;
  *                     the listener has switched itself off
  *   onState(on)       true while the microphone is actually open for the call
  * `start()` switches it on, `stop()` off. `pause()` / `resume()` hold it while
- * the chat itself is listening or talking (so Dr. Quack never hears himself).
+ * the chat itself is listening or talking (so Robi never hears himself).
  * After a call it pauses itself: the chat resumes it once the answer is done.
  */
 export function createWakeListener({ lang, onWake, onBlocked, onState } = {}) {
@@ -162,7 +162,7 @@ export function createWakeListener({ lang, onWake, onBlocked, onState } = {}) {
           teardown();
           onWake?.(call);
         },
-        isCallToDrQuack(call) ? CALL_PAUSE_MS : interim ? QUESTION_PAUSE_MS + 600 : QUESTION_PAUSE_MS
+        isCallToRobi(call) ? CALL_PAUSE_MS : interim ? QUESTION_PAUSE_MS + 600 : QUESTION_PAUSE_MS
       );
     };
     rec.onerror = (event) => {

@@ -1,4 +1,4 @@
-// Dr. Quack replies come back from the model with light Markdown: **bold**,
+// Robi replies come back from the model with light Markdown: **bold**,
 // *italic*, "* " / "- " bullets and "1. " numbered lists. This turns that into
 // real elements so the chat never shows raw asterisks.
 //

@@ -1,4 +1,4 @@
-// Dr. Quack's replies use light Markdown; the chat must show it formatted,
+// Robi's replies use light Markdown; the chat must show it formatted,
 // never as raw "**" or "* " markers.
 import test from 'node:test';
 import assert from 'node:assert/strict';

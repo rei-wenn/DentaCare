@@ -1,4 +1,4 @@
-// Dr. Quack — the one network client for the assistant.
+// Robi — the one network client for the assistant.
 // Every mode talks to the same Edge Function (`dr-quack`) over real-time SSE
 // (`event: status`, `event: delta`, `event: message`, `event: done`), firing
 // live callbacks as Gemini streams tokens and executes clinic tools.

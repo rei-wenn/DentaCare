@@ -38,7 +38,7 @@ caller first.
 | Not found | `404.html` | `components/site-layout.js`, `components/header-auth.js` | — |
 
 Script and style paths are under `frontend/assets/js/` and `frontend/assets/css/`.
-Every page automatically mounts **Dr. Quack**, the one AI assistant, via `components/site-layout.js`. See [AI assistant](#ai-assistant-dr-quack) below.
+Every page automatically mounts **Robi**, the one AI assistant, via `components/site-layout.js`. See [AI assistant](#ai-assistant-dr-quack) below.
 
 Every page also loads:
 
@@ -149,7 +149,7 @@ Functions the website calls:
 | `username_available` | anyone | Sign-up username check |
 | `check_email_status` | anyone | Sign-up / login messages (exists, Google-only, confirmed) |
 | `set_my_username` | signed in | Google users choose a username |
-| `admin_dashboard_stats`, `admin_reports`, `admin_today_schedule`, `admin_set_appointment_status`, `admin_bulk_confirm_appointments`, `admin_reschedule_appointment`, `admin_create_walk_in`, `admin_adjust_inventory`, `admin_create_bill`, `admin_record_payment`, `get_patient_details` | admins | Staff dashboard & Dr. Quack operational RPCs |
+| `admin_dashboard_stats`, `admin_reports`, `admin_today_schedule`, `admin_set_appointment_status`, `admin_bulk_confirm_appointments`, `admin_reschedule_appointment`, `admin_create_walk_in`, `admin_adjust_inventory`, `admin_create_bill`, `admin_record_payment`, `get_patient_details` | admins | Staff dashboard & Robi operational RPCs |
 
 ### Privacy note
 
@@ -158,9 +158,9 @@ also lets anyone test whether an email is registered (Supabase rate limits
 apply). To hide it, make `explainLoginFailure` in `pages/login.js` return
 "Email or password is incorrect" for every failure.
 
-## AI assistant (Dr. Quack)
+## AI assistant (Robi)
 
-DentaCare has one assistant, **Dr. Quack**, with one chat interface and one
+DentaCare has one assistant, **Robi**, with one chat interface and one
 Edge Function. The signed-in user's Supabase role picks the mode:
 
 | Role | Mode | Can do |
@@ -207,8 +207,8 @@ Postgres RLS: assistant_conversations / assistant_messages scoped to
   applies, but the server re-resolves the role on every request and RLS
   checks every query.
 - **Staff dashboard.** `admin.js` calls `attachStaffWorkspace()` to lend
-  Dr. Quack its live data (offline answers), its "Ask Dr. Quack" button and
-  the Dr. Quack view, where the same panel docks in place.
+  Robi its live data (offline answers), its "Ask Robi" button and
+  the Robi view, where the same panel docks in place.
 - **Opening it from a page.** Dispatch `dentacare:open-dr-quack` with an
   optional `detail.prompt`; mark the button `data-dr-quack-open`.
 - **Text or voice.** A Text / Voice switch above the composer picks how to

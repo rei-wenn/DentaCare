@@ -1785,7 +1785,7 @@ button.email-status--failed:hover {
    Clinic desk: the shell and Today.
    Top bar = brand, every section as a pill (teal when current), tools.
    Today = greeting with what needs you, four week figures, then the
-   desk grid: Day so far, Today's visits, Dr. Quack, chair time,
+   desk grid: Day so far, Today's visits, Robi, chair time,
    treatments, stock alerts. White cards on pale blue, shadow only.
    ===================================================================== */
 body.staff-app ::selection {
@@ -1991,8 +1991,8 @@ body.staff-app textarea {
   display: none;
 }
 .desk-quack .quack-avatar {
-  width: 2rem;
-  height: 2rem;
+  width: 2.4rem;
+  height: 2.4rem;
 }
 .desk-link:focus-visible,
 .desk-brand:focus-visible,
@@ -2740,7 +2740,7 @@ body.staff-app textarea {
   padding: 0.75rem 0.5rem;
 }
 
-/* Dr. Quack card: deep teal, the tooth orb glowing at its heart */
+/* Robi card: deep teal, the tooth orb glowing at its heart */
 .quack-card {
   position: relative;
   align-items: center;
@@ -2773,13 +2773,13 @@ body.staff-app textarea {
   font-size: 0.75rem;
   font-weight: 600;
 }
-/* Dr. Quack's tooth orb (dr-quack-orb.js), glowing on the deep teal. Its
+/* Robi's tooth orb (dr-quack-orb.js), glowing on the deep teal. Its
    light turns, speeds up and breathes in dr-quack.css. */
 .quack-orb {
   margin-top: auto;
   display: grid;
   place-items: center;
-  width: 8.5rem;
+  width: 10rem;
   aspect-ratio: 1;
 }
 .quack-orb-face {

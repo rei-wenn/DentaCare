@@ -1,4 +1,4 @@
-// Dr. Quack speaks in one voice only, "Jarvis": a British English male voice
+// Robi speaks in one voice only, "Jarvis": a British English male voice
 // from the browser's own speech engine (never server audio), pitch 0.88 and
 // rate 1.06, kept for every message, with the text still revealed word by word.
 import test from 'node:test';

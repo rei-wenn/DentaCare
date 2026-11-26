@@ -77,7 +77,7 @@ Completes the remaining `.impeccable` critique items and exposes full clinic ope
 - **Today's Schedule "Now" Indicator:** Highlight the current Manila time slot in Today's Schedule and auto-badge the immediate next patient.
 - **Safer Action Ergonomics:** Make the single contextual primary transition (`Confirm` for pending, `Complete` for confirmed) a prominent `44px` button; place destructive actions (`Cancel`, `No-show`) inside an accessible overflow menu (`⋯`) + `<dialog id="confirmDialog">` with an optional **cancellation reason** input (included in the patient's email!).
 - **5-Second Undo Toast:** After non-terminal or reversible transitions, show `"Marked confirmed — Email queued [Undo]"` (delays email dispatch by 5s or sends update cleanly on undo).
-- **Power-User Productivity:** Bulk-select checkboxes + `"Confirm Selected"` action for pending visits; column sorting; pagination (`Load more` / page controls instead of hardcoded 50/100 caps); keyboard shortcuts (`/` to search, `R` to refresh, `Q` to toggle Dr. Quack drawer).
+- **Power-User Productivity:** Bulk-select checkboxes + `"Confirm Selected"` action for pending visits; column sorting; pagination (`Load more` / page controls instead of hardcoded 50/100 caps); keyboard shortcuts (`/` to search, `R` to refresh, `Q` to toggle Robi drawer).
 - **Email Delivery Visibility:** Small status icon/tooltip on each appointment row (`Email sent 09:12` / `Delivery failed — Retry`).
 
 ### Missing Operational Modules Wired to Atomic RPCs
@@ -89,7 +89,7 @@ Completes the remaining `.impeccable` critique items and exposes full clinic ope
 | **Bills & Payments (`#bills`)** | **"+ Create Bill"** drawer (linked to patient/appointment), **"Record Payment"** modal (Cash / GCash / Card / Bank Transfer + reference number), filter by `Unpaid` / `Partial` / `Paid` / `Cancelled`, printable receipt view. |
 | **Stock (`#stock`)** | Add **`expiry_date`**, **`category`**, and **`supplier`** inputs to the Add/Edit item drawer; adjust quantity via atomic RPC with **reason/action** (`stock_in`, `stock_out`, `waste`, `adjustment`) and an expandable **Stock Movement Log** (`inventory_logs`). |
 | **Analytics (`#analytics`)** | Switch revenue charts from estimated `FALLBACK_PRICES` to real `payments` & `billing` aggregates (via `admin_reports` RPC), add CSV export button. |
-| **Dr. Quack Integration** | Persistent **"Ask Dr. Quack"** white duck button in `.admin-top-tools` opening a right-hand slide-over drawer + full-screen `#view-dr-quack` sidebar view (detailed in Plan 06). |
+| **Robi Integration** | Persistent **"Ask Robi"** white duck button in `.admin-top-tools` opening a right-hand slide-over drawer + full-screen `#view-dr-quack` sidebar view (detailed in Plan 06). |
 
 ---
 
@@ -112,7 +112,7 @@ frontend/
 │   ├── reset-password.html          [NEW] Forgot/reset password flow
 │   └── portal.html                  [NEW] Patient portal (visits, records, bills, prefs)
 ├── admin/
-│   ├── index.html                   [UPDATED] Full ops drawers + Dr. Quack trigger/view
+│   ├── index.html                   [UPDATED] Full ops drawers + Robi trigger/view
 │   └── patient.html                 [UPDATED] Medical records + real billing ledger
 └── assets/
     ├── css/
@@ -151,7 +151,7 @@ frontend/
 
 ### Refactoring & Test Guardrails
 - **Split `admin.js`:** `admin.js` is already ~1,900 lines; extract billing, stock, walk-in, and patient-record controllers into dedicated ES modules (`admin-billing.js`, `admin-stock.js`, `admin-records.js`) imported by `admin.js`.
-- **Single-Fetch State Store in Admin:** Replace duplicate queries in `initDashboard()` + `loadExtras()` with a lightweight shared `adminStore` so Overview, Appointments, Patients, and Dr. Quack share fresh data without redundant round-trips.
+- **Single-Fetch State Store in Admin:** Replace duplicate queries in `initDashboard()` + `loadExtras()` with a lightweight shared `adminStore` so Overview, Appointments, Patients, and Robi share fresh data without redundant round-trips.
 - **Automated Verification (`tests/`):**
   - Extend `tests/dom-contract.test.js` for `portal.html`, `reset-password.html`, and new admin drawers.
   - Maintain `tests/css-quality.test.js` (`>= 0.75rem`) and `tests/api-and-security.test.js` (zero `alert`/`confirm`, zero `.innerHTML =` in admin/AI renderers, verified image paths).

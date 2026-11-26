@@ -22,7 +22,7 @@ type Dentist = { id: string; full_name: string; specialization?: string | null; 
 
 /** True when the message asks which dentists are in on a day (today when none is named). */
 export function isRosterQuestion(message: string): boolean {
-  const q = message.toLowerCase().replace(/\bdr\.? ?quack\b/g, ' ');
+  const q = message.toLowerCase().replace(/\brobi\b/g, ' ');
   return ROSTER_DAY_RE.test(q) && ON_DUTY_RE.test(q) && !OPEN_TIMES_RE.test(q);
 }
 
@@ -86,7 +86,7 @@ export function rosterReply(
   now: Date = new Date()
 ): { reply: string; richCards: RichCard[] } | null {
   if (!isRosterQuestion(message)) return null;
-  const q = message.toLowerCase().replace(/\bdr\.? ?quack\b/g, ' ');
+  const q = message.toLowerCase().replace(/\brobi\b/g, ' ');
   if (!dentists.some((d) => Array.isArray(d.schedules) && d.schedules.length)) return null;
   const askedName = dentistNameInQuestion(q);
   const found = askedName ? findDentistsByName(dentists, askedName) : [];

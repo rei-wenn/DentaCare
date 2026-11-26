@@ -1,4 +1,4 @@
-// How the DentaCare website works, for Dr. Quack: creating an account,
+// How the DentaCare website works, for Robi: creating an account,
 // logging in, resetting a password, booking, and what the Patient Portal
 // holds. Every answer here is taken from the website's own pages (sign-up,
 // log-in, reset-password, complete-profile, booking and portal), so "How can

@@ -1,4 +1,4 @@
-// Dr. Quack (patient mode) — guest/patient role handler for the unified assistant.
+// Robi (patient mode) — guest/patient role handler for the unified assistant.
 // index.ts has already verified the caller, resolved the role (guest or
 // patient) and checked that "chat" is an allowed action for it. Guests only
 // see public tools; personal tools additionally require a signed-in caller
@@ -297,7 +297,7 @@ export function staffOnlyRefusal(message: string, role: 'guest' | 'patient'): st
 const PAIN_RE = /pain|ache|hurt|swell|swollen|fever|bleed|trauma|knocked|can'?t (breathe|swallow)|emergency/;
 
 // Whole-message small talk only: "Hi, what are your hours?" is a question and goes to the model.
-const TAIL = String.raw`[\s,!.]*(there|po|doc|dr\.? ?quack)?[\s,!.?]*$`;
+const TAIL = String.raw`[\s,!.]*(there|po|doc|robi)?[\s,!.?]*$`;
 const THANKS_RE = new RegExp(String.raw`^(thanks|thank you|ty|salamat|thx)\b[\s,!.]*(so much|a lot)?` + TAIL);
 const HOW_ARE_YOU_RE = new RegExp(String.raw`^(how are you|how'?s it going|kumusta ka)( doing)?( today)?` + TAIL);
 const WHO_ARE_YOU_RE = new RegExp(
@@ -323,8 +323,8 @@ export function smallTalkReply(
   if (greeting && !rest) {
     // Mid-conversation, a greeting gets a greeting back, not the introduction again.
     if (alreadyTalking) return `${greeting}${hi}! What can I help you with?`;
-    // What Dr. Quack can do is told only when asked ("What can you do?").
-    return `${greeting}${hi}! I'm Dr. Quack, the clinic's virtual front desk. What can I do for you?`;
+    // What Robi can do is told only when asked ("What can you do?").
+    return `${greeting}${hi}! I'm Robi, the clinic's virtual front desk. What can I do for you?`;
   }
   // "Hello good evening, how are you?": the greeting back, then the small talk.
   const greet = (reply: string) => (greeting ? withGreeting(reply, `${greeting}${hi}`) : reply);
@@ -332,7 +332,7 @@ export function smallTalkReply(
   if (HOW_ARE_YOU_RE.test(rest)) return greet("I'm doing great, thanks for asking! Ready to help. What do you need today?");
   if (WHO_ARE_YOU_RE.test(rest)) {
     return greet(
-      "I'm Dr. Quack, DentaCare's virtual front desk. I can explain treatments and prices, share clinic hours, check open times, and for signed-in patients, look up visits, bills and records or help book, move or cancel a visit."
+      "I'm Robi, DentaCare's virtual front desk. I can explain treatments and prices, share clinic hours, check open times, and for signed-in patients, look up visits, bills and records or help book, move or cancel a visit."
     );
   }
   if (BYE_RE.test(rest)) return 'Take care, and keep smiling!';
@@ -364,7 +364,7 @@ async function offlineReply(
   if (PAIN_RE.test(q)) {
     return {
       reply:
-        "I'm really sorry you're in discomfort. I'm Dr. Quack, an AI assistant (not a dentist), so I can't diagnose or prescribe. For now, rinse gently with lukewarm water and avoid chewing on that side. If you have trouble breathing or swallowing, heavy bleeding, a high fever, or swelling that's spreading, please get emergency care right away. Otherwise, let's get you seen soon: book our earliest check-up or call the front desk.",
+        "I'm really sorry you're in discomfort. I'm Robi, an AI assistant (not a dentist), so I can't diagnose or prescribe. For now, rinse gently with lukewarm water and avoid chewing on that side. If you have trouble breathing or swallowing, heavy bleeding, a high fever, or swelling that's spreading, please get emergency care right away. Otherwise, let's get you seen soon: book our earliest check-up or call the front desk.",
       richCards: [
         { type: 'cta', label: 'Book an urgent check-up', href: 'pages/appointment.html' },
         { type: 'cta', label: 'Contact the front desk', href: 'pages/contact.html' },
@@ -378,7 +378,7 @@ async function offlineReply(
   }
   if (/who are you\b|what (can|do) you do\b|what are you\b/.test(q)) {
     return {
-      reply: "I'm Dr. Quack, DentaCare's virtual front desk. I can explain treatments and prices, share clinic hours, check open times, and for signed-in patients, look up visits, bills and records or help book, move or cancel a visit.",
+      reply: "I'm Robi, DentaCare's virtual front desk. I can explain treatments and prices, share clinic hours, check open times, and for signed-in patients, look up visits, bills and records or help book, move or cancel a visit.",
       richCards: [],
     };
   }
@@ -518,7 +518,7 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
         executePatientTool({ toolName, args, userClient, caller, confirmationToken: null, secret: ctx.confirmationSecret })
       );
 
-  // Over the per-minute limit, Dr. Quack keeps answering from the offline
+  // Over the per-minute limit, Robi keeps answering from the offline
   // replies (live clinic data, no model) instead of refusing. Only far past
   // it (someone hammering the endpoint) is the request turned away.
   const bucketKey = caller.user ? `assistant:${role}:${caller.user.id}` : `assistant:guest:${guestHash}`;

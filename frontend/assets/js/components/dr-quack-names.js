@@ -1,5 +1,5 @@
 // Dentist names as people actually type or say them: "dr kasal me" is
-// Dr. Casalme, "Montalvo" is Montalbo. Used by Dr. Quack's offline answers
+// Dr. Casalme, "Montalvo" is Montalbo. Used by Robi's offline answers
 // (the same matching runs in the dr-quack Edge Function's lookups.ts).
 import { dentistShortName } from '../core/format.js';
 
@@ -64,7 +64,7 @@ export function findDentistsByName(dentists = [], query = '', { wholeQuery = fal
 }
 
 const NOT_A_NAME = new Set(
-  'is are was were be the a an of for to in on at and or who what which that this can could do does did will would should may might i you me my we our your here there quack available free near open working today tomorrow'.split(
+  'is are was were be the a an of for to in on at and or who what which that this can could do does did will would should may might i you me my we our your here there robi available free near open working today tomorrow'.split(
     ' '
   )
 );

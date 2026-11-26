@@ -1,4 +1,4 @@
-// Hands-free "Hi Dr. Quack": with the switch on, saying the call opens the
+// Hands-free "Hi Robi": with the switch on, saying the call opens the
 // chat and answers, with no click. These tests drive the background listener
 // with a fake browser recogniser.
 import test from 'node:test';
@@ -7,12 +7,12 @@ import assert from 'node:assert/strict';
 import { createWakeListener, findWakeCall } from '../frontend/assets/js/components/dr-quack-wake.js';
 
 test('finds the call, and whatever was asked straight after it', () => {
-  assert.equal(findWakeCall('hi doctor quack'), 'Hi Dr. Quack');
-  assert.equal(findWakeCall('um so hey dr quack what are your hours'), 'Hey Dr. Quack what are your hours');
-  assert.equal(findWakeCall('Good morning Dr. Quack'), 'Good morning Dr. Quack');
-  assert.equal(findWakeCall('hello there dock quack'), 'Hello there Dr. Quack');
-  // Talking about Dr. Quack, or Dr. Quack's own voice, is not a call.
-  for (const heard of ['I asked Dr. Quack yesterday', "Hi! I'm Dr. Quack, DentaCare's front desk", 'Dr. Quack', 'hi there', '']) {
+  assert.equal(findWakeCall('hi robbie'), 'Hi Robi');
+  assert.equal(findWakeCall('um so hey roby what are your hours'), 'Hey Robi what are your hours');
+  assert.equal(findWakeCall('Good morning Robi'), 'Good morning Robi');
+  assert.equal(findWakeCall('hello there rowby'), 'Hello there Robi');
+  // Talking about Robi, or Robi's own voice, is not a call.
+  for (const heard of ['I asked Robi yesterday', "Hi! I'm Robi, DentaCare's front desk", 'Robi', 'hi there', '']) {
     assert.equal(findWakeCall(heard), null, heard);
   }
 });
@@ -66,7 +66,7 @@ function fakeBrowser() {
   };
 }
 
-test('"Hi Dr. Quack" wakes it at once, then it holds off until the chat resumes it', (t) => {
+test('"Hi Robi" wakes it at once, then it holds off until the chat resumes it', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const browser = fakeBrowser();
   try {
@@ -74,10 +74,10 @@ test('"Hi Dr. Quack" wakes it at once, then it holds off until the chat resumes 
     const wake = createWakeListener({ onWake: (text) => calls.push(text) });
     wake.start();
     assert.equal(browser.live().length, 1, 'the mic opens in the background');
-    browser.live()[0].say('hi doctor quack');
+    browser.live()[0].say('hi robbie');
     t.mock.timers.tick(400);
-    assert.deepEqual(calls, ['Hi Dr. Quack']);
-    // The chat answers out loud now: nothing listens, so Dr. Quack never hears himself.
+    assert.deepEqual(calls, ['Hi Robi']);
+    // The chat answers out loud now: nothing listens, so Robi never hears himself.
     t.mock.timers.tick(5000);
     assert.equal(browser.live().length, 0);
     wake.resume();
@@ -96,13 +96,13 @@ test('a question asked with the call waits for the person to finish', (t) => {
     const wake = createWakeListener({ onWake: (text) => calls.push(text) });
     wake.start();
     const rec = browser.live()[0];
-    rec.say('hey dr quack');
+    rec.say('hey robie');
     t.mock.timers.tick(200);
     rec.say('what time do you open on Saturday', false);
     t.mock.timers.tick(1500);
     assert.deepEqual(calls, [], 'still talking');
     t.mock.timers.tick(700);
-    assert.deepEqual(calls, ['Hey Dr. Quack what time do you open on Saturday']);
+    assert.deepEqual(calls, ['Hey Robi what time do you open on Saturday']);
   } finally {
     browser.cleanup();
   }
@@ -115,7 +115,7 @@ test('ordinary talk near the computer never opens the chat', (t) => {
     const calls = [];
     const wake = createWakeListener({ onWake: (text) => calls.push(text) });
     wake.start();
-    browser.live()[0].say('my dentist is Dr. Casalme and I like Dr. Quack');
+    browser.live()[0].say('my dentist is Dr. Casalme and I like Robi');
     t.mock.timers.tick(5000);
     assert.deepEqual(calls, []);
     wake.stop();

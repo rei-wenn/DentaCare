@@ -1,4 +1,4 @@
-// Provider-neutral LLM client used by the Dr. Quack assistant.
+// Provider-neutral LLM client used by the Robi assistant.
 //
 // Uses the Gemini Interactions API (`POST /v1/interactions`) by default with
 // real-time SSE token streaming (`step.delta`) and multi-turn function calling,

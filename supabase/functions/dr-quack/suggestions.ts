@@ -1,5 +1,5 @@
 // Shared streaming status labels, website page-context sanitizer, and
-// role-aware follow-up suggestion chips for Dr. Quack.
+// role-aware follow-up suggestion chips for Robi.
 import type { AssistantRole } from './roles.ts';
 
 export type SuggestionChip = {

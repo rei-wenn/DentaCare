@@ -1,6 +1,6 @@
 // Enriched Service details modal (index.html, pages/services.html).
 // Shows semantic photo, duration, live next 3 open slots across active
-// dentists via get_available_slots, and an "Ask Dr. Quack" CTA.
+// dentists via get_available_slots, and an "Ask Robi" CTA.
 // With #modalDetails (services page) it also shows what the treatment is for,
 // what happens, its benefits and general information; with only #modalSteps
 // (home page) it shows the steps alone.

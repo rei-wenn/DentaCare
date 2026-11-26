@@ -88,7 +88,7 @@ test('Tooth orb: past replies get a still orb; live ones move', () => {
   assert.match(css, /\.dq-orb--static,\s*\.dq-orb--static \*\s*\{\s*animation: none !important;/);
 });
 
-test('Tooth orb: every Dr. Quack face is the orb, not the duck', () => {
+test('Tooth orb: every Robi face is the orb, not the duck', () => {
   const src = fs.readFileSync(path.resolve('frontend/assets/js/components/dr-quack.js'), 'utf8');
   assert.doesNotMatch(src, /createDuckSvg\(/, 'dr-quack.js still draws a duck');
   assert.match(src, /mountOrb/);
@@ -109,8 +109,42 @@ test('Tooth orb: stylesheet turns the light and stills it under reduced motion',
   for (const keyframes of ['dqOrbSpin', 'dqOrbBreathe', 'dqOrbCore', 'dqOrbSpark']) {
     assert.ok(css.includes(`@keyframes ${keyframes} `), `dr-quack.css is missing @keyframes ${keyframes}`);
   }
-  // "Ask Dr. Quack" shows on hover and keyboard focus.
+  // "Ask Robi" shows on hover and keyboard focus.
   assert.match(css, /\.dq-fab:is\(:hover, :focus-visible\) \.dq-fab-text/);
   const blocks = css.split('@media (prefers-reduced-motion: reduce)').slice(1);
   assert.ok(blocks.some((b) => b.includes('.dq-orb *') && /animation:\s*none !important/.test(b)));
+});
+
+function findNode(node, match) {
+  if (match(node)) return node;
+  for (const child of node.children || []) {
+    const hit = findNode(child, match);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+test('Tooth orb: the glow behind the tooth is soft blue, never a white wash', () => {
+  const svg = createToothOrb(fakeDoc);
+  const halo = findNode(svg, (n) => n.tag === 'radialGradient' && /^dq-orb-halo/.test(n.attrs.id || ''));
+  assert.ok(halo, 'no halo gradient');
+  const stops = halo.children.map((s) => ({ color: s.attrs['stop-color'].toLowerCase(), opacity: Number(s.attrs['stop-opacity']) }));
+  // Clear in the middle, so the white tooth is never washed out.
+  assert.equal(stops[0].opacity, 0);
+  for (const { color, opacity } of stops) {
+    assert.ok(opacity <= 0.25, `halo stop too strong: ${color} at ${opacity}`);
+    assert.doesNotMatch(color, /^#(fff|ffffff|e6f9ff)$/, 'halo has a white stop');
+  }
+});
+
+test('Robi panel: frosted glass with a blue glow on its sides, and a bigger orb', () => {
+  const css = fs.readFileSync(path.resolve('frontend/assets/css/components/dr-quack.css'), 'utf8');
+  const panel = css.slice(css.indexOf('/* ---------- Panel shell'), css.indexOf('.dq-panel[hidden]'));
+  assert.match(panel, /backdrop-filter: blur\(\d+px\)/);
+  assert.match(panel, /-12px 0 34px -16px rgba\(var\(--dq-glow\)/, 'no glow on the left side');
+  assert.match(panel, /12px 0 34px -16px rgba\(var\(--dq-glow\)/, 'no glow on the right side');
+  // Solid again where blur is missing or less transparency is asked for.
+  assert.match(css, /@supports not \(\(backdrop-filter: blur\(1px\)\)/);
+  assert.match(css, /@media \(prefers-reduced-transparency: reduce\)/);
+  assert.match(css, /--dq-orb: 96px;/);
 });

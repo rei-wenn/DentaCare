@@ -93,7 +93,7 @@ test('offline replies: the screenshot question gets dentists, and greetings come
   assert.match(reply, /Dr\. Bianca De Guzman/);
   assert.doesNotMatch(reply, /pesos/);
 
-  assert.match(await askOffline('Hello good evening'), /^Hello, good evening! I'm Dr\. Quack/);
+  assert.match(await askOffline('Hello good evening'), /^Hello, good evening! I'm Robi/);
   assert.match(await askOffline('Hello good evening, who is in today?'), /^Hello, good evening! Today \(/);
   assert.match(await askOffline('Good evening po, how much are braces?'), /^Good evening! /);
 });

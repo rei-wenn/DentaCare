@@ -1,4 +1,4 @@
-// Role registry for Dr. Quack, DentaCare's single AI assistant.
+// Role registry for Robi, DentaCare's single AI assistant.
 //
 // One endpoint, one chat interface, three server-resolved roles. The caller's
 // role always comes from Supabase (the JWT's user + profiles.role, which
@@ -75,7 +75,7 @@ export const ASSISTANT_PERSONAS: Readonly<Record<AssistantRole, AssistantPersona
   guest: {
     role: 'guest',
     mode: 'patient',
-    name: 'Dr. Quack',
+    name: 'Robi',
     audience: 'Website visitors',
     actions: ['session', 'chat', 'transcribe', 'speak'],
     tools: [...PUBLIC_TOOLS],
@@ -86,7 +86,7 @@ export const ASSISTANT_PERSONAS: Readonly<Record<AssistantRole, AssistantPersona
   patient: {
     role: 'patient',
     mode: 'patient',
-    name: 'Dr. Quack',
+    name: 'Robi',
     audience: 'Signed-in patients',
     actions: ['session', 'chat', 'transcribe', 'speak'],
     tools: [...PUBLIC_TOOLS, ...PATIENT_TOOLS],
@@ -97,7 +97,7 @@ export const ASSISTANT_PERSONAS: Readonly<Record<AssistantRole, AssistantPersona
   admin: {
     role: 'admin',
     mode: 'staff',
-    name: 'Dr. Quack',
+    name: 'Robi',
     audience: 'Clinic staff',
     actions: ['session', 'chat', 'plan', 'approve', 'runs', 'transcribe', 'speak'],
     tools: [...DR_QUACK_TOOL_NAMES],

@@ -169,7 +169,7 @@ test('Rate limit: hashes identifiers cleanly and enforces sliding window cap', a
   assert.equal(rAfterWindow.count, 1);
 });
 
-test('CORS: every header the Dr. Quack client sends is allowed by the preflight', async () => {
+test('CORS: every header the Robi client sends is allowed by the preflight', async () => {
   const { getCorsHeaders } = await import('../../supabase/functions/_shared/cors.ts');
   const clientSrc = await import('node:fs').then((fs) =>
     fs.readFileSync(new URL('../../frontend/assets/js/components/dr-quack-client.js', import.meta.url), 'utf8')

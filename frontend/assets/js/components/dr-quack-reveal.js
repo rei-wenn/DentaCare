@@ -1,5 +1,5 @@
 // Voice mode: a reply's text is typed out word by word, behind a caret, as
-// Dr. Quack says it, the way a live voice assistant does, instead of the
+// Robi says it, the way a live voice assistant does, instead of the
 // whole block at once.
 //
 // The bubble is rendered in full first (bold, lists and all), then each word

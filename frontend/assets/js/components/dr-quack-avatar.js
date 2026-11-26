@@ -1,4 +1,4 @@
-// Dr. Quack's live faces: the moods and voice states they show, and the poke
+// Robi's live faces: the moods and voice states they show, and the poke
 // a click gets back. The face itself is the tooth orb (dr-quack-orb.js),
 // drawn once per slot; mood and voice only set data attributes on the slot,
 // which dr-quack.css turns into faster light or the amber "needs you" ring.

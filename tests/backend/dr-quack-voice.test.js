@@ -1,4 +1,4 @@
-// Dr. Quack hybrid voice + text: the channel is validated, voice replies are
+// Robi hybrid voice + text: the channel is validated, voice replies are
 // written to be heard (role-aware prompt + speakable `speech`), the channel is
 // stored with each message, and voice never widens what a role can do.
 import test from 'node:test';

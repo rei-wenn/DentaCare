@@ -1,4 +1,4 @@
-// Dr. Quack: DentaCare's one AI assistant: one Edge Function, one chat interface.
+// Robi: DentaCare's one AI assistant: one Edge Function, one chat interface.
 //
 //   POST /dr-quack            { message, history?, conversationId?, role?, channel?, pageContext?, stream? }
 //   POST /dr-quack            { toolCall: { name, args, confirmationToken? } }   (patient)

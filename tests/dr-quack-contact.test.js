@@ -1,4 +1,4 @@
-// Clinic details: Dr. Quack answers only the detail asked for. "What is the
+// Clinic details: Robi answers only the detail asked for. "What is the
 // contact?" gets the phone and email, not the address and opening hours.
 import test from 'node:test';
 import assert from 'node:assert/strict';

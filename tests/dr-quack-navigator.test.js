@@ -1,4 +1,4 @@
-// Dr. Quack's eyes and hands: plain requests ("go to the services page",
+// Robi's eyes and hands: plain requests ("go to the services page",
 // "open the FAQ", "scroll to the top") become exact moves, questions stay
 // questions, and the conversation is handed over to the next page.
 import test from 'node:test';
@@ -27,7 +27,7 @@ test('"go to the services page" and its everyday variants move to that page', ()
     'go to the services page',
     'Go to services',
     'Can you please take me to the services page?',
-    'Dr. Quack, open the services page',
+    'Robi, open the services page',
     'I want to go to the treatments page',
     'show me the services page',
     'services page',
@@ -149,7 +149,7 @@ test('page paths map to their pages (the dashboard is not the home page)', () =>
   assert.equal(pageKeyFromPath('/admin/patient.html'), null);
 });
 
-test('the server and browser agree on every page and view Dr. Quack can open', () => {
+test('the server and browser agree on every page and view Robi can open', () => {
   assert.deepEqual([...PATIENT_NAV_PAGE_KEYS].sort(), Object.keys(SITE_PAGE_LABELS).sort());
   for (const key of PATIENT_NAV_PAGE_KEYS) assert.equal(pageByKey(key).label, SITE_PAGE_LABELS[key], key);
   assert.deepEqual([...STAFF_VIEW_KEYS].sort(), Object.keys(STAFF_VIEW_LABELS).sort());

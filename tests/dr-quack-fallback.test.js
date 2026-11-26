@@ -1,4 +1,4 @@
-// The widget's offline answers (used when the Dr. Quack function can't be
+// The widget's offline answers (used when the Robi function can't be
 // reached) must follow the question: a named dentist or treatment is found
 // from the text, and generic words don't pick a treatment.
 import test from 'node:test';
@@ -53,7 +53,7 @@ test('offline fallback: misheard dentist names are found, unknown ones get the t
   assert.equal(asked, 'kasal me');
   assert.deepEqual(findDentistsByName(team, asked).map((d) => d.id), ['j']);
   assert.deepEqual(findDentistsByName(team, 'strange'), []);
-  assert.equal(dentistNameInQuestion('can dr quack help me?'), null);
+  assert.equal(dentistNameInQuestion('can robi help me?'), null);
   assert.match(unknownDentistReply(team.map((d) => d.full_name)), /^I couldn't find a dentist by that name\. Our current dentists are Dr\. Bianca A\. Montalbo, Dr\. Jade Jagger Casalme and Dr\. Rheywen M\. De Guzman\.$/);
 });
 
@@ -71,7 +71,7 @@ test('mic: misheard dentist names get their real spelling, everything else is le
   assert.equal(fix('book with doctor montalvo tomorrow please'), 'book with Dr. Montalbo tomorrow please');
   assert.equal(fix('is dr de guzman free on friday'), 'is dr de guzman free on friday');
   assert.equal(fix('dr bianca'), 'dr bianca');
-  assert.equal(fix('can dr quack help'), 'can dr quack help');
+  assert.equal(fix('can robi help'), 'can robi help');
   assert.equal(fix('who is dr strange'), 'who is dr strange');
   assert.equal(correctDentistNames('dr kasal me', []), 'dr kasal me');
 });

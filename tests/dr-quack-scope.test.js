@@ -1,4 +1,4 @@
-// Dr. Quack has two jobs: the patient front desk and the staff copilot. Each
+// Robi has two jobs: the patient front desk and the staff copilot. Each
 // one refuses the other's work (and off-topic asks) instead of falling back to
 // a generic menu, even before clinic or dashboard data has loaded.
 import test from 'node:test';

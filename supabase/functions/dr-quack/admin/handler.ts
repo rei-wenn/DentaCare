@@ -1,4 +1,4 @@
-// Dr. Quack (staff mode) — admin role handler for the unified assistant.
+// Robi (staff mode) — admin role handler for the unified assistant.
 // index.ts has already resolved the caller's role from Supabase; this module
 // re-checks it (defence in depth) and every read/write below runs through the
 // caller's own JWT, so RLS (is_admin()) applies to every query it makes.

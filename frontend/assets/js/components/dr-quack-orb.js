@@ -1,7 +1,7 @@
-// Dr. Quack's face: a glossy white molar inside a ring of glowing blue light,
+// Robi's face: a glossy white molar inside a ring of glowing blue light,
 // drawn as one inline SVG with createElementNS only. It is the launcher, the
 // chat header, the welcome card, every reply's avatar, the staff dashboard's
-// top-bar button and its Dr. Quack card.
+// top-bar button and its Robi card.
 //
 // The ring is two twisted ribbons of thin lines (blue and cyan) that pinch
 // together at nodes and bulge apart between them, so it reads as woven light.
@@ -10,9 +10,9 @@
 // it. All motion lives in dr-quack.css ("Tooth orb"); this file only draws.
 //
 //   .dq-orb                      the <svg>, 100×100
-//     .dq-orb-halo               soft cyan glow behind everything (pulses)
+//     .dq-orb-halo               soft blue band behind the ring (pulses)
 //     .dq-orb-rings              glow filter, static
-//       .dq-orb-boost            spins fast only while Dr. Quack is busy
+//       .dq-orb-boost            spins fast only while Robi is busy
 //         .dq-orb-ring--cyan     turns anticlockwise
 //         .dq-orb-ring--blue     turns clockwise
 //     .dq-orb-orbit--back        the far half of the tilted orbit
@@ -81,7 +81,7 @@ function orbit(doc, cls, extra = {}) {
     el(doc, 'path', { d: ellipsePath(31.5, 9.2), stroke: url('cyan'), 'stroke-width': 1, 'stroke-opacity': 0.9 }),
     el(doc, 'path', { d: ellipsePath(30, 8), stroke: url('blue'), 'stroke-width': 0.6, 'stroke-opacity': 0.6 }),
     // The spark that runs round the orbit.
-    el(doc, 'path', { class: 'dq-orb-spark', d: ellipsePath(31.5, 9.2), pathLength: 100, stroke: '#e9fdff', 'stroke-width': 1.8, 'stroke-dasharray': '9 91', 'stroke-linecap': 'round', filter: url('glow') })
+    el(doc, 'path', { class: 'dq-orb-spark', d: ellipsePath(31.5, 9.2), pathLength: 100, stroke: '#a8ecff', 'stroke-width': 1.6, 'stroke-dasharray': '9 91', 'stroke-linecap': 'round', filter: url('glow') })
   );
 }
 
@@ -114,7 +114,8 @@ function defs(doc) {
     el(doc, 'linearGradient', { id: idOf('shade'), x1: 0, y1: 0, x2: 1, y2: 0.35 },
       ...stops(doc, [[0, '#7d8f9c', 0], [0.6, '#7d8f9c', 0], [1, '#6e8190', 0.4]])),
     el(doc, 'radialGradient', { id: idOf('halo') },
-      ...stops(doc, [[0, '#ffffff', 0.9], [0.5, '#e6f9ff', 0.6], [0.8, '#3a9bff', 0.28], [1, '#3a7bff', 0]])),
+      // Clear in the middle, so the white tooth is never washed out; blue only behind the ring.
+      ...stops(doc, [[0, '#3a9bff', 0], [0.58, '#3a9bff', 0], [0.78, '#2f8cff', 0.2], [0.9, '#3a7bff', 0.1], [1, '#3a7bff', 0]])),
     el(doc, 'linearGradient', { id: idOf('blue'), x1: 0, y1: 0, x2: 1, y2: 1 },
       ...stops(doc, [[0, '#4d8bff'], [0.5, '#1e3fd6'], [1, '#2fa4f5']])),
     el(doc, 'linearGradient', { id: idOf('cyan'), x1: 1, y1: 0, x2: 0, y2: 1 },
@@ -156,7 +157,7 @@ export function createToothOrb(doc = globalThis.document, opts = {}) {
         ribbon(doc, 'dq-orb-ring--cyan', { r: 39, amp: 6, lines: 5, lobes: 4, phase: Math.PI / 2, stroke: url('cyan'), width: 0.7 }),
         ribbon(doc, 'dq-orb-ring--blue', { r: 39.5, amp: 7, lines: 7, lobes: 4, phase: 0, stroke: url('blue'), width: 0.6 }),
         // The bright circle the ribbons weave round.
-        el(doc, 'circle', { class: 'dq-orb-core', cx: C, cy: C, r: 39.2, fill: 'none', stroke: '#9cf3ff', 'stroke-width': 0.9 })
+        el(doc, 'circle', { class: 'dq-orb-core', cx: C, cy: C, r: 39.2, fill: 'none', stroke: '#5cc8ff', 'stroke-width': 0.8, 'stroke-opacity': 0.8 })
       )
     ),
     orbit(doc, 'dq-orb-orbit--back', { opacity: 0.75 }),

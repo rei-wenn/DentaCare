@@ -1,7 +1,7 @@
-// Dr. Quack's eyes and hands on the website.
+// Robi's eyes and hands on the website.
 //
 // Eyes: scanScreen() reads what the person can see right now (which page,
-// the section in view, the page's headings and the visible text) so Dr. Quack
+// the section in view, the page's headings and the visible text) so Robi
 // can answer "where am I?", "what's on this page?" or "explain this part"
 // from the real screen instead of guessing.
 // Hands: parseNavigationCommand() recognises plain requests such as "go to the
@@ -15,7 +15,7 @@
 import { ROUTES } from '../core/routes.js';
 
 /**
- * Every page Dr. Quack can take someone to. `about` is one exact sentence
+ * Every page Robi can take someone to. `about` is one exact sentence
  * about what is on the page (per role where it differs), said on arrival.
  * `sections` are parts of a page by element id (or a portal tab to select).
  */
@@ -174,7 +174,7 @@ export const STAFF_VIEWS = [
   { key: 'bills', label: 'Bills', aliases: ['bills', 'billing', 'invoices', 'payments', 'unpaid bills'] },
   { key: 'stock', label: 'Stock', aliases: ['stock', 'stocks', 'inventory', 'supplies'] },
   { key: 'analytics', label: 'Analytics', aliases: ['analytics', 'reports', 'insights', 'charts', 'stats', 'statistics', 'trends'] },
-  { key: 'dr-quack', label: 'Dr. Quack', aliases: ['dr quack', 'quack', 'assistant', 'ai assistant', 'copilot', 'dr quack workspace'] },
+  { key: 'dr-quack', label: 'Robi', aliases: ['robi', 'assistant', 'ai assistant', 'copilot', 'robi workspace'] },
 ];
 
 export const STAFF_VIEW_KEYS = STAFF_VIEWS.map((v) => v.key);
@@ -240,11 +240,11 @@ const matchSection = (page, text) => (page?.sections || []).find((s) => s.aliase
 
 // ---------- Understanding a navigation request ----------
 
-// "hey", "Dr. Quack", "can you please", "I want to": what people put before the request.
+// "hey", "Robi", "can you please", "I want to": what people put before the request.
 const LEAD_RE =
-  /^(?:(?:hey|hi|hello|ok|okay|so|um|uh|alright|now|then|and)\s+|dr quack\s+|(?:can|could|would|will) you\s+(?:please\s+)?|please\s+|pls\s+|kindly\s+|i (?:want|need|would like|wanna|d like) (?:you )?to\s+|id like (?:you )?to\s+|let me\s+|lets\s+|let us\s+|just\s+)/;
+  /^(?:(?:hey|hi|hello|ok|okay|so|um|uh|alright|now|then|and)\s+|robi\s+|(?:can|could|would|will) you\s+(?:please\s+)?|please\s+|pls\s+|kindly\s+|i (?:want|need|would like|wanna|d like) (?:you )?to\s+|id like (?:you )?to\s+|let me\s+|lets\s+|let us\s+|just\s+)/;
 // "please", "for me", "now", "thanks": what people put after it.
-const TRAIL_RE = /\s+(?:please|pls|for me|now|right now|thanks|thank you|po|asap|dr quack|then)$/;
+const TRAIL_RE = /\s+(?:please|pls|for me|now|right now|thanks|thank you|po|asap|robi|then)$/;
 
 const BACK_RE =
   /^(?:(?:go|take me|bring me|navigate|head)\s+)?back(?:\s+to\s+(?:the\s+)?(?:previous|last)\s+page|\s+to\s+where\s+i\s+was)?$|^(?:(?:go\s+to|open)\s+)?(?:the\s+)?(?:previous|last)\s+page$/;

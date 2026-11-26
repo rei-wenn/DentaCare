@@ -1,7 +1,7 @@
 // Services page (pages/services.html):
 // - Hydrates all active services via clinic-data.js (with static HTML fallback)
 // - Sort controls (Popular, Duration) + keyword filter
-// - Deep link to Dr. Quack ("Not sure? Ask Dr. Quack")
+// - Deep link to Robi ("Not sure? Ask Robi")
 // - Editorial treatment entries: plate, Marcellus title + duration, description,
 //   "View details" (opens #serviceModal through the plate button) and "Book"
 import { getClinicData } from '../core/clinic-data.js';

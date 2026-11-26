@@ -5,8 +5,8 @@
 
 const HELLO_HEAD_RE = /^(hi|hello|helo|hallo|hey|hiya|yo|kumusta|musta)\b/;
 const TIME_GREETING_HEAD_RE = /^good (morning|afternoon|evening|day)\b/;
-// Words that ride along with a greeting: "hello po", "hi there", "good evening, Dr. Quack".
-const GREETING_FILLER_HEAD_RE = /^(there|po|doc|doctor|everyone|dr\.? ?quack|quack)\b/;
+// Words that ride along with a greeting: "hello po", "hi there", "good evening, Robi".
+const GREETING_FILLER_HEAD_RE = /^(there|po|doc|doctor|everyone|robi)\b/;
 const HELLO_WORDS: Record<string, string> = {
   hi: 'Hi',
   hiya: 'Hi',
@@ -35,7 +35,7 @@ export function splitGreeting(text: string): { greeting: string | null; rest: st
     if (!hello && (m = lower.match(HELLO_HEAD_RE))) hello = m[1];
     else if (!time && (m = lower.match(TIME_GREETING_HEAD_RE))) time = m[1];
     else if ((hello || time) && (m = lower.match(GREETING_FILLER_HEAD_RE))) {
-      // "po", "doc", "Dr. Quack": part of the greeting, not the question.
+      // "po", "doc", "Robi": part of the greeting, not the question.
     } else break;
     rest = rest.slice(m[0].length).replace(/^[\s,!.?~-]+/, '');
   }

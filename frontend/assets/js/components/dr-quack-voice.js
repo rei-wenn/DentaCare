@@ -1,4 +1,4 @@
-// Dr. Quack — speech in and out.
+// Robi — speech in and out.
 //
 //   listen()  speech-to-text. Two engines:
 //             - the browser's recogniser (Web Speech API): live words as you talk;
@@ -152,22 +152,22 @@ export function splitLead(text, minLead = 40) {
 
 // ---------- Transcripts ----------
 
-// How "Dr." and "Dr. Quack" come out of speech recognisers when people say them.
-const DOCTOR_HEARD = String.raw`(?:doctor|docter|doktor|dokter|daktor|dakter|dok|doc|dock|dark|dr)`;
-const QUACK_HEARD = String.raw`(?:qu?ack|quak|quac|kwa+c?k|kuak|cuak|quake|quark|wh?ack|crack|duck|quack)s?`;
-const DR_QUACK_RE = new RegExp(String.raw`\b${DOCTOR_HEARD}\.?\s*-?\s*${QUACK_HEARD}\b`, 'gi');
+// How "Robi" comes out of speech recognisers when people say it:
+// "Robbie", "Roby", "Robie", "Robee", "Rowby"…
+const ROBI_HEARD = String.raw`ro[we]?b+(?:i|ie|y|ee|ey)`;
+const ROBI_RE = new RegExp(String.raw`\b${ROBI_HEARD}\b`, 'gi');
 
 /**
  * Tidies what the recogniser heard so the chat shows what the person said:
- * "doctor quack", "dr quack" or "dock quack" is "Dr. Quack", "dr casalme" is
- * "Dr. Casalme", "doctor" before a name is "Dr.", and "doctor" on its own stays
- * "doctor". Never adds words of its own.
+ * "robbie", "roby" or "rowby" is "Robi", "dr casalme" is "Dr. Casalme",
+ * "doctor" before a name is "Dr.", and "doctor" on its own stays "doctor".
+ * Never adds words of its own.
  */
 export function tidyTranscript(input) {
   let text = String(input ?? '').replace(/\s+/g, ' ').trim();
   if (!text) return '';
   text = text
-    .replace(DR_QUACK_RE, 'Dr. Quack')
+    .replace(ROBI_RE, 'Robi')
     // "Doctor Casalme" / "doktor Casalme": the title before a capitalised name.
     // (No `i` flag: it would let \p{Lu} match lower case too.)
     .replace(/\b[Dd](?:octor|octer|oktor|okter|aktor|akter)\s+(?=\p{Lu})/gu, 'Dr. ')
@@ -180,12 +180,12 @@ export function tidyTranscript(input) {
 }
 
 /**
- * True when the whole message just calls Dr. Quack: "Hi Dr. Quack", "hey
- * doctor quack", "Good morning, Dr. Quack", "Dr. Quack?". Nothing else is
+ * True when the whole message just calls Robi: "Hi Robi", "hey
+ * robbie", "Good morning, Robi", "Robi?". Nothing else is
  * coming, so it is sent (and answered) without the usual pause.
  */
-export function isCallToDrQuack(input) {
-  return /^((hi|hello|helo|hallo|hey|hiya|yo|good (morning|afternoon|evening|day))[\s,!.]+(there[\s,!.]+)?)?dr\. quack[\s,!.?~]*$/i.test(
+export function isCallToRobi(input) {
+  return /^((hi|hello|helo|hallo|hey|hiya|yo|good (morning|afternoon|evening|day))[\s,!.]+(there[\s,!.]+)?)?robi[\s,!.?~]*$/i.test(
     tidyTranscript(input)
   );
 }
@@ -307,7 +307,7 @@ const ERROR_MESSAGES = {
 const SWITCH_TO_RECORDER = new Set(['network', 'service-not-allowed', 'language-not-supported']);
 /** Silence after speech that ends a spoken message. */
 const PAUSE_AFTER_SPEECH_MS = 1500;
-/** Silence after "Hi Dr. Quack" on its own: a call, so answer it at once. */
+/** Silence after "Hi Robi" on its own: a call, so answer it at once. */
 const PAUSE_AFTER_CALL_MS = 350;
 
 function readStickyEngine() {
@@ -418,7 +418,7 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
   // ---------- Speech-to-text ----------
   /**
    * `quietIfSilent`: when nothing is said, stop without an "I didn't catch
-   * that" (used when Dr. Quack opens the mic by himself after a greeting).
+   * that" (used when Robi opens the mic by himself after a greeting).
    */
   function listen({ quietIfSilent = false } = {}) {
     if (listening || transcribing) return true;
@@ -463,14 +463,14 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
       onInterim?.(heard);
       if (keepListening) {
         // Mid-word (interim) waits longer than after a finished phrase, and
-        // "Hi Dr. Quack" on its own hardly waits at all.
+        // "Hi Robi" on its own hardly waits at all.
         clearTimeout(pauseTimer);
         const current = recognition;
         pauseTimer = setTimeout(
           () => {
             if (token === listenToken && current === recognition) current?.stop();
           },
-          isCallToDrQuack(heard) ? PAUSE_AFTER_CALL_MS : interim ? PAUSE_AFTER_SPEECH_MS + 600 : PAUSE_AFTER_SPEECH_MS
+          isCallToRobi(heard) ? PAUSE_AFTER_CALL_MS : interim ? PAUSE_AFTER_SPEECH_MS + 600 : PAUSE_AFTER_SPEECH_MS
         );
       }
     };

@@ -1,4 +1,4 @@
-// Hybrid voice + text for Dr. Quack.
+// Hybrid voice + text for Robi.
 //
 // Chat messages are always text. What the server adds for voice:
 //   - `channel`: 'text' | 'voice', validated here and stored with each message
@@ -139,8 +139,9 @@ export function toSpeechText(input: unknown, maxChars = MAX_SPEECH_CHARS): strin
 }
 
 /**
- * Dr. Quack doesn't quack. Models sometimes copy it from older replies in the
- * history, so strip a standalone "Quack!" while keeping the name "Dr. Quack".
+ * Robi doesn't quack. Saved conversations from when the assistant was called
+ * Dr. Quack can still hold a "Quack!" the model may copy, so strip a
+ * standalone one while keeping a name like "Dr. Quack".
  */
 export function removeDuckNoises(text: string): string {
   return text

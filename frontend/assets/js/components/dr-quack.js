@@ -1,4 +1,4 @@
-// Dr. Quack — DentaCare's one AI assistant (auto-mounted on every page).
+// Robi — DentaCare's one AI assistant (auto-mounted on every page).
 //
 // One chat shell for everyone. The signed-in user's role (from Supabase
 // profiles.role) picks the mode, and each mode brings its own copy, starters,
@@ -19,7 +19,7 @@
 // are tagged channel: 'voice' so replies come back short and spoken. Voice
 // never approves or confirms anything: that always takes a tap on screen.
 //
-// Eyes and hands (dr-quack-navigator.js): Dr. Quack reads the screen the
+// Eyes and hands (dr-quack-navigator.js): Robi reads the screen the
 // person is looking at, so "where am I?" and "explain this part" are answered
 // from the real page, and every message to the assistant carries that scan.
 // "Go to the services page", "open the FAQ", "scroll to the top" move the
@@ -37,7 +37,7 @@ import { createPatientMode } from './dr-quack-patient.js';
 import { renderReply } from './dr-quack-format.js';
 import { prepareWordReveal } from './dr-quack-reveal.js';
 import { createStaffMode } from './dr-quack-staff.js';
-import { createVoiceIO, getSpeechSupport, isCallToDrQuack, listeningLang } from './dr-quack-voice.js';
+import { createVoiceIO, getSpeechSupport, isCallToRobi, listeningLang } from './dr-quack-voice.js';
 import { createWakeListener, wakeSupported, watchMicrophone } from './dr-quack-wake.js';
 import { correctDentistNames } from './dr-quack-names.js';
 import {
@@ -64,7 +64,7 @@ export { DR_QUACK_MOODS, createToothOrb, pokeAvatar, setAvatarVoiceState };
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const MAX_HISTORY_TURNS = 12;
-// Messages re-shown after Dr. Quack moves the person to another page.
+// Messages re-shown after Robi moves the person to another page.
 const MAX_CARRIED_MESSAGES = 16;
 // Long enough to read "Opening the Services page…" before the page changes.
 const NAV_DELAY_MS = 450;
@@ -78,7 +78,17 @@ const capitalize = (text) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const NARROW_QUERY = '(max-width: 640px)';
 const IO_PREFS_KEY = 'dentacare:dr-quack-io';
-// How long the celebration plays before Dr. Quack settles back to idle.
+// A voice conversation, once started, stays on for this tab (and its next
+// pages) until the person ends it.
+const VOICE_LIVE_KEY = 'dentacare:dr-quack-voice-live';
+// Pause before the mic opens again after a reply, so the end of Robi's own
+// voice is never picked up.
+const LIVE_REARM_MS = 450;
+// A mic that keeps closing at once (no speech service, a busy device) backs off up to this.
+const LIVE_MAX_REARM_MS = 8000;
+// Voice errors in a row before the conversation gives up and says why.
+const MAX_LIVE_FAILURES = 3;
+// How long the celebration plays before Robi settles back to idle.
 const CELEBRATE_SETTLE_MS = 3600;
 // "Heads up" is a moment's warning, not a state: it clears by itself (or on the next message).
 const ALERT_SETTLE_MS = 8000;
@@ -102,6 +112,23 @@ function loadIoPrefs() {
   }
 }
 
+function readVoiceLive() {
+  try {
+    return sessionStorage.getItem(VOICE_LIVE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeVoiceLive(on) {
+  try {
+    if (on) sessionStorage.setItem(VOICE_LIVE_KEY, '1');
+    else sessionStorage.removeItem(VOICE_LIVE_KEY);
+  } catch {
+    // Blocked storage: the conversation just ends with the page.
+  }
+}
+
 function saveIoPrefs(prefs) {
   try {
     localStorage.setItem(IO_PREFS_KEY, JSON.stringify(prefs));
@@ -122,6 +149,8 @@ const ICON_PATHS = {
   box: 'M3.5 6.5 10 3l6.5 3.5v7L10 17l-6.5-3.5zM3.5 6.5 10 10l6.5-3.5M10 10v7',
   receipt: 'M5 3h10v14l-2-1.3-1.5 1.3L10 15.7 8.5 17 7 15.7 5 17zM7.5 7h5M7.5 10h5',
   mic: 'M10 2.8a2.6 2.6 0 012.6 2.6v4.1a2.6 2.6 0 01-5.2 0V5.4A2.6 2.6 0 0110 2.8zM5.3 9.4a4.7 4.7 0 009.4 0M10 14.1v3.1M7.4 17.2h5.2',
+  micOff:
+    'M10 2.8a2.6 2.6 0 012.6 2.6v4.1a2.6 2.6 0 01-5.2 0V5.4A2.6 2.6 0 0110 2.8zM5.3 9.4a4.7 4.7 0 009.4 0M10 14.1v3.1M7.4 17.2h5.2M3.5 3.5l13 13',
   keyboard: 'M3 5.5h14v9H3zM6 8.5h.01M8.7 8.5h.01M11.3 8.5h.01M14 8.5h.01M6.5 11.5h7',
   speaker: 'M3.5 7.8h2.8L10 4.6v10.8l-3.7-3.2H3.5zM13.2 7.4a3.6 3.6 0 010 5.2M15.4 5.2a6.7 6.7 0 010 9.6',
   speakerOff: 'M3.5 7.8h2.8L10 4.6v10.8l-3.7-3.2H3.5zM13 8l4 4M17 8l-4 4',
@@ -188,7 +217,7 @@ export function mountDrQuack() {
   const fabMark = node('span', 'dq-fab-mark dq-orb-mark');
   fabMark.append(createToothOrb(document));
   const fabText = node('span', 'dq-fab-text');
-  const fabLabel = node('span', 'dq-fab-label', 'Ask Dr. Quack');
+  const fabLabel = node('span', 'dq-fab-label', 'Ask Robi');
   const fabSub = node('span', 'dq-fab-sub');
   const fabDot = node('span', 'dq-live-dot');
   fabDot.setAttribute('aria-hidden', 'true');
@@ -212,7 +241,7 @@ export function mountDrQuack() {
   headAvatar.append(createToothOrb(document));
   const headText = node('div', 'dq-head-text');
   const titleRow = node('div', 'dq-head-title-row');
-  const headTitle = node('p', 'dq-head-title', 'Dr. Quack');
+  const headTitle = node('p', 'dq-head-title', 'Robi');
   headTitle.id = 'drQuackPanelTitle';
   const status = node('span', 'dq-status');
   const statusDot = node('span', 'dq-live-dot');
@@ -228,11 +257,11 @@ export function mountDrQuack() {
   const newChatBtn = node('button', 'dq-new-chat');
   newChatBtn.type = 'button';
   newChatBtn.append(createIcon('compose', 16), node('span', '', 'New chat'));
-  newChatBtn.setAttribute('aria-label', 'Start a new chat with Dr. Quack');
+  newChatBtn.setAttribute('aria-label', 'Start a new chat with Robi');
   newChatBtn.title = 'New chat';
   const closeBtn = node('button', 'dq-close');
   closeBtn.type = 'button';
-  closeBtn.setAttribute('aria-label', 'Minimize Dr. Quack');
+  closeBtn.setAttribute('aria-label', 'Minimize Robi');
   closeBtn.append(createIcon('minimize', 18));
   headActions.append(newChatBtn, closeBtn);
   head.append(headBrand, headActions);
@@ -241,10 +270,10 @@ export function mountDrQuack() {
   messages.setAttribute('role', 'log');
   messages.setAttribute('aria-live', 'polite');
   messages.setAttribute('aria-relevant', 'additions');
-  messages.setAttribute('aria-label', 'Conversation with Dr. Quack');
+  messages.setAttribute('aria-label', 'Conversation with Robi');
 
   const form = node('form', 'dq-form');
-  const inputLabel = node('label', 'sr-only', 'Message Dr. Quack');
+  const inputLabel = node('label', 'sr-only', 'Message Robi');
   inputLabel.htmlFor = 'drQuackInput';
   const composer = node('div', 'dq-composer');
   const input = document.createElement('input');
@@ -265,7 +294,7 @@ export function mountDrQuack() {
   const ioBar = node('div', 'dq-io-bar');
   const ioSwitch = node('div', 'dq-io-switch');
   ioSwitch.setAttribute('role', 'radiogroup');
-  ioSwitch.setAttribute('aria-label', 'How to talk to Dr. Quack');
+  ioSwitch.setAttribute('aria-label', 'How to talk to Robi');
   const makeIoOption = (value, icon, label) => {
     const btn = node('button', 'dq-io-option');
     btn.type = 'button';
@@ -284,10 +313,18 @@ export function mountDrQuack() {
   stopVoiceBtn.type = 'button';
   stopVoiceBtn.hidden = true;
   stopVoiceBtn.append(createIcon('stop', 14), node('span', '', 'Stop'));
-  stopVoiceBtn.setAttribute('aria-label', 'Stop Dr. Quack talking');
+  stopVoiceBtn.setAttribute('aria-label', 'Stop Robi talking');
   const muteBtn = node('button', 'dq-voice-btn dq-voice-mute');
   muteBtn.type = 'button';
-  voiceTools.append(stopVoiceBtn, muteBtn);
+  // Ends the voice conversation: the only thing besides the Text switch
+  // and Escape that closes the mic once it is on.
+  const endVoiceBtn = node('button', 'dq-voice-btn dq-voice-end');
+  endVoiceBtn.type = 'button';
+  endVoiceBtn.hidden = true;
+  endVoiceBtn.append(createIcon('micOff', 14), node('span', '', 'End'));
+  endVoiceBtn.setAttribute('aria-label', 'End the voice conversation');
+  endVoiceBtn.title = 'End the voice conversation';
+  voiceTools.append(stopVoiceBtn, endVoiceBtn, muteBtn);
   ioBar.append(ioSwitch, voiceTools);
   const composerActions = node('div', 'dq-composer-actions');
   composerActions.append(mic, send);
@@ -344,12 +381,22 @@ export function mountDrQuack() {
   let speechOverride = null;
   let speechGen = 0;
   let speechChain = Promise.resolve();
-  // Hands-free ("Hi Dr. Quack"): on wherever the browser can listen and the
+  // Hands-free ("Hi Robi"): on wherever the browser can listen and the
   // mic is allowed. `wake` is the background listener.
   let wakeOn = false;
   let micState = 'unknown';
   let wake = null;
   let wakeRearmTimer = 0;
+  // Continuous voice conversation: once on (the Voice switch, the mic in
+  // voice mode, or "Hi Robi"), the mic opens again after every reply and
+  // silence just keeps it listening. Only the person ends it.
+  let voiceLive = false;
+  let liveRearmTimer = 0;
+  let liveRearmMs = LIVE_REARM_MS;
+  let liveListenAt = 0;
+  let liveFailures = 0;
+  // True while a heard message is being tidied up before it is sent.
+  let sendingHeard = false;
 
   const prefersReducedMotion = () =>
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
@@ -395,32 +442,96 @@ export function mountDrQuack() {
     }
   ) {
     mic.setAttribute('aria-pressed', String(listening));
-    mic.setAttribute('aria-label', listening ? 'Stop listening and send' : 'Start speaking');
+    mic.setAttribute('aria-label', listening ? 'Send what I said now' : 'Start speaking');
     composer.classList.toggle('is-listening', listening || transcribing);
     input.readOnly = listening || transcribing;
     stopVoiceBtn.hidden = !speaking;
+    endVoiceBtn.hidden = !voiceLive;
+    panel.classList.toggle('is-voice-live', voiceLive);
+    fab.classList.toggle('is-live', voiceLive);
     setVoiceState(listening || transcribing ? 'listening' : speaking ? 'speaking' : '');
-    if (listening) setVoiceStatus('Listening… I’ll send it when you pause.', 'live');
-    else if (transcribing) setVoiceStatus('Got it. Working out what you said…', 'live');
-    else if (speaking) setVoiceStatus('Dr. Quack is talking. Tap Stop to interrupt.', 'live');
+    if (listening) {
+      setVoiceStatus(
+        voiceLive ? 'Listening… I’ll answer when you pause. Tap End to finish.' : 'Listening… I’ll send it when you pause.',
+        'live'
+      );
+    } else if (transcribing) setVoiceStatus('Got it. Working out what you said…', 'live');
+    else if (speaking) setVoiceStatus('Robi is talking. Tap Stop to interrupt.', 'live');
     else if (voiceError) setVoiceStatus(voiceError, 'error');
+    else if (voiceLive) setVoiceStatus('Voice chat is on. I’ll listen again in a moment.', 'live');
     else setVoiceStatus(idleVoiceHint());
     syncSend();
     syncWake();
+    syncWakeUi();
   }
 
-  // ---------- Hands-free: "Hi Dr. Quack" ----------
+  // ---------- Hands-free: "Hi Robi" ----------
   const chatIsQuiet = () =>
-    !isBusy && !leaving && !voice.listening && !voice.speaking && !voice.transcribing;
+    !isBusy && !leaving && !sendingHeard && !voice.listening && !voice.speaking && !voice.transcribing;
+  const pageHidden = () => document.visibilityState === 'hidden';
+
+  /**
+   * Starts or ends the continuous voice conversation. While it is on, the
+   * chat's own mic does the listening (the "Hi Robi" listener waits), and it
+   * survives closing the panel and moving to another page.
+   */
+  function setVoiceLive(on) {
+    const next = !!on && ioMode === 'voice' && speechSupport.stt;
+    if (next === voiceLive) return;
+    voiceLive = next;
+    writeVoiceLive(next);
+    liveFailures = 0;
+    liveRearmMs = LIVE_REARM_MS;
+    liveListenAt = 0;
+    clearTimeout(liveRearmTimer);
+    if (!next) voice.cancelListening();
+    syncVoiceUi();
+  }
+
+  /**
+   * In a voice conversation, opens the mic again once the chat is quiet and
+   * anything queued to be said has been said. Nothing said? It just listens
+   * again. A mic that keeps closing straight away is retried more slowly.
+   */
+  function rearmLive() {
+    clearTimeout(liveRearmTimer);
+    if (!voiceLive || !chatIsQuiet() || pageHidden()) return;
+    if (liveListenAt) {
+      const quick = Date.now() - liveListenAt < 1500;
+      liveRearmMs = quick ? Math.min(liveRearmMs * 2, LIVE_MAX_REARM_MS) : LIVE_REARM_MS;
+      liveListenAt = 0;
+    }
+    const chain = speechChain;
+    liveRearmTimer = setTimeout(() => {
+      chain.then(() => {
+        if (chain !== speechChain) {
+          rearmLive();
+          return;
+        }
+        if (!voiceLive || ioMode !== 'voice' || !chatIsQuiet() || pageHidden()) return;
+        liveListenAt = Date.now();
+        // A tidy-up message from the last turn gives way to the live mic.
+        voiceError = '';
+        voice.listen({ quietIfSilent: true });
+      });
+    }, liveRearmMs);
+  }
 
   /**
    * The background listener runs only while hands-free is on and the chat is
-   * quiet: never while Dr. Quack talks (he would hear himself) or while the
-   * chat's own mic is open (one recogniser at a time).
+   * quiet: never while Robi talks (he would hear himself) or while the
+   * chat's own mic is open (one recogniser at a time). In a voice
+   * conversation it waits, and the chat's mic opens again instead.
    */
   function syncWake() {
-    if (!wake) return;
     clearTimeout(wakeRearmTimer);
+    if (voiceLive) {
+      wake?.pause();
+      rearmLive();
+      return;
+    }
+    clearTimeout(liveRearmTimer);
+    if (!wake) return;
     if (!wakeOn) {
       wake.stop();
       return;
@@ -443,9 +554,18 @@ export function mountDrQuack() {
     }, 600);
   }
 
+  /** What the launcher's callout says under "Ask Robi". */
+  function fabSubCopy() {
+    if (voiceLive) {
+      if (currentVoice === 'speaking') return 'Talking';
+      return currentVoice === 'listening' ? 'Listening' : 'Voice chat on';
+    }
+    return wakeOn ? 'Say “Hi Robi”' : mode?.copy.fabSub || '';
+  }
+
   function syncWakeUi() {
     fab.classList.toggle('is-wake', wakeOn);
-    if (mode) fabSubText.textContent = wakeOn ? 'Say “Hi Dr. Quack”' : mode.copy.fabSub;
+    if (mode) fabSubText.textContent = fabSubCopy();
   }
 
   function setWakeOn(on) {
@@ -455,7 +575,7 @@ export function mountDrQuack() {
     syncWake();
   }
 
-  /** "Hi Dr. Quack" was said: open the chat and answer out loud. */
+  /** "Hi Robi" was said: open the chat and answer out loud. */
   async function answerCall(text) {
     if (!mode || isBusy || leaving) {
       syncWake();
@@ -466,23 +586,17 @@ export function mountDrQuack() {
       setOpen(true);
     }
     if (ioMode !== 'voice') setIoMode('voice');
+    // Called by name: the conversation stays open from here on, listening
+    // again after every answer, until the person ends it.
+    setVoiceLive(true);
     await handleUserPrompt(text);
-    // A bare "Hi Dr. Quack" ends on "What can I do for you?": listen for the answer.
-    if (!isCallToDrQuack(text)) return;
-    await speechChain;
-    if (isOpen() && ioMode === 'voice' && speechSupport.stt && chatIsQuiet()) {
-      wake?.pause();
-      voiceError = '';
-      // Nothing said back? Then nothing more happens: no "I didn't catch that".
-      voice.listen({ quietIfSilent: true });
-    }
   }
 
   function syncMuteUi() {
     muteBtn.textContent = '';
     muteBtn.append(createIcon(muted ? 'speakerOff' : 'speaker', 16));
     muteBtn.setAttribute('aria-pressed', String(muted));
-    muteBtn.setAttribute('aria-label', muted ? 'Unmute Dr. Quack’s voice' : 'Mute Dr. Quack’s voice');
+    muteBtn.setAttribute('aria-label', muted ? 'Unmute Robi’s voice' : 'Mute Robi’s voice');
     muteBtn.title = muted ? 'Unmute voice' : 'Mute voice';
     muteBtn.disabled = !speechSupport.tts;
   }
@@ -505,7 +619,7 @@ export function mountDrQuack() {
     server: {
       transcribe: (blob, mimeType) =>
         transcribeSpeech(blob, mimeType, { lang: listeningLang(document.documentElement.lang) }),
-      // No `synthesize`: Dr. Quack always speaks in the browser's Jarvis voice, never server audio.
+      // No `synthesize`: Robi always speaks in the browser's Jarvis voice, never server audio.
     },
     onInterim(text) {
       if (voice.listening || !text) input.value = text;
@@ -513,12 +627,32 @@ export function mountDrQuack() {
     },
     async onFinal(text) {
       input.value = '';
-      // "Hi Dr. Quack" names no dentist: answer it without waiting for clinic data.
-      handleUserPrompt(isCallToDrQuack(text) ? text : await spellHeardNames(text));
+      liveFailures = 0;
+      // "Hi Robi" names no dentist: answer it without waiting for clinic data.
+      if (isCallToRobi(text)) {
+        handleUserPrompt(text);
+        return;
+      }
+      // Held "busy" while names are checked, so a live mic doesn't reopen in between.
+      sendingHeard = true;
+      let spelled = text;
+      try {
+        spelled = await spellHeardNames(text);
+      } finally {
+        sendingHeard = false;
+      }
+      handleUserPrompt(spelled);
     },
     onState: (state) => syncVoiceUi(state),
     onError(message) {
       voiceError = message;
+      // A voice conversation rides out the odd hiccup, but not a blocked mic
+      // or a speech service that keeps failing: then it ends and says why.
+      const blocked = micState === 'denied' || /access is blocked|isn’t allowed|isn’t supported/.test(message);
+      if (voiceLive && (blocked || ++liveFailures >= MAX_LIVE_FAILURES)) {
+        setVoiceLive(false);
+        return;
+      }
       syncVoiceUi();
     },
   });
@@ -559,7 +693,12 @@ export function mountDrQuack() {
     }
     const gen = speechGen;
     speechChain = speechChain
-      .then(() => (gen === speechGen ? voice.speak(text, voiceStyle(), { onStart, onProgress }) : null))
+      .then(() => {
+        if (gen !== speechGen) return null;
+        // A live mic never stays open while Robi talks: it would hear him.
+        if (voice.listening) voice.cancelListening();
+        return voice.speak(text, voiceStyle(), { onStart, onProgress });
+      })
       .catch(() => null)
       .finally(() => {
         onStart?.();
@@ -574,7 +713,7 @@ export function mountDrQuack() {
   const REVEAL_TIMEOUT_MS = 5000;
 
   /**
-   * In voice mode a reply is written out as Dr. Quack says it: the typing
+   * In voice mode a reply is written out as Robi says it: the typing
    * dots stay up until the voice actually starts, then the words appear in
    * step with it (word by word where the voice reports words, otherwise
    * sentence by sentence or with the clip's playback), and the full reply,
@@ -621,6 +760,8 @@ export function mountDrQuack() {
     const wanted = next === 'voice' && (speechSupport.stt || speechSupport.tts) ? 'voice' : 'text';
     if (wanted !== ioMode) silenceVoice();
     ioMode = wanted;
+    // Switching to Text is one of the ways the person ends a voice conversation.
+    if (ioMode === 'text') setVoiceLive(false);
     voiceError = '';
     panel.dataset.io = ioMode;
     textOption.setAttribute('aria-checked', String(ioMode === 'text'));
@@ -633,7 +774,7 @@ export function mountDrQuack() {
     if (greet && ioMode === 'voice' && mode?.copy.voiceGreeting) speakReply(mode.copy.voiceGreeting);
   }
 
-  // ---------- Dr. Quack's mood and voice ----------
+  // ---------- Robi's mood and voice ----------
   function syncStatus() {
     statusText.data =
       VOICE_LABELS[currentVoice] ||
@@ -860,11 +1001,11 @@ export function mountDrQuack() {
     return bubble;
   }
 
-  /** Dr. Quack, thinking, beside the typing dots and live tool status. Returns the row to remove. */
+  /** Robi, thinking, beside the typing dots and live tool status. Returns the row to remove. */
   function showTypingIndicator() {
     const row = node('div', 'dq-typing-row');
     row.setAttribute('role', 'status');
-    row.setAttribute('aria-label', 'Dr. Quack is thinking');
+    row.setAttribute('aria-label', 'Robi is thinking');
     // Thinking: this orb's light runs fast until the reply arrives.
     const avatar = node('span', 'dq-turn-avatar dq-orb-mark');
     avatar.setAttribute('aria-hidden', 'true');
@@ -931,8 +1072,8 @@ export function mountDrQuack() {
     const { copy } = mode;
     panel.dataset.mode = mode.key;
     fab.dataset.mode = mode.key;
-    fabSubText.textContent = wakeOn ? 'Say “Hi Dr. Quack”' : copy.fabSub;
-    fab.setAttribute('aria-label', `Ask Dr. Quack, ${copy.subtitle}`);
+    fabSubText.textContent = fabSubCopy();
+    fab.setAttribute('aria-label', `Ask Robi, ${copy.subtitle}`);
     headSub.textContent = copy.subtitle;
     input.placeholder = ioMode === 'voice' ? copy.voicePlaceholder : copy.placeholder;
     input.maxLength = copy.maxChars;
@@ -957,7 +1098,8 @@ export function mountDrQuack() {
     isBusy = false;
     setMood('idle');
     renderWelcome();
-    syncSend();
+    // A voice conversation carries on into the new chat.
+    syncVoiceUi();
     scrollToEnd('auto');
   }
 
@@ -1053,7 +1195,7 @@ export function mountDrQuack() {
 
   /**
    * Carries out a navigation command (from the person's words, or the
-   * assistant's navigate tool). Returns what Dr. Quack said, or null.
+   * assistant's navigate tool). Returns what Robi said, or null.
    * `announce: false` moves without a message (the reply already said it).
    */
   async function navigateTo(command, { announce = true } = {}) {
@@ -1171,7 +1313,7 @@ export function mountDrQuack() {
       const reply = await navigateTo(command);
       if (reply) return reply;
     }
-    // "Move to spotify": not a place on this site, and not Dr. Quack's job.
+    // "Move to spotify": not a place on this site, and not Robi's job.
     const offSite = offSiteNavigationTarget(text, { role, pageKey: currentPageKey(), findHeading });
     if (offSite) {
       setMood('idle');
@@ -1195,7 +1337,7 @@ export function mountDrQuack() {
     get conversationId() {
       return context.conversationId;
     },
-    /** 'voice' while the user talks to Dr. Quack and hears the replies. */
+    /** 'voice' while the user talks to Robi and hears the replies. */
     get channel() {
       return ioMode;
     },
@@ -1248,7 +1390,7 @@ export function mountDrQuack() {
     if (!mode) return;
     const clean = String(text || '').trim().slice(0, mode.copy.maxChars);
     if (!clean || isBusy || leaving) return;
-    // A new question interrupts whatever Dr. Quack was saying.
+    // A new question interrupts whatever Robi was saying.
     voice.cancelListening();
     stopSpeech();
     speechOverride = null;
@@ -1309,14 +1451,16 @@ export function mountDrQuack() {
       // Warm up cached website clinic data so instant answers respond in < 20 ms.
       getClinicData().catch(() => {});
       // Mic not allowed yet: the browser asks now, while the person is
-      // looking at Dr. Quack, rather than out of nowhere on page load.
+      // looking at Robi, rather than out of nowhere on page load.
       if (!wakeOn && micState !== 'denied') setWakeOn(true);
       if (isNarrow()) panel.focus({ preventScroll: true });
       else input.focus({ preventScroll: true });
-      // A fresh conversation opens on Dr. Quack's greeting; an ongoing one on its latest turn.
+      // A fresh conversation opens on Robi's greeting; an ongoing one on its latest turn.
       if (welcomeEl) messages.scrollTop = 0;
       else scrollToEnd('auto');
-    } else {
+    } else if (!voiceLive) {
+      // A voice conversation keeps going with the panel closed: the
+      // launcher says it is still listening, and End stops it.
       silenceVoice();
     }
     if (!open && panel.contains(document.activeElement)) {
@@ -1334,7 +1478,7 @@ export function mountDrQuack() {
       fab.hidden = true;
       scrollToEnd('auto');
     } else if (!host && docked) {
-      silenceVoice();
+      if (!voiceLive) silenceVoice();
       docked = false;
       document.body.append(panel);
       panel.classList.remove('is-docked');
@@ -1353,6 +1497,13 @@ export function mountDrQuack() {
   closeBtn.addEventListener('click', () => setOpen(false));
 
   panel.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && voiceLive) {
+      // First Escape ends the voice conversation; the next one closes the panel.
+      event.stopPropagation();
+      setVoiceLive(false);
+      stopSpeech();
+      return;
+    }
     if (event.key === 'Escape' && voice.listening) {
       // First Escape just stops listening without sending.
       event.stopPropagation();
@@ -1403,6 +1554,12 @@ export function mountDrQuack() {
     voiceError = '';
     // One recogniser at a time: hands-free waits while the mic button listens.
     wake.pause();
+    // In voice mode the mic starts a conversation that keeps listening.
+    if (ioMode === 'voice') {
+      setVoiceLive(true);
+      clearTimeout(liveRearmTimer);
+      liveListenAt = Date.now();
+    }
     voice.listen();
   });
 
@@ -1410,6 +1567,8 @@ export function mountDrQuack() {
     option.addEventListener('click', () => {
       if (option.dataset.io === ioMode) return;
       setIoMode(option.dataset.io, { greet: true });
+      // Choosing Voice starts the conversation: Robi listens after the greeting.
+      if (ioMode === 'voice') setVoiceLive(true);
       (ioMode === 'voice' && speechSupport.stt ? mic : input).focus({ preventScroll: true });
     });
   });
@@ -1435,6 +1594,23 @@ export function mountDrQuack() {
     (speechSupport.stt ? mic : input).focus({ preventScroll: true });
   });
 
+  endVoiceBtn.addEventListener('click', () => {
+    setVoiceLive(false);
+    stopSpeech();
+    (speechSupport.stt ? mic : input).focus({ preventScroll: true });
+  });
+
+  // A hidden tab lets go of the mic; the conversation picks up when it is back.
+  document.addEventListener('visibilitychange', () => {
+    if (!voiceLive) return;
+    if (pageHidden()) {
+      clearTimeout(liveRearmTimer);
+      voice.cancelListening();
+    } else {
+      syncVoiceUi();
+    }
+  });
+
   if (!speechSupport.stt && !speechSupport.tts) {
     voiceOption.disabled = true;
     voiceOption.title = 'Voice isn’t supported in this browser';
@@ -1445,8 +1621,13 @@ export function mountDrQuack() {
   // Render patient mode at once, then switch if Supabase says otherwise.
   applyRole('guest');
   setIoMode(ioPrefs.mode);
-  // Hands-free is on by default: with the mic already allowed, Dr. Quack
-  // listens for "Hi Dr. Quack" from the moment the page loads, no click needed.
+  // A voice conversation the person hasn't ended carries on on this page.
+  if (readVoiceLive()) {
+    if (ioMode === 'voice') setVoiceLive(true);
+    else writeVoiceLive(false);
+  }
+  // Hands-free is on by default: with the mic already allowed, Robi
+  // listens for "Hi Robi" from the moment the page loads, no click needed.
   // Otherwise the browser asks for the mic the first time the chat is opened.
   if (wakeSupported()) {
     watchMicrophone((state) => {
@@ -1455,7 +1636,7 @@ export function mountDrQuack() {
       else if (state === 'denied') setWakeOn(false);
     });
   }
-  // Taken now (read once), picked up once the role is known: Dr. Quack just
+  // Taken now (read once), picked up once the role is known: Robi just
   // moved the person here, so the conversation carries on and says where they are.
   const arrival = takeCarryOver();
   syncRole()
@@ -1483,8 +1664,18 @@ export function mountDrQuack() {
     isOpen,
     setDocked,
     send: (prompt) => handleUserPrompt(prompt),
-    /** 'text' or 'voice'; voice falls back to text where the browser has no speech support. */
-    setInputMode: (next) => setIoMode(next),
+    /**
+     * 'text' or 'voice'; voice falls back to text where the browser has no
+     * speech support. Voice starts a conversation that keeps listening.
+     */
+    setInputMode: (next) => {
+      setIoMode(next);
+      if (ioMode === 'voice') setVoiceLive(true);
+    },
+    /** True while a voice conversation is on (it ends only when the person ends it). */
+    get voiceLive() {
+      return voiceLive;
+    },
     get inputMode() {
       return ioMode;
     },

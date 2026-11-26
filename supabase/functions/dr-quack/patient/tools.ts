@@ -15,7 +15,7 @@ export const PUBLIC_TOOLS = [
 ] as const;
 
 /**
- * Website pages Dr. Quack may move a visitor or patient to, by key (the
+ * Website pages Robi may move a visitor or patient to, by key (the
  * browser maps each key to its own address; the model never supplies a URL).
  * Must match SITE_PAGES in frontend/assets/js/components/dr-quack-navigator.js.
  */
@@ -56,7 +56,7 @@ export function navigatePage(args: Record<string, unknown>): Record<string, unkn
 
 /**
  * Kept for on-screen taps (and older chats), but never offered to the model:
- * Dr. Quack sends people to the booking page instead of booking in the chat.
+ * Robi sends people to the booking page instead of booking in the chat.
  */
 export const MODEL_HIDDEN_TOOLS = ['book_appointment', 'propose_booking', 'execute_booking'] as const;
 

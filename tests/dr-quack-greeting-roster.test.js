@@ -1,4 +1,4 @@
-// Dr. Quack says a greeting back the way it was given ("Hello, good evening!"),
+// Robi says a greeting back the way it was given ("Hello, good evening!"),
 // also when a question follows, and answers "who is the available dentist
 // today?" with the dentists in that day instead of the fee list.
 import test from 'node:test';
@@ -32,7 +32,7 @@ const ask = (message, now = THU_10AM, extra = {}) =>
 test('greetings are split off the question and said back as given', () => {
   assert.deepEqual(splitGreeting('Hello good evening'), { greeting: 'Hello, good evening', rest: '' });
   assert.deepEqual(splitGreeting('good evening po'), { greeting: 'Good evening', rest: '' });
-  assert.deepEqual(splitGreeting('Hello there, Dr. Quack!'), { greeting: 'Hello', rest: '' });
+  assert.deepEqual(splitGreeting('Hello there, Robi!'), { greeting: 'Hello', rest: '' });
   assert.deepEqual(splitGreeting('Hey, good morning po! What time do you open?'), {
     greeting: 'Hey, good morning',
     rest: 'What time do you open?',
@@ -41,8 +41,8 @@ test('greetings are split off the question and said back as given', () => {
 });
 
 test('a greeting gets the same greeting back, even before clinic data loads', () => {
-  assert.match(ask('Hello good evening').reply, /^Hello, good evening! I'm Dr\. Quack/);
-  assert.match(ask('Good evening po').reply, /^Good evening! I'm Dr\. Quack/);
+  assert.match(ask('Hello good evening').reply, /^Hello, good evening! I'm Robi/);
+  assert.match(ask('Good evening po').reply, /^Good evening! I'm Robi/);
   assert.match(tryInstantPatientReply('Hello good evening', null, { role: 'guest' }).reply, /^Hello, good evening!/);
   const history = [{ role: 'assistant', content: 'We open at 9.' }];
   assert.equal(ask('good morning', THU_10AM, { history }).reply, 'Good morning! What can I help you with?');

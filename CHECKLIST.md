@@ -133,7 +133,7 @@ All **Phases 0–7** are implemented and verified (`npm test` passing across DOM
 - [x] **`change`** Add Today's Schedule **"Now"** indicator highlighting current Manila time slot and auto-badging the immediate next patient (`frontend/assets/js/pages/admin.js`, `frontend/assets/css/pages/admin.css`)
 - [x] **`change`** Upgrade Appointment row action ergonomics: single prominent `44px` contextual primary button (`Confirm` for pending, `Complete` for confirmed), accessible overflow menu (`⋯`) for `Cancel`/`No-show`, and `<dialog id="confirmDialog">` with optional cancellation reason input (`frontend/admin/index.html`, `frontend/assets/js/pages/admin.js`, `frontend/assets/css/pages/admin.css`)
 - [x] **`change`** Wire 5-second Undo Toast (`"Marked confirmed — Email queued [Undo]"`) for reversible status transitions (`frontend/assets/js/pages/admin.js`)
-- [x] **`change`** Add power-user productivity controls: bulk-select checkboxes + `"Confirm Selected"` for pending visits, column sorting, pagination (`Load more` / page controls replacing 50/100 caps), keyboard shortcuts (`/` search, `R` refresh, `Q` Dr. Quack drawer), shimmer loading skeletons, and inline Retry banners (`frontend/admin/index.html`, `frontend/assets/js/pages/admin.js`, `frontend/assets/css/pages/admin.css`)
+- [x] **`change`** Add power-user productivity controls: bulk-select checkboxes + `"Confirm Selected"` for pending visits, column sorting, pagination (`Load more` / page controls replacing 50/100 caps), keyboard shortcuts (`/` search, `R` refresh, `Q` Robi drawer), shimmer loading skeletons, and inline Retry banners (`frontend/admin/index.html`, `frontend/assets/js/pages/admin.js`, `frontend/assets/css/pages/admin.css`)
 - [x] **`change`** Add email delivery status icon/tooltip on each appointment row (`Sent HH:MM` / `Queued`) (`frontend/assets/js/pages/admin.js`, `frontend/assets/css/pages/admin.css`)
 
 ### Missing Operational Modules Wired to Atomic RPCs
@@ -146,17 +146,17 @@ All **Phases 0–7** are implemented and verified (`npm test` passing across DOM
 
 ---
 
-## Phase 6 — AI Assistant Frontend Integration (Den & Dr. Quack)
+## Phase 6 — AI Assistant Frontend Integration (Den & Robi)
 
 ### Den (Patient AI Assistant)
 - [x] **`create`** Create Den floating panel & interactive card stylesheet (`frontend/assets/css/components/den-widget.css`)
 - [x] **`create`** Create Den patient AI assistant controller supporting service-context deep links, XSS-safe DOM rendering, and `aria-live="polite"` announcements (`frontend/assets/js/components/den-bot.js`)
 - [x] **`change`** Auto-mount Den on all non-admin pages via shared site layout (`frontend/assets/js/components/site-layout.js`)
 
-### Dr. Quack (Admin White Duck Agent)
-- [x] **`create`** Create Dr. Quack white duck mascot & agent drawer stylesheet (`frontend/assets/css/components/dr-quack.css`)
-- [x] **`create`** Create Dr. Quack admin agent controller reading live `adminStore` context with XSS-safe rendering (`frontend/assets/js/components/dr-quack.js`)
-- [x] **`change`** Add `.admin-top-tools` with persistent `"Ask Dr. Quack"` white duck button (opening right-hand slide-over drawer, `Q` shortcut) and full-screen `#view-dr-quack` sidebar view (`frontend/admin/index.html`, `frontend/assets/js/pages/admin.js`, `frontend/assets/css/pages/admin.css`)
+### Robi (Admin White Duck Agent)
+- [x] **`create`** Create Robi white duck mascot & agent drawer stylesheet (`frontend/assets/css/components/dr-quack.css`)
+- [x] **`create`** Create Robi admin agent controller reading live `adminStore` context with XSS-safe rendering (`frontend/assets/js/components/dr-quack.js`)
+- [x] **`change`** Add `.admin-top-tools` with persistent `"Ask Robi"` white duck button (opening right-hand slide-over drawer, `Q` shortcut) and full-screen `#view-dr-quack` sidebar view (`frontend/admin/index.html`, `frontend/assets/js/pages/admin.js`, `frontend/assets/css/pages/admin.css`)
 
 ---
 

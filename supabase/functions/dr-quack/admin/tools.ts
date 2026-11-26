@@ -368,7 +368,7 @@ export const STAFF_VIEW_LABELS: Readonly<Record<string, string>> = Object.freeze
   bills: 'Bills',
   stock: 'Stock',
   analytics: 'Analytics',
-  'dr-quack': 'Dr. Quack',
+  'dr-quack': 'Robi',
 });
 
 /**
@@ -401,7 +401,7 @@ export function getToolDefinition(toolName: string): QuackToolDefinition {
   const canonical = resolveCanonicalToolName(toolName);
   const found = DR_QUACK_TOOLS.find((t) => t.name === canonical);
   if (!found) {
-    throw new AppError('UNKNOWN_TOOL', `Tool "${toolName}" is not registered for Dr. Quack.`, 400);
+    throw new AppError('UNKNOWN_TOOL', `Tool "${toolName}" is not registered for Robi.`, 400);
   }
   return found;
 }

@@ -1,4 +1,4 @@
-// Response-time and Gemini Interactions streaming tests for Dr. Quack:
+// Response-time and Gemini Interactions streaming tests for Robi:
 // - Model-aware thinking_level (`minimal` on gemini-3.5-flash-lite, `low` on gemini-4-*)
 // - Real-time SSE `step.delta` streaming (`onDelta`) and live `event: status` / `event: delta` SSE frames
 // - Hedged backup racing (`gemini-4-hydrogen` <-> `gemini-3.5-flash-lite`)

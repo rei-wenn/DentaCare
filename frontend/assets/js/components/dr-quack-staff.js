@@ -1,4 +1,4 @@
-// Dr. Quack, staff mode: for signed-in clinic admins only.
+// Robi, staff mode: for signed-in clinic admins only.
 // Capabilities: dashboard briefings, schedule and conflict checks, stock and
 // expiry sweeps, inquiry triage, billing reconciliation. Read checks run at
 // once; every write is shown as a plan step that a human must approve, and
@@ -120,7 +120,7 @@ function answerFromStore(prompt, store) {
     };
     return {
       mood: 'awaiting_approval',
-      text: `Morning! I quack-checked today's schedule (${store.today.length} visits today) and found ${pending.length} pending confirmation(s):\n${top}`,
+      text: `Morning! I checked today's schedule (${store.today.length} visits today) and found ${pending.length} pending confirmation(s):\n${top}`,
       nav: 'appointments',
       stepperSteps: [
         { label: `Scanned ${store.today.length} scheduled visit(s) today`, status: 'done' },
@@ -166,7 +166,7 @@ function answerFromStore(prompt, store) {
       id: `local-restock-${idx}`,
       label: `Restock +5 ${i.unit} of ${i.name}`,
       toolName: 'adjust_inventory',
-      args: { itemId: i.id, delta: 5, action: 'stock_in', notes: 'Dr. Quack restock plan' },
+      args: { itemId: i.id, delta: 5, action: 'stock_in', notes: 'Robi restock plan' },
       target: `${i.name} (currently ${i.qty} ${i.unit}, min ${i.min})`,
       change: `Increase stock quantity by +5 ${i.unit}`,
       sideEffect: `Logs stock_in in inventory_logs & admin_audit_logs`,
@@ -372,7 +372,7 @@ function buildStepEditor(step, onOverrideChange) {
     lblNotes.textContent = 'Audit note';
     const inpNotes = document.createElement('input');
     inpNotes.type = 'text';
-    inpNotes.value = String(args.notes ?? 'Dr. Quack restock plan');
+    inpNotes.value = String(args.notes ?? 'Robi restock plan');
     inpNotes.addEventListener('input', () => {
       onOverrideChange({ ...args, delta: Number(inpDelta.value || 0), notes: inpNotes.value });
     });
@@ -519,7 +519,7 @@ export function createStaffMode(ui) {
           'bot',
           `Done. Ran ${selected.length} approved step${selected.length === 1 ? '' : 's'} and logged ${selected.length === 1 ? 'it' : 'them'} in the audit trail.`
         );
-        showToast({ message: `Dr. Quack completed ${selected.length} action(s).`, tone: 'success' });
+        showToast({ message: `Robi completed ${selected.length} action(s).`, tone: 'success' });
         await ui.workspace.onRefresh?.();
       } catch (err) {
         ui.setMood('alert');
@@ -569,12 +569,12 @@ export function createStaffMode(ui) {
       maxChars: MAX_GOAL_CHARS,
       // Voice mode: brisk and friendly; spoken words never approve a change.
       voiceStyle: 'briefing',
-      voicePlaceholder: 'Tap the mic for a briefing, or type…',
-      voiceHint: 'Tap the mic and ask. Changes still wait for your tap on Approve.',
-      voiceGreeting: 'Dr. Quack online. Tap the mic and tell me what you need.',
+      voicePlaceholder: 'Ask for a briefing out loud, or type…',
+      voiceHint: 'Tap the mic and ask. I’ll keep listening until you tap End; changes still wait for Approve.',
+      voiceGreeting: 'Robi online. I’m listening, so tell me what you need.',
       welcomeTitle: 'What needs doing?',
       welcomeText:
-        'I’m Dr. Quack in staff mode. I check the schedule, stock, bills and inquiries, then propose changes for you to approve.',
+        'I’m Robi in staff mode. I check the schedule, stock, bills and inquiries, then propose changes for you to approve.',
       welcomeNote: 'Nothing is written until you approve it. Every action is logged.',
       disclaimer: ['Staff mode runs with your own permissions. Changes need your approval and are audited.'],
     },
