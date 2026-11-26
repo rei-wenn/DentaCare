@@ -2740,7 +2740,7 @@ body.staff-app textarea {
   padding: 0.75rem 0.5rem;
 }
 
-/* Dr. Quack card: deep teal, the duck glowing in its orb */
+/* Dr. Quack card: deep teal, the tooth orb glowing at its heart */
 .quack-card {
   position: relative;
   align-items: center;
@@ -2773,23 +2773,22 @@ body.staff-app textarea {
   font-size: 0.75rem;
   font-weight: 600;
 }
+/* Dr. Quack's tooth orb (dr-quack-orb.js), glowing on the deep teal. Its
+   light turns, speeds up and breathes in dr-quack.css. */
 .quack-orb {
   margin-top: auto;
   display: grid;
   place-items: center;
   width: 8.5rem;
   aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 42%, #F2FDFE 0%, #BDEEF2 30%, #5CC6CF 58%, rgba(34, 166, 179, 0.35) 70%, rgba(34, 166, 179, 0) 72%);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 20px 40px -14px rgba(4, 44, 48, 0.55);
 }
-.quack-orb-duck {
+.quack-orb-face {
   display: grid;
   place-items: center;
-  width: 4.5rem;
-  height: 4.5rem;
+  width: 100%;
+  height: 100%;
 }
-.quack-orb-duck > svg {
+.quack-orb-face > svg {
   width: 100%;
   height: 100%;
 }
@@ -2798,8 +2797,8 @@ body.staff-app textarea {
   animation: orb-breathe 1.8s var(--ease-base) infinite alternate;
 }
 @keyframes orb-breathe {
-  from { transform: scale(1); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 20px 40px -14px rgba(4, 44, 48, 0.55); }
-  to { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(205, 239, 242, 0.12), 0 24px 48px -14px rgba(4, 44, 48, 0.55); }
+  from { transform: scale(1); }
+  to { transform: scale(1.05); }
 }
 .quack-card-prompt {
   max-width: 24ch;

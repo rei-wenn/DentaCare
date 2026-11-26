@@ -31,7 +31,8 @@ import { getClinicData } from '../core/clinic-data.js';
 import { ROUTES } from '../core/routes.js';
 import { supabase } from '../core/supabase.js';
 import { callDrQuack, transcribeSpeech } from './dr-quack-client.js';
-import { DR_QUACK_MOODS, createDuckSvg, pokeDuck, setDuckVoiceState } from './dr-quack-avatar.js';
+import { DR_QUACK_MOODS, pokeAvatar, setAvatarVoiceState } from './dr-quack-avatar.js';
+import { createToothOrb } from './dr-quack-orb.js';
 import { createPatientMode } from './dr-quack-patient.js';
 import { renderReply } from './dr-quack-format.js';
 import { prepareWordReveal } from './dr-quack-reveal.js';
@@ -59,7 +60,7 @@ import {
   takeCarryOver,
 } from './dr-quack-navigator.js';
 
-export { DR_QUACK_MOODS, createDuckSvg, pokeDuck, setDuckVoiceState };
+export { DR_QUACK_MOODS, createToothOrb, pokeAvatar, setAvatarVoiceState };
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const MAX_HISTORY_TURNS = 12;
@@ -81,7 +82,7 @@ const IO_PREFS_KEY = 'dentacare:dr-quack-io';
 const CELEBRATE_SETTLE_MS = 3600;
 // "Heads up" is a moment's warning, not a state: it clears by itself (or on the next message).
 const ALERT_SETTLE_MS = 8000;
-// The header label says in words what the duck shows, so no state is motion-only.
+// The header label says in words what the orb shows, so no state is motion-only.
 const MOOD_LABELS = {
   idle: 'Online',
   thinking: 'Thinking…',
@@ -183,7 +184,9 @@ export function mountDrQuack() {
   fab.setAttribute('aria-expanded', 'false');
   fab.setAttribute('aria-controls', 'drQuackPanel');
   fab.setAttribute('aria-haspopup', 'dialog');
-  const fabMark = node('span', 'dq-fab-mark');
+  // The launcher is the glowing tooth orb; its words show on hover and focus.
+  const fabMark = node('span', 'dq-fab-mark dq-orb-mark');
+  fabMark.append(createToothOrb(document));
   const fabText = node('span', 'dq-fab-text');
   const fabLabel = node('span', 'dq-fab-label', 'Ask Dr. Quack');
   const fabSub = node('span', 'dq-fab-sub');
@@ -205,7 +208,8 @@ export function mountDrQuack() {
 
   const head = node('header', 'dq-head');
   const headBrand = node('div', 'dq-head-brand');
-  const headAvatar = node('span', 'dq-head-avatar');
+  const headAvatar = node('span', 'dq-head-avatar dq-orb-mark');
+  headAvatar.append(createToothOrb(document));
   const headText = node('div', 'dq-head-text');
   const titleRow = node('div', 'dq-head-title-row');
   const headTitle = node('p', 'dq-head-title', 'Dr. Quack');
@@ -458,7 +462,7 @@ export function mountDrQuack() {
       return;
     }
     if (!docked && !isOpen()) {
-      pokeDuck(fabMark);
+      pokeAvatar(fabMark);
       setOpen(true);
     }
     if (ioMode !== 'voice') setIoMode('voice');
@@ -652,16 +656,9 @@ export function mountDrQuack() {
     syncStatus();
   }
 
-  /** Draws a fresh duck in a live avatar slot, keeping the current voice state. */
-  function mountDuck(slot, size, mood) {
-    slot.dataset.mood = mood;
-    slot.textContent = '';
-    slot.append(createDuckSvg(size, mood, document, { voice: currentVoice }));
-  }
-
   /**
-   * Sets the mood on every live duck (header, launcher, staff trigger) and the
-   * status label. A celebration settles back to idle by itself.
+   * Sets the mood on every live avatar (header and launcher orbs, staff
+   * trigger) and the status label. A celebration settles back to idle by itself.
    */
   function setMood(
     mood,
@@ -669,12 +666,13 @@ export function mountDrQuack() {
   ) {
     const safe = DR_QUACK_MOODS.includes(mood) ? mood : 'idle';
     clearTimeout(settleTimer);
-    // Redrawing restarts the pose: one-shot moods replay, steady ones carry on.
+    // One-shot moods replay for listeners that redraw (the staff trigger).
     const replay = safe === 'celebrating' || safe === 'alert';
     if (safe !== currentMood || replay) {
       currentMood = safe;
-      mountDuck(headAvatar, 38, safe);
-      mountDuck(fabMark, 40, safe);
+      // The orbs are drawn once; mood only changes how fast their light turns.
+      headAvatar.dataset.mood = safe;
+      fabMark.dataset.mood = safe;
       moodListeners.forEach((fn) => fn(safe));
     }
     syncStatus();
@@ -685,13 +683,13 @@ export function mountDrQuack() {
     }
   }
 
-  /** 'listening' | 'speaking' | '': switched in place, so the duck never redraws mid-word. */
+  /** 'listening' | 'speaking' | '': set on each orb's slot, so nothing redraws mid-word. */
   function setVoiceState(next) {
     if (next !== currentVoice) {
       currentVoice = next;
       panel.dataset.voice = next;
-      setDuckVoiceState(headAvatar, next);
-      setDuckVoiceState(fabMark, next);
+      setAvatarVoiceState(headAvatar, next);
+      setAvatarVoiceState(fabMark, next);
       voiceListeners.forEach((fn) => fn(next));
     }
     syncStatus();
@@ -731,9 +729,9 @@ export function mountDrQuack() {
     if (messages.lastElementChild?.classList?.contains('dq-turn--bot')) {
       turn.classList.add('dq-turn--grouped');
     }
-    const avatar = node('span', 'dq-turn-avatar');
+    const avatar = node('span', 'dq-turn-avatar dq-orb-mark');
     avatar.setAttribute('aria-hidden', 'true');
-    avatar.append(createDuckSvg(28, 'idle', document, { static: true }));
+    avatar.append(createToothOrb(document, { static: true }));
     const bubble = node('div', 'dq-bubble dq-bubble--bot dq-streaming');
     const textHost = node('div', 'dq-stream-body');
     bubble.append(textHost);
@@ -819,12 +817,10 @@ export function mountDrQuack() {
       turn.classList.add('dq-turn--grouped');
     }
     if (who === 'bot') {
-      // History stays still. A reply keeps the outcome it came with (a
-      // success or a heads-up); every other reply shows the resting duck.
-      const turnMood = currentMood === 'celebrating' || currentMood === 'alert' ? currentMood : 'idle';
-      const avatar = node('span', 'dq-turn-avatar');
+      // History stays still: each past reply carries an orb that never moves.
+      const avatar = node('span', 'dq-turn-avatar dq-orb-mark');
       avatar.setAttribute('aria-hidden', 'true');
-      avatar.append(createDuckSvg(28, turnMood, document, { static: true }));
+      avatar.append(createToothOrb(document, { static: true }));
       turn.append(avatar);
     }
     // Replies carry light Markdown (**bold**, bullets); show it formatted,
@@ -869,9 +865,11 @@ export function mountDrQuack() {
     const row = node('div', 'dq-typing-row');
     row.setAttribute('role', 'status');
     row.setAttribute('aria-label', 'Dr. Quack is thinking');
-    const avatar = node('span', 'dq-turn-avatar');
+    // Thinking: this orb's light runs fast until the reply arrives.
+    const avatar = node('span', 'dq-turn-avatar dq-orb-mark');
     avatar.setAttribute('aria-hidden', 'true');
-    avatar.append(createDuckSvg(28, 'thinking'));
+    avatar.dataset.mood = 'thinking';
+    avatar.append(createToothOrb(document));
     const typing = node('div', 'dq-typing');
     typing.setAttribute('aria-hidden', 'true');
     for (let i = 0; i < 3; i++) typing.append(node('span', 'dq-typing-dot'));
@@ -908,9 +906,9 @@ export function mountDrQuack() {
     const hero = node('div', 'dq-welcome-hero');
     const mark = node('span', 'dq-welcome-mark');
     mark.setAttribute('aria-hidden', 'true');
-    // Waves hello each time the panel opens on a fresh conversation.
-    mark.append(createDuckSvg(72, 'idle', document, { welcome: true }));
-    mark.addEventListener('click', () => pokeDuck(mark));
+    mark.classList.add('dq-orb-mark');
+    mark.append(createToothOrb(document));
+    mark.addEventListener('click', () => pokeAvatar(mark));
     const copy = node('div', 'dq-welcome-copy');
     copy.append(
       node('p', 'dq-welcome-title', mode.copy.welcomeTitle),
@@ -1348,10 +1346,10 @@ export function mountDrQuack() {
   }
 
   fab.addEventListener('click', () => {
-    pokeDuck(fabMark);
+    pokeAvatar(fabMark);
     setOpen(!isOpen());
   });
-  headAvatar.addEventListener('click', () => pokeDuck(headAvatar));
+  headAvatar.addEventListener('click', () => pokeAvatar(headAvatar));
   closeBtn.addEventListener('click', () => setOpen(false));
 
   panel.addEventListener('keydown', (event) => {
@@ -1516,6 +1514,22 @@ export function mountDrQuack() {
 }
 
 /**
+ * Draws a tooth orb into a host outside the panel (the staff trigger, the
+ * dashboard card) and keeps it on the panel's mood and voice. Drawn once:
+ * mood and voice only change how fast its light turns.
+ */
+function mountOrb(dq, host) {
+  if (!host) return;
+  host.classList.add('dq-orb-mark');
+  host.textContent = '';
+  host.append(createToothOrb(document));
+  dq.onMoodChange((mood) => {
+    host.dataset.mood = mood || 'idle';
+  });
+  dq.onVoiceChange((voiceState) => setAvatarVoiceState(host, voiceState));
+}
+
+/**
  * Staff dashboard wiring: the page's own trigger button, its live store for
  * offline answers, and an optional workspace to dock the same panel into.
  * This never decides who is staff: that is still Supabase's call.
@@ -1535,18 +1549,11 @@ export function attachStaffWorkspace({
     trigger.dataset.drQuackTrigger = '';
     trigger.setAttribute('aria-controls', 'drQuackPanel');
     trigger.addEventListener('click', () => {
-      pokeDuck(triggerIcon);
+      pokeAvatar(triggerIcon);
       dq.toggle();
     });
   }
-  if (triggerIcon) {
-    dq.onMoodChange((mood) => {
-      triggerIcon.dataset.mood = mood;
-      triggerIcon.textContent = '';
-      triggerIcon.append(createDuckSvg(28, mood, document, { voice: dq.voiceState }));
-    });
-    dq.onVoiceChange((voiceState) => setDuckVoiceState(triggerIcon, voiceState));
-  }
+  if (triggerIcon) mountOrb(dq, triggerIcon);
 
   return {
     toggleDrawer: () => dq.toggle(),
@@ -1563,16 +1570,8 @@ export function attachStaffWorkspace({
       dq.open();
       dq.send(prompt);
     },
-    /** Draw a live duck (same moods and voice state as the panel) into a host. */
-    mountDuck: (host, size = 64) => {
-      if (!host) return;
-      dq.onMoodChange((mood) => {
-        host.dataset.mood = mood;
-        host.textContent = '';
-        host.append(createDuckSvg(size, mood, document, { voice: dq.voiceState }));
-      });
-      dq.onVoiceChange((voiceState) => setDuckVoiceState(host, voiceState));
-    },
+    /** Draw a live tooth orb (it follows the panel's mood and voice) into a host. */
+    mountOrb: (host) => mountOrb(dq, host),
     onVoiceChange: (fn) => dq.onVoiceChange(fn),
     onMoodChange: (fn) => dq.onMoodChange(fn),
   };

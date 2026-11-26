@@ -1394,7 +1394,7 @@ function wireQuackCard() {
   if (!quackApi || !$('quackCardPrompt')) return;
   const prompt = $('quackCardPrompt');
   const state = $('quackCardState');
-  quackApi.mountDuck($('quackCardDuck'), 72);
+  quackApi.mountOrb($('quackCardOrb'));
   const card = prompt.closest('.quack-card');
   quackApi.onVoiceChange?.((voice) => {
     if (card) card.dataset.voice = voice || '';

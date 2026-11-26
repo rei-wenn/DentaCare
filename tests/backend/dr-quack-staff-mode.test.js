@@ -6,10 +6,8 @@ import {
   resetAgentRunsMemory,
 } from '../../supabase/functions/dr-quack/index.ts';
 import { resetRateLimitMemory } from '../../supabase/functions/_shared/rate-limit.ts';
-import {
-  DR_QUACK_MOODS,
-  createDuckSvg,
-} from '../../frontend/assets/js/components/dr-quack-avatar.js';
+import { DR_QUACK_MOODS } from '../../frontend/assets/js/components/dr-quack-avatar.js';
+import { createToothOrb } from '../../frontend/assets/js/components/dr-quack-orb.js';
 
 function createQuackMockClient({ role = 'admin', userId = 'admin-1' } = {}) {
   const rpcCalls = [];
@@ -268,8 +266,8 @@ test('dr-quack staff mode /approve: supports per-step approval, writes audit log
   assert.equal(adminClient.auditLogs.length, 1);
 });
 
-test('dr-quack staff mode: avatar renders all 6 moods (< 8 KB) and draft_and_send_inquiry_reply enforces Plan -> Approve -> Audit', async () => {
-  // 1. Validate white duck SVG avatar (< 8 KB) across all 6 mood states
+test('dr-quack staff mode: the tooth orb draws for the 6 moods and draft_and_send_inquiry_reply enforces Plan -> Approve -> Audit', async () => {
+  // 1. The six moods the staff trigger's tooth orb shows (as data-mood on its slot)
   assert.deepEqual(DR_QUACK_MOODS, [
     'idle',
     'thinking',
@@ -298,14 +296,11 @@ test('dr-quack staff mode: avatar renders all 6 moods (< 8 KB) and draft_and_sen
     },
   };
 
-  for (const mood of DR_QUACK_MOODS) {
-    const svg = createDuckSvg(24, mood, fakeDoc);
-    assert.equal(svg.dataset.mood, mood);
-    const serialized = JSON.stringify(svg);
-    assert.ok(Buffer.byteLength(serialized, 'utf8') < 8192, `SVG payload for ${mood} exceeds 8 KB`);
-    assert.match(serialized, /#0e7c82/i);
-    assert.match(serialized, /#f0a23b/i);
-  }
+  // The orb is drawn once per slot; mood never redraws it.
+  const orb = createToothOrb(fakeDoc);
+  assert.equal(orb.tag, 'svg');
+  assert.equal(orb.attrs['aria-hidden'], 'true');
+  assert.match(orb.attrs.class, /\bdq-orb\b/);
 
   // 2. Validate Tier 2 draft_and_send_inquiry_reply workflow with stepOverrides + admin_audit_logs
   resetRateLimitMemory();
