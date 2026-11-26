@@ -338,70 +338,27 @@
           <!-- A portrait plate of the chosen dentist beside a ruled profile.
                The roster is the tab list; the plate and profile follow it. -->
           <div class="spec" id="specialistStage">
-            <div class="spec-plate" id="specialistPlate">
-              <picture class="is-active" data-index="0">
-                <source type="image/webp" srcset="assets/images/photos/dentist1-480.webp 480w, assets/images/photos/dentist1-960.webp 960w" sizes="(max-width: 760px) 92vw, 40vw" />
-                <img src="assets/images/photos/dentist1-480.jpg" width="480" height="643" loading="lazy" decoding="async" alt="Portrait of Dr. Rheywen M. De Guzman" />
-              </picture>
-              <picture aria-hidden="true" data-index="1">
-                <source type="image/webp" srcset="assets/images/photos/dentist2-480.webp 480w, assets/images/photos/dentist2-960.webp 960w" sizes="(max-width: 760px) 92vw, 40vw" />
-                <img src="assets/images/photos/dentist2-480.jpg" width="480" height="643" loading="lazy" decoding="async" alt="Portrait of Dr. Bianca A. Montalbo" />
-              </picture>
-              <picture aria-hidden="true" data-index="2">
-                <source type="image/webp" srcset="assets/images/photos/dentist3-480.webp 480w, assets/images/photos/dentist3-960.webp 960w" sizes="(max-width: 760px) 92vw, 40vw" />
-                <img src="assets/images/photos/dentist3-480.jpg" width="480" height="643" loading="lazy" decoding="async" alt="Portrait of Dr. Jade Jagger M. Casalme" />
-              </picture>
-            </div>
+            <!-- Filled by home.js from the Supabase dentists table only. -->
+            <div class="spec-plate" id="specialistPlate"></div>
 
             <div class="spec-body">
-              <div class="spec-roster" role="tablist" aria-label="Our dentists" id="specialistTabs">
-                <button type="button" class="spec-pick is-active" role="tab" aria-selected="true" aria-controls="specialistCard" data-index="0">
-                  <picture class="spec-pick-face">
-                    <source type="image/webp" srcset="assets/images/photos/dentist1-480.webp 480w" sizes="48px" />
-                    <img src="assets/images/photos/dentist1-480.jpg" width="480" height="643" loading="lazy" decoding="async" alt="" />
-                  </picture>
-                  <span class="spec-pick-text">
-                    <span class="spec-pick-name">Dr. De Guzman</span>
-                    <span class="spec-pick-role">General Dentist</span>
-                  </span>
-                </button>
-                <button type="button" class="spec-pick" role="tab" aria-selected="false" aria-controls="specialistCard" data-index="1" tabindex="-1">
-                  <picture class="spec-pick-face">
-                    <source type="image/webp" srcset="assets/images/photos/dentist2-480.webp 480w" sizes="48px" />
-                    <img src="assets/images/photos/dentist2-480.jpg" width="480" height="643" loading="lazy" decoding="async" alt="" />
-                  </picture>
-                  <span class="spec-pick-text">
-                    <span class="spec-pick-name">Dr. Montalbo</span>
-                    <span class="spec-pick-role">Orthodontist</span>
-                  </span>
-                </button>
-                <button type="button" class="spec-pick" role="tab" aria-selected="false" aria-controls="specialistCard" data-index="2" tabindex="-1">
-                  <picture class="spec-pick-face">
-                    <source type="image/webp" srcset="assets/images/photos/dentist3-480.webp 480w" sizes="48px" />
-                    <img src="assets/images/photos/dentist3-480.jpg" width="480" height="643" loading="lazy" decoding="async" alt="" />
-                  </picture>
-                  <span class="spec-pick-text">
-                    <span class="spec-pick-name">Dr. Casalme</span>
-                    <span class="spec-pick-role">Prosthodontist</span>
-                  </span>
-                </button>
-              </div>
+              <div class="spec-roster" role="tablist" aria-label="Our dentists" id="specialistTabs"></div>
 
               <article class="spec-card" id="specialistCard" role="tabpanel" aria-live="polite">
-                <h3 class="spec-name" id="specName">Dr. Rheywen M. De Guzman</h3>
-                <p class="spec-bio" id="specBio">Leads our check-ups, cleanings and fillings with a calm, patient approach that puts nervous patients at ease.</p>
+                <h3 class="spec-name" id="specName">Loading our dentists…</h3>
+                <p class="spec-bio" id="specBio" hidden></p>
                 <dl class="spec-facts">
                   <div>
                     <dt>Clinic days</dt>
-                    <dd id="specDays">Monday, Wednesday, Friday</dd>
+                    <dd id="specDays">Monday to Saturday</dd>
                   </div>
                   <div>
                     <dt>Hours</dt>
-                    <dd id="specHours">9:00 AM to 5:00 PM</dd>
+                    <dd id="specHours">See each dentist's schedule</dd>
                   </div>
                 </dl>
                 <a class="ap-btn ap-btn--primary" id="specBook" href="pages/appointment.html">
-                  <span id="specBookLabel">Book with Dr. De Guzman</span>
+                  <span id="specBookLabel">Book an appointment</span>
                   <svg width="18" height="18" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="40" y1="128" x2="216" y2="128" /><polyline points="144 56 216 128 144 200" /></svg>
                 </a>
               </article>

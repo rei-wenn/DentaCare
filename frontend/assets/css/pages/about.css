@@ -196,8 +196,10 @@
 }
 
 /* ---------- Dentists: portrait plates ---------- */
-.about-sample {
-  margin-top: 1rem;
+.team-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--ap-ink-2, inherit);
 }
 .team-grid {
   display: grid;

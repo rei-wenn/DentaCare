@@ -347,8 +347,8 @@ body.has-nav-open {
 
 /* ---------- Footer ----------
    One Deep Spruce footer on every public page: brand and motto, the clinic
-   pages, the patient account, then visit details (marked Sample until the
-   clinic confirms them). Legal links live once, in the bottom bar. */
+   pages, the patient account, then visit details. Legal links live once,
+   in the bottom bar. */
 .site-footer {
   --ft-ink: #E9F1EE;
   --ft-ink-2: #B5CBC6;
@@ -472,17 +472,6 @@ body.has-nav-open {
 
 .footer-info-head h2 {
   margin-bottom: 1rem;
-}
-
-.footer-sample {
-  display: inline-flex;
-  padding: 0.1rem 0.55rem;
-  border: 1px solid rgba(233, 241, 238, 0.28);
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--ft-ink-2);
 }
 
 .footer-info dl {

@@ -242,7 +242,7 @@ async function fetchNextSlotsForService(serviceName, serviceId) {
     data.services.find((s) => s.name.toLowerCase() === String(serviceName || '').toLowerCase());
   if (!svc || String(svc.id).startsWith('sample-')) return [];
 
-  const dentists = data.dentists.filter((d) => !String(d.id).startsWith('sample-'));
+  const dentists = data.dentists;
   if (!dentists.length) return [];
 
   const days = nextBookableDays(4);

@@ -86,7 +86,7 @@ function renderLayout() {
       ]) +
       '</nav>' +
       '<div class="footer-info">' +
-      '<div class="footer-info-head"><h2>Visit and hours</h2><span class="footer-sample">Sample details</span></div>' +
+      '<div class="footer-info-head"><h2>Visit and hours</h2></div>' +
       '<dl>' +
       '<div><dt>Location</dt><dd>Batangas, Philippines</dd></div>' +
       `<div><dt>Phone</dt><dd><a href="${telHref(CLINIC_PHONE)}">${CLINIC_PHONE}</a></dd></div>` +
