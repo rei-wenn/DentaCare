@@ -7,7 +7,11 @@ import assert from 'node:assert/strict';
 
 import { handler, resetAgentRunsMemory } from '../../supabase/functions/dr-quack/index.ts';
 import { resetRateLimitMemory } from '../../supabase/functions/_shared/rate-limit.ts';
-import { runLlmCompletion, toGeminiFunctionDeclarations } from '../../supabase/functions/_shared/llm.ts';
+import {
+  runLlmCompletion,
+  toGeminiFunctionDeclarations,
+  toGeminiInteractionTools,
+} from '../../supabase/functions/_shared/llm.ts';
 import { runAgentLoop } from '../../supabase/functions/dr-quack/agent.ts';
 import { detectPromptInjection } from '../../supabase/functions/dr-quack/patient/prompt.ts';
 
@@ -271,7 +275,7 @@ test('conversation: a model outage falls back to a natural answer, not an error'
   assert.match((await res.json()).reply, /You're very welcome/);
 });
 
-test('llm: Gemini declarations omit empty parameter schemas and tool results use functionResponse', async () => {
+test('llm: Gemini Interactions API omits empty parameter schemas, drops deprecated temperature, and sends step-based function_result', async () => {
   const decls = toGeminiFunctionDeclarations([
     { name: 'a', description: 'no args', parameters: { type: 'object', properties: {} } },
     { name: 'b', description: 'args', parameters: { type: 'object', properties: { x: { type: 'string' } } } },
@@ -279,13 +283,24 @@ test('llm: Gemini declarations omit empty parameter schemas and tool results use
   assert.equal('parameters' in decls[0], false);
   assert.ok(decls[1].parameters);
 
+  const interactionTools = toGeminiInteractionTools([
+    { name: 'a', description: 'no args', parameters: { type: 'object', properties: {} } },
+    { name: 'b', description: 'args', parameters: { type: 'object', properties: { x: { type: 'string' } } } },
+  ]);
+  assert.equal(interactionTools[0].type, 'function');
+  assert.equal('parameters' in interactionTools[0], false);
+  assert.ok(interactionTools[1].parameters);
+
   let sent = null;
   const fetchImpl = async (url, init) => {
     sent = { url, init, body: JSON.parse(init.body) };
-    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] }), { status: 200 });
+    return new Response(
+      JSON.stringify({ steps: [{ type: 'model_output', content: [{ type: 'text', text: 'ok' }] }] }),
+      { status: 200 }
+    );
   };
   const res = await runLlmCompletion({
-    model: 'gemini-2.5-flash',
+    model: 'gemini-3.5-flash-lite',
     systemPrompt: 'sys',
     apiKey: 'test-key',
     fetchImpl,
@@ -298,12 +313,21 @@ test('llm: Gemini declarations omit empty parameter schemas and tool results use
     ],
   });
   assert.equal(res.text, 'ok');
+  assert.match(sent.url, /\/v1\/interactions$/);
   assert.doesNotMatch(sent.url, /key=/, 'the key travels in a header, not the URL');
   assert.equal(sent.init.headers['x-goog-api-key'], 'test-key');
-  const contents = sent.body.contents;
-  assert.equal(contents[0].role, 'user', 'leading assistant turns are dropped');
-  assert.deepEqual(contents[1].parts[0], { functionCall: { name: 'get_clinic_info', args: {} } });
-  assert.deepEqual(contents[2].parts[0], { functionResponse: { name: 'get_clinic_info', response: { open: '9-5' } } });
+  assert.equal(sent.init.headers['Api-Revision'], '2026-05-20');
+  assert.equal(sent.body.store, false);
+  assert.equal('temperature' in (sent.body.generation_config ?? {}), false, 'deprecated temperature is never sent');
+  const input = sent.body.input;
+  assert.equal(input[0].type, 'user_input', 'leading assistant turns are dropped');
+  assert.deepEqual(input[1], { type: 'function_call', id: 'c1', name: 'get_clinic_info', arguments: {} });
+  assert.deepEqual(input[2], {
+    type: 'function_result',
+    call_id: 'c1',
+    name: 'get_clinic_info',
+    result: [{ type: 'text', text: '{"open":"9-5"}' }],
+  });
 });
 
 test('llm: OpenAI tool turns use tool_calls and tool_call_id', async () => {
@@ -349,11 +373,19 @@ test('injection guard: everyday questions about other patients are not refused',
 
 test('Gemini busy answers are retried, then backup models are tried in order', async () => {
   const reply = (status, body) => new Response(JSON.stringify(body), { status });
-  const ok = { candidates: [{ content: { parts: [{ text: 'Hello there.' }] } }] };
+  const ok = { steps: [{ type: 'model_output', content: [{ type: 'text', text: 'Hello there.' }] }] };
   const busy = { error: { code: 503, status: 'UNAVAILABLE' } };
-  const ask = (fetchImpl, model = 'gemini-3.8-flash') =>
-    runLlmCompletion({ model, systemPrompt: 's', messages: [{ role: 'user', content: 'hi' }], apiKey: 'k', fetchImpl, retryDelayMs: 1 });
-  const modelOf = (url) => decodeURIComponent(String(url).split('/models/')[1].split(':')[0]);
+  const ask = (fetchImpl, model = 'gemini-4-argon') =>
+    runLlmCompletion({
+      model,
+      systemPrompt: 's',
+      messages: [{ role: 'user', content: 'hi' }],
+      apiKey: 'k',
+      fetchImpl,
+      retryDelayMs: 1,
+      hedgeAfterMs: 0,
+    });
+  const modelOf = (init) => JSON.parse(init.body).model;
 
   // Recovers on the second try of the main model.
   let calls = 0;
@@ -361,24 +393,24 @@ test('Gemini busy answers are retried, then backup models are tried in order', a
   assert.equal(first.text, 'Hello there.');
   assert.equal(calls, 2);
 
-  // Main model always busy: default backups are tried, a missing one is skipped.
+  // Main model always busy: default backups (gemini-3.5-flash-lite, gemini-4-hydrogen) are tried.
   const tried = [];
-  const second = await ask(async (url) => {
-    const m = modelOf(url);
+  const second = await ask(async (_url, init) => {
+    const m = modelOf(init);
     tried.push(m);
-    if (m === 'gemini-flash-lite-latest') return reply(404, {});
-    if (m === 'gemini-flash-latest') return reply(200, ok);
+    if (m === 'gemini-3.5-flash-lite') return reply(404, {});
+    if (m === 'gemini-4-hydrogen') return reply(200, ok);
     return reply(503, busy);
   });
-  assert.deepEqual(tried, ['gemini-3.8-flash', 'gemini-3.8-flash', 'gemini-flash-lite-latest', 'gemini-flash-latest']);
-  assert.equal(second.model, 'gemini-flash-latest');
+  assert.deepEqual(tried, ['gemini-4-argon', 'gemini-4-argon', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen']);
+  assert.equal(second.model, 'gemini-4-hydrogen');
 
   // A retired main model (404) is not retried but goes straight to LLM_FALLBACK_MODEL.
   process.env.LLM_FALLBACK_MODEL = 'backup-a, backup-b';
   try {
     const seen = [];
-    const third = await ask(async (url) => {
-      const m = modelOf(url);
+    const third = await ask(async (_url, init) => {
+      const m = modelOf(init);
       seen.push(m);
       return m === 'backup-b' ? reply(200, ok) : reply(m === 'gone' ? 404 : 503, busy);
     }, 'gone');

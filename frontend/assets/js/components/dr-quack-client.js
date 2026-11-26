@@ -1,15 +1,12 @@
 // Dr. Quack — the one network client for the assistant.
-// Every mode talks to the same Edge Function (`dr-quack`). The browser sends
-// its JWT and, as a hint only, the role it is rendering for; the server
-// resolves the real role from Supabase and answers 403 (asked for a role you
-// do not hold) or 409 ROLE_CHANGED (stale hint) when they disagree.
+// Every mode talks to the same Edge Function (`dr-quack`) over real-time SSE
+// (`event: status`, `event: delta`, `event: message`, `event: done`), firing
+// live callbacks as Gemini streams tokens and executes clinic tools.
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../core/config.js';
 import { getSession } from '../core/auth.js';
 
 const FUNCTION_URL = `${SUPABASE_URL}/functions/v1/dr-quack`;
-// A reply can take several model + database round trips (look up a patient,
-// then their record), so allow well beyond a single request's latency.
-const TIMEOUT_MS = 45000;
+const TIMEOUT_MS = 35000;
 
 export function getGuestSessionToken() {
   const key = 'dentacare:dr-quack-guest-token';
@@ -25,20 +22,77 @@ export function getGuestSessionToken() {
   }
 }
 
+function parseSseBlock(block) {
+  const lines = String(block || '').split(/\r?\n/);
+  const eventLine = lines.find((line) => line.startsWith('event:'));
+  const dataLines = lines.filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trim());
+  if (!dataLines.length) return null;
+  const event = eventLine ? eventLine.slice(6).trim() : 'message';
+  try {
+    const parsed = JSON.parse(dataLines.join('\n'));
+    return parsed && typeof parsed === 'object' ? { event, data: parsed } : null;
+  } catch {
+    return null;
+  }
+}
+
 export function parseSsePayload(sseText) {
   const blocks = String(sseText || '').split(/\r?\n\r?\n/);
   let latest = null;
   for (const block of blocks) {
-    const dataLine = block.split(/\r?\n/).find((line) => line.startsWith('data:'));
-    if (!dataLine) continue;
-    try {
-      const parsed = JSON.parse(dataLine.slice(5).trim());
-      if (parsed && typeof parsed === 'object' && 'ok' in parsed) latest = parsed;
-    } catch {
-      // Ignore partial chunks / empty done payload
+    const item = parseSseBlock(block);
+    if (!item) continue;
+    if (item.event === 'message' || ('ok' in item.data && item.event !== 'error')) {
+      latest = item.data;
     }
   }
   return latest;
+}
+
+async function consumeSseStream(res, { onDelta, onStatus }) {
+  if (!res.body || typeof res.body.getReader !== 'function') {
+    return { latest: parseSsePayload(await res.text()), streamError: null };
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let latest = null;
+  let streamError = null;
+
+  const handleBlock = (block) => {
+    const item = parseSseBlock(block);
+    if (!item) return;
+    if (item.event === 'status' && typeof item.data.label === 'string') {
+      onStatus?.(item.data.label);
+    } else if (item.event === 'delta' && typeof item.data.text === 'string') {
+      onDelta?.(item.data.text);
+    } else if (item.event === 'error') {
+      streamError = item.data.error ?? { code: 'STREAM_ERROR', message: 'Assistant stream interrupted.' };
+    } else if (item.event === 'message' || 'ok' in item.data) {
+      latest = item.data;
+    }
+  };
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+      let boundary;
+      while ((boundary = buffer.indexOf('\n\n')) !== -1) {
+        const block = buffer.slice(0, boundary);
+        buffer = buffer.slice(boundary + 2);
+        handleBlock(block);
+      }
+    }
+    buffer += decoder.decode().replace(/\r\n/g, '\n');
+    if (buffer.trim()) {
+      for (const block of buffer.split('\n\n')) handleBlock(block);
+    }
+  } finally {
+    reader.releaseLock?.();
+  }
+  return { latest, streamError };
 }
 
 /**
@@ -47,7 +101,10 @@ export function parseSsePayload(sseText) {
  *   { ok: false, status, error }          the server refused (error.code, error.message)
  *   { ok: false, status: 0, error: null } network failure or timeout
  */
-export async function callDrQuack(payload = {}, { path = '', roleHint = null } = {}) {
+export async function callDrQuack(
+  payload = {},
+  { path = '', roleHint = null, onDelta = null, onStatus = null } = {}
+) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
@@ -59,10 +116,8 @@ export async function callDrQuack(payload = {}, { path = '', roleHint = null } =
       Authorization: `Bearer ${session?.access_token || SUPABASE_ANON_KEY}`,
       'x-session-token': getGuestSessionToken(),
     };
-    // The role hint travels in the body: a custom header would need its own
-    // CORS allowance, and older deployments did not grant one, so the browser
-    // blocked every chat message before it reached the server.
-    const body = { ...payload, stream: true };
+    const isVoiceBinaryRoute = path === '/transcribe' || path === '/speak';
+    const body = isVoiceBinaryRoute ? { ...payload } : { ...payload, stream: true };
     if (roleHint) body.role = roleHint;
 
     const res = await fetch(`${FUNCTION_URL}${path}`, {
@@ -73,10 +128,13 @@ export async function callDrQuack(payload = {}, { path = '', roleHint = null } =
     });
 
     const contentType = res.headers.get('content-type') || '';
-    const data = contentType.includes('text/event-stream')
-      ? parseSsePayload(await res.text())
-      : await res.json().catch(() => null);
+    if (contentType.includes('text/event-stream')) {
+      const { latest, streamError } = await consumeSseStream(res, { onDelta, onStatus });
+      if (res.ok && latest?.ok) return { ok: true, data: latest };
+      return { ok: false, status: res.status || 502, error: streamError ?? latest?.error ?? null };
+    }
 
+    const data = await res.json().catch(() => null);
     if (res.ok && data?.ok) return { ok: true, data };
     return { ok: false, status: res.status, error: data?.error ?? null };
   } catch {
@@ -104,17 +162,11 @@ function base64ToBlob(b64, type) {
   return new Blob([bytes], { type });
 }
 
-/**
- * Server voice is optional: without a model key (503 VOICE_UNAVAILABLE), or
- * on a deployment that predates these routes, the browser's own engines are
- * used. `unavailable` tells the voice module to stop trying for this page.
- */
 function voiceUnavailable(res) {
   const code = res?.error?.code;
   return (
     code === 'VOICE_UNAVAILABLE' ||
     res?.status === 404 ||
-    // An older deployment treats /speak as a chat message with no text.
     (code === 'VALIDATION_ERROR' && /message or toolCall/i.test(res?.error?.message || ''))
   );
 }

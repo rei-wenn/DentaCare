@@ -8,6 +8,7 @@ import { getClinicData } from '../core/clinic-data.js';
 import { fmtDate, fmtTime, todayInManila, dentistName } from '../core/format.js';
 import { ROUTES, route } from '../core/routes.js';
 import { supabase } from '../core/supabase.js';
+import { buildPatientPageContext, tryInstantPatientReply } from './dr-quack-instant.js';
 import { dentistNameInQuestion, findDentistsByName, unknownDentistReply } from './dr-quack-names.js';
 
 const MAX_MESSAGE_CHARS = 1000;
@@ -362,13 +363,18 @@ export function createPatientMode(ui) {
     });
   }
 
-  function addBotReply(text, cards = [], confirmation = null) {
-    ui.addMessage('bot', text, (bubble) => {
-      (cards || []).forEach((c) => renderRichCard(bubble, c));
-      if (confirmation?.confirmationToken && confirmation?.toolResult?.toolName) {
-        renderServerConfirmation(bubble, confirmation);
-      }
-    });
+  function addBotReply(text, cards = [], confirmation = null, suggestions = null) {
+    ui.addMessage(
+      'bot',
+      text,
+      (bubble) => {
+        (cards || []).forEach((c) => renderRichCard(bubble, c));
+        if (confirmation?.confirmationToken && confirmation?.toolResult?.toolName) {
+          renderServerConfirmation(bubble, confirmation);
+        }
+      },
+      { suggestions }
+    );
   }
 
   function renderServerConfirmation(bubble, confirmation) {
@@ -408,7 +414,11 @@ export function createPatientMode(ui) {
   function renderServiceCard(bubble, svc) {
     const slip = el('div', 'dq-slip');
     const headRow = el('div', 'dq-slip-head');
-    headRow.append(el('span', 'dq-slip-title', svc.name), el('span', 'dq-slip-meta', `~${svc.duration_minutes ?? 30} min`));
+    const priceLabel = svc.price != null ? `${Number(svc.price).toLocaleString('en-PH')} pesos · ` : '';
+    headRow.append(
+      el('span', 'dq-slip-title', svc.name),
+      el('span', 'dq-slip-meta', `${priceLabel}~${svc.duration_minutes ?? 30} min`)
+    );
     const body = el('div', 'dq-slip-body');
     body.append(el('p', 'dq-slip-desc', svc.description || 'Gentle, step-by-step care with a clear plan before treatment.'));
     const cta = el('a', 'dq-slip-cta');
@@ -590,13 +600,32 @@ export function createPatientMode(ui) {
     },
     getStarters,
     async respond(text, { history }) {
-      const res = await ui.call({ message: text, history });
+      // 1. Zero-wait local answer when the exact answer is already loaded in the website.
+      const clinicData = await Promise.race([
+        getClinicData(),
+        new Promise((resolve) => setTimeout(() => resolve(null), 600)),
+      ]).catch(() => null);
+      const instant = tryInstantPatientReply(text, clinicData, { role: ui.role, history });
+      if (instant) {
+        if (instant.mood) ui.setMood(instant.mood);
+        addBotReply(instant.reply, instant.richCards, null, instant.suggestions);
+        return instant.reply;
+      }
+
+      // 2. Otherwise stream from Gemini Interactions API with live website page context.
+      const pageContext = buildPatientPageContext(clinicData);
+      const res = await ui.call({ message: text, history, ...(pageContext ? { pageContext } : {}) });
       if (res.roleChanged) return null;
 
       if (res.ok) {
         const d = res.data;
         if (URGENT_PATTERN.test(text.toLowerCase())) ui.setMood('alert');
-        addBotReply(d.reply, d.richCards, d.requiresConfirmation ? d : null);
+        addBotReply(
+          d.reply,
+          d.richCards,
+          d.requiresConfirmation ? d : null,
+          Array.isArray(d.suggestions) ? d.suggestions : null
+        );
         return d.reply;
       }
 

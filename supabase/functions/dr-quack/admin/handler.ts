@@ -5,6 +5,7 @@
 // Read tools run immediately; write tools wait for explicit approval and are
 // recorded in admin_audit_logs.
 import { AppError } from '../../_shared/errors.ts';
+import { DEFAULT_ADMIN_MODEL } from '../../_shared/llm.ts';
 import { checkRateLimit } from '../../_shared/rate-limit.ts';
 import { getEnv } from '../../_shared/supabase.ts';
 import {
@@ -16,6 +17,11 @@ import {
 import { runAgentLoop } from '../agent.ts';
 import { RATE_WINDOW_MS } from '../roles.ts';
 import type { AssistantContext, AssistantResult } from '../roles.ts';
+import {
+  buildFollowUpSuggestions,
+  describeToolActivity,
+  sanitizePageContext,
+} from '../suggestions.ts';
 import { MAX_VOICE_TRANSCRIPT_CHARS, voicePromptAddendum } from '../voice.ts';
 import { buildStaffSystemPrompt, buildStructuredPlan, type PlannedStepInput } from './prompt.ts';
 import { staffSmallTalk, summarizeStaffSteps } from './summary.ts';
@@ -237,15 +243,26 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
     const steps: AgentStepRecord[] = [];
     const plannedSteps: PlannedStepInput[] = [];
 
-    // Read steps run now (as the admin, under RLS); write steps wait for an on-screen Approve.
+    // Read steps run now (in parallel when requested in one round, under RLS); write steps wait for an on-screen Approve.
+    // Pre-allocate step_index synchronously before awaiting so parallel reads keep exact call order.
     const recordStep = async (spec: PlannedStepInput): Promise<Record<string, unknown>> => {
       const toolName = spec.toolName;
       const tier = getToolRiskTier(toolName);
       const args = spec.args ?? {};
       plannedSteps.push({ toolName, args });
-      const base = { id: nextId('step'), run_id: runId, step_index: steps.length, tool_name: toolName, tool_args: args, risk_tier: tier };
+      const record: AgentStepRecord = {
+        id: nextId('step'),
+        run_id: runId,
+        step_index: steps.length,
+        tool_name: toolName,
+        tool_args: args,
+        risk_tier: tier,
+        status: tier !== 'read' ? 'awaiting_approval' : 'pending',
+        preview_diff: tier !== 'read' ? buildStepPreviewDiff(toolName, args) : null,
+        result: null,
+      };
+      steps.push(record);
       if (tier !== 'read') {
-        steps.push({ ...base, status: 'awaiting_approval', preview_diff: buildStepPreviewDiff(toolName, args), result: null });
         return {
           status: 'queued_for_approval',
           note: 'Not executed. Shown to the admin as a plan step; it runs only after they tap Approve.',
@@ -253,16 +270,21 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
       }
       try {
         const result = await executeQuackTool({ toolName, args, userClient });
-        steps.push({ ...base, status: 'executed', preview_diff: null, result, executed_at: nowIso });
+        record.status = 'executed';
+        record.result = result;
+        record.executed_at = nowIso;
         return result;
       } catch (readErr) {
         const error = readErr instanceof Error ? readErr.message : 'Read tool failed.';
-        steps.push({ ...base, status: 'failed', preview_diff: null, result: { error }, executed_at: nowIso });
+        record.status = 'failed';
+        record.result = { error };
+        record.executed_at = nowIso;
         return { ok: false, error };
       }
     };
 
     const firstName = String(caller.profile?.full_name ?? '').trim().split(/\s+/)[0] || null;
+    const pageContext = sanitizePageContext(body?.pageContext);
     // "hi", "thanks", "bye": answered at once, with no model round trip.
     const smallTalk = explicitSteps?.length ? null : staffSmallTalk(goal, firstName);
     let reply: string | null = null;
@@ -274,13 +296,22 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
     } else {
       const loop = await runAgentLoop({
         complete: ctx.llmCompletion,
-        model: getEnv('LLM_MODEL_ADMIN') ?? getEnv('LLM_MODEL_QUACK') ?? getEnv('LLM_MODEL') ?? 'gemini-3.8-flash',
-        systemPrompt: buildStaffSystemPrompt({ firstName, now }) + voicePromptAddendum(role, ctx.channel),
+        model:
+          getEnv('LLM_MODEL_ADMIN') ??
+          getEnv('LLM_MODEL_QUACK') ??
+          getEnv('LLM_MODEL') ??
+          DEFAULT_ADMIN_MODEL,
+        systemPrompt:
+          buildStaffSystemPrompt({ firstName, now, pageContext }) +
+          voicePromptAddendum(role, ctx.channel),
         messages: [
           ...normalizeConversationHistory(body?.history),
           { role: 'user' as const, content: goal },
         ].slice(-MAX_HISTORY_TURNS),
         tools: DR_QUACK_TOOLS,
+        parallelTools: true,
+        onDelta: ctx.channel === 'voice' ? undefined : ctx.onStreamDelta,
+        onToolStart: (names) => ctx.onStreamStatus?.(describeToolActivity(names)),
         executeTool: async (call) => {
           if (!DR_QUACK_TOOL_NAMES.includes(call.name)) {
             return { result: { ok: false, error: `There is no "${call.name}" tool.` } };
@@ -316,7 +347,8 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
         richCards: [],
         channel: ctx.channel,
       });
-      return { payload: { ok: true, conversationId, reply, rateRemaining: rate.remaining } };
+      const suggestions = buildFollowUpSuggestions({ role: 'admin', message: goal, toolNames: [] });
+      return { payload: { ok: true, conversationId, reply, suggestions, rateRemaining: rate.remaining } };
     }
 
     const hasAwaitingApproval = steps.some((s) => s.status === 'awaiting_approval');
@@ -342,12 +374,19 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
       richCards: [{ type: 'agent_run', runId: persistedRun.id, status: persistedRun.status }],
       channel: ctx.channel,
     });
+    const suggestions = buildFollowUpSuggestions({
+      role: 'admin',
+      message: goal,
+      toolNames: steps.map((s) => s.tool_name),
+      awaitingApproval: hasAwaitingApproval,
+    });
     return {
       payload: {
         ok: true,
         conversationId,
         reply,
         run: persistedRun,
+        suggestions,
         rateRemaining: rate.remaining,
       },
     };

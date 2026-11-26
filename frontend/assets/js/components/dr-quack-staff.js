@@ -10,6 +10,7 @@ import { getSession } from '../core/auth.js';
 import { peso, todayInManila } from '../core/format.js';
 import { ROUTES } from '../core/routes.js';
 import { supabase } from '../core/supabase.js';
+import { buildStaffPageContext, tryInstantStaffReply } from './dr-quack-instant.js';
 import { showToast } from './toast.js';
 
 const MAX_GOAL_CHARS = 600;
@@ -527,18 +528,23 @@ export function createStaffMode(ui) {
     hostBubble.append(card);
   }
 
-  function addStaffReply(text, { nav = '', plan = null, stepperSteps = [] } = {}) {
-    ui.addMessage('bot', text, (bubble) => {
-      if (stepperSteps.length) bubble.append(renderStepperList(stepperSteps));
-      if (plan?.steps?.length) addApprovalCard(bubble, plan);
-      if (nav) {
-        const btn = el('button', 'dq-link', `Open ${nav.replace(/-/g, ' ')}`);
-        btn.type = 'button';
-        btn.append(ui.icon('arrow', 16));
-        btn.addEventListener('click', () => navigate(nav));
-        bubble.append(btn);
-      }
-    });
+  function addStaffReply(text, { nav = '', plan = null, stepperSteps = [], suggestions = null } = {}) {
+    ui.addMessage(
+      'bot',
+      text,
+      (bubble) => {
+        if (stepperSteps.length) bubble.append(renderStepperList(stepperSteps));
+        if (plan?.steps?.length) addApprovalCard(bubble, plan);
+        if (nav) {
+          const btn = el('button', 'dq-link', `Open ${nav.replace(/-/g, ' ')}`);
+          btn.type = 'button';
+          btn.append(ui.icon('arrow', 16));
+          btn.addEventListener('click', () => navigate(nav));
+          bubble.append(btn);
+        }
+      },
+      { suggestions }
+    );
   }
 
   return {
@@ -561,7 +567,30 @@ export function createStaffMode(ui) {
     },
     getStarters: () => PLAYBOOKS,
     async respond(text, { history }) {
-      const res = await ui.call({ message: text, history });
+      const store = ui.workspace.getStore?.();
+
+      // 1. Zero-wait local answer when the live dashboard store already has the exact answer.
+      const instant = tryInstantStaffReply(text, store, { history });
+      if (instant) {
+        ui.setMood(instant.mood || 'idle');
+        addStaffReply(instant.text, {
+          nav: instant.nav || '',
+          plan: instant.proposedSteps?.length
+            ? { runId: null, steps: instant.proposedSteps, isServerRun: false }
+            : null,
+          stepperSteps: instant.stepperSteps || [],
+          suggestions: instant.suggestions || null,
+        });
+        return instant.text;
+      }
+
+      // 2. Otherwise stream from Gemini Interactions API with live dashboard snapshot.
+      const pageContext = buildStaffPageContext(store);
+      const res = await ui.call({
+        message: text,
+        history,
+        ...(pageContext ? { pageContext } : {}),
+      });
       if (res.roleChanged) return null;
 
       if (res.ok && res.data.run) {
@@ -577,6 +606,7 @@ export function createStaffMode(ui) {
             label: (s.tool_name || 'step').replace(/_/g, ' '),
             status: s.status === 'executed' ? 'done' : s.status === 'failed' ? 'failed' : 'waiting',
           })),
+          suggestions: Array.isArray(res.data.suggestions) ? res.data.suggestions : null,
         });
         return summary;
       }
@@ -584,7 +614,9 @@ export function createStaffMode(ui) {
       // A conversational answer (greeting, follow-up, explanation) with no plan attached.
       if (res.ok && typeof res.data.reply === 'string' && res.data.reply) {
         ui.setMood('idle');
-        addStaffReply(res.data.reply);
+        addStaffReply(res.data.reply, {
+          suggestions: Array.isArray(res.data.suggestions) ? res.data.suggestions : null,
+        });
         return res.data.reply;
       }
 
@@ -595,7 +627,6 @@ export function createStaffMode(ui) {
       }
 
       // Assistant unreachable: answer from the dashboard's live data if we have it.
-      const store = ui.workspace.getStore?.();
       if (!store) {
         ui.setMood('alert');
         addStaffReply('I can’t reach clinic data from this page right now. The staff dashboard has the live numbers.', {
