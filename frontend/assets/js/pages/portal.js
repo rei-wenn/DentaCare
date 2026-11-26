@@ -4,7 +4,7 @@
 import { supabase } from '../core/supabase.js';
 import { getSession, getProfile, displayName, getAuthProviders } from '../core/auth.js';
 import { subscribePatientAppointments } from '../core/realtime.js';
-import { fmtDate, fmtTime, peso } from '../core/format.js';
+import { fmtDate, fmtTime, peso, dentistName } from '../core/format.js';
 import { friendlyError } from '../core/errors.js';
 import { $, setStatus, setBusy } from '../core/form.js';
 import { ROUTES, route } from '../core/routes.js';
@@ -203,7 +203,7 @@ async function loadAppointments() {
       title.textContent = a.service?.name ?? 'Dental Visit';
       const meta = document.createElement('p');
       meta.className = 'visit-card-meta';
-      meta.textContent = `${fmtDate(a.starts_at)} · ${fmtTime(a.starts_at)} · ${a.dentist?.full_name ?? 'Dentist'}`;
+      meta.textContent = `${fmtDate(a.starts_at)} · ${fmtTime(a.starts_at)} · ${dentistName(a.dentist?.full_name) || 'Dentist'}`;
       info.append(title, meta);
 
       head.append(info, statusPill(a.status));
@@ -218,7 +218,7 @@ async function loadAppointments() {
 
       const calPayload = {
         title: `DentaCare: ${a.service?.name ?? 'Visit'}`,
-        description: `With ${a.dentist?.full_name ?? 'Dentist'}`,
+        description: `With ${dentistName(a.dentist?.full_name) || 'Dentist'}`,
         startsAt: a.starts_at,
         durationMinutes: a.service?.duration_minutes ?? 30,
       };
@@ -270,7 +270,7 @@ async function loadAppointments() {
       title.textContent = a.service?.name ?? 'Dental Visit';
       const meta = document.createElement('p');
       meta.className = 'visit-card-meta';
-      meta.textContent = `${fmtDate(a.starts_at, 'short')} · ${fmtTime(a.starts_at)} · ${a.dentist?.full_name ?? 'Dentist'}`;
+      meta.textContent = `${fmtDate(a.starts_at, 'short')} · ${fmtTime(a.starts_at)} · ${dentistName(a.dentist?.full_name) || 'Dentist'}`;
       info.append(title, meta);
 
       head.append(info, statusPill(a.status));
@@ -320,7 +320,7 @@ async function loadRecords() {
 
     const date = document.createElement('p');
     date.className = 'record-date';
-    date.textContent = `${fmtDate(r.record_date, 'short')}${r.dentist?.full_name ? ` · ${r.dentist.full_name}` : ''}`;
+    date.textContent = `${fmtDate(r.record_date, 'short')}${r.dentist?.full_name ? ` · ${dentistName(r.dentist.full_name)}` : ''}`;
 
     const h3 = document.createElement('h3');
     h3.textContent = r.treatment || r.diagnosis || 'Clinical visit';

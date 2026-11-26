@@ -11,7 +11,7 @@
 import { runHomeIntro } from '../components/home-intro.js';
 import { getClinicData } from '../core/clinic-data.js';
 import { supabase } from '../core/supabase.js';
-import { fmtDate, fmtTime, todayInManila, dayOfWeek } from '../core/format.js';
+import { fmtDate, fmtTime, todayInManila, dayOfWeek, dentistName, dentistSurname, dentistShortName } from '../core/format.js';
 
 // ---------- PART 1: Hero tooth (WebGL) ----------
 // The 3D molar loads on its own, after the page is usable. If WebGL or the
@@ -111,8 +111,7 @@ async function showNextOpenTime(data) {
       .sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt))[0];
     if (next) {
       const when = day === todayInManila() ? 'Today' : fmtDate(day, 'short');
-      const surname = next.dentist.full_name.split(' ').slice(-1)[0];
-      el.textContent = `${when}, ${fmtTime(next.startsAt)} with Dr. ${surname}`;
+      el.textContent = `${when}, ${fmtTime(next.startsAt)} with ${dentistShortName(next.dentist.full_name)}`;
       el.title = service.name;
       return;
     }
@@ -230,14 +229,6 @@ const DENTIST_PHOTOS = ['dentist1', 'dentist2', 'dentist3'];
 const PHOTO_BY_SURNAME = { 'de guzman': 'dentist1', montalbo: 'dentist2', casalme: 'dentist3' };
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-// "Dr. Rheywen M. De Guzman" -> "De Guzman": everything after the middle initial.
-function shortName(fullName) {
-  const tokens = String(fullName || '').replace(/^Dr\.?\s+/i, '').trim().split(/\s+/);
-  const initial = tokens.map((t) => /^[A-Z]\.$/.test(t)).lastIndexOf(true);
-  const surname = initial >= 0 && initial < tokens.length - 1 ? tokens.slice(initial + 1) : tokens.slice(-1);
-  return surname.join(' ');
-}
-
 function clock(hhmm) {
   const [h, m] = String(hhmm || '').split(':').map(Number);
   if (Number.isNaN(h)) return '';
@@ -271,15 +262,15 @@ function initSpecialists(dentists) {
   // Show the dentists in photo order (De Guzman, Montalbo, Casalme), then anyone else.
   const surnameOrder = Object.keys(PHOTO_BY_SURNAME);
   const rank = (d) => {
-    const r = surnameOrder.indexOf(shortName(d.full_name).toLowerCase());
+    const r = surnameOrder.indexOf(dentistSurname(d.full_name).toLowerCase());
     return r === -1 ? surnameOrder.length : r;
   };
   const ordered = [...dentists].sort((a, b) => rank(a) - rank(b));
   const people = ordered.slice(0, 6).map((d, i) => {
-    const surname = shortName(d.full_name);
+    const surname = dentistSurname(d.full_name);
     return {
-      name: d.full_name,
-      surname,
+      name: dentistName(d.full_name),
+      shortName: dentistShortName(d.full_name),
       role: d.specialization || 'Dentist',
       bio: d.bio || '',
       photo: PHOTO_BY_SURNAME[surname.toLowerCase()] || DENTIST_PHOTOS[i % DENTIST_PHOTOS.length],
@@ -302,7 +293,7 @@ function initSpecialists(dentists) {
     text.className = 'spec-pick-text';
     const name = document.createElement('span');
     name.className = 'spec-pick-name';
-    name.textContent = `Dr. ${p.surname}`;
+    name.textContent = p.shortName;
     const role = document.createElement('span');
     role.className = 'spec-pick-role';
     role.textContent = p.role;
@@ -331,7 +322,7 @@ function initSpecialists(dentists) {
     bio.hidden = !p.bio;
     byId('specDays').textContent = p.days;
     byId('specHours').textContent = p.hours;
-    byId('specBookLabel').textContent = `Book with Dr. ${p.surname}`;
+    byId('specBookLabel').textContent = `Book with ${p.shortName}`;
     byId('specBook').href = p.href;
   };
 

@@ -2,7 +2,7 @@
 // Pure calculations first (tested in tests/admin-desk.test.js), then small DOM
 // renderers that draw them. Every figure comes from the shared adminStore the
 // dashboard already fetched; nothing here asks Supabase for more.
-import { peso, fmtTime } from '../core/format.js';
+import { peso, fmtTime, dentistName } from '../core/format.js';
 
 const DAY_MS = 86400000;
 /** Clinic hours on the chair-time card, in Manila minutes after midnight (8 AM – 6 PM). */
@@ -138,7 +138,7 @@ export function chairTime(store, todayIso, nowMs = Date.now()) {
 
   const roster = new Map();
   for (const d of store.dentists || []) {
-    roster.set(d.id, { id: d.id, name: d.full_name || 'Dentist', role: d.specialization || 'Dentist' });
+    roster.set(d.id, { id: d.id, name: dentistName(d.full_name) || 'Dentist', role: d.specialization || 'Dentist' });
   }
   for (const a of todays) {
     if (a.dentist_id && !roster.has(a.dentist_id)) roster.set(a.dentist_id, { id: a.dentist_id, name: a.dentist || 'Dentist', role: 'Dentist' });

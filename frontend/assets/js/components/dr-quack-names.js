@@ -1,6 +1,7 @@
 // Dentist names as people actually type or say them: "dr kasal me" is
 // Dr. Casalme, "Montalvo" is Montalbo. Used by Dr. Quack's offline answers
 // (the same matching runs in the dr-quack Edge Function's lookups.ts).
+import { dentistShortName } from '../core/format.js';
 
 /** Spelling-blind key: "Kasal me", "Casalme" and "Cassalme" all become "casalme". */
 function soundKey(value) {
@@ -85,17 +86,6 @@ export function unknownDentistReply(names = []) {
   return `I couldn't find a dentist by that name. Our current dentists are ${list}.`;
 }
 
-/** How a dentist is said in a sentence: "Dr." and the surname ("Dr. De Guzman"). */
-function shortName(fullName) {
-  const words = String(fullName ?? '')
-    .replace(/^(dr|dra|doctor)\.?\s+/i, '')
-    .split(/\s+/)
-    .filter(Boolean);
-  const initial = words.map((w) => /^[a-z]\.?$/i.test(w)).lastIndexOf(true);
-  const surname = initial >= 0 ? words.slice(initial + 1) : words.slice(-1);
-  return `Dr. ${surname.join(' ')}`;
-}
-
 /**
  * Puts the right spelling on dentist names the mic misheard: "who is dr
  * kasal me" becomes "who is Dr. Casalme". Only a name after "Dr."/"Doctor"
@@ -116,7 +106,7 @@ export function correctDentistNames(text, dentists = []) {
       const nameWords = String(found[0].full_name).toLowerCase().split(/\s+/);
       if (said.every((w) => nameWords.includes(w.toLowerCase()))) return whole;
       const tail = words.slice(n).join(' ');
-      return `${shortName(found[0].full_name)}${tail ? ` ${tail}` : ''}`;
+      return `${dentistShortName(found[0].full_name)}${tail ? ` ${tail}` : ''}`;
     }
     // A name swapped for a common word that starts the same ("Casalme" heard
     // as "Cassandra"): the one dentist whose name opens with those sounds.
@@ -125,7 +115,7 @@ export function correctDentistNames(text, dentists = []) {
       const alike = dentists.filter((d) => dentistKeys(d.full_name).some((k) => k.startsWith(opening)));
       if (alike.length === 1) {
         const tail = words.slice(1).join(' ');
-        return `${shortName(alike[0].full_name)}${tail ? ` ${tail}` : ''}`;
+        return `${dentistShortName(alike[0].full_name)}${tail ? ` ${tail}` : ''}`;
       }
     }
     return whole;

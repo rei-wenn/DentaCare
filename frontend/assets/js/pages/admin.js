@@ -7,7 +7,7 @@
 import { supabase } from '../core/supabase.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../core/config.js';
 import { getSession, signOut } from '../core/auth.js';
-import { fmtDate as formatDate, fmtTime, todayInManila, peso } from '../core/format.js';
+import { fmtDate as formatDate, fmtTime, todayInManila, peso, dentistName } from '../core/format.js';
 import { ROUTES, route } from '../core/routes.js';
 import { subscribeAdminWorkspace } from '../core/realtime.js';
 import { showToast, createRetryBanner } from '../components/toast.js';
@@ -281,7 +281,7 @@ async function fetchAdminStore() {
       email_outbox: outboxByAppt.get(r.id) ?? null,
       date: start ? start.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }) : '',
       time: start ? fmtTime(r.starts_at) : '',
-      dentist: r.dentist?.full_name || '—',
+      dentist: dentistName(r.dentist?.full_name) || '—',
       service: r.service?.name || 'Dental Visit',
       duration: r.service?.duration_minutes ?? 30,
       status: String(r.status || 'pending').toLowerCase().replace(/[\s-]/g, '_'),
@@ -732,7 +732,7 @@ function openRegisterWalkinDrawer(presetPatient = null) {
   const contactIn = el('input', { type: 'tel', value: presetPatient?.phone ?? '', placeholder: '+63 9XX XXX XXXX' });
 
   const dentistSel = el('select', {});
-  adminStore.dentists.forEach((d) => dentistSel.append(el('option', { value: d.id, textContent: d.full_name })));
+  adminStore.dentists.forEach((d) => dentistSel.append(el('option', { value: d.id, textContent: dentistName(d.full_name) })));
 
   const serviceSel = el('select', {});
   adminStore.services.forEach((s) =>
@@ -889,7 +889,7 @@ async function openAdminRescheduleModal(appt) {
   const dSel = $('reschedDentist');
   dSel.textContent = '';
   adminStore.dentists.forEach((d) => {
-    const opt = el('option', { value: d.id, textContent: d.full_name });
+    const opt = el('option', { value: d.id, textContent: dentistName(d.full_name) });
     if (d.id === appt.dentist_id) opt.selected = true;
     dSel.append(opt);
   });

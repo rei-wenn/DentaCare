@@ -6,7 +6,7 @@
 // (home page) it shows the steps alone.
 import { supabase } from '../core/supabase.js';
 import { getClinicData } from '../core/clinic-data.js';
-import { fmtDate, fmtTime, todayInManila, dayOfWeek } from '../core/format.js';
+import { fmtDate, fmtTime, todayInManila, dayOfWeek, dentistShortName } from '../core/format.js';
 import { ROUTES, route } from '../core/routes.js';
 
 // General patient information, not a diagnosis: the dentist confirms what
@@ -374,7 +374,7 @@ if (modal) {
             service: slot.service.id,
             date: slot.date,
           });
-          a.textContent = `${fmtDate(slot.date, 'short')} · ${fmtTime(slot.startsAt)} (${slot.dentist.full_name.split(' ').slice(-1)[0]})`;
+          a.textContent = `${fmtDate(slot.date, 'short')} · ${fmtTime(slot.startsAt)} (${dentistShortName(slot.dentist.full_name)})`;
           slotsEl.append(a);
         });
       } catch {

@@ -5,7 +5,7 @@
 // Falls back to live public clinic data when the assistant is unreachable.
 import { getProfile, getSession } from '../core/auth.js';
 import { getClinicData } from '../core/clinic-data.js';
-import { fmtDate, fmtTime, todayInManila } from '../core/format.js';
+import { fmtDate, fmtTime, todayInManila, dentistName } from '../core/format.js';
 import { ROUTES, route } from '../core/routes.js';
 import { supabase } from '../core/supabase.js';
 import { dentistNameInQuestion, findDentistsByName, unknownDentistReply } from './dr-quack-names.js';
@@ -146,8 +146,8 @@ async function generateFallbackReply(question) {
   if (askedName && !matchedDentist && dentists.length) {
     return {
       reply: namedDentists.length
-        ? `Did you mean ${namedDentists.map((d) => d.full_name).join(' or ')}?`
-        : unknownDentistReply(dentists.map((d) => d.full_name)),
+        ? `Did you mean ${namedDentists.map((d) => dentistName(d.full_name)).join(' or ')}?`
+        : unknownDentistReply(dentists.map((d) => dentistName(d.full_name))),
       richCards: [{ type: 'cta', label: 'Meet our dentists', href: ROUTES.about }],
     };
   }
@@ -171,7 +171,7 @@ async function generateFallbackReply(question) {
     if (!matchedService) {
       // Don't guess a treatment: ask, and keep the dentist they named.
       return {
-        reply: `Happy to help you book${matchedDentist ? ` with ${matchedDentist.full_name}` : ''}! Which treatment do you need? For example: ${services
+        reply: `Happy to help you book${matchedDentist ? ` with ${dentistName(matchedDentist.full_name)}` : ''}! Which treatment do you need? For example: ${services
           .slice(0, 4)
           .map((s) => s.name)
           .join(', ')}.`,
@@ -182,20 +182,20 @@ async function generateFallbackReply(question) {
     if (preview) {
       return {
         reply:
-          `Here are real open times for ${preview.service.name} with ${preview.dentist.full_name} on ` +
+          `Here are real open times for ${preview.service.name} with ${dentistName(preview.dentist.full_name)} on ` +
           `${fmtDate(preview.date, 'short')}. Pick one to review the booking before it is confirmed.`,
         richCards: [{ type: 'slots', ...preview }],
       };
     }
     return {
-      reply: `I couldn't find an open time for ${matchedService.name}${matchedDentist ? ` with ${matchedDentist.full_name}` : ''} this week. You can look further ahead on the booking page.`,
+      reply: `I couldn't find an open time for ${matchedService.name}${matchedDentist ? ` with ${dentistName(matchedDentist.full_name)}` : ''} this week. You can look further ahead on the booking page.`,
       richCards: [{ type: 'cta', label: 'Choose a date & time', href: bookHref }],
     };
   }
 
   if (matchedDentist) {
     return {
-      reply: `Yes! ${matchedDentist.full_name} is one of our dentists (${matchedDentist.specialization || 'General Dentistry'}).${matchedDentist.bio ? ` ${matchedDentist.bio}` : ''} Would you like to book a visit with them?`,
+      reply: `Yes! ${dentistName(matchedDentist.full_name)} is one of our dentists (${matchedDentist.specialization || 'General Dentistry'}).${matchedDentist.bio ? ` ${matchedDentist.bio}` : ''} Would you like to book a visit with them?`,
       richCards: [{ type: 'cta', label: 'Meet our dentists', href: ROUTES.about }],
     };
   }
@@ -243,7 +243,7 @@ async function generateFallbackReply(question) {
 
   if (/dentist|doctor|ortho|team|who/.test(q)) {
     const team = (data.dentists || [])
-      .map((d) => `• ${d.full_name} — ${d.specialization || 'General Dentistry'}`)
+      .map((d) => `• ${dentistName(d.full_name)} — ${d.specialization || 'General Dentistry'}`)
       .join('\n');
     return {
       reply: team ? `Our clinic team:\n${team}` : 'You can meet the clinic team on the About page.',
@@ -423,7 +423,7 @@ export function createPatientMode(ui) {
     const profile = session?.user ? await getProfile().catch(() => null) : null;
     const details = [
       { label: 'Treatment', value: card.service?.name || 'Appointment' },
-      { label: 'Dentist', value: card.dentist?.full_name || 'Assigned by the clinic' },
+      { label: 'Dentist', value: dentistName(card.dentist?.full_name) || 'Assigned by the clinic' },
       { label: 'When', value: `${formatSlotDate(card.date)} · ${fmtTime(startsAt)}` },
     ];
 
@@ -519,7 +519,7 @@ export function createPatientMode(ui) {
     const slip = el('div', 'dq-slip');
     const headRow = el('div', 'dq-slip-head');
     headRow.append(
-      el('span', 'dq-slip-title', card.dentist?.full_name || 'Clinic dentist'),
+      el('span', 'dq-slip-title', dentistName(card.dentist?.full_name) || 'Clinic dentist'),
       el('span', 'dq-slip-meta', card.service?.name || 'Dental visit')
     );
     const body = el('div', 'dq-slip-body');
@@ -547,7 +547,7 @@ export function createPatientMode(ui) {
     slip.append(headRow, body);
     if (Array.isArray(card.alternatives) && card.alternatives.length > 0) {
       slip.append(
-        el('p', 'dq-slip-note', `Also open: ${card.alternatives.map((a) => a.full_name || 'another clinic dentist').join(', ')}`)
+        el('p', 'dq-slip-note', `Also open: ${card.alternatives.map((a) => dentistName(a.full_name) || 'another clinic dentist').join(', ')}`)
       );
     }
     bubble.append(slip);

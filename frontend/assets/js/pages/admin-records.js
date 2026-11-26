@@ -2,7 +2,7 @@
 // Powers admin/patient.html with 3 tabs: Overview & Visits, Clinical Notes / Medical Records,
 // and real Patient Billing Ledger (using billing + payments tables), plus "Book / Add Walk-in".
 import { supabase } from '../core/supabase.js';
-import { fmtDate, peso, todayInManila } from '../core/format.js';
+import { fmtDate, peso, todayInManila, dentistName } from '../core/format.js';
 import { ROUTES, route } from '../core/routes.js';
 import { showToast } from '../components/toast.js';
 import { renderPatientBillingLedger } from './admin-billing.js';
@@ -29,7 +29,7 @@ async function renderMedicalRecordsTab({ host, patient, store, onRefresh }) {
 
   const dentistSel = el('select', {});
   dentistSel.append(el('option', { value: '', textContent: 'Select dentist (optional)' }));
-  store.dentists.forEach((d) => dentistSel.append(el('option', { value: d.id, textContent: d.full_name })));
+  store.dentists.forEach((d) => dentistSel.append(el('option', { value: d.id, textContent: dentistName(d.full_name) })));
 
   const diagIn = el('input', { type: 'text', placeholder: 'Diagnosis (e.g. Mild gingivitis, Caries #14)' });
   const treatIn = el('input', { type: 'text', placeholder: 'Treatment performed (e.g. Oral prophylaxis)' });
@@ -98,7 +98,7 @@ async function renderMedicalRecordsTab({ host, patient, store, onRefresh }) {
             'p',
             { className: 'x-meta' },
             el('strong', { textContent: fmtDate(r.record_date, 'short') }),
-            r.dentist?.full_name ? ` · ${r.dentist.full_name}` : ''
+            r.dentist?.full_name ? ` · ${dentistName(r.dentist.full_name)}` : ''
           ),
           el('h4', { textContent: `${r.treatment || 'Visit'} — ${r.diagnosis || ''}` }),
           el('p', { textContent: r.notes || 'No extra notes.' })
