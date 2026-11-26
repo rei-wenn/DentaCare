@@ -52,6 +52,7 @@ frontend/
       site-layout.js     Header nav + footer markup (edit links/address here)
       header-auth.js     Swaps Sign Up / Log In for "Hi, username" + Log Out
       service-modal.js   Service details pop-up (index, services)
+      clinic-map.js      Contact page map: Leaflet + "Locate me" route to the clinic
     pages/               One script per page
       home.js            index.html hero tooth, services, dentists
       signup.js          account/signup.html

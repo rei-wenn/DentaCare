@@ -14,9 +14,9 @@ values (
   'Comfort first. Clear records. On-time care.',
   '["Gentle dentists","Easy scheduling","Clear records","Modern clinic"]'::jsonb,
   '["Create an account","Book an appointment","Get confirmed","Visit and pay"]'::jsonb,
-  'Batangas, Philippines', '+63 900 000 0000', 'dentacare.clinic01@gmail.com',
+  'Alangilan, Batangas, Philippines', '+63 900 000 0000', 'dentacare.clinic01@gmail.com',
   '[{"days":"Mon-Sat","hours":"9:00 AM - 5:00 PM"},{"days":"Sun","hours":"Closed"}]'::jsonb,
-  13.7565, 121.0583
+  13.78408, 121.07439
 ) on conflict (id) do nothing;
 
 -- Same 8 services as services.html / appointment.html (frontend matches by name).

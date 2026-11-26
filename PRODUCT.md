@@ -31,7 +31,7 @@ Gentle, organized dental care: comfortable treatment and plain-spoken explanatio
 - Patient workflow: create account → choose a username → book by dentist, service, date and time → clinic confirms and reminds → visit and pay. Payment and balance are recorded after the visit.
 - Walk-in patients are tracked in the same system alongside booked appointments.
 - Money is shown in Philippine pesos in the current sample data.
-- The clinic is in the Philippines; its exact location is not yet recorded in the project.
+- The clinic is in Alangilan, Batangas, Philippines; the map pin (13.78408, 121.07439) is the Batangas State University Alangilan campus.
 
 ## Capabilities and Constraints
 

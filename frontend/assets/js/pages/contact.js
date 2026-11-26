@@ -1,12 +1,14 @@
 // Contact page (pages/contact.html):
-// - Hydrates clinic address, tap-to-call phone, tap-to-email address, hours
-//   and the map pin from clinic-data.js
+// - Hydrates clinic address, tap-to-call phone, tap-to-email address and hours
+//   from clinic-data.js
+// - Mounts the interactive clinic map with "Locate me" (components/clinic-map.js)
 // - Computes live Open / Closed status in Asia/Manila from clinic_info.clinic_hours
 // - Saves inquiries (with optional phone and a subject) to public.inquiries
 //   and displays a "Message received" receipt card
 import { supabase } from '../core/supabase.js';
 import { getProfile } from '../core/auth.js';
-import { getClinicInfo } from '../core/clinic-data.js';
+import { getClinicInfo, STATIC_FALLBACK } from '../core/clinic-data.js';
+import { mountClinicMap } from '../components/clinic-map.js';
 import { telHref, mailHref } from '../core/clinic-contact.js';
 import { todayInManila } from '../core/format.js';
 
@@ -80,8 +82,28 @@ function computeManilaOpenState(clinicHours = []) {
   return { open: false, detail: 'See clinic hours below' };
 }
 
+const clinicInfoReady = getClinicInfo().catch(() => STATIC_FALLBACK.clinicInfo);
+
+// The clinic's saved map coordinates (clinic_info.map_lat / map_lng), else the built-in pin.
+function clinicPoint(info) {
+  const lat = Number(info?.map_lat);
+  const lng = Number(info?.map_lng);
+  if (Number.isFinite(lat) && Number.isFinite(lng) && (lat || lng)) return { lat, lng };
+  return { lat: STATIC_FALLBACK.clinicInfo.map_lat, lng: STATIC_FALLBACK.clinicInfo.map_lng };
+}
+
+// Interactive map with the "Locate me" button (components/clinic-map.js).
+mountClinicMap({
+  canvas: document.getElementById('clinicMap'),
+  button: document.getElementById('locateBtn'),
+  summary: document.getElementById('routeSummary'),
+  alert: document.getElementById('mapAlert'),
+  directions: document.getElementById('clinicDirections'),
+  clinic: clinicInfoReady.then(clinicPoint),
+});
+
 async function hydrateContactInfo() {
-  const info = await getClinicInfo();
+  const info = await clinicInfoReady;
   const addressEl = document.getElementById('clinicAddress');
   const phoneEl = document.getElementById('clinicPhone');
   const emailEl = document.getElementById('clinicEmail');
@@ -103,19 +125,6 @@ async function hydrateContactInfo() {
   if (emailEl && info.email) {
     emailEl.textContent = info.email;
     emailEl.href = mailHref(info.email);
-  }
-
-  // Pin the map on the clinic's saved coordinates, so it shows the exact spot
-  // as soon as clinic_info holds the real ones.
-  const lat = Number(info.map_lat);
-  const lng = Number(info.map_lng);
-  if (Number.isFinite(lat) && Number.isFinite(lng) && (lat || lng)) {
-    const point = `${lat},${lng}`;
-    const mapEl = document.getElementById('clinicMap');
-    const dirEl = document.getElementById('clinicDirections');
-    const newSrc = `https://www.google.com/maps?q=${point}&z=16&output=embed`;
-    if (mapEl && mapEl.src !== newSrc) mapEl.src = newSrc;
-    if (dirEl) dirEl.href = `https://www.google.com/maps/dir/?api=1&destination=${point}`;
   }
 
   const hours = Array.isArray(info.clinic_hours) ? info.clinic_hours : [];

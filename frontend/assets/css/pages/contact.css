@@ -62,6 +62,164 @@
   height: 100%;
   border: 0;
 }
+
+/* Interactive map (components/clinic-map.js). Leaflet's own panes go up to
+   z-index 1000, so the frame keeps them under the sticky site header. */
+.contact-page {
+  --map-you: #2563EB; /* the visitor's "you are here" dot, blue as in every maps app */
+}
+.contact-map-frame {
+  position: relative;
+  isolation: isolate;
+}
+.contact-map-canvas {
+  width: 100%;
+  height: 100%;
+}
+.contact-map-canvas.leaflet-container {
+  background: var(--ap-mist);
+  font-family: var(--ap-sans);
+}
+.contact-map-loading {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ap-ink-2);
+}
+
+/* Clinic pin and the visitor's pulsing blue dot. */
+.map-pin {
+  color: var(--ap-teal);
+}
+.map-pin svg {
+  display: block;
+  filter: drop-shadow(0 2px 3px rgba(19, 46, 49, 0.35));
+}
+.map-you::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--map-you);
+  animation: map-you-pulse 2s var(--ap-ease) infinite;
+}
+.map-you-dot {
+  position: absolute;
+  inset: 2px;
+  border: 3px solid #FFFFFF;
+  border-radius: 50%;
+  background: var(--map-you);
+  box-shadow: 0 1px 4px rgba(19, 46, 49, 0.4);
+}
+@keyframes map-you-pulse {
+  from {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+.leaflet-tooltip.map-label {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ap-ink);
+  color: var(--ap-on-dark);
+  font: 600 0.75rem/1.3 var(--ap-sans);
+  box-shadow: var(--shadow-sm);
+}
+.leaflet-tooltip-top.map-label::before {
+  border-top-color: var(--ap-ink);
+}
+.leaflet-tooltip.map-label--you {
+  background: var(--map-you);
+  color: #FFFFFF;
+}
+.leaflet-tooltip-right.map-label--you::before {
+  border-right-color: var(--map-you);
+}
+
+/* "Locate me": the primary pill, lifting on hover, a spinner while locating. */
+.contact-map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-top: 1rem;
+}
+.contact-locate {
+  flex: none;
+  transition:
+    background-color 300ms var(--ap-ease),
+    box-shadow 300ms var(--ap-ease),
+    transform 200ms var(--ap-ease);
+}
+.contact-locate:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+.contact-locate:hover svg {
+  transform: none;
+}
+.contact-locate:active {
+  transform: translateY(0) scale(0.98);
+}
+.contact-locate[aria-busy="true"] {
+  transform: none;
+  box-shadow: none;
+}
+.contact-locate-spinner {
+  display: none;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #FFFFFF;
+  border-radius: 50%;
+  animation: contact-spin 800ms linear infinite;
+}
+.contact-locate[aria-busy="true"] .contact-locate-spinner {
+  display: inline-block;
+}
+.contact-locate[aria-busy="true"] .contact-locate-icon {
+  display: none;
+}
+@keyframes contact-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.contact-route {
+  flex: 1 1 14rem;
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  color: var(--ap-ink-2);
+}
+.contact-route strong {
+  font-weight: 600;
+  color: var(--ap-ink);
+}
+.contact-map-alert {
+  margin: 0.75rem 0 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--status-pending-border);
+  border-radius: 6px;
+  background: var(--status-pending-bg);
+  color: var(--status-pending-fg);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+/* Kept in the page while empty so screen readers announce the message when it appears. */
+.contact-map-alert:empty {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 .contact-map-plate figcaption {
   display: flex;
   flex-wrap: wrap;
@@ -395,6 +553,9 @@
   .inquiry-pair {
     grid-template-columns: minmax(0, 1fr);
   }
+  .contact-locate {
+    width: 100%;
+  }
   .contact-faq-item p {
     padding-right: 0;
   }
@@ -412,10 +573,22 @@
   .contact-ledger dd a,
   .contact-urgent .urgent-call,
   .contact-faq-item summary,
-  .contact-faq-mark {
+  .contact-faq-mark,
+  .contact-locate {
     transition: none;
   }
-  .inquiry-receipt {
+  .contact-locate:hover,
+  .contact-locate:active {
+    transform: none;
+  }
+  .inquiry-receipt,
+  .contact-locate-spinner {
     animation: none;
+  }
+  /* A still halo instead of the pulse; "Locating…" still names the wait. */
+  .map-you::before {
+    animation: none;
+    opacity: 0.2;
+    transform: scale(1.8);
   }
 }
