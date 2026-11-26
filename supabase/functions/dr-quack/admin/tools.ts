@@ -388,6 +388,93 @@ export const OPEN_DASHBOARD_VIEW_TOOL: LlmToolSpec = {
   },
 };
 
+/**
+ * What Robi can do on the admin's own screen, from what it shows (the browser
+ * does it: frontend/assets/js/components/dr-quack-actions.js, STAFF_PAGE_ACTIONS
+ * plus the public website's PAGE_ACTIONS). Like open_dashboard_view it reads
+ * and writes no clinic data, so it is never a plan step or an audit entry.
+ */
+export const STAFF_PAGE_ACTIONS: Readonly<Record<string, string>> = Object.freeze({
+  click:
+    'press a button or link on the screen (target: its label as the screen shows it, e.g. "Adjust", "Add stock item", "View profile"; within: the row it is on, e.g. "Lidocaine", "Maria Santos")',
+  choose: 'pick an option in a filter menu on the screen (target: the option, e.g. "Low stock", "Pending"; within, optional: the menu, e.g. "Status")',
+  search: 'type into a search box on the screen (target: the words; within, optional: which box, e.g. "patients", "stock")',
+  clear_search: 'empty the search boxes on the screen (target "filters" resets the filter menus, "all" both)',
+  sort_by: 'sort the table on the screen by a column (target: the column, e.g. "Patient", "Status")',
+  close: 'close the window or form open on top of the screen',
+  open_service: "public website only: open a treatment's details (target: the treatment)",
+  show_dentists: 'public website only: bring the dentists into view',
+  show_services: 'public website only: bring the treatments into view',
+  open_faq: 'public website only: open one FAQ question (target: words from it)',
+});
+
+const STAFF_PAGE_ACTIONS_NEEDING_TARGET = new Set(['click', 'choose', 'search', 'sort_by', 'open_service', 'open_faq']);
+
+/**
+ * Buttons Robi never presses for staff: anything that books, confirms,
+ * sends, pays, cancels, deletes, saves or signs out, and every button that
+ * changes the clinic's records by itself. Kept in step with RISKY_LABEL_RE
+ * and STAFF_RISKY_LABEL_RE in dr-quack-actions.js. Those changes go through
+ * the write tools, which wait for the admin's approval.
+ */
+const STAFF_RISKY_LABEL_RE =
+  /\b(confirm\w*|submit\w*|send\w*|delete\w*|remove\w*|cancel\w*|pay|paying|payment|purchase|buy|checkout|log ?out|logout|sign ?out|signout|save\w*|update\w*|approve\w*|reject\w*|decline\w*|reschedule\w*|resend|reset|book (?:now|it|this|that)|place order|deactivate|unsubscribe|complete\w*|mark\w*|retry\w*|apply\w*|undo|print\w*|add to|record\w*|restore\w*|archive\w*|refund\w*|void\w*|dispense\w*|deduct\w*|receive\w*|check ?in|check ?out|no ?show|discharge\w*|assign\w*|merge\w*|import\w*|upload\w*)\b/i;
+
+const cleanScreenArg = (value: unknown) =>
+  String(value ?? '')
+    .replace(/[^\p{L}\p{N} &'.:-]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60);
+
+/** Checks a staff page_action call. The action itself happens in the admin's browser. */
+export function staffPageAction(args: Record<string, unknown>): Record<string, unknown> {
+  const action = String(args?.action ?? '').trim();
+  if (!Object.hasOwn(STAFF_PAGE_ACTIONS, action)) {
+    return { ok: false, error: `There is no "${action}" page action. Use one of: ${Object.keys(STAFF_PAGE_ACTIONS).join(', ')}.` };
+  }
+  const target = cleanScreenArg(args?.target);
+  const within = cleanScreenArg(args?.within);
+  if (STAFF_PAGE_ACTIONS_NEEDING_TARGET.has(action) && !target) {
+    return { ok: false, error: `${action} needs a target: ${STAFF_PAGE_ACTIONS[action]}.` };
+  }
+  if (action === 'click' && STAFF_RISKY_LABEL_RE.test(target)) {
+    return {
+      ok: false,
+      error: `Robi never presses "${target}" for staff: it changes the clinic's records. Use the matching write tool instead (it waits for the admin's approval), or tell them to tap it themselves.`,
+    };
+  }
+  return {
+    ok: true,
+    action,
+    ...(target ? { target } : {}),
+    ...(within ? { within } : {}),
+    note: "The admin's screen is doing this now and will say what happened. Do not describe the result.",
+  };
+}
+
+/** The screen tool: Robi's hands on the admin's own screen. */
+export const STAFF_PAGE_ACTION_TOOL: LlmToolSpec = {
+  name: 'page_action',
+  description:
+    "Do something on the admin's own screen with what it shows (see \"Controls Robi can use\" in the screen scan): press a button, pick a filter option, search, sort, close a window. Use it when they ask you to press, open, show, filter, search or sort something on screen (\"adjust lidocaine\", \"show the low stock items\", \"open Maria's profile\"). Screen only: it never changes clinic data, so never use it for a change (confirming, completing, marking, removing, saving, recording a payment); use the write tools for those.",
+  parameters: {
+    type: 'object',
+    properties: {
+      action: {
+        type: 'string',
+        enum: Object.keys(STAFF_PAGE_ACTIONS),
+        description: Object.entries(STAFF_PAGE_ACTIONS)
+          .map(([name, what]) => `${name}: ${what}`)
+          .join('; '),
+      },
+      target: { type: 'string', description: 'What it applies to, in the words the screen uses.' },
+      within: { type: 'string', description: 'Optional: the row (for click) or the menu / search box (for choose and search).' },
+    },
+    required: ['action'],
+  },
+};
+
 export const DR_QUACK_TOOL_NAMES = [
   ...DR_QUACK_TOOLS.map((t) => t.name),
   ...Object.keys(QUACK_TOOL_ALIASES),

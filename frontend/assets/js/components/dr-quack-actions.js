@@ -17,14 +17,25 @@
 // Each one goes to the page it belongs on first when the person is somewhere
 // else ("open the braces details" from the Contact page).
 //
-// Robi only ever does what the person could do with a tap on a public page.
-// Nothing here reads clinic data, and nothing books, confirms, sends, pays,
-// cancels, deletes or signs out: those always take the person's own tap
-// (the Confirm card in the chat, or the page's own button). The staff
-// dashboard is never driven this way; staff have their own assistant.
+// On the staff pages (the dashboard, a patient's profile) a signed-in admin
+// gets hands that work from what is on the screen instead (STAFF_PAGE_ACTIONS):
+//   click         press what the screen shows      "adjust lidocaine", "open the log for gloves"
+//   choose        pick a filter menu's option      "show low stock", "set the status to pending"
+//   search        type into a search box           "search patients for maria"
+//   clear_search  empty the search boxes / filters "clear the search"
+//   sort_by       sort a table by a column         "sort by patient"
+// They read the screen only: the numbers behind it stay the staff assistant's job.
+//
+// Robi only ever does what the person could do with a tap. Nothing here reads
+// clinic data, and nothing books, confirms, sends, pays, cancels, deletes or
+// signs out: those always take the person's own tap (the Confirm card in the
+// chat, or the page's own button). On the staff pages that includes every
+// button that changes the clinic's records (Complete, Mark as replied,
+// Remove…) and anything inside a form window: staff ask the assistant for
+// those, and it prepares them for their approval.
 import { dentistName, dentistSurname } from '../core/format.js';
 import { findDentistsByName, unknownDentistReply } from './dr-quack-names.js';
-import { dialogTitle, isShown, normalizeCommand, stripFillers } from './dr-quack-navigator.js';
+import { STAFF_VIEWS, dialogTitle, isShown, normalizeCommand, stripFillers, topWindow } from './dr-quack-navigator.js';
 
 export const PAGE_ACTIONS = Object.freeze([
   'open_service',
@@ -42,8 +53,16 @@ export const PAGE_ACTIONS = Object.freeze([
   'click',
 ]);
 
+/** What a signed-in admin can also have done on the staff pages, from what is on the screen. */
+export const STAFF_PAGE_ACTIONS = Object.freeze(['click', 'choose', 'search', 'clear_search', 'sort_by', 'close']);
+
 /** Actions that need to know what they apply to. */
-const NEEDS_TARGET = new Set(['open_service', 'show_dentist', 'search_services', 'sort_services', 'open_faq', 'click']);
+const NEEDS_TARGET = new Set(['open_service', 'show_dentist', 'search_services', 'sort_services', 'open_faq', 'click', 'choose', 'search', 'sort_by']);
+
+/** The staff pages: the dashboard and a patient's profile (admin/…). */
+export function isStaffPage(pageKey, pathname = '') {
+  return pageKey === 'admin' || /\/admin\//i.test(String(pathname || ''));
+}
 
 /**
  * The clinic's treatments as people name them. `name` matches the page's
@@ -160,12 +179,52 @@ const RE = {
 
 const QUESTION_RE = /^\s*(what|which|who|whom|whose|why|how|when|is|are|does|do|did)\b/i;
 
+// The staff pages: commands about what is on the screen.
+const STAFF_RE = {
+  click: /^(?:click|tap|press|hit|push)(?: on)? (?:the )?(.+?)(?: (?:button|link|tab|icon))?$/,
+  clear: /^(?:clear|reset|empty|remove|undo)(?: (?:the|all|all the|my))? (search|searches|search box|search boxes|filter|filters|search and (?:the )?filters?|everything|all)$/,
+  searchIn: /^(?:search|filter)(?: (?:the |my )?([a-z][a-z -]{1,30}?))? (?:for|by name) (.+)$/,
+  search: /^search(?: (?:by|with))? (.+)$/,
+  sort: /^(?:sort|order|arrange)(?: (?:it|this|them|the (?:list|table|rows)))?(?: by)? (.+)$/,
+  filterBy: /^filter(?: (?:it|this|them|the (?:list|table|rows)))?(?: (?:by|to|on))? (.+)$/,
+  setTo: /^(?:set|change|switch|turn)(?: (?:the )?([a-z][a-z -]{1,30}?))? to (.+)$/,
+  pick: /^(?:select|choose|pick)(?: the)?(?: option)? (.+?)(?: (?:from|in|on) (?:the )?(.+?)(?: menu| filter| list)?)?$/,
+};
+
+/**
+ * A staff command about the screen. `loose: true` marks a guess from the
+ * words alone: it is done only when the screen clearly has what it names,
+ * and otherwise falls through quietly (to a move, or the assistant).
+ */
+function parseStaffAction(q) {
+  const act = (action, target, extra = {}) => ({ kind: 'action', action, ...(target ? { target } : {}), ...extra });
+  let m;
+  if ((m = q.match(STAFF_RE.click))) {
+    const target = m[1].trim();
+    return target && target.split(' ').length <= 10 ? act('click', target) : null;
+  }
+  if ((m = q.match(STAFF_RE.clear))) {
+    const what = /filter|everything|all/.test(m[1]) ? (/search|everything|all/.test(m[1]) ? 'all' : 'filters') : '';
+    return act('clear_search', what);
+  }
+  if ((m = q.match(STAFF_RE.searchIn))) return act('search', m[2].trim(), m[1] ? { within: m[1].trim() } : {});
+  if ((m = q.match(STAFF_RE.search))) return act('search', m[1].trim());
+  if ((m = q.match(STAFF_RE.sort))) return act('sort_by', m[1].trim(), { loose: true });
+  if ((m = q.match(STAFF_RE.filterBy))) return act('choose', m[1].trim(), { loose: true });
+  if ((m = q.match(STAFF_RE.setTo))) return act('choose', m[2].trim(), { loose: true, ...(m[1] ? { within: m[1].trim() } : {}) });
+  if ((m = q.match(STAFF_RE.pick))) return act('choose', m[1].trim(), m[2] ? { within: m[2].trim() } : {});
+  // Anything else said as a command ("adjust lidocaine", "show low stock").
+  return act('screen', q, { loose: true });
+}
+
 /**
  * The action in a message, or null when it isn't one. Returns
- * { kind: 'action', action, target? } with `action` from PAGE_ACTIONS.
+ * { kind: 'action', action, target?, within?, loose? } with `action` from
+ * PAGE_ACTIONS (or, on the staff pages, STAFF_PAGE_ACTIONS and 'screen').
  *   openDialog: id of the window open on top, if any ('serviceModal', 'galleryLightbox')
+ *   staffPage:  a staff page (isStaffPage); only a signed-in admin gets its actions
  */
-export function parseSiteAction(message, { role = 'guest', pageKey = null, openDialog = '' } = {}) {
+export function parseSiteAction(message, { role = 'guest', pageKey = null, openDialog = '', staffPage = false } = {}) {
   const raw = String(message || '');
   if (QUESTION_RE.test(raw) || raw.length > 100) return null;
   const q = stripFillers(normalizeCommand(raw));
@@ -179,7 +238,8 @@ export function parseSiteAction(message, { role = 'guest', pageKey = null, openD
     if (RE.next.test(q)) return act('next_photo');
     if (RE.previous.test(q)) return act('previous_photo');
   }
-  // The staff dashboard is driven by its own assistant, never pressed by voice.
+  // Staff pages: what is on the screen. (Nobody else gets anything there.)
+  if (staffPage && role === 'admin') return parseStaffAction(q);
   if (pageKey === 'admin') return null;
 
   let m;
@@ -225,26 +285,30 @@ export function sortOrder(text) {
   return null;
 }
 
-/**
- * An action from the assistant's page_action tool ({ action, target? }),
- * checked against the list. Null when unknown, missing its target, or the
- * person is staff (staff mode never drives the public pages).
- */
-export function actionFromServer(raw, role = 'guest') {
-  if (role === 'admin') return null;
-  const action = String(raw?.action || '');
-  if (!PAGE_ACTIONS.includes(action)) return null;
-  const target = String(raw?.target || '')
+const cleanArg = (value) =>
+  String(value || '')
     .replace(/[^\p{L}\p{N} &'.:-]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 80);
+
+/**
+ * An action from the assistant's page_action tool ({ action, target?, within? }),
+ * checked against the list for this role. Null when unknown or missing its
+ * target. Staff also get the screen actions (STAFF_PAGE_ACTIONS).
+ */
+export function actionFromServer(raw, role = 'guest') {
+  const action = String(raw?.action || '');
+  const known = role === 'admin' ? [...PAGE_ACTIONS, ...STAFF_PAGE_ACTIONS] : PAGE_ACTIONS;
+  if (!known.includes(action)) return null;
+  const target = cleanArg(raw?.target);
+  const within = role === 'admin' ? cleanArg(raw?.within) : '';
   if (NEEDS_TARGET.has(action) && !target) return null;
   if (action === 'sort_services') {
     const order = sortOrder(target);
     return order ? { kind: 'action', action, target: order } : null;
   }
-  return { kind: 'action', action, ...(target ? { target } : {}) };
+  return { kind: 'action', action, ...(target ? { target } : {}), ...(within ? { within } : {}) };
 }
 
 // ---------- Pressing buttons safely ----------
@@ -255,6 +319,13 @@ export function actionFromServer(raw, role = 'guest') {
  */
 export const RISKY_LABEL_RE =
   /\b(confirm\w*|submit\w*|send\w*|delete\w*|remove\w*|cancel\w*|pay|paying|payment|purchase|buy|checkout|log ?out|logout|sign ?out|signout|save\w*|update\w*|approve\w*|reject\w*|decline\w*|reschedule\w*|resend|reset|book (?:now|it|this|that)|place order|deactivate|unsubscribe)\b/;
+
+/**
+ * On the staff pages, also every button that changes the clinic's records
+ * by itself (Complete, Mark as replied, Retry, Apply movement, Undo…).
+ */
+export const STAFF_RISKY_LABEL_RE =
+  /\b(complete\w*|mark\w*|retry\w*|apply\w*|undo|print\w*|add to|record\w*|restore\w*|archive\w*|refund\w*|void\w*|dispense\w*|deduct\w*|receive\w*|check ?in|check ?out|no ?show|discharge\w*|assign\w*|merge\w*|import\w*|upload\w*)\b/;
 
 const CLICKABLE = 'a[href], button, [role="button"], [role="tab"], [role="link"], [role="menuitem"], summary';
 
@@ -276,14 +347,23 @@ export function controlLabel(el) {
 /**
  * Why Robi won't press this, or '' when it is safe: a form's submit button,
  * a risky label, or a link that leaves the website (another site, a call, an email).
+ * `staff`: on the staff pages, also anything that changes the clinic's
+ * records and any button inside a window (those are forms to fill in).
  */
-export function clickRefusal(el, { origin = typeof location !== 'undefined' ? location.origin : '' } = {}) {
+export function clickRefusal(el, { origin = typeof location !== 'undefined' ? location.origin : '', staff = false } = {}) {
   const label = controlLabel(el);
   const name = label ? `“${label}”` : 'that';
   const submits =
     el.matches?.('button[type="submit"], input[type="submit"]') ||
     (el.tagName === 'BUTTON' && !el.getAttribute('type') && !!el.closest?.('form'));
-  if (submits || RISKY_LABEL_RE.test(normalizeCommand(label))) {
+  const words = normalizeCommand(label);
+  if (staff && (submits || RISKY_LABEL_RE.test(words) || STAFF_RISKY_LABEL_RE.test(words))) {
+    return `I can’t press ${name} for you: it changes the clinic’s records. Tap it yourself, or ask me to do it and I’ll set it up for your approval.`;
+  }
+  if (staff && el.closest?.('dialog')) {
+    return `I won’t press ${name} inside this window: fill it in and use its buttons yourself. Say “close it” to close it.`;
+  }
+  if (submits || RISKY_LABEL_RE.test(words)) {
     return `I can’t press ${name} for you. Anything that books, confirms, sends, pays, cancels or signs out needs your own tap.`;
   }
   if (el.tagName === 'A') {
@@ -330,7 +410,18 @@ export function findClickable(label, { doc = document, win = window, exclude = n
 
 /** The window open on top of the page (not Robi's own panel), or null. */
 export function openDialogEl(doc = document, exclude = null) {
-  return [...doc.querySelectorAll('dialog[open]')].filter((d) => !(exclude && exclude.contains(d))).pop() || null;
+  return topWindow(doc, exclude);
+}
+
+/** Closes a window: a <dialog> directly, a slide-over with its own close button (or Escape). */
+function closeWindow(win, doc) {
+  if (typeof win.close === 'function' && win.tagName === 'DIALOG') {
+    win.close();
+    return;
+  }
+  const button = [...win.querySelectorAll('button')].find((b) => /^close\b/.test(normalizeCommand(controlLabel(b))));
+  if (button) button.click();
+  else doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 }
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -396,6 +487,9 @@ export function describeDialog(dialog) {
     return `Showing the ${caption ? caption.charAt(0).toLowerCase() + caption.slice(1) : 'clinic'} photo${counter ? ` (${counter})` : ''}.`;
   }
   const title = dialogTitle(dialog);
+  // A form: Robi never fills it in or presses its buttons.
+  const form = [...dialog.querySelectorAll('input:not([type="hidden"]), select, textarea')].some((f) => f.getClientRects().length);
+  if (form) return title ? `“${title}” is open for you to fill in.` : 'It’s open for you to fill in.';
   return title ? `“${title}” is open.` : 'It’s open.';
 }
 
@@ -439,15 +533,284 @@ function findFaq(doc, exclude, target) {
   return best && best.score >= Math.min(2, want.length) ? best.item : null;
 }
 
+// ---------- The staff pages: using what is on the screen ----------
+
+/** A row of a list or table: the thing a row's own buttons act on. */
+const ROW_CONTAINER = 'tr, li, article, [role="row"], .x-card';
+/** Moves between dashboard views: the navigator's job ("go to stock"), so a guess never presses them. */
+const NAV_CONTROL = '.desk-link, [data-view], [data-go]';
+/** A word that only says how to press it ("the", "button"). */
+const LEAD_VERB_RE =
+  /^(?:open(?: up)?|show(?: me)?|view|see|display|pull up|bring up|check|expand|use|do|go to|let me see|i want to see)\s+(?:the\s+|my\s+|this\s+)?/;
+const ROW_STOP = new Set(['the', 'a', 'an', 'row', 'one', 'entry', 'line', 'for', 'of', 'on', 'in', 'at', 'from', 'with']);
+
+/** Robi's own launcher and "Ask Robi" buttons: never something to press for the person. */
+const ROBI_OWN = '.dq-fab, [data-dr-quack-open], [data-dr-quack-trigger]';
+
+const shownControl = (el, exclude) =>
+  isShown(el, exclude) && !el.disabled && el.getAttribute('aria-disabled') !== 'true' && !el.closest(ROBI_OWN);
+
+/** The buttons and links Robi can see: inside the window on top when one is open. */
+function visibleControls(doc, exclude) {
+  const root = openDialogEl(doc, exclude) || doc.body;
+  return [...root.querySelectorAll(CLICKABLE)].filter((el) => shownControl(el, exclude));
+}
+
+/** 3: the same label, 2: it starts or ends the label, 1: every word is in it, 0: no. */
+function labelScore(have, want) {
+  if (!have || !want) return 0;
+  if (have === want) return 3;
+  if (have.startsWith(`${want} `) || have.endsWith(` ${want}`)) return 2;
+  return want.split(' ').every((w) => ` ${have} `.includes(` ${w} `)) ? 1 : 0;
+}
+
+const labelOf = (el) => normalizeCommand(controlLabel(el));
+/** What a button says on screen ("Adjust"), even when its accessible name says more. */
+const shownLabel = (el) => cleanLabel(el.innerText || el.textContent) || controlLabel(el);
+
+/** Every word asked for is in the row ("lido" for Lidocaine, "marias" for Maria). */
+function rowMatches(rowText, words) {
+  const have = normalizeCommand(rowText).split(' ');
+  return (
+    words.length > 0 &&
+    words.every((w) =>
+      have.some((h) => h === w || (w.length >= 3 && h.startsWith(w)) || (w.length > 3 && w.endsWith('s') && h === w.slice(0, -1)))
+    )
+  );
+}
+
+/** A row's name: its main cell or its heading. */
+function rowName(row) {
+  const main = row?.querySelector?.('.cell-main, .visit-name, strong, h3, th, td');
+  return cleanLabel(textOf(main) || textOf(row)).slice(0, 40);
+}
+
+/**
+ * The control labelled `label` in the one row that `rowText` names.
+ * { el, row }, { ambiguous: rows } when several rows fit, or null.
+ */
+function findInRows(controls, label, rowText, minScore = 1) {
+  const words = normalizeCommand(rowText)
+    .split(' ')
+    .filter((w) => w && !ROW_STOP.has(w));
+  // "the adjust button" is the Adjust button.
+  const want = normalizeCommand(label)
+    .replace(/^(?:the|a|an)\s+/, '')
+    .replace(/\s+(?:button|link|tab|icon)$/, '');
+  if (!words.length || !want) return null;
+  const hits = [];
+  for (const el of controls) {
+    const row = el.closest(ROW_CONTAINER);
+    if (!row) continue;
+    const score = Math.max(labelScore(labelOf(el), want), labelScore(normalizeCommand(shownLabel(el)), want));
+    if (score < minScore || !rowMatches(textOf(row), words)) continue;
+    hits.push({ el, row, score });
+  }
+  if (!hits.length) return null;
+  const top = Math.max(...hits.map((h) => h.score));
+  const best = hits.filter((h) => h.score === top);
+  const rows = [...new Set(best.map((h) => h.row))];
+  return rows.length > 1 ? { ambiguous: rows, label: shownLabel(best[0].el) } : { el: best[0].el, row: best[0].row };
+}
+
+/** The best control for a whole label; several rows with the same button make it ambiguous. */
+function findByLabel(controls, want, minScore, win) {
+  const viewport = win?.innerHeight || 800;
+  const scored = controls
+    .map((el) => ({ el, score: Math.max(labelScore(labelOf(el), want), labelScore(normalizeCommand(shownLabel(el)), want)) }))
+    .filter((c) => c.score >= minScore);
+  if (!scored.length) return null;
+  const top = Math.max(...scored.map((c) => c.score));
+  const best = scored.filter((c) => c.score === top);
+  const rows = [...new Set(best.map((c) => c.el.closest(ROW_CONTAINER)).filter(Boolean))];
+  if (rows.length > 1 && rows.length === best.length) return { ambiguous: rows, label: shownLabel(best[0].el) };
+  const inView = best.find((c) => {
+    const rect = c.el.getBoundingClientRect();
+    return rect.bottom > 0 && rect.top < viewport;
+  });
+  return { el: (inView || best[0]).el, row: (inView || best[0]).el.closest(ROW_CONTAINER) };
+}
+
+/**
+ * What a staff member means by a few words about the screen:
+ *   "Add stock item"                   the button with that label
+ *   "log for lidocaine"                the Log button in Lidocaine's row
+ *   "adjust lidocaine", "maria profile" the same, said shorter
+ * `loose`: only a clear match (never a guess from some of the words).
+ */
+function resolveControl(text, controls, { loose = false, win = null } = {}) {
+  const want = normalizeCommand(text).replace(/^(?:the|a|an)\s+/, '');
+  if (!want) return null;
+  const direct = findByLabel(controls, want, 2, win);
+  if (direct) return direct;
+  for (const m of want.matchAll(/ (?:for|on|of|in|at|from|next to|beside|in the row (?:for|of)) /g)) {
+    const found = findInRows(controls, want.slice(0, m.index), want.slice(m.index + m[0].length), loose ? 2 : 1);
+    if (found) return found;
+  }
+  const words = want.split(' ');
+  for (let k = Math.min(3, words.length - 1); k >= 1; k--) {
+    const labelFirst = findInRows(controls, words.slice(0, k).join(' '), words.slice(k).join(' '), loose ? 2 : 1);
+    if (labelFirst) return labelFirst;
+    const rowFirst = findInRows(controls, words.slice(-k).join(' '), words.slice(0, -k).join(' '), loose ? 2 : 1);
+    if (rowFirst) return rowFirst;
+  }
+  return loose ? null : findByLabel(controls, want, 1, win);
+}
+
+const ambiguityText = (found) => {
+  const names = found.ambiguous.map(rowName).filter(Boolean);
+  const example = names[0] ? ` Say, for example, “${found.label} for ${names[0]}”.` : '';
+  return `There’s a “${found.label}” button on ${found.ambiguous.length} rows. Which one?${example}`;
+};
+
+/** A search box or filter menu's own name ("Search stock items", "Status"). */
+function fieldName(el) {
+  const aria = el.getAttribute?.('aria-label');
+  if (aria) return cleanLabel(aria);
+  const label = el.labels?.[0] || el.closest?.('label');
+  if (label) {
+    const words = [...label.childNodes]
+      .filter((n) => n !== el && !n.contains?.(el) && !n.matches?.('select, input, textarea'))
+      .map((n) => n.textContent)
+      .join(' ');
+    if (cleanLabel(words)) return cleanLabel(words);
+  }
+  return cleanLabel(el.getAttribute?.('placeholder') || el.title || '');
+}
+
+/** Search boxes and filter menus: never form fields (Robi never fills a form). */
+const isFilterField = (el) => !el.closest('dialog, form');
+
+/** The dashboard view a hidden field sits in ('stock'), or ''. */
+const viewOf = (el) => (el.closest('.admin-view')?.id || '').replace(/^view-/, '');
+
+const nameFits = (el, within) => !within || rowMatches(`${fieldName(el)} ${el.getAttribute('placeholder') || ''} ${el.id}`, normalizeCommand(within).split(' ').filter((w) => w && !ROW_STOP.has(w)));
+
+/** Words that only say which list ("pending appointments", "low stock items"). */
+const LIST_NOUN_RE = /\s+(?:items?|ones|rows?|entries|only|list|appointments?|bills?|visits?|inquiries|patients?|sales|records?)$/;
+
+/**
+ * A filter menu's option the words name: on screen first, then (said with
+ * its list, "unpaid bills", or the only menu that has it) one on another
+ * dashboard view. { select, option, view? } or null.
+ */
+function findOption(doc, exclude, text, within = '') {
+  let want = normalizeCommand(text).replace(/^(?:the|a|an)\s+/, '');
+  let noun = '';
+  const m = want.match(LIST_NOUN_RE);
+  if (m && want.length > m[0].length) {
+    noun = m[0].trim();
+    want = want.slice(0, -m[0].length).trim();
+  }
+  if (!want) return null;
+  const nounView = noun ? STAFF_VIEWS.find((v) => v.aliases.includes(noun) || v.aliases.includes(`${noun}s`))?.key || '' : '';
+  const score = (opt) => {
+    const have = normalizeCommand(opt.textContent);
+    return have === want ? 3 : have.startsWith(`${want} `) ? 2 : 0;
+  };
+  // The best option, when only one menu has it (two menus with "Unpaid" need saying which).
+  const pick = (selects, minScore) => {
+    const hits = [];
+    for (const select of selects) {
+      for (const option of select.options) {
+        const s = score(option);
+        if (s >= minScore) hits.push({ select, option, s });
+      }
+    }
+    if (!hits.length) return null;
+    const top = Math.max(...hits.map((h) => h.s));
+    const best = hits.filter((h) => h.s === top);
+    return new Set(best.map((h) => h.select)).size === 1 ? best[0] : null;
+  };
+  const all = [...doc.querySelectorAll('select')].filter((s) => !s.disabled && isFilterField(s) && !(exclude && exclude.contains(s)));
+  const fits = (s) => nameFits(s, within);
+  const shown = all.filter((s) => isShown(s, exclude) && fits(s) && (!nounView || !viewOf(s) || viewOf(s) === nounView));
+  const here = pick(shown, 2);
+  if (here) return here;
+  // Not on screen: a menu on another dashboard view, when only one has it.
+  const elsewhere = all.filter((s) => !isShown(s, exclude) && viewOf(s) && fits(s) && (!nounView || viewOf(s) === nounView));
+  const there = pick(elsewhere, 3);
+  return there ? { ...there, view: viewOf(there.select) } : null;
+}
+
+/** The rows a list shows now, in a sentence ("3 on the list: Lidocaine, Gloves and Masks."). */
+function listSummary(from, exclude) {
+  let node = from;
+  while (node && node.tagName !== 'BODY') {
+    const rows = [...node.querySelectorAll('tbody tr, li.visit, .x-card')].filter(
+      (r) => isShown(r, exclude) && !r.querySelector('.empty-line') && !r.classList.contains('empty-line')
+    );
+    const empty = [...node.querySelectorAll('.empty-line, .x-empty')].find((e) => isShown(e, exclude));
+    if (rows.length) {
+      const names = rows.map(rowName).filter(Boolean);
+      const first = names.slice(0, 5);
+      return rows.length > 5
+        ? `${rows.length} on the list, starting with ${listOf(first)}.`
+        : `${rows.length} on the list: ${listOf(first)}.`;
+    }
+    if (empty) return textOf(empty);
+    node = node.parentElement;
+  }
+  return '';
+}
+
+/** The menu a button just opened ("More actions for Maria"): its choices, in a sentence. */
+function openedMenuText(el, exclude) {
+  if (el.getAttribute('aria-expanded') !== 'true' && !el.closest('details[open]')) return '';
+  const host = el.closest('details') || el.parentElement;
+  const items = [...(host?.querySelectorAll(CLICKABLE) || [])]
+    .filter((item) => item !== el && shownControl(item, exclude))
+    .map(shownLabel)
+    .filter(Boolean);
+  return items.length ? `The menu is open: ${listOf(items.slice(0, 8))}.` : '';
+}
+
+/**
+ * The controls on screen, for the assistant's page context: what Robi can
+ * see and press. One line, short ("Add stock item · Adjust (7 rows) · menu Show: …").
+ */
+export function describeControls({ doc = document, win = window, exclude = null, maxChars = 480 } = {}) {
+  const viewport = win?.innerHeight || 800;
+  const inView = (el) => {
+    const rect = el.getBoundingClientRect();
+    return rect.bottom > 0 && rect.top < viewport;
+  };
+  const counts = new Map();
+  for (const el of visibleControls(doc, exclude)) {
+    if (el.closest('nav') || !inView(el)) continue;
+    const label = shownLabel(el);
+    if (!label || label.length > 40) continue;
+    const seen = counts.get(label) || { n: 0, inRows: true };
+    counts.set(label, { n: seen.n + 1, inRows: seen.inRows && Boolean(el.closest(ROW_CONTAINER)) });
+  }
+  // A button on every row ("Adjust (4 rows)") is pressed with the row it is on.
+  const parts = [...counts].map(([label, { n, inRows }]) => (n > 1 ? `${label} (${inRows ? `${n} rows` : `×${n}`})` : label));
+  const root = openDialogEl(doc, exclude) || doc.body;
+  for (const select of root.querySelectorAll('select')) {
+    if (!isShown(select, exclude) || !isFilterField(select)) continue;
+    const options = [...select.options].map((o) => cleanLabel(o.textContent) + (o.selected ? ' (now)' : ''));
+    parts.push(`menu ${fieldName(select) || 'filter'}: ${options.join(', ')}`);
+  }
+  for (const box of root.querySelectorAll('input[type="search"]')) {
+    if (!isShown(box, exclude) || !isFilterField(box)) continue;
+    parts.push(`search box "${fieldName(box)}"${box.value ? ` (has "${cleanLabel(box.value).slice(0, 30)}")` : ''}`);
+  }
+  return parts.join(' · ').slice(0, maxChars);
+}
+
 /**
  * Carries out an action on this page. Resolves to one of:
  *   { ok, text, dialog? }        done (or refused) here; `text` is what Robi says;
  *                                `dialog` is a window it opened
  *   { move: { page } }           it belongs on another page: go there, then run it again
  *   { follow: { href, label } }  a link to another page of the site was pressed
- * env: { doc, win, exclude, behavior, pageKey, arrived, getDentists }
+ *   null                         not done: a loose guess (action.loose) the screen
+ *                                didn't bear out, so the words go on to the assistant
+ * env: { doc, win, exclude, behavior, pageKey, arrived, getDentists, staff, showView }
  *   arrived: true right after moving here for it (never move again)
  *   getDentists(): resolves to the clinic's dentists, for names
+ *   staff: a signed-in admin on a staff page (the screen actions, and their limits)
+ *   showView(key): switches the dashboard view (a menu or search box on another view)
  */
 export async function runSiteAction(action, env = {}) {
   const {
@@ -458,18 +821,72 @@ export async function runSiteAction(action, env = {}) {
     pageKey = null,
     arrived = false,
     getDentists = async () => [],
+    staff = false,
+    showView = null,
   } = env;
   const target = String(action?.target || '');
+  const loose = Boolean(action?.loose);
   const done = (text, extra = {}) => ({ ok: true, text, ...extra });
   const fail = (text) => ({ ok: false, text });
   const moveTo = (page) => (arrived || pageKey === page ? null : { move: { page } });
+
+  /** Presses a control Robi found on the screen (never a refused one) and says what happened. */
+  async function press(el, row = null) {
+    const refusal = clickRefusal(el, { origin: win.location?.origin || '', staff });
+    if (refusal) return loose ? null : fail(refusal);
+    const label = shownLabel(el);
+    const where = row ? rowName(row) : '';
+    if (el.tagName === 'A') {
+      const url = new URL(el.href);
+      const samePage = url.pathname === win.location?.pathname && url.search === win.location?.search;
+      if (!samePage) return { follow: { href: url.href, label } };
+    }
+    const before = openDialogEl(doc, exclude);
+    scrollIntoView(el, behavior, 'center');
+    el.click();
+    const dialog = await waitFor(() => {
+      const now = openDialogEl(doc, exclude);
+      return now && now !== before ? now : null;
+    }, 500);
+    if (dialog) return done(describeDialog(dialog), { dialog });
+    const named = where && !normalizeCommand(label).includes(normalizeCommand(where)) ? ` for ${where}` : '';
+    const menu = openedMenuText(el, exclude);
+    return done(`Done. I pressed “${label}”${named}.${menu ? ` ${menu}` : ''}`);
+  }
+
+  /** The search box a staff member means: named, else the one on this view, else the top bar's. */
+  async function searchBox(within) {
+    const boxes = [...doc.querySelectorAll('input[type="search"]')].filter(
+      (b) => !b.disabled && isFilterField(b) && !(exclude && exclude.contains(b))
+    );
+    const shown = boxes.filter((b) => isShown(b, exclude));
+    if (within) {
+      const named = shown.find((b) => nameFits(b, within));
+      if (named) return named;
+      const elsewhere = boxes.find((b) => !isShown(b, exclude) && viewOf(b) && nameFits(b, within));
+      if (elsewhere && typeof showView === 'function') {
+        showView(viewOf(elsewhere));
+        await wait(200);
+        if (isShown(elsewhere, exclude)) return elsewhere;
+      }
+    }
+    return shown.find((b) => !b.closest('header')) || shown[0] || null;
+  }
 
   switch (action?.action) {
     case 'close': {
       const dialog = openDialogEl(doc, exclude);
       if (!dialog) return fail('There’s nothing open to close.');
-      const name = dialog.id === 'galleryLightbox' ? 'the photo viewer' : dialog.id === 'serviceModal' ? 'the treatment details' : 'that window';
-      dialog.close();
+      const title = dialogTitle(dialog);
+      const name =
+        dialog.id === 'galleryLightbox'
+          ? 'the photo viewer'
+          : dialog.id === 'serviceModal'
+            ? 'the treatment details'
+            : title
+              ? `“${title}”`
+              : 'that window';
+      closeWindow(dialog, doc);
       return done(`I’ve closed ${name}.`);
     }
 
@@ -577,8 +994,33 @@ export async function runSiteAction(action, env = {}) {
       return done(titles.length ? `Here are all ${titles.length} treatments: ${listOf(titles)}.` : 'Here are our treatments.');
     }
 
-    case 'search_services':
-    case 'clear_search': {
+    case 'clear_search':
+      if (staff) {
+        const what = normalizeCommand(target);
+        const changed = [];
+        if (what !== 'filters') {
+          for (const box of doc.querySelectorAll('input[type="search"]')) {
+            if (box.value && isFilterField(box) && isShown(box, exclude) && !box.closest('header')) {
+              setField(box, '', 'input');
+              changed.push(box);
+            }
+          }
+        }
+        if (what === 'filters' || what === 'all') {
+          for (const select of doc.querySelectorAll('select')) {
+            if (select.selectedIndex > 0 && isFilterField(select) && isShown(select, exclude)) {
+              setField(select, select.options[0].value, 'change');
+              changed.push(select);
+            }
+          }
+        }
+        if (!changed.length) return done(what === 'filters' ? 'No filters are set here.' : 'There’s no search to clear here.');
+        await wait(150);
+        const summary = listSummary(changed[0], exclude);
+        return done(`Cleared.${summary ? ` ${summary}` : ''}`);
+      }
+    // falls through: the Services page's search
+    case 'search_services': {
       if (pageKey !== 'services') {
         if (action.action === 'clear_search') return fail('There’s no search to clear on this page.');
         return moveTo('services') || fail('The treatment search is on the Services page.');
@@ -640,7 +1082,98 @@ export async function runSiteAction(action, env = {}) {
       return done(`${question}${/[?.!]$/.test(question) ? '' : '.'} ${answer}`.trim());
     }
 
+    case 'choose': {
+      if (!staff) return null;
+      const found = findOption(doc, exclude, target, action.within || '');
+      if (!found || (found.view && typeof showView !== 'function')) {
+        // A switch shown as buttons ("Weeks", "Bars").
+        const toggles = visibleControls(doc, exclude).filter((el) => el.hasAttribute('aria-pressed') || el.getAttribute('role') === 'tab');
+        const toggle = findByLabel(toggles, normalizeCommand(target).replace(/^(?:the|a|an)\s+/, ''), 3, win);
+        if (toggle?.el) return press(toggle.el);
+        return loose ? null : fail(`I couldn’t find “${target}” in a menu on your screen.`);
+      }
+      if (found.view) {
+        showView(found.view);
+        await wait(200);
+      }
+      const { select, option } = found;
+      const name = cleanLabel(option.textContent);
+      const already = select.value === option.value;
+      if (!already) setField(select, option.value, 'change');
+      scrollIntoView(select, behavior, 'center');
+      await wait(150);
+      const summary = listSummary(select, exclude);
+      return done(`${already ? `“${name}” is already showing.` : `Now showing “${name}”.`}${summary ? ` ${summary}` : ''}`);
+    }
+
+    case 'search': {
+      if (!staff) return null;
+      const words = cleanLabel(target).replace(/^(?:the|a|an)\s+/i, '').slice(0, 60);
+      const box = await searchBox(action.within || '');
+      if (!box) return fail('I couldn’t find a search box on your screen.');
+      let landed = box;
+      if (box.closest('header')) {
+        // The top bar's search runs on Enter: it opens Appointments, filtered.
+        setField(box, words, 'input');
+        box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await wait(250);
+        landed =
+          [...doc.querySelectorAll('input[type="search"]')].find((b) => b !== box && isShown(b, exclude) && b.value === words) || box;
+      } else {
+        setField(box, words, 'input');
+      }
+      scrollIntoView(landed, behavior, 'center');
+      await wait(150);
+      const summary = listSummary(landed, exclude);
+      return done(`I searched for “${words}”.${summary ? ` ${summary}` : ''}`);
+    }
+
+    case 'sort_by': {
+      if (!staff) return null;
+      const sorters = visibleControls(doc, exclude).filter((el) => el.matches('[data-sort], .sort-btn, th button'));
+      const found = findByLabel(sorters, normalizeCommand(target).replace(/^(?:the|a|an)\s+/, ''), 1, win);
+      if (!found?.el) return loose ? null : fail(`I couldn’t find a “${target}” column to sort by on your screen.`);
+      found.el.click();
+      await wait(120);
+      const order = found.el.closest('th')?.getAttribute('aria-sort');
+      return done(`Sorted by “${shownLabel(found.el)}”${order === 'ascending' || order === 'descending' ? `, ${order}` : ''}.`);
+    }
+
+    // A staff command in the person's own words ("adjust lidocaine", "show low stock"):
+    // done only when the screen clearly has it. step 'option' tries the filter
+    // menus (before any move), step 'control' the buttons (after the moves).
+    case 'screen': {
+      if (!staff) return null;
+      const q = normalizeCommand(target);
+      const bare = q.replace(LEAD_VERB_RE, '');
+      if (action.step !== 'control') {
+        if (bare === q || /^(?:show|view|display|see|list|filter|only|just)\b/.test(q)) {
+          const words = bare.replace(/^(?:only|just|all the)\s+/, '').replace(/\s+only$/, '');
+          const found = findOption(doc, exclude, words);
+          if (found && !(found.view && typeof showView !== 'function')) {
+            return runSiteAction({ kind: 'action', action: 'choose', target: words, loose: true }, env);
+          }
+        }
+        if (action.step === 'option') return null;
+      }
+      const controls = visibleControls(doc, exclude);
+      for (const text of new Set([q, bare])) {
+        const found = resolveControl(text, controls, { loose: true, win });
+        if (found?.el) return press(found.el, found.row);
+      }
+      return null;
+    }
+
     case 'click': {
+      if (staff) {
+        const controls = visibleControls(doc, exclude);
+        const found = action.within
+          ? findInRows(controls, target, action.within) || resolveControl(`${target} ${action.within}`, controls, { win })
+          : resolveControl(target, controls, { win });
+        if (!found) return fail(`I couldn’t find “${target}” on your screen.`);
+        if (found.ambiguous) return fail(ambiguityText(found));
+        return press(found.el, found.row);
+      }
       const el = findClickable(target, { doc, win, exclude });
       if (!el) return fail(`I couldn’t find a “${target}” button or link on your screen.`);
       const refusal = clickRefusal(el, { origin: win.location?.origin || '' });

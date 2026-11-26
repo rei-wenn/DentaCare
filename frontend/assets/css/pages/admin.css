@@ -1990,10 +1990,6 @@ body.staff-app textarea {
 .desk-search-btn {
   display: none;
 }
-.desk-quack .quack-avatar {
-  width: 2.4rem;
-  height: 2.4rem;
-}
 .desk-link:focus-visible,
 .desk-brand:focus-visible,
 .desk-icon:focus-visible,

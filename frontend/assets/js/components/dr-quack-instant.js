@@ -1219,7 +1219,8 @@ export function buildPatientPageContext(clinicData, screen = '') {
  */
 export function buildStaffPageContext(store, screen = '') {
   const snapshot = buildStaffStoreSnapshot(store);
-  const scan = screen ? String(screen).slice(0, 1100) : '';
+  // The scan (with the controls Robi can use) first; the live numbers fill the rest.
+  const scan = screen ? String(screen).slice(0, 1400) : '';
   return [scan, snapshot].filter(Boolean).join('\n').slice(0, 2300);
 }
 

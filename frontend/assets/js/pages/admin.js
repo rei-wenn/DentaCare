@@ -1468,6 +1468,8 @@ function showView(name) {
   }
   // The Robi view hosts the same assistant panel, docked.
   quackApi?.dockInto(name === 'dr-quack' ? $('drQuackFullHost') : null);
+  // Today has Robi's own card; every other view gets the floating launcher, as on the public pages.
+  quackApi?.setLauncherHidden(name === 'overview');
 }
 
 function renderAll() {
@@ -1744,9 +1746,10 @@ function wireControls() {
     });
   }
 
-  // Robi is mounted site-wide; the dashboard lends it live data, its trigger and a dock.
+  // Robi is mounted site-wide; the dashboard lends it live data and a dock.
   quackApi = attachStaffWorkspace({ getStore: getAdminStore, onNavigate: showView, onRefresh: refreshAll });
   if (!$('view-dr-quack')?.hidden) quackApi.dockInto($('drQuackFullHost'));
+  quackApi.setLauncherHidden($('view-overview')?.hidden === false);
   wireQuackCard();
 
   // Refresh walk-in wait timers every 60s and tear down on pagehide

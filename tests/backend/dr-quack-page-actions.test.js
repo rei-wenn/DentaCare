@@ -1,7 +1,8 @@
 // Robi can use the public website for the person (page_action): open a
 // treatment's details, show the dentists, search the treatment list, press a
-// button. The browser does it; the server only checks the call. It is a
-// guest/patient tool only, never pressed on risky buttons, and never staff's.
+// button. The browser does it; the server only checks the call. This is the
+// guest/patient tool, never pressed on risky buttons; staff have their own
+// screen version (dr-quack-staff-page-actions.test.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -43,11 +44,11 @@ test('the server and the browser know the same page actions', () => {
   assert.deepEqual(Object.keys(PAGE_ACTIONS).sort(), [...BROWSER_PAGE_ACTIONS].sort());
 });
 
-test('page_action is a guest and patient tool, never a staff one', () => {
+test('page_action is a guest and patient tool; the staff one is separate', () => {
   assert.ok(PUBLIC_TOOLS.includes('page_action'));
   assert.ok(ASSISTANT_PERSONAS.guest.tools.includes('page_action'));
   assert.ok(ASSISTANT_PERSONAS.patient.tools.includes('page_action'));
-  assert.ok(!ASSISTANT_PERSONAS.admin.tools.includes('page_action'), 'staff keep their own assistant');
+  assert.ok(!ASSISTANT_PERSONAS.admin.tools.includes('page_action'), 'staff get their own screen tool, not the patient one');
 });
 
 test('page_action checks the action, its target and the sort order', () => {

@@ -7,9 +7,11 @@ import assert from 'node:assert/strict';
 
 import {
   RISKY_LABEL_RE,
+  STAFF_RISKY_LABEL_RE,
   actionFromServer,
   clickRefusal,
   findTreatment,
+  isStaffPage,
   parseSiteAction,
   sortOrder,
 } from '../frontend/assets/js/components/dr-quack-actions.js';
@@ -81,10 +83,58 @@ test('moves, questions and data requests are not page actions', () => {
   assert.deepEqual(parseNavigationCommand('open the services page', { role: 'guest', pageKey: 'home' }), { kind: 'page', page: 'services' });
 });
 
-test('the staff dashboard is never driven by page actions', () => {
-  assert.equal(act('click approve', { pageKey: 'admin' }), null);
-  assert.equal(act('show me the dentists', { pageKey: 'admin' }), null);
-  assert.equal(actionFromServer({ action: 'open_service', target: 'braces' }, 'admin'), null);
+test('nobody but a signed-in admin gets actions on the staff pages', () => {
+  assert.equal(act('click approve', { pageKey: 'admin' }), null, 'a guest on the dashboard address');
+  assert.equal(act('show low stock', { role: 'patient', pageKey: 'admin', staffPage: true }), null);
+  assert.ok(isStaffPage('admin', '/admin/index.html'));
+  assert.ok(isStaffPage(null, '/admin/patient.html'), 'a patient’s profile is a staff page too');
+  assert.ok(!isStaffPage('services', '/pages/services.html'));
+});
+
+const staff = (message, opts = {}) => parseSiteAction(message, { role: 'admin', pageKey: 'admin', staffPage: true, ...opts });
+
+test('staff: “click …” presses what the screen shows, by its label and its row', () => {
+  assert.deepEqual(staff('click Add stock item'), action('click', 'add stock item'));
+  assert.deepEqual(staff('press the adjust button for lidocaine'), action('click', 'adjust button for lidocaine'));
+  assert.deepEqual(staff('tap on view profile of Maria Santos'), action('click', 'view profile of maria santos'));
+  // Refused when run (it changes records), but understood as a press.
+  assert.deepEqual(staff('click approve'), action('click', 'approve'));
+});
+
+test('staff: search, filter menus, sorting and clearing', () => {
+  assert.deepEqual(staff('search patients for Maria'), { ...action('search', 'maria'), within: 'patients' });
+  assert.deepEqual(staff('search for gloves'), action('search', 'gloves'));
+  assert.deepEqual(staff('search lidocaine'), action('search', 'lidocaine'));
+  assert.deepEqual(staff('set the status to pending'), { ...action('choose', 'pending'), loose: true, within: 'status' });
+  assert.deepEqual(staff('filter by unpaid'), { ...action('choose', 'unpaid'), loose: true });
+  assert.deepEqual(staff('select low stock from the show menu'), { ...action('choose', 'low stock'), within: 'show' });
+  assert.deepEqual(staff('sort by patient'), { ...action('sort_by', 'patient'), loose: true });
+  assert.deepEqual(staff('clear the search'), action('clear_search'));
+  assert.deepEqual(staff('reset the filters'), action('clear_search', 'filters'));
+  assert.deepEqual(staff('clear everything'), action('clear_search', 'all'));
+});
+
+test('staff: other commands are guesses, done only when the screen bears them out', () => {
+  // "adjust lidocaine", "show low stock": tried against the screen, else on to the assistant.
+  assert.deepEqual(staff('adjust lidocaine'), { ...action('screen', 'adjust lidocaine'), loose: true });
+  assert.deepEqual(staff('Show me the low stock items, please'), { ...action('screen', 'show me the low stock items'), loose: true });
+  // Questions stay questions, and windows still close.
+  assert.equal(staff('which items are low on stock?'), null);
+  assert.equal(staff('how much did we collect this week'), null);
+  assert.deepEqual(staff('close it'), action('close'));
+});
+
+test('staff: the assistant’s screen actions are checked too', () => {
+  assert.deepEqual(actionFromServer({ action: 'click', target: 'Adjust', within: 'Lidocaine <x>' }, 'admin'), {
+    ...action('click', 'Adjust'),
+    within: 'Lidocaine x',
+  });
+  assert.deepEqual(actionFromServer({ action: 'choose', target: 'Low stock' }, 'admin'), action('choose', 'Low stock'));
+  assert.deepEqual(actionFromServer({ action: 'open_service', target: 'braces' }, 'admin'), action('open_service', 'braces'));
+  assert.equal(actionFromServer({ action: 'search' }, 'admin'), null, 'missing target');
+  // Screen actions are staff's only; a patient's "within" is dropped.
+  assert.equal(actionFromServer({ action: 'choose', target: 'Low stock' }, 'patient'), null);
+  assert.deepEqual(actionFromServer({ action: 'click', target: 'View details', within: 'x' }, 'patient'), action('click', 'View details'));
 });
 
 test('treatments are found by the names people use', () => {
@@ -128,6 +178,29 @@ test('Robi never presses a button that books, confirms, sends, pays, cancels or 
   assert.equal(clickRefusal(el({ tag: 'A', label: 'Sign up', href: `${origin}/account/signup.html` }), { origin }), '');
   assert.match(clickRefusal(el({ tag: 'A', label: 'Get directions', href: 'https://www.google.com/maps' }), { origin }), /leaves the DentaCare website/);
   assert.match(clickRefusal(el({ tag: 'A', label: 'Call us', href: 'tel:+639000000000' }), { origin }), /leaves the DentaCare website/);
+});
+
+test('on the staff pages Robi never presses what changes the clinic’s records, nor a form’s buttons', () => {
+  for (const label of ['complete', 'mark as replied', 'mark all as seen', 'failed retry', 'apply movement', 'undo', 'add to walk-in queue', 'record payment', 'print receipt', 'mark no-show']) {
+    assert.ok(STAFF_RISKY_LABEL_RE.test(label) || RISKY_LABEL_RE.test(label), label);
+  }
+  for (const label of ['adjust', 'edit', 'log', 'view profile', 'add stock item', 'register walk-in', 'create bill', 'export csv', 'load more', 'more actions for maria', 'sales report', 'weeks']) {
+    assert.ok(!STAFF_RISKY_LABEL_RE.test(label) && !RISKY_LABEL_RE.test(label), label);
+  }
+  const origin = 'https://dentacare.example';
+  const button = (label, inWindow = false) => ({
+    tagName: 'BUTTON',
+    innerText: label,
+    getAttribute: (name) => (name === 'type' ? 'button' : null),
+    matches: () => false,
+    closest: (sel) => (sel === 'dialog' && inWindow ? {} : null),
+  });
+  assert.equal(clickRefusal(button('Adjust'), { origin, staff: true }), '');
+  assert.match(clickRefusal(button('Complete'), { origin, staff: true }), /changes the clinic’s records/);
+  assert.match(clickRefusal(button('Remove'), { origin, staff: true }), /approval/);
+  assert.match(clickRefusal(button('Create bill', true), { origin, staff: true }), /inside this window/);
+  // The same words on a public page are only the public rules.
+  assert.equal(clickRefusal(button('Complete'), { origin }), '');
 });
 
 test('Robi’s own controls: stop, wait, mute, repeat, end, new chat', () => {

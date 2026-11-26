@@ -35,11 +35,13 @@ import {
   DR_QUACK_TOOL_NAMES,
   MAX_TOOL_STEPS,
   OPEN_DASHBOARD_VIEW_TOOL,
+  STAFF_PAGE_ACTION_TOOL,
   STAFF_VIEW_LABELS,
   buildStepPreviewDiff,
   executeQuackTool,
   getToolDefinition,
   getToolRiskTier,
+  staffPageAction,
   type RiskTier,
 } from './tools.ts';
 
@@ -299,8 +301,12 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
     // Not about running the clinic ("play some music", "open spotify"): declined at once.
     const offTopic = explicitSteps?.length ? null : staffOffTopicRefusal(goal);
     let reply: string | null = null;
-    // Set when the model switches the admin's view; the browser does the switch.
-    const moved: { view: string | null; withAnswer: boolean } = { view: null, withAnswer: false };
+    // Set when the model switches the admin's view or uses their screen; the browser does both.
+    const moved: { view: string | null; withAnswer: boolean; pageAction: Record<string, unknown> | null } = {
+      view: null,
+      withAnswer: false,
+      pageAction: null,
+    };
     if (explicitSteps && explicitSteps.length > 0) {
       assertStepLimit(explicitSteps.length);
       for (const spec of explicitSteps) await recordStep(spec);
@@ -325,14 +331,27 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
           ...normalizeConversationHistory(body?.history),
           { role: 'user' as const, content: goal },
         ].slice(-MAX_HISTORY_TURNS),
-        tools: [...DR_QUACK_TOOLS, OPEN_DASHBOARD_VIEW_TOOL],
+        tools: [...DR_QUACK_TOOLS, OPEN_DASHBOARD_VIEW_TOOL, STAFF_PAGE_ACTION_TOOL],
         parallelTools: true,
         onDelta: ctx.channel === 'voice' ? undefined : ctx.onStreamDelta,
         onToolStart: (names) => ctx.onStreamStatus?.(describeToolActivity(names)),
-        // A view switch alone needs no second round to word it: the browser says where they are.
+        // A view switch or a screen action alone needs no second round to word
+        // it: the browser says where they are and what happened.
         stopAfterRound: (runs) =>
-          runs.length > 0 && runs.every((r) => r.name === OPEN_DASHBOARD_VIEW_TOOL.name && (r.result as any)?.ok),
+          runs.length > 0 &&
+          runs.every(
+            (r) => (r.name === OPEN_DASHBOARD_VIEW_TOOL.name || r.name === STAFF_PAGE_ACTION_TOOL.name) && (r.result as any)?.ok
+          ),
         executeTool: async (call) => {
+          if (call.name === STAFF_PAGE_ACTION_TOOL.name) {
+            // Screen only, like a view switch: never a plan step or an audit entry.
+            const checked = staffPageAction(call.args ?? {});
+            if (checked.ok) {
+              const { ok: _ok, note: _note, ...action } = checked;
+              moved.pageAction = action;
+            }
+            return { result: checked };
+          }
           if (call.name === OPEN_DASHBOARD_VIEW_TOOL.name) {
             // Screen only: no data read or written, so never a plan step or an audit entry.
             const view = String(call.args?.view ?? '');
@@ -355,6 +374,8 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
       moved.withAnswer = Boolean(loop.text);
       if (loop.text) {
         reply = loop.text;
+      } else if (moved.pageAction && !steps.length) {
+        reply = 'Doing that on your screen now…';
       } else if (moved.view && !steps.length) {
         reply = `Opening the ${STAFF_VIEW_LABELS[moved.view]} page…`;
       } else if (!steps.length) {
@@ -367,6 +388,7 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
 
     if (!reply) reply = summarizeStaffSteps(steps);
     const navigation = moved.view ? { view: moved.view, withAnswer: moved.withAnswer } : undefined;
+    const pageAction = moved.pageAction ? { ...moved.pageAction, withAnswer: moved.withAnswer } : undefined;
 
     const conversationOwner = { role: 'admin' as const, userId: admin.user.id, sessionTokenHash: null };
     if (!steps.length) {
@@ -380,9 +402,17 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
         richCards: [],
         channel: ctx.channel,
       });
-      const suggestions = navigation ? [] : buildFollowUpSuggestions({ role: 'admin', message: goal, toolNames: [] });
+      const suggestions = navigation || pageAction ? [] : buildFollowUpSuggestions({ role: 'admin', message: goal, toolNames: [] });
       return {
-        payload: { ok: true, conversationId, reply, suggestions, rateRemaining: rate.remaining, ...(navigation ? { navigation } : {}) },
+        payload: {
+          ok: true,
+          conversationId,
+          reply,
+          suggestions,
+          rateRemaining: rate.remaining,
+          ...(navigation ? { navigation } : {}),
+          ...(pageAction ? { pageAction } : {}),
+        },
       };
     }
 
@@ -424,6 +454,7 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
         suggestions,
         rateRemaining: rate.remaining,
         ...(navigation ? { navigation } : {}),
+        ...(pageAction ? { pageAction } : {}),
       },
     };
   }

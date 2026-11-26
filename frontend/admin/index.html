@@ -73,9 +73,6 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36" /><polyline points="21 3 21 9 15 9" /></svg>
               <span class="sr-only">Refresh</span>
             </button>
-            <button type="button" class="desk-icon desk-quack" id="askDrQuackBtn" aria-label="Toggle Robi assistant (shortcut Q)" title="Ask Robi (shortcut Q)">
-              <span class="quack-avatar" id="quackBtnIcon"></span>
-            </button>
             <details class="desk-profile">
               <summary class="desk-avatar" title="Your account">
                 <span id="adminAvatar" aria-hidden="true">DC</span>
@@ -177,10 +174,10 @@
                   <span class="quack-card-state" id="quackCardState">Ready to help</span>
                 </div>
                 <div class="quack-orb"><span class="quack-orb-face" id="quackCardOrb"></span></div>
-                <button type="button" class="quack-card-prompt" id="quackCardPrompt">Show me today's schedule and who hasn't confirmed yet.</button>
+                <button type="button" class="quack-card-prompt" id="quackCardPrompt" data-dr-quack-open>Show me today's schedule and who hasn't confirmed yet.</button>
                 <div class="quack-card-actions">
-                  <button type="button" class="quack-card-btn" id="quackCardChat" title="Open the chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" /></svg><span class="sr-only">Open the chat</span></button>
-                  <button type="button" class="quack-card-btn quack-card-btn--main" id="quackCardVoice" title="Talk to Robi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg><span class="sr-only">Talk to Robi</span></button>
+                  <button type="button" class="quack-card-btn" id="quackCardChat" title="Open the chat" data-dr-quack-open><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" /></svg><span class="sr-only">Open the chat</span></button>
+                  <button type="button" class="quack-card-btn quack-card-btn--main" id="quackCardVoice" title="Talk to Robi" data-dr-quack-open><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg><span class="sr-only">Talk to Robi</span></button>
                   <button type="button" class="quack-card-btn" id="quackCardNext" title="Suggest another question"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36" /><polyline points="21 3 21 9 15 9" /></svg><span class="sr-only">Suggest another question</span></button>
                 </div>
               </section>

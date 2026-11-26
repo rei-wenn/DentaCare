@@ -442,7 +442,24 @@ const TEXT_SELECTOR = 'h1, h2, h3, h4, p, li, dt, dd, th, td, figcaption, blockq
 export function isShown(el, exclude) {
   if (!el || (exclude && exclude.contains(el))) return false;
   if (el.closest('[aria-hidden="true"], [hidden], .sr-only')) return false;
+  // Inside a closed <details> only its summary shows (a shut menu, an unopened FAQ answer).
+  const shut = el.closest('details:not([open])');
+  if (shut && el.closest('summary')?.parentElement !== shut) return false;
   return el.getClientRects().length > 0;
+}
+
+/**
+ * The window open on top of the page, or null: a <dialog> (a treatment's
+ * details, the photo viewer) or a modal slide-over (the staff forms).
+ * Never Robi's own panel (`exclude`).
+ */
+export function topWindow(doc = document, exclude = null) {
+  const open = [...doc.querySelectorAll('dialog[open], [role="dialog"][aria-modal="true"]')].filter(
+    (el) =>
+      !(exclude && exclude.contains(el)) &&
+      (el.tagName === 'DIALOG' || (isShown(el, exclude) && !el.closest('[data-open="false"]')))
+  );
+  return open.pop() || null;
 }
 
 /** Rendered text: a <br> or block break counts as a space ("Treatments<br>at DentaCare"). */
@@ -514,7 +531,7 @@ export function scanScreen({ doc = document, win = window, exclude = null, role 
   const staffView = pageKey === 'admin' ? staffViewByKey(view || (win.location?.hash || '').slice(1) || 'overview') : null;
   // A window open on top (a treatment's details, the photo viewer) is what the
   // person is looking at: the page behind it is dimmed and can't be used.
-  const dialog = [...doc.querySelectorAll('dialog[open]')].filter((d) => !(exclude && exclude.contains(d))).pop() || null;
+  const dialog = topWindow(doc, exclude);
   const root = dialog || doc.querySelector('main') || doc.body;
   const viewport = win.innerHeight || doc.documentElement?.clientHeight || 800;
 
@@ -597,6 +614,7 @@ export function formatScreenScan(scan, { maxChars = 1500 } = {}) {
     `Screen: ${where} page (${scan.path || '/'})${scan.title ? `, titled "${scan.title}"` : ''}`,
     scan.dialog ? `Open on top: the "${scan.dialog}" window (the visible text below is from it)` : '',
     scan.inView ? `In view now: "${scan.inView}"` : '',
+    scan.controls ? `Controls Robi can use: ${scan.controls}` : '',
     scan.headings?.length ? `Page sections: ${scan.headings.join(' · ')}` : '',
     scan.visibleText ? `Visible text: ${scan.visibleText}` : '',
   ].filter(Boolean);

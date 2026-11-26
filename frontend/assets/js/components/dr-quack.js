@@ -54,7 +54,7 @@ import { createVoiceIO, getSpeechSupport, isCallToRobi, listeningLang, toSpeakab
 import { createWakeListener, wakeSupported, watchMicrophone } from './dr-quack-wake.js';
 import { correctDentistNames } from './dr-quack-names.js';
 import { createInterruptListener, interruptSupported, parseControlCommand } from './dr-quack-interrupt.js';
-import { openDialogEl, parseSiteAction, runSiteAction } from './dr-quack-actions.js';
+import { describeControls, isStaffPage, openDialogEl, parseSiteAction, runSiteAction } from './dr-quack-actions.js';
 import {
   findHeadingOnPage,
   formatScreenScan,
@@ -376,6 +376,8 @@ export function mountDrQuack() {
   let leaving = false;
   let welcomeEl = null;
   let docked = false;
+  // A page that gives Robi a place of its own (the dashboard's Today card) hides the launcher there.
+  let launcherHidden = false;
   let currentMood = null;
   let currentVoice = '';
   let liveToolLabel = '';
@@ -1236,9 +1238,15 @@ export function mountDrQuack() {
   const findHeading = (query) => findHeadingOnPage(query, { exclude: panel });
   const scrollBehavior = () => (prefersReducedMotion() ? 'auto' : 'smooth');
 
-  /** What the person sees right now (never what they typed into a form). */
+  /** A signed-in admin on a staff page: Robi's hands work from what is on the screen. */
+  const onStaffPage = () => role === 'admin' && isStaffPage(currentPageKey(), location.pathname);
+
+  /** What the person sees right now (never what they typed into a form), and what Robi can press. */
   function readScreen() {
-    return scanScreen({ exclude: panel, role, view: currentView() });
+    return {
+      ...scanScreen({ exclude: panel, role, view: currentView() }),
+      controls: describeControls({ exclude: panel }),
+    };
   }
 
   function say(text) {
@@ -1316,6 +1324,8 @@ export function mountDrQuack() {
     pageKey: currentPageKey(),
     role,
     getDentists: clinicDentists,
+    staff: onStaffPage(),
+    showView: typeof workspace.onNavigate === 'function' ? (view) => workspace.onNavigate(view) : null,
     ...extra,
   });
 
@@ -1328,13 +1338,19 @@ export function mountDrQuack() {
     if (!dialog || docked || panel.hidden) return;
     panel.hidden = true;
     fab.setAttribute('aria-expanded', 'false');
-    dialog.addEventListener(
-      'close',
-      () => {
-        if (!docked && panel.hidden) setOpen(true);
-      },
-      { once: true }
-    );
+    const comeBack = () => {
+      if (!docked && panel.hidden) setOpen(true);
+    };
+    if (dialog.tagName === 'DIALOG') {
+      dialog.addEventListener('close', comeBack, { once: true });
+      return;
+    }
+    // A slide-over (the staff forms) has no close event: watch for it to go.
+    const watch = setInterval(() => {
+      if (openDialogEl(document, panel) === dialog) return;
+      clearInterval(watch);
+      comeBack();
+    }, 300);
   }
 
   /**
@@ -1494,18 +1510,27 @@ export function mountDrQuack() {
    */
   async function handleScreenRequest(text) {
     // "Open the braces details", "show me the dentists", "close it": done on the page itself.
+    // Staff pages: "adjust lidocaine", "show low stock", "search patients for maria".
     const action = parseSiteAction(text, {
       role,
       pageKey: currentPageKey(),
       openDialog: openDialogEl(document, panel)?.id || '',
+      staffPage: onStaffPage(),
     });
+    // A staff command in their own words: a filter menu's option first, the moves
+    // ("go to stock") next, and a button on the screen only after those.
+    const guess = action?.action === 'screen';
     if (action) {
-      const reply = await performSiteAction(action);
+      const reply = await performSiteAction(guess ? { ...action, step: 'option' } : action);
       if (reply) return reply;
     }
     const command = parseNavigationCommand(text, { role, pageKey: currentPageKey(), findHeading });
     if (command) {
       const reply = await navigateTo(command);
+      if (reply) return reply;
+    }
+    if (guess) {
+      const reply = await performSiteAction({ ...action, step: 'control' });
       if (reply) return reply;
     }
     // "Move to spotify": not a place on this site, and not Robi's job.
@@ -1862,8 +1887,13 @@ export function mountDrQuack() {
       silenceVoice();
     }
     if (!open && panel.contains(document.activeElement)) {
-      (document.querySelector('[data-dr-quack-trigger]') || fab).focus({ preventScroll: true });
+      const back = document.querySelector('[data-dr-quack-trigger]') || (fab.hidden ? document.querySelector('[data-dr-quack-open]') : fab);
+      back?.focus({ preventScroll: true });
     }
+  }
+
+  function syncLauncher() {
+    fab.hidden = docked || launcherHidden;
   }
 
   function setDocked(host) {
@@ -1873,7 +1903,7 @@ export function mountDrQuack() {
       panel.classList.add('is-docked');
       panel.setAttribute('role', 'region');
       panel.hidden = false;
-      fab.hidden = true;
+      syncLauncher();
       scrollToEnd('auto');
     } else if (!host && docked) {
       if (!voiceLive) silenceVoice();
@@ -1882,9 +1912,15 @@ export function mountDrQuack() {
       panel.classList.remove('is-docked');
       panel.setAttribute('role', 'dialog');
       panel.hidden = true;
-      fab.hidden = false;
+      syncLauncher();
       fab.setAttribute('aria-expanded', 'false');
     }
+  }
+
+  /** Hides the floating launcher where the page shows Robi itself; the panel still opens from there. */
+  function setLauncherHidden(hidden) {
+    launcherHidden = Boolean(hidden);
+    syncLauncher();
   }
 
   fab.addEventListener('click', () => {
@@ -2070,6 +2106,7 @@ export function mountDrQuack() {
     toggle: () => setOpen(docked ? true : !isOpen()),
     isOpen,
     setDocked,
+    setLauncherHidden,
     send: (prompt) => handleUserPrompt(prompt),
     /**
      * 'text' or 'voice'; voice falls back to text where the browser has no
@@ -2128,16 +2165,17 @@ function mountOrb(dq, host) {
 }
 
 /**
- * Staff dashboard wiring: the page's own trigger button, its live store for
- * offline answers, and an optional workspace to dock the same panel into.
+ * Staff dashboard wiring: its live store for offline answers, an optional
+ * trigger of the page's own (without one, the floating launcher stays, as on
+ * the public pages), and a workspace to dock the same panel into.
  * This never decides who is staff: that is still Supabase's call.
  */
 export function attachStaffWorkspace({
   getStore,
   onNavigate,
   onRefresh,
-  trigger = document.getElementById('askDrQuackBtn'),
-  triggerIcon = document.getElementById('quackBtnIcon'),
+  trigger = null,
+  triggerIcon = null,
 } = {}) {
   const dq = mountDrQuack();
   dq.attachWorkspace({ getStore, onNavigate, onRefresh });
@@ -2157,6 +2195,8 @@ export function attachStaffWorkspace({
     toggleDrawer: () => dq.toggle(),
     closeDrawer: () => dq.close(),
     dockInto: (host) => dq.setDocked(host || null),
+    /** Hides the floating launcher (the Today card is Robi's place there). */
+    setLauncherHidden: (hidden) => dq.setLauncherHidden(hidden),
     /** Open the panel in text or voice mode (voice falls back to text without speech support). */
     openIn: (mode = 'text') => {
       dq.setInputMode(mode);

@@ -10,6 +10,7 @@ import { getSession } from '../core/auth.js';
 import { peso, todayInManila } from '../core/format.js';
 import { ROUTES } from '../core/routes.js';
 import { supabase } from '../core/supabase.js';
+import { actionFromServer } from './dr-quack-actions.js';
 import { buildStaffPageContext, tryInstantStaffReply } from './dr-quack-instant.js';
 import { STAFF_VIEW_KEYS } from './dr-quack-navigator.js';
 import { showToast } from './toast.js';
@@ -610,6 +611,25 @@ export function createStaffMode(ui) {
 
       // The assistant switched the view ("I need to see who still owes us").
       const view = res.ok && STAFF_VIEW_KEYS.includes(res.data.navigation?.view) ? res.data.navigation.view : null;
+
+      // The assistant used the screen for them ("open the log for the gloves"):
+      // the browser does it, on the view asked for, and says what happened.
+      // A plan waiting for approval comes first: its card stays, and the screen is left as it is.
+      const awaiting = (res.data?.run?.steps || []).some((s) => s.status === 'awaiting_approval');
+      const action = res.ok && res.data.pageAction && !awaiting ? actionFromServer(res.data.pageAction, 'admin') : null;
+      if (action && typeof ui.act === 'function') {
+        if (view && typeof ui.workspace.onNavigate === 'function') {
+          ui.workspace.onNavigate(view);
+          await new Promise((resolve) => setTimeout(resolve, 200));
+        }
+        const answer = res.data.pageAction.withAnswer ? res.data.reply || res.data.run?.summary || '' : '';
+        if (answer) addStaffReply(answer, {});
+        else ui.dropSpeech?.();
+        ui.setMood('idle');
+        const said = await ui.act(action, { announce: !answer });
+        return [answer, said].filter(Boolean).join(' ') || res.data.reply || null;
+      }
+
       if (view && !res.data.run && !res.data.navigation.withAnswer) {
         ui.setMood('idle');
         return ui.navigate({ kind: 'view', view });

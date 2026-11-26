@@ -207,8 +207,10 @@ Postgres RLS: assistant_conversations / assistant_messages scoped to
   applies, but the server re-resolves the role on every request and RLS
   checks every query.
 - **Staff dashboard.** `admin.js` calls `attachStaffWorkspace()` to lend
-  Robi its live data (offline answers), its "Ask Robi" button and
-  the Robi view, where the same panel docks in place.
+  Robi its live data (offline answers) and the Robi view, where the same
+  panel docks in place. Robi has no button in the top bar: on Today he lives
+  in his own card, and every other view shows the floating launcher in the
+  corner, as on the public pages (`setLauncherHidden`).
 - **Opening it from a page.** Dispatch `dentacare:open-dr-quack` with an
   optional `detail.prompt`; mark the button `data-dr-quack-open`.
 - **Text or voice.** A Text / Voice switch above the composer picks how to
@@ -234,8 +236,24 @@ Postgres RLS: assistant_conversations / assistant_messages scoped to
   `patient/tools.ts`, carried out in the browser). An action that belongs on
   another page moves there first and finishes on arrival. Robi never presses
   anything that books, confirms, sends, pays, cancels or signs out, never
-  leaves the site, never reads clinic data this way, and never drives the
-  staff dashboard: staff keep their own assistant and tools.
+  leaves the site, and never reads clinic data this way. A signed-in admin
+  on the public pages gets the same actions.
+- **Using the screen for staff (staff mode).** On the staff pages
+  (`isStaffPage`: the dashboard and a patient's profile) a signed-in admin's
+  Robi works from what the screen shows (`STAFF_PAGE_ACTIONS`): press a
+  button by its label and row ("adjust lidocaine", "open the log for the
+  gloves"), pick a filter option ("show low stock", "show unpaid bills"
+  switches to Bills first), search ("search patients for Cruz"), sort a
+  table, clear the search, close the window or slide-over on top. Clear
+  commands run in the browser; a guess from the words alone runs only when
+  the screen clearly has it, otherwise it goes on to the assistant. The
+  assistant sees the same list of controls ("Controls Robi can use" in the
+  screen scan) and can call its own `page_action` tool (`admin/tools.ts`,
+  screen only: never a plan step or an audit entry). Robi never presses
+  anything that changes the clinic's records (Confirm, Complete, Mark…,
+  Remove, Record payment, Retry, Undo…) or any button inside a form window,
+  and never fills a form: those changes go through the write tools and wait
+  for the admin's Approve.
 - **Interrupting.** `dr-quack-interrupt.js`: "stop", "wait", "be quiet",
   "stop listening", "say that again", "mute", "switch to text", "new chat"
   are Robi's own controls, run in the browser at once, even mid-answer. While
