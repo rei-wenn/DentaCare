@@ -127,8 +127,8 @@
             </div>
             <p class="view-note" id="statsNote"></p>
 
-            <!-- The last seven days against the seven before (admin-desk.js weekTrends) -->
-            <div class="trend-grid" id="trendCards" role="list" aria-label="Last 7 days against the 7 before"></div>
+            <!-- The last seven Manila days (today included) against the seven before (admin-desk.js weekTrends) -->
+            <div class="trend-grid" id="trendCards" role="list" aria-label="Last 7 days, today included, against the 7 days before"></div>
 
             <div class="desk-grid">
               <!-- How the day is going: money in, visits done, and the week's takings -->
@@ -552,7 +552,21 @@
               <button type="button" class="btn btn-solid" id="addStockItemBtn">Add stock item</button>
             </div>
 
-            <section class="card table-card">
+            <section class="card table-card" aria-label="Stock list">
+              <div class="card-toolbar">
+                <input type="search" id="stockSearch" placeholder="Search item, category or supplier (/)" aria-label="Search stock items" />
+                <label class="filter">
+                  <span>Show</span>
+                  <select id="stockFilter">
+                    <option value="">All items</option>
+                    <option value="low">Low stock</option>
+                    <option value="out">Out of stock</option>
+                    <option value="expiring">Expiring or expired</option>
+                  </select>
+                </label>
+                <!-- How many rows the search and filter leave, read beside the controls that set them -->
+                <p class="toolbar-note" id="stockTotals" aria-live="polite"></p>
+              </div>
               <div class="table-wrap">
                 <table class="grid table-stock table-end">
                   <caption class="sr-only">Stock items</caption>

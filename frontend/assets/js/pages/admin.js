@@ -1477,9 +1477,14 @@ function renderAll() {
   renderAppointments();
   renderPatients();
   renderBillsView({ store: adminStore, onRefresh: refreshAll });
-  renderStockView({ store: adminStore, onRefresh: refreshAll, onConfirmDelete: openConfirmDialog });
+  renderStock();
   renderInquiries();
   updateNavCounts();
+}
+
+// Stock tab: re-drawn on refresh and whenever its search or "Show" filter changes.
+function renderStock() {
+  renderStockView({ store: adminStore, onRefresh: refreshAll, onConfirmDelete: openConfirmDialog });
 }
 
 let firstRenderDone = false;
@@ -1590,6 +1595,8 @@ function wireControls() {
   $('fltStatus')?.addEventListener('change', renderAppointments);
   $('apptSearch')?.addEventListener('input', renderAppointments);
   $('xPatSearch')?.addEventListener('input', renderPatients);
+  $('stockSearch')?.addEventListener('input', renderStock);
+  $('stockFilter')?.addEventListener('change', renderStock);
 
   $('apptLoadMore')?.addEventListener('click', () => {
     apptLimit += 25;
@@ -1699,7 +1706,13 @@ function wireControls() {
     }
     if (event.key === '/') {
       event.preventDefault();
-      const local = !$('view-patients')?.hidden ? $('xPatSearch') : !$('view-appointments')?.hidden ? $('apptSearch') : null;
+      const local = !$('view-patients')?.hidden
+        ? $('xPatSearch')
+        : !$('view-appointments')?.hidden
+        ? $('apptSearch')
+        : !$('view-stock')?.hidden
+        ? $('stockSearch')
+        : null;
       const search = local && local.offsetParent !== null ? local : $('topSearch');
       if (search && search.offsetParent !== null) {
         search.focus();
