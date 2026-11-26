@@ -24,7 +24,12 @@ import {
 } from '../suggestions.ts';
 import { MAX_VOICE_TRANSCRIPT_CHARS, voicePromptAddendum } from '../voice.ts';
 import { buildStaffSystemPrompt, buildStructuredPlan, type PlannedStepInput } from './prompt.ts';
-import { staffSmallTalk, summarizeStaffSteps } from './summary.ts';
+import {
+  staffOffTopicRefusal,
+  staffPatientRequestRefusal,
+  staffSmallTalk,
+  summarizeStaffSteps,
+} from './summary.ts';
 import {
   DR_QUACK_TOOLS,
   DR_QUACK_TOOL_NAMES,
@@ -287,12 +292,16 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
     const pageContext = sanitizePageContext(body?.pageContext);
     // "hi", "thanks", "bye": answered at once, with no model round trip.
     const smallTalk = explicitSteps?.length ? null : staffSmallTalk(goal, firstName);
+    // A patient's own request ("my upcoming visits", "book me") belongs to the patient assistant.
+    const patientRequest = explicitSteps?.length ? null : staffPatientRequestRefusal(goal);
     let reply: string | null = null;
     if (explicitSteps && explicitSteps.length > 0) {
       assertStepLimit(explicitSteps.length);
       for (const spec of explicitSteps) await recordStep(spec);
     } else if (smallTalk) {
       reply = smallTalk;
+    } else if (patientRequest) {
+      reply = patientRequest;
     } else {
       const loop = await runAgentLoop({
         complete: ctx.llmCompletion,
@@ -325,6 +334,9 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
 
       if (loop.text) {
         reply = loop.text;
+      } else if (!steps.length && staffOffTopicRefusal(goal)) {
+        // No model, and not a clinic question: decline instead of running a dashboard sweep.
+        reply = staffOffTopicRefusal(goal);
       } else if (!steps.length) {
         // No model available: run the offline planner.
         const offline = buildStructuredPlan(goal, (body?.context ?? {}) as Record<string, unknown>);

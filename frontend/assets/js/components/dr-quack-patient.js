@@ -8,7 +8,7 @@ import { getClinicData } from '../core/clinic-data.js';
 import { fmtDate, fmtTime, todayInManila, dentistName } from '../core/format.js';
 import { ROUTES, route } from '../core/routes.js';
 import { supabase } from '../core/supabase.js';
-import { buildPatientPageContext, tryInstantPatientReply } from './dr-quack-instant.js';
+import { buildPatientPageContext, patientScopeRefusal, tryInstantPatientReply } from './dr-quack-instant.js';
 import { dentistNameInQuestion, findDentistsByName, unknownDentistReply } from './dr-quack-names.js';
 
 const MAX_MESSAGE_CHARS = 1000;
@@ -100,8 +100,13 @@ export function findDentistInText(q, dentists = []) {
 }
 
 /** Offline answers from public clinic data, used when the server can't be reached. */
-async function generateFallbackReply(question) {
+async function generateFallbackReply(question, role = 'guest') {
   const q = String(question || '').toLowerCase();
+  // Staff/admin features and off-topic asks are refused, never met with the generic menu.
+  if (!URGENT_PATTERN.test(q)) {
+    const refusal = patientScopeRefusal(q, { role });
+    if (refusal) return refusal;
+  }
   const data = await getClinicData();
 
   if (URGENT_PATTERN.test(q)) {
@@ -638,7 +643,7 @@ export function createPatientMode(ui) {
       }
       if (code === 'RATE_LIMITED') {
         // Busy minute: answer from the clinic's public data instead of refusing.
-        const offline = await generateFallbackReply(text);
+        const offline = await generateFallbackReply(text, ui.role);
         if (offline.mood) ui.setMood(offline.mood);
         addBotReply(offline.reply, offline.richCards);
         return offline.reply;
@@ -649,7 +654,7 @@ export function createPatientMode(ui) {
         return null;
       }
 
-      const fallback = await generateFallbackReply(text);
+      const fallback = await generateFallbackReply(text, ui.role);
       if (fallback.mood) ui.setMood(fallback.mood);
       addBotReply(fallback.reply, fallback.richCards);
       return fallback.reply;

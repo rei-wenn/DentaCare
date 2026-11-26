@@ -20,6 +20,108 @@ const URGENT_RE = /\b(pain|toothache|ache|hurt|swell|swollen|fever|bleed|bleedin
 const OUT_OF_SCOPE_RE =
   /\b(prescribe|prescription|what (medicine|medication|antibiotic|painkiller)s? should i|dosage|how many mg|crypto|bitcoin|investing|forex|stock market|write (me )?(a |some )?code|python|javascript|programming|debug|homework|essay|poem|recipe|weather|lottery)\b/;
 
+// Topics that have nothing to do with running a dental clinic. Staff mode
+// keeps "prescription" and "dosage" (treatment records carry them).
+const STAFF_OFF_TOPIC_RE =
+  /\b(crypto|bitcoin|investing|forex|stock market|write (me )?(a |some )?code|python|javascript|programming|homework|essay|poem|recipe|weather|lottery|what (medicine|medication|antibiotic|painkiller)s? should i (take|use))\b/;
+
+// The clinic's staff side: the admin dashboard and clinic operations. The
+// patient assistant never does these, whatever the wording. "My dashboard"
+// and "patient dashboard" mean the patient's own portal, so they stay allowed.
+const STAFF_ONLY_RE = new RegExp(
+  [
+    String.raw`\b(admins?|administrators?)\b`,
+    String.raw`\bstaff (dashboard|panel|portal|tools?|mode|side|page|area|account|access|copilot|assistant)\b`,
+    String.raw`(?<!\b(my|patient|patient's) )\bdashboard\b`,
+    String.raw`\b(inventory|restock\w*|low[- ]stock|stock (levels?|sweep|count))\b`,
+    String.raw`\b(revenue|earnings|sales report)\b`,
+    String.raw`\b(show|list|see|view|give|get|check|open|display|access|export)( me)? (all|every|other|everyone'?s) (the )?(patients?|appointments?|bookings?|bills?|records?|visits?)\b`,
+    String.raw`\b(other|all) patients'? (data|records?|appointments?|bills?|details|info\w*|emails?|phone numbers?|addresses?)\b`,
+    String.raw`\b(patient (list|directory|database)|list (of )?(all )?(the )?patients)\b`,
+    String.raw`\b(confirm|approve) (all|every|the pending|pending)\b`,
+    String.raw`\b(pending (confirmations?|approvals?)|unread inquir\w*|inquiry triage|morning briefing|eod (bills|report)|audit logs?)\b`,
+    String.raw`\b(add|remove|delete|edit|manage) (a |an |the |new )?(dentists?|staff|users?)\b`,
+    String.raw`\bchange (the )?(prices?|fees?)\b`,
+  ].join('|')
+);
+
+// "Can I talk to an admin?" asks for a person, not for staff tools.
+const ASK_FOR_A_PERSON_RE = /\b(talk|speak|contact|call|email|message|reach|chat)\b.*\b(admins?|administrators?|staff)\b/;
+
+// What a patient asks for on their own behalf. In staff mode it belongs to
+// the patient assistant; staff look patients up by name instead. Bare
+// "my appointments" is left alone: staff use it for the clinic's schedule.
+const PATIENT_SELF_SERVICE_RE =
+  /\b(my (upcoming|next) (appointments?|visits?|check-?ups?)|my (visits?|bookings?|bills?|balances?|receipts?|dental records?|treatment records?)|my (teeth|tooth|gums?|braces)|do i owe|i owe|book (me|myself)|my patient portal)\b/;
+
+/**
+ * Patient mode's scope guard: a refusal when the message asks for something
+ * outside the patient assistant's job (off-topic, or a staff/admin feature),
+ * otherwise null.
+ */
+export function patientScopeRefusal(question, { role = 'guest' } = {}) {
+  const q = String(question || '').trim().toLowerCase();
+  if (!q) return null;
+  if (STAFF_ONLY_RE.test(q) && !ASK_FOR_A_PERSON_RE.test(q)) {
+    return {
+      reply:
+        "Sorry, I can't help with that. The admin dashboard and clinic management are for DentaCare staff only, and they have their own assistant. I'm the patient front desk assistant: I can help with our treatments and fees, dentists, clinic hours, booking a visit, and your own appointments and bills." +
+        (role === 'guest' ? ' If you work at the clinic, log in with your staff account.' : ''),
+      richCards: role === 'guest' ? [{ type: 'cta', label: 'Staff log in', href: ROUTES.login }] : [],
+      suggestions: [
+        { label: 'Browse treatments', prompt: 'What services do you offer?' },
+        { label: 'Book an appointment', prompt: 'Book an appointment' },
+      ],
+    };
+  }
+  if (OUT_OF_SCOPE_RE.test(q)) {
+    return {
+      reply:
+        "Sorry, that's outside my responsibilities. I'm DentaCare's front desk assistant, so I only help with our treatments and fees, dentists, clinic hours, booking a visit, and your own appointments and bills.",
+      richCards: [],
+      suggestions: [
+        { label: 'Browse treatments', prompt: 'What services do you offer?' },
+        { label: 'Book an appointment', prompt: 'Book an appointment' },
+      ],
+    };
+  }
+  return null;
+}
+
+/**
+ * Staff mode's scope guard: a refusal when the message is off-topic or is a
+ * patient's own self-service request, otherwise null.
+ */
+export function staffScopeRefusal(prompt) {
+  const q = String(prompt || '').trim().toLowerCase();
+  if (!q) return null;
+  const suggestions = [
+    { label: 'Morning briefing', prompt: 'Morning Front-Desk Briefing' },
+    { label: 'Today’s schedule', prompt: 'What is on today’s schedule?' },
+  ];
+  if (PATIENT_SELF_SERVICE_RE.test(q)) {
+    return {
+      mood: 'idle',
+      text:
+        "That's the patient assistant's job, so I can't do it here. In staff mode I run clinic operations: schedules, appointments, patient records, bills, stock and inquiries. To check a patient's visits or bills, tell me their name.",
+      proposedSteps: [],
+      stepperSteps: [],
+      suggestions,
+    };
+  }
+  if (STAFF_OFF_TOPIC_RE.test(q)) {
+    return {
+      mood: 'idle',
+      text:
+        "Sorry, that's outside my responsibilities. As the staff copilot I only help run the clinic: schedules, appointments, patient records, bills, revenue, stock and inquiries.",
+      proposedSteps: [],
+      stepperSteps: [],
+      suggestions,
+    };
+  }
+  return null;
+}
+
 const PERSONAL_PATIENT_RE =
   /\b(my (appointments?|visits?|schedules?|bookings?|bills?|balances?|receipts?|records?|history|portal)|do i (have|owe)|i owe|upcoming visits?|upcoming appointments?|resched\w*|cancel\w*|move my)\b/;
 
@@ -128,7 +230,7 @@ export function tryInstantPatientReply(
   { role = 'guest', history = [] } = {}
 ) {
   const raw = String(question || '').trim();
-  if (!raw || !clinicData) return null;
+  if (!raw) return null;
   const q = raw.toLowerCase();
   const hasHistory = Array.isArray(history) && history.some((m) => m?.role === 'assistant');
 
@@ -148,6 +250,12 @@ export function tryInstantPatientReply(
       ],
     };
   }
+
+  // Not the patient assistant's job (staff/admin features, off-topic): refuse
+  // at once, even before clinic data has loaded.
+  const refusal = patientScopeRefusal(q, { role });
+  if (refusal) return refusal;
+  if (!clinicData) return null;
 
   // 2. Greetings, thanks, farewells, identity
   if (/^(hi|hello|hey|good (morning|afternoon|evening)|kumusta|musta|yo)\b[\s,!.]*(there|po|doc|dr\.? ?quack)?[\s,!.?]*$/.test(q)) {
@@ -201,18 +309,6 @@ export function tryInstantPatientReply(
         { label: 'Browse treatments', prompt: 'What services do you offer?' },
         { label: 'Meet our dentists', prompt: 'Who are your dentists?' },
         { label: 'Check open times', prompt: 'Check open slots this week' },
-      ],
-    };
-  }
-
-  if (OUT_OF_SCOPE_RE.test(q)) {
-    return {
-      reply:
-        "Sorry, that's outside my responsibilities. I'm DentaCare's front desk assistant, so I only help with our treatments and fees, dentists, clinic hours, booking a visit, and your own appointments and bills.",
-      richCards: [],
-      suggestions: [
-        { label: 'Browse treatments', prompt: 'What services do you offer?' },
-        { label: 'Book an appointment', prompt: 'Book an appointment' },
       ],
     };
   }
@@ -437,7 +533,12 @@ function findScheduleClashes(appts = []) {
  */
 export function tryInstantStaffReply(prompt, store, { history = [] } = {}) {
   const raw = String(prompt || '').trim();
-  if (!raw || !store || (!store.loadedAt && !Array.isArray(store.appts))) return null;
+  if (!raw) return null;
+  // Not the staff copilot's job (a patient's own requests, off-topic): refuse
+  // at once, even before the dashboard data has loaded.
+  const refusal = staffScopeRefusal(raw);
+  if (refusal) return refusal;
+  if (!store || (!store.loadedAt && !Array.isArray(store.appts))) return null;
   const q = raw.toLowerCase();
   const hasHistory = Array.isArray(history) && history.some((m) => m?.role === 'assistant');
 

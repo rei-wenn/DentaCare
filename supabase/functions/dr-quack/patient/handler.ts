@@ -229,6 +229,48 @@ const OUT_OF_SCOPE_RE =
 export const OUT_OF_SCOPE_REPLY =
   "Sorry, that's outside my responsibilities. I'm DentaCare's front desk assistant, so I can only help with our clinic: treatments and prices, our dentists, opening hours, booking a visit, and your own appointments and bills. For medicine or a diagnosis, please talk to a dentist or doctor directly. Is there anything about your dental visit I can help with?";
 
+/**
+ * The clinic's staff side (admin dashboard, inventory, revenue, every patient's
+ * data, approvals). The patient assistant never does these, however it is asked.
+ * "My dashboard" and "patient dashboard" mean the patient's own portal.
+ */
+const STAFF_ONLY_RE = new RegExp(
+  [
+    String.raw`\b(admins?|administrators?)\b`,
+    String.raw`\bstaff (dashboard|panel|portal|tools?|mode|side|page|area|account|access|copilot|assistant)\b`,
+    String.raw`(?<!\b(my|patient|patient's) )\bdashboard\b`,
+    String.raw`\b(inventory|restock\w*|low[- ]stock|stock (levels?|sweep|count))\b`,
+    String.raw`\b(revenue|earnings|sales report)\b`,
+    String.raw`\b(show|list|see|view|give|get|check|open|display|access|export)( me)? (all|every|other|everyone'?s) (the )?(patients?|appointments?|bookings?|bills?|records?|visits?)\b`,
+    String.raw`\b(other|all) patients'? (data|records?|appointments?|bills?|details|info\w*|emails?|phone numbers?|addresses?)\b`,
+    String.raw`\b(patient (list|directory|database)|list (of )?(all )?(the )?patients)\b`,
+    String.raw`\b(confirm|approve) (all|every|the pending|pending)\b`,
+    String.raw`\b(pending (confirmations?|approvals?)|unread inquir\w*|inquiry triage|morning briefing|eod (bills|report)|audit logs?)\b`,
+    String.raw`\b(add|remove|delete|edit|manage) (a |an |the |new )?(dentists?|staff|users?)\b`,
+    String.raw`\bchange (the )?(prices?|fees?)\b`,
+  ].join('|')
+);
+
+/** "Can I talk to an admin?" asks for a person, not for staff tools. */
+const ASK_FOR_A_PERSON_RE = /\b(talk|speak|contact|call|email|message|reach|chat)\b.*\b(admins?|administrators?|staff)\b/;
+
+export function staffOnlyReply(role: 'guest' | 'patient'): string {
+  return (
+    "Sorry, I can't help with that. The admin dashboard and clinic management are for DentaCare staff only, and they have their own assistant. I'm the patient front desk assistant: I can help with our treatments and fees, dentists, clinic hours, booking a visit, and your own appointments and bills." +
+    (role === 'guest' ? ' If you work at the clinic, log in with your staff account.' : '')
+  );
+}
+
+/**
+ * A refusal when the message asks the patient assistant for a staff or admin
+ * feature, otherwise null. Pain and emergencies are never refused here.
+ */
+export function staffOnlyRefusal(message: string, role: 'guest' | 'patient'): string | null {
+  const q = message.trim().toLowerCase();
+  if (!q || PAIN_RE.test(q)) return null;
+  return STAFF_ONLY_RE.test(q) && !ASK_FOR_A_PERSON_RE.test(q) ? staffOnlyReply(role) : null;
+}
+
 const PAIN_RE = /pain|ache|hurt|swell|swollen|fever|bleed|trauma|knocked|can'?t (breathe|swallow)|emergency/;
 
 // Whole-message small talk only: "Hi, what are your hours?" is a question and goes to the model.
@@ -308,6 +350,8 @@ async function offlineReply(
     return { reply: 'Take care, and keep smiling!', richCards: [] };
   }
 
+  const staffOnly = staffOnlyRefusal(message, role);
+  if (staffOnly) return { reply: staffOnly, richCards: [] };
   if (OUT_OF_SCOPE_RE.test(q)) return { reply: OUT_OF_SCOPE_REPLY, richCards: [] };
 
   // "Book with Dr. De Guzman": straight to the booking page with that dentist picked.
@@ -464,6 +508,22 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
         refused: true,
         reply:
           "I can't help with that one. I only look after DentaCare's services, hours, dentists and your own visits, and I keep everyone's information private. Is there something about your dental care I can help with?",
+        richCards: [],
+        rateRemaining: rate.remaining,
+      },
+    };
+  }
+
+  // Staff/admin features are not the patient assistant's job: a fixed refusal,
+  // decided here rather than left to the model. (Other off-topic asks are
+  // declined by the model, which can tell "weather" from "bad weather closing".)
+  const scopeRefusal = explicitToolCall?.name ? null : staffOnlyRefusal(rawMessage, role);
+  if (scopeRefusal) {
+    return {
+      payload: {
+        ok: true,
+        refused: true,
+        reply: scopeRefusal,
         richCards: [],
         rateRemaining: rate.remaining,
       },

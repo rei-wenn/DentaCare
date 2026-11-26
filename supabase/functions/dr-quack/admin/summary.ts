@@ -168,3 +168,31 @@ export function staffSmallTalk(message: string, firstName: string | null): strin
   if (/^(bye|goodbye|see you( later| soon)?)\b[\s,!.]*(dr\.? ?quack)?[\s,!.]*$/.test(q)) return 'See you later. Have a smooth shift!';
   return null;
 }
+
+/**
+ * What a patient asks for on their own behalf ("my upcoming visits", "do I owe",
+ * "book me"). That is the patient assistant's job; staff look patients up by name.
+ * Bare "my appointments" is left alone: staff use it for the clinic's schedule.
+ */
+const PATIENT_SELF_SERVICE_RE =
+  /\b(my (upcoming|next) (appointments?|visits?|check-?ups?)|my (visits?|bookings?|bills?|balances?|receipts?|dental records?|treatment records?)|my (teeth|tooth|gums?|braces)|do i owe|i owe|book (me|myself)|my patient portal)\b/;
+
+/** Nothing to do with running the clinic. ("Prescription" and "dosage" stay: treatment records carry them.) */
+const STAFF_OFF_TOPIC_RE =
+  /\b(crypto|bitcoin|investing|forex|stock market|write (me )?(a |some )?code|python|javascript|programming|homework|essay|poem|recipe|weather|lottery|what (medicine|medication|antibiotic|painkiller)s? should i (take|use))\b/;
+
+export const STAFF_PATIENT_REQUEST_REPLY =
+  "That's the patient assistant's job, so I can't do it here. In staff mode I run clinic operations: schedules, appointments, patient records, bills, stock and inquiries. To check a patient's visits or bills, tell me their name.";
+
+export const STAFF_OFF_TOPIC_REPLY =
+  "Sorry, that's outside my responsibilities. As the staff copilot I only help run the clinic: schedules, appointments, patient records, bills, revenue, stock and inquiries.";
+
+/** The staff copilot's refusal for a patient's own request, otherwise null. */
+export function staffPatientRequestRefusal(message: string): string | null {
+  return PATIENT_SELF_SERVICE_RE.test(message.trim().toLowerCase()) ? STAFF_PATIENT_REQUEST_REPLY : null;
+}
+
+/** The staff copilot's refusal for an off-topic ask, otherwise null. */
+export function staffOffTopicRefusal(message: string): string | null {
+  return STAFF_OFF_TOPIC_RE.test(message.trim().toLowerCase()) ? STAFF_OFF_TOPIC_REPLY : null;
+}
