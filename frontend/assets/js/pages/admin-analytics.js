@@ -801,6 +801,60 @@ function renderHorizontalBars(host, rows, emptyMsg = 'No data yet.') {
   });
 }
 
+/** 9 -> "9 AM", 12 -> "12 PM", 15 -> "3 PM" */
+const hourName = (hr) => `${hr % 12 || 12} ${hr < 12 ? 'AM' : 'PM'}`;
+const bookingCount = (n) => `${n} booking${n === 1 ? '' : 's'}`;
+const joinAnd = (items) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : items[0]);
+
+/**
+ * Bookings per starting hour as labelled columns: every hour is named, its
+ * count sits on its column, empty hours are an empty track (not a dot), and
+ * the busiest hour is called out in words above.
+ */
+function renderPeakHours(host, hours, counts, emptyMsg) {
+  if (!host) return;
+  host.textContent = '';
+  const total = counts.reduce((sum, n) => sum + n, 0);
+  if (!total) {
+    host.append(el('p', { className: 'x-empty', textContent: emptyMsg }));
+    return;
+  }
+
+  const max = Math.max(...counts);
+  const peaks = hours.filter((_, i) => counts[i] === max).map(hourName);
+  host.append(
+    el(
+      'p',
+      { className: 'hours-summary' },
+      'Busiest at ',
+      el('strong', { textContent: joinAnd(peaks) }),
+      ` with ${bookingCount(max)}${peaks.length > 1 ? ' each' : ''}. ${bookingCount(total)} in this range.`
+    )
+  );
+
+  const cols = el('ol', { className: 'hours-cols', ariaLabel: 'Bookings by start time' });
+  cols.style.setProperty('--hours', hours.length);
+  hours.forEach((hr, i) => {
+    const n = counts[i];
+    const [num, half] = hourName(hr).split(' ');
+    const fill = el('i');
+    fill.style.height = n ? `${Math.max((n / max) * 100, 4)}%` : '0';
+    fill.style.setProperty('--bar-i', i);
+    const state = n === max ? ' is-peak' : n ? '' : ' is-empty';
+    cols.append(
+      el(
+        'li',
+        { className: `hours-col${state}` },
+        el('span', { className: 'sr-only', textContent: `${hourName(hr)}: ${bookingCount(n)}` }),
+        el('span', { className: 'hours-count', ariaHidden: 'true', textContent: String(n) }),
+        el('span', { className: 'hours-bar', ariaHidden: 'true' }, fill),
+        el('span', { className: 'hours-label', ariaHidden: 'true' }, num, el('small', { textContent: half }))
+      )
+    );
+  });
+  host.append(cols);
+}
+
 function renderDeltaPill(delta) {
   if (!delta || delta.direction === 'none') {
     return el('span', { className: 'delta-pill delta-pill--flat', textContent: 'No prior data' });
@@ -910,15 +964,7 @@ export function renderAnalyticsView({ store, unit = 'month', chartType = 'area' 
       return h === hr;
     }).length
   );
-  const hourLabels = hours.map((hr) => (hr === 12 ? '12p' : hr > 12 ? `${hr - 12}p` : `${hr}a`));
-  renderInteractiveTrendChart(document.getElementById('chPeakHours'), {
-    labels: hourLabels,
-    mode: 'bars',
-    valueFormatter: (v) => `${v} bookings`,
-    tickFormatter: compactCount,
-    series: [{ name: 'Clinic Demand', values: hourCounts, color: '#2C7A80' }],
-    emptyMessage: 'No active hourly bookings yet.',
-  });
+  renderPeakHours(document.getElementById('chPeakHours'), hours, hourCounts, 'No active hourly bookings yet.');
 
   // Top treatments
   const treatCount = {};
