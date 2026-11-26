@@ -48,6 +48,8 @@ export type AssistantContext = {
   now: Date;
   confirmationSecret?: string;
   llmCompletion?: typeof import('../_shared/llm.ts').runLlmCompletion;
+  onStreamDelta?: (chunk: string) => void;
+  onStreamStatus?: (label: string) => void;
 };
 
 /** Role handlers return data; index.ts turns it into JSON or SSE uniformly. */

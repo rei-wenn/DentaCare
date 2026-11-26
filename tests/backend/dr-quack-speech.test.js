@@ -79,10 +79,10 @@ function stubFetch(responder) {
   return { fn, calls };
 }
 
-test('dr-quack speech: a guest clip is transcribed through the model and comes back as text', async () => {
+test('dr-quack speech: a guest clip is transcribed through Gemini 3.5 Transcribe and comes back as text', async () => {
   resetRateLimitMemory();
   const fetch = stubFetch(() => ({
-    json: { candidates: [{ content: { parts: [{ text: 'Transcript: "What are your clinic hours?"' }] } }] },
+    json: { steps: [{ type: 'model_output', content: [{ type: 'text', text: 'Transcript: "What are your clinic hours?"' }] }] },
   }));
   const res = await handler(
     post('/transcribe', { audio: Buffer.from('a'.repeat(3000)).toString('base64'), mimeType: 'audio/webm;codecs=opus' }),
@@ -91,9 +91,10 @@ test('dr-quack speech: a guest clip is transcribed through the model and comes b
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.equal(body.text, 'What are your clinic hours?');
-  assert.match(fetch.calls[0].url, /:generateContent$/);
-  const parts = fetch.calls[0].body.contents[0].parts;
-  assert.equal(parts[1].inlineData.mimeType, 'audio/webm');
+  assert.match(fetch.calls[0].url, /\/v1beta\/interactions$/);
+  assert.equal(fetch.calls[0].body.model, 'gemini-3.5-transcribe');
+  assert.equal(fetch.calls[0].body.input[0].type, 'audio');
+  assert.equal(fetch.calls[0].body.input[0].mime_type, 'audio/webm');
 });
 
 test('dr-quack speech: replies are spoken in the assistant voice: a formal, lower-pitched British style', async () => {
@@ -287,13 +288,16 @@ test('mic: listens in Philippine English and tells the transcriber the clinic na
 
   const { transcribeAudio, vocabularyHint } = await import('../../supabase/functions/_shared/speech.ts');
   assert.equal(vocabularyHint([]), '');
-  let sent = '';
+  let sent = null;
   const fetchImpl = async (_url, init) => {
-    sent = String(init.body);
-    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Who is Dr. Casalme?' }] } }] }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    sent = JSON.parse(String(init.body));
+    return new Response(
+      JSON.stringify({ steps: [{ type: 'model_output', content: [{ type: 'text', text: 'Who is Dr. Casalme?' }] }] }),
+      {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }
+    );
   };
   const text = await transcribeAudio({
     audioBase64: 'AAAA',
@@ -303,5 +307,7 @@ test('mic: listens in Philippine English and tells the transcriber the clinic na
     fetchImpl,
   });
   assert.equal(text, 'Who is Dr. Casalme?');
-  assert.match(sent, /Names and terms that may be said: Dr\. Jade Jagger M\. Casalme, Teeth Whitening/);
+  assert.equal(sent.model, 'gemini-3.5-transcribe');
+  assert.ok(sent.generation_config.transcription_config.custom_vocabulary.includes('Dr. Jade Jagger M. Casalme'));
+  assert.ok(sent.generation_config.transcription_config.custom_vocabulary.includes('Teeth Whitening'));
 });

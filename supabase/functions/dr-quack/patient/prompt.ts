@@ -52,21 +52,36 @@ export function buildPatientSystemPrompt({
   firstName = null,
   now = new Date(),
   clinicFacts = '',
+  pageContext = '',
 }: {
   role: 'guest' | 'patient';
   firstName?: string | null;
   now?: Date;
   /** Live services, dentists and hours (facts.ts), so common questions need no tool round trip. */
   clinicFacts?: string;
+  /** Optional summary of what is currently visible on the user's website page. */
+  pageContext?: string;
 }): string {
   const who =
     role === 'patient'
       ? `You are talking with a signed-in patient${firstName ? ` named ${firstName}` : ''}. You can look up their own appointments, bills and treatment records, send them to the booking page to book, and prepare reschedules and cancellations for them to confirm.`
       : `You are talking with a website visitor who is not signed in. You can answer anything about the clinic, check open times and send them to the booking page. Their own appointments, bills and records need them to log in first; if they ask, say so kindly and offer what you can do now (for example, checking open times).`;
-  const facts = clinicFacts?.trim()
-    ? `Clinic facts (live from the clinic system as of this message):\n${clinicFacts.trim()}\n\nAnswer questions about services, prices, durations, dentists, their working days, hours and contact details directly from these facts, in your first reply, without calling list_services, list_dentists or get_clinic_info. Use those tools only for something the facts leave out (for example a dentist's full bio). Open times, booking and the patient's own data still need their tools.`
+  const hasFacts = Boolean(clinicFacts?.trim());
+  const effectiveIntent = hasFacts
+    ? INTENT.replace(
+        '- "What services do you offer?", "what treatments are available?", prices, durations: call list_services and answer with the list. Do not check open times for this.\n- "Who are your dentists?": call list_dentists and answer with the team.',
+        '- "What services do you offer?", "what treatments are available?", prices, durations, and "Who are your dentists?": answer immediately from the live Clinic facts below in one reply (no tool call needed). Do not check open times for this.'
+      )
+    : INTENT;
+  const facts = hasFacts
+    ? `Clinic facts (live from the clinic system as of this message):\n${clinicFacts.trim()}\n\nAnswer questions about services, prices, durations, dentists, their working days, bios, hours and contact details directly from these facts, in your first reply, without calling list_services, list_dentists or get_clinic_info. Open times, booking and the patient's own data still need their tools.`
     : '';
-  return [PERSONALITY, who, GROUNDING, INTENT, NUMBERS, SCOPE, SAFETY, facts, describeNow(now)].filter(Boolean).join('\n\n');
+  const page = pageContext?.trim()
+    ? `Current website page context visible to the user:\n${pageContext.trim()}`
+    : '';
+  return [PERSONALITY, who, GROUNDING, effectiveIntent, NUMBERS, SCOPE, SAFETY, facts, page, describeNow(now)]
+    .filter(Boolean)
+    .join('\n\n');
 }
 
 /** Kept for callers that only need the static guest prompt. */

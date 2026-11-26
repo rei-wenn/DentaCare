@@ -73,7 +73,10 @@ export function formatClinicFacts({
         .sort((a: any, b: any) => a.day_of_week - b.day_of_week)
         .map((s: any) => `${DAYS[s.day_of_week] ?? s.day_of_week} ${hhmm(s.start_time)}–${hhmm(s.end_time)}`)
         .join(', ');
-      lines.push(`- ${d.full_name}${d.specialization ? ` (${d.specialization})` : ''}${days ? `: ${days}` : ''}`);
+      const bio = clip(d.bio, 120);
+      lines.push(
+        `- ${d.full_name}${d.specialization ? ` (${d.specialization})` : ''}${days ? `: ${days}` : ''}${bio ? ` — ${bio}` : ''}`
+      );
     }
   }
   return lines.join('\n');

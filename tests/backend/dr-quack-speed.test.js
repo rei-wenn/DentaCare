@@ -1,7 +1,8 @@
-// Response-time work on Dr. Quack: Gemini is asked to think less, one reply
-// has a hard time ceiling, independent lookups run side by side (but two
-// changes still can't both wait for confirmation), and saving the
-// conversation happens after the reply is sent where the runtime allows it.
+// Response-time and Gemini Interactions streaming tests for Dr. Quack:
+// - Model-aware thinking_level (`minimal` on gemini-3.5-flash-lite, `low` on gemini-4-*)
+// - Real-time SSE `step.delta` streaming (`onDelta`) and live `event: status` / `event: delta` SSE frames
+// - Hedged backup racing (`gemini-4-hydrogen` <-> `gemini-3.5-flash-lite`)
+// - Parallel tool execution & post-response conversation persistence
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -16,11 +17,12 @@ import {
 import { runAgentLoop } from '../../supabase/functions/dr-quack/agent.ts';
 import { persistAssistantTurn } from '../../supabase/functions/dr-quack/conversations.ts';
 
-const ok = { candidates: [{ content: { parts: [{ text: 'Hi!' }] } }] };
+const ok = { steps: [{ type: 'model_output', content: [{ type: 'text', text: 'Hi!' }] }] };
 const reply = (status, body) => new Response(JSON.stringify(body), { status });
+const modelOf = (init) => JSON.parse(init.body).model;
 const ask = (fetchImpl, extra = {}) =>
   runLlmCompletion({
-    model: 'gemini-3.8-flash',
+    model: 'gemini-3.5-flash-lite',
     systemPrompt: 's',
     messages: [{ role: 'user', content: 'hi' }],
     apiKey: 'k',
@@ -29,17 +31,17 @@ const ask = (fetchImpl, extra = {}) =>
     ...extra,
   });
 
-test('llm: Gemini is asked for minimal thinking by default, per model family', async () => {
+test('llm: Gemini Interactions API uses minimal thinking on Flash-Lite and maps Gemini 4 minimal -> low without a 400 retry', async () => {
   resetLlmQuotaMemory();
-  assert.deepEqual(geminiThinkingConfig('gemini-3.8-flash', 'low'), { thinkingLevel: 'low' });
-  assert.deepEqual(geminiThinkingConfig('gemini-flash-latest', 'minimal'), { thinkingLevel: 'minimal' });
-  assert.deepEqual(geminiThinkingConfig('gemini-2.5-flash', 'low'), { thinkingBudget: 0 });
-  assert.equal(geminiThinkingConfig('gemini-2.5-pro', 'low'), undefined, '2.5 Pro cannot turn thinking off');
-  assert.equal(geminiThinkingConfig('gemini-3.8-flash', 'default'), undefined);
+  assert.deepEqual(geminiThinkingConfig('gemini-3.5-flash-lite', 'minimal'), { thinking_level: 'minimal' });
+  assert.deepEqual(geminiThinkingConfig('gemini-4-hydrogen', 'minimal'), { thinking_level: 'low' });
+  assert.deepEqual(geminiThinkingConfig('gemini-4-hydrogen', 'xhigh'), { thinking_level: 'xhigh' });
+  assert.deepEqual(geminiThinkingConfig('gemini-4-carbon', 'xhigh'), { thinking_level: 'high' });
+  assert.equal(geminiThinkingConfig('gemini-4-hydrogen', 'default'), undefined);
 
   let body = null;
   await ask(async (_url, init) => ((body = JSON.parse(init.body)), reply(200, ok)));
-  assert.deepEqual(body.generationConfig.thinkingConfig, { thinkingLevel: 'minimal' });
+  assert.deepEqual(body.generation_config, { thinking_level: 'minimal' });
 });
 
 test('llm: a model that rejects a thinking level steps down (minimal, low, none) and remembers it', async () => {
@@ -48,31 +50,34 @@ test('llm: a model that rejects a thinking level steps down (minimal, low, none)
   const strictModel = async (_url, init) => {
     const body = JSON.parse(init.body);
     bodies.push(body);
-    return body.generationConfig.thinkingConfig
+    return body.generation_config?.thinking_level
       ? reply(400, { error: { message: 'Thinking level is not supported for this model.' } })
       : reply(200, ok);
   };
-  const res = await ask(strictModel);
+  const res = await ask(strictModel, { hedgeAfterMs: 0 });
   assert.equal(res.text, 'Hi!');
   assert.deepEqual(
-    bodies.map((b) => b.generationConfig.thinkingConfig),
-    [{ thinkingLevel: 'minimal' }, { thinkingLevel: 'low' }, undefined]
+    bodies.map((b) => b.generation_config),
+    [{ thinking_level: 'minimal' }, { thinking_level: 'low' }, undefined]
   );
 
   bodies.length = 0;
-  await ask(strictModel);
+  await ask(strictModel, { hedgeAfterMs: 0 });
   assert.equal(bodies.length, 1, 'the next message goes straight to the setting that works');
 
   bodies.length = 0;
   resetLlmQuotaMemory();
-  await ask(async (_url, init) => {
-    const body = JSON.parse(init.body);
-    bodies.push(body);
-    return body.generationConfig.thinkingConfig?.thinkingLevel === 'minimal'
-      ? reply(400, { error: { message: 'thinking_level minimal is not supported' } })
-      : reply(200, ok);
-  });
-  assert.deepEqual(bodies.at(-1).generationConfig.thinkingConfig, { thinkingLevel: 'low' }, 'low is kept when only minimal is refused');
+  await ask(
+    async (_url, init) => {
+      const body = JSON.parse(init.body);
+      bodies.push(body);
+      return body.generation_config?.thinking_level === 'minimal'
+        ? reply(400, { error: { message: 'thinking_level minimal is not supported' } })
+        : reply(200, ok);
+    },
+    { hedgeAfterMs: 0 }
+  );
+  assert.deepEqual(bodies.at(-1).generation_config, { thinking_level: 'low' }, 'low is kept when only minimal is refused');
 });
 
 test('llm: a stalled main model gets a backup raced against it, and the first answer wins', async () => {
@@ -81,9 +86,10 @@ test('llm: a stalled main model gets a backup raced against it, and the first an
   let mainAborted = false;
   const started = Date.now();
   const res = await ask(
-    async (url, init) => {
-      asked.push(url);
-      if (url.includes('gemini-3.8-flash')) {
+    async (_url, init) => {
+      const m = modelOf(init);
+      asked.push(m);
+      if (m === 'gemini-4-hydrogen') {
         return new Promise((_resolve, reject) => {
           init.signal.addEventListener('abort', () => {
             mainAborted = true;
@@ -91,12 +97,12 @@ test('llm: a stalled main model gets a backup raced against it, and the first an
           });
         });
       }
-      return reply(200, { candidates: [{ content: { parts: [{ text: 'From the backup.' }] } }] });
+      return reply(200, { steps: [{ type: 'model_output', content: [{ type: 'text', text: 'From the backup.' }] }] });
     },
-    { hedgeAfterMs: 20, timeoutMs: 10_000 }
+    { model: 'gemini-4-hydrogen', hedgeAfterMs: 20, timeoutMs: 10_000 }
   );
   assert.equal(res.text, 'From the backup.');
-  assert.equal(res.model, 'gemini-flash-lite-latest');
+  assert.equal(res.model, 'gemini-3.5-flash-lite');
   assert.equal(asked.length, 2);
   assert.ok(Date.now() - started < 1000, 'did not wait for the main model to time out');
   assert.equal(mainAborted, true, 'the slow request is cancelled');
@@ -105,7 +111,10 @@ test('llm: a stalled main model gets a backup raced against it, and the first an
 test('llm: a main model that answers before the hedge delay never touches the backup', async () => {
   resetLlmQuotaMemory();
   const asked = [];
-  await ask(async (url) => (asked.push(url), reply(200, ok)), { hedgeAfterMs: 50 });
+  await ask(async (_url, init) => (asked.push(modelOf(init)), reply(200, ok)), {
+    model: 'gemini-4-hydrogen',
+    hedgeAfterMs: 50,
+  });
   await new Promise((r) => setTimeout(r, 80));
   assert.equal(asked.length, 1);
 });
@@ -115,9 +124,10 @@ test('llm: if the main model and the hedged backup both fail, the usual retries 
   const asked = [];
   let mainCalls = 0;
   const res = await ask(
-    async (url) => {
-      asked.push(url.match(/models\/([^:]+)/)[1]);
-      if (url.includes('gemini-3.8-flash')) {
+    async (_url, init) => {
+      const m = modelOf(init);
+      asked.push(m);
+      if (m === 'gemini-4-hydrogen') {
         if (mainCalls++ === 0) {
           await new Promise((r) => setTimeout(r, 40));
           return reply(503, { error: { message: 'overloaded' } });
@@ -126,10 +136,10 @@ test('llm: if the main model and the hedged backup both fail, the usual retries 
       }
       return reply(503, { error: { message: 'overloaded' } });
     },
-    { hedgeAfterMs: 10 }
+    { model: 'gemini-4-hydrogen', hedgeAfterMs: 10 }
   );
   assert.equal(res.text, 'Hi!');
-  assert.deepEqual(asked, ['gemini-3.8-flash', 'gemini-flash-lite-latest', 'gemini-3.8-flash']);
+  assert.deepEqual(asked, ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen']);
 });
 
 test('llm: retries and backups stop at the overall time budget', async () => {
@@ -147,6 +157,75 @@ test('llm: retries and backups stop at the overall time budget', async () => {
   );
   assert.ok(Date.now() - started < 2000, 'gave up near the budget, not after every attempt timed out');
   assert.equal(calls, 1, 'no further attempts once the budget is spent');
+});
+
+test('llm & edge stream: Gemini Interactions SSE step.delta tokens and tool statuses stream live to the client', async () => {
+  resetLlmQuotaMemory();
+  resetRateLimitMemory();
+
+  const sseBody = [
+    'event: step.start\ndata: {"index":0,"step":{"type":"thought"},"event_type":"step.start"}\n\n',
+    'event: step.delta\ndata: {"index":0,"delta":{"type":"thought_signature","signature":"sig_1"},"event_type":"step.delta"}\n\n',
+    'event: step.stop\ndata: {"index":0,"event_type":"step.stop"}\n\n',
+    'event: step.start\ndata: {"index":1,"step":{"type":"model_output"},"event_type":"step.start"}\n\n',
+    'event: step.delta\ndata: {"index":1,"delta":{"type":"text","text":"We open at "},"event_type":"step.delta"}\n\n',
+    'event: step.delta\ndata: {"index":1,"delta":{"type":"text","text":"9:00 AM."},"event_type":"step.delta"}\n\n',
+    'event: step.stop\ndata: {"index":1,"event_type":"step.stop"}\n\n',
+    'event: done\ndata: [DONE]\n\n',
+  ];
+
+  const seenDeltas = [];
+  const res = await ask(
+    async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            const enc = new TextEncoder();
+            for (const chunk of sseBody) controller.enqueue(enc.encode(chunk));
+            controller.close();
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'text/event-stream' } }
+      ),
+    {
+      hedgeAfterMs: 0,
+      onDelta: (chunk) => seenDeltas.push(chunk),
+    }
+  );
+  assert.deepEqual(seenDeltas, ['We open at ', '9:00 AM.']);
+  assert.equal(res.text, 'We open at 9:00 AM.');
+  assert.equal(res.providerParts[0].signature, 'sig_1');
+
+  // Also verify end-to-end SSE frames from POST /dr-quack (`status`, `delta`, `message`, `done`)
+  let round = 0;
+  const llmCompletion = async ({ onDelta }) => {
+    if (round++ === 0) {
+      return {
+        text: null,
+        toolCalls: [{ name: 'get_my_bills', args: {} }],
+        provider: 'gemini',
+        model: 'gemini-3.5-flash-lite',
+      };
+    }
+    onDelta?.('Your balance is ');
+    onDelta?.('0 pesos.');
+    return { text: 'Your balance is 0 pesos.', toolCalls: [], provider: 'gemini', model: 'gemini-3.5-flash-lite' };
+  };
+
+  const edgeRes = await handler(
+    new Request('https://fn.local/dr-quack', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer patient-jwt' },
+      body: JSON.stringify({ message: 'Do I owe anything?', stream: true }),
+    }),
+    { userClient: patientClientWithBills(), serviceClient: null, llmCompletion }
+  );
+  assert.equal(edgeRes.status, 200);
+  const rawSse = await edgeRes.text();
+  assert.match(rawSse, /event: status\ndata: \{"label":"Checking your bills…"\}/);
+  assert.match(rawSse, /event: delta\ndata: \{"text":"Your balance is "\}/);
+  assert.match(rawSse, /event: message\ndata: \{.*"reply":"Your balance is 0 pesos\."/);
+  assert.match(rawSse, /event: done/);
 });
 
 test('agent loop: parallel tools overlap but results keep call order', async () => {
@@ -191,6 +270,29 @@ function patientClient() {
         return q;
       }
       throw new Error(`Unexpected table: ${table}`);
+    },
+  };
+}
+
+function patientClientWithBills() {
+  return {
+    auth: { getUser: async () => ({ data: { user: { id: 'pat-1', email: 'pat@example.com' } }, error: null }) },
+    from(table) {
+      const q = {
+        select: () => q,
+        eq: () => q,
+        order: () => q,
+        limit: async () => ({ data: [], error: null }),
+        single: async () =>
+          table === 'profiles'
+            ? {
+                data: { id: 'pat-1', role: 'patient', username: 'maria', full_name: 'Maria Santos', email: 'pat@example.com' },
+                error: null,
+              }
+            : { data: null, error: null },
+        maybeSingle: async () => ({ data: null, error: null }),
+      };
+      return q;
     },
   };
 }
@@ -283,7 +385,7 @@ test('llm: a spent daily quota skips straight to a backup and is not asked again
     error: {
       code: 429,
       message:
-        'You exceeded your current quota. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier.',
+        'You exceeded your current quota. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-4-hydrogen, description: Generate content requests per day limit exceeded on Free Tier.',
     },
   };
   assert.equal(quotaPauseMs(429, JSON.stringify(daily)), 60 * 60_000);
@@ -291,22 +393,21 @@ test('llm: a spent daily quota skips straight to a backup and is not asked again
   assert.equal(quotaPauseMs(429, ''), 0, 'a bare 429 is just "busy"');
   assert.equal(quotaPauseMs(503, 'quota'), 0);
 
-  const modelOf = (url) => decodeURIComponent(String(url).split('/models/')[1].split(':')[0]);
   const tried = [];
-  const fetchImpl = async (url) => {
-    const m = modelOf(url);
+  const fetchImpl = async (_url, init) => {
+    const m = modelOf(init);
     tried.push(m);
-    return m === 'gemini-3.8-flash' ? reply(429, daily) : reply(200, ok);
+    return m === 'gemini-4-hydrogen' ? reply(429, daily) : reply(200, ok);
   };
   try {
-    const first = await ask(fetchImpl);
+    const first = await ask(fetchImpl, { model: 'gemini-4-hydrogen', hedgeAfterMs: 0 });
     assert.equal(first.text, 'Hi!');
-    assert.deepEqual(tried, ['gemini-3.8-flash', 'gemini-flash-lite-latest'], 'no 700 ms retry of a spent model');
+    assert.deepEqual(tried, ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'], 'no retry of a spent model');
 
     tried.length = 0;
-    const second = await ask(fetchImpl);
-    assert.equal(second.model, 'gemini-flash-lite-latest');
-    assert.deepEqual(tried, ['gemini-flash-lite-latest'], 'the spent model is skipped on the next message');
+    const second = await ask(fetchImpl, { model: 'gemini-4-hydrogen', hedgeAfterMs: 0 });
+    assert.equal(second.model, 'gemini-3.5-flash-lite');
+    assert.deepEqual(tried, ['gemini-3.5-flash-lite'], 'the spent model is skipped on the next message');
   } finally {
     resetLlmQuotaMemory();
   }

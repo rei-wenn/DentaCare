@@ -2411,3 +2411,73 @@ ul.quack-stepper {
 .dq-turn[hidden] {
   display: none;
 }
+
+/* ---------- Live tool status & streaming caret ---------- */
+.dq-typing-label {
+  color: var(--dq-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.dq-typing-label[hidden] {
+  display: none;
+}
+
+.dq-streaming .dq-stream-body > *:last-child::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 3px;
+  vertical-align: -0.15em;
+  border-radius: 1px;
+  background: var(--dq-teal);
+  animation: dqCaret 900ms steps(1, end) infinite;
+}
+
+/* ---------- Follow-up suggestion chips ---------- */
+.dq-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  white-space: normal;
+}
+
+.dq-suggestion {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 5px 12px;
+  border: 1px solid var(--dq-line);
+  border-radius: var(--rounded-full);
+  background: var(--dq-surface);
+  color: var(--dq-teal-deep);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-base),
+    border-color var(--dur-fast) var(--ease-base),
+    color var(--dur-fast) var(--ease-base);
+}
+
+.dq-suggestion:hover {
+  border-color: var(--dq-teal);
+  background: var(--dq-wash);
+  color: var(--dq-ink);
+}
+
+.dq-suggestion:focus-visible {
+  outline: 3px solid var(--dq-amber);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dq-streaming .dq-stream-body > *:last-child::after {
+    animation: none;
+  }
+}

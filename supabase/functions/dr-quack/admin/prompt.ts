@@ -30,12 +30,18 @@ You run with the admin's own database permissions (row-level security applies). 
 export function buildStaffSystemPrompt({
   firstName = null,
   now = new Date(),
+  pageContext = '',
 }: {
   firstName?: string | null;
   now?: Date;
+  /** Optional live snapshot from the admin dashboard currently open in the browser. */
+  pageContext?: string;
 } = {}): string {
   const who = firstName ? `The admin's first name is ${firstName}.` : '';
-  return [STAFF_PROMPT, who, describeNow(now)].filter(Boolean).join('\n\n');
+  const dashboardContext = pageContext?.trim()
+    ? `Live staff dashboard snapshot already visible on the admin's screen:\n${pageContext.trim()}\n\nWhen a summary or count question can be answered directly and completely from this live snapshot, answer right away without making redundant read tool calls. Still call read tools whenever you need fresh IDs, full records, date-range searches, or before preparing write steps.`
+    : '';
+  return [STAFF_PROMPT, who, dashboardContext, describeNow(now)].filter(Boolean).join('\n\n');
 }
 
 export const DR_QUACK_SYSTEM_PROMPT = buildStaffSystemPrompt();

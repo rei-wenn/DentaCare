@@ -66,6 +66,8 @@ export async function runAgentLoop({
   maxRounds = MAX_AGENT_ROUNDS,
   parallelTools = false,
   stopAfterRound,
+  onDelta,
+  onToolStart,
 }: {
   complete?: typeof runLlmCompletion;
   model: string;
@@ -87,6 +89,10 @@ export async function runAgentLoop({
    * full model round trip saved. The loop then returns text: null.
    */
   stopAfterRound?: (runs: ToolRun[]) => boolean;
+  /** Live text token callback streamed from Gemini Interactions SSE. */
+  onDelta?: (chunk: string) => void;
+  /** Fired right before a round's tools run so the UI can show what is being checked. */
+  onToolStart?: (toolNames: string[]) => void;
 }): Promise<AgentLoopResult> {
   const transcript: LlmMessage[] = [...messages];
   const toolRuns: ToolRun[] = [];
@@ -97,7 +103,7 @@ export async function runAgentLoop({
   for (let round = 0; round < maxRounds; round++) {
     let res;
     try {
-      res = await complete({ model, systemPrompt, messages: transcript, tools });
+      res = await complete({ model, systemPrompt, messages: transcript, tools, onDelta });
     } catch (err) {
       if (!(err instanceof LlmUnavailableError) && !(err instanceof Error)) throw err;
       console.error('[dr-quack] model call failed:', err);
@@ -134,6 +140,7 @@ export async function runAgentLoop({
       ...call,
       args: call.args && typeof call.args === 'object' ? call.args : {},
     }));
+    onToolStart?.(prepared.map((c) => c.name));
     // Independent lookups ("my bills and my next visit") run side by side when the role allows it.
     let outcomes: ToolOutcome[];
     if (parallelTools) {

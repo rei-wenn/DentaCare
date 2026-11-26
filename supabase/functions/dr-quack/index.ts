@@ -1,8 +1,8 @@
 // Dr. Quack: DentaCare's one AI assistant: one Edge Function, one chat interface.
 //
-//   POST /dr-quack            { message, history?, conversationId?, role?, channel? }
+//   POST /dr-quack            { message, history?, conversationId?, role?, channel?, pageContext?, stream? }
 //   POST /dr-quack            { toolCall: { name, args, confirmationToken? } }   (patient)
-//   POST /dr-quack/plan       { goal | message, steps?, history? }               (admin)
+//   POST /dr-quack/plan       { goal | message, steps?, history?, pageContext? } (admin)
 //   POST /dr-quack/approve    { runId, approvedStepIds?, rejectedStepIds?, stepOverrides? } (admin)
 //   POST /dr-quack/transcribe { audio, mimeType, lang? } -> { text }                   (voice)
 //   POST /dr-quack/speak      { text, style? }           -> { audio, mimeType }        (voice)
@@ -10,12 +10,10 @@
 //   GET  /dr-quack            -> { role, persona }  (what the browser should render)
 //   GET  /dr-quack/health
 //
-// Flow: verify JWT -> read profiles.role -> resolve guest | patient | admin
-// -> check the client's role hint and the requested action against that role
-// -> hand off to the role's own handler (separate prompt, tools, limits and
-// conversation context). `channel: 'voice'` asks for a reply written to be
-// heard and adds a speakable copy (`speech`); see voice.ts. Data access inside each handler goes through the
-// caller's JWT, so Supabase RLS is the second, independent gate.
+// Supports real-time Server-Sent Events (`event: status`, `event: delta`,
+// `event: message`, `event: done`) so words and tool progress stream live as
+// Gemini generates them, while preserving exact HTTP error codes before the
+// stream opens.
 import { getCallerProfile } from '../_shared/auth.ts';
 import { getCorsHeaders, handleCorsPreflight } from '../_shared/cors.ts';
 import { AppError, errorResponse, jsonResponse } from '../_shared/errors.ts';
@@ -48,16 +46,17 @@ export type AssistantDeps = {
   speechFetch?: typeof fetch;
 };
 
-function buildSseResponse(payload: Record<string, unknown>, headers: Record<string, string>): Response {
-  const body = `event: message\ndata: ${JSON.stringify(payload)}\n\nevent: done\ndata: {}\n\n`;
-  return new Response(body, {
-    status: 200,
-    headers: {
-      'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache',
-      ...headers,
-    },
-  });
+function sseHeaders(headers: Record<string, string>): Record<string, string> {
+  return {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache',
+    Connection: 'keep-alive',
+    ...headers,
+  };
+}
+
+function formatSseEvent(event: string, data: unknown): string {
+  return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 }
 
 function defaultServiceClient(): any {
@@ -120,6 +119,7 @@ export async function handler(req: Request, deps: AssistantDeps = {}): Promise<R
       confirmationSecret: deps.confirmationSecret,
       llmCompletion: deps.llmCompletion,
     };
+
     if (action === 'transcribe' || action === 'speak') {
       if (!persona.channels.includes('voice')) {
         throw new AppError('FORBIDDEN', 'Voice is not available for your account.', 403);
@@ -131,23 +131,93 @@ export async function handler(req: Request, deps: AssistantDeps = {}): Promise<R
       return jsonResponse(voicePayload, 200, corsHeaders);
     }
 
-    const result = role === 'admin' ? await handleAdminRequest(ctx) : await handlePatientRequest(ctx);
-    const payload: Record<string, unknown> = {
-      ...result.payload,
-      role,
-      persona: describePersona(role),
-      channel,
+    const finalizePayload = (result: { payload: Record<string, unknown> }) => {
+      const payload: Record<string, unknown> = {
+        ...result.payload,
+        role,
+        persona: describePersona(role),
+        channel,
+      };
+      if (typeof payload.reply === 'string') payload.reply = removeDuckNoises(payload.reply);
+      if (channel === 'voice' && typeof payload.reply === 'string') {
+        payload.speech = buildSpeech(payload, role);
+      }
+      return payload;
     };
-    if (typeof payload.reply === 'string') payload.reply = removeDuckNoises(payload.reply);
-    if (channel === 'voice' && typeof payload.reply === 'string') {
-      payload.speech = buildSpeech(payload, role);
-    }
 
     const wantsSse =
       body?.stream === true || (req.headers.get('accept') ?? '').includes('text/event-stream');
-    return wantsSse
-      ? buildSseResponse(payload, corsHeaders)
-      : jsonResponse(payload, result.status ?? 200, corsHeaders);
+
+    if (!wantsSse) {
+      const result = role === 'admin' ? await handleAdminRequest(ctx) : await handlePatientRequest(ctx);
+      return jsonResponse(finalizePayload(result), result.status ?? 200, corsHeaders);
+    }
+
+    // Real-time SSE stream with deferred header open:
+    // - If validation, rate-limit, or unauthorized tool check throws BEFORE any stream
+    //   chunk is emitted, we reject cleanly and return the exact 4xx/5xx errorResponse!
+    // - As soon as the first tool status or Gemini token delta arrives, we resolve
+    //   immediately with a live ReadableStream and continue streaming until `done`.
+    const encoder = new TextEncoder();
+    const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+    const writer = writable.getWriter();
+    let streamOpened = false;
+    let streamClosed = false;
+
+    let openStreamResponse!: (res: Response) => void;
+    let failBeforeStream!: (err: unknown) => void;
+    const responseReady = new Promise<Response>((resolve, reject) => {
+      openStreamResponse = resolve;
+      failBeforeStream = reject;
+    });
+
+    const ensureStreamOpen = () => {
+      if (streamOpened) return;
+      streamOpened = true;
+      openStreamResponse(new Response(readable, { status: 200, headers: sseHeaders(corsHeaders) }));
+    };
+
+    const pushEvent = (event: string, data: unknown) => {
+      if (streamClosed) return;
+      ensureStreamOpen();
+      writer.write(encoder.encode(formatSseEvent(event, data))).catch(() => {
+        streamClosed = true;
+      });
+    };
+
+    ctx.onStreamStatus = (label: string) => {
+      if (label) pushEvent('status', { label });
+    };
+    ctx.onStreamDelta = (chunk: string) => {
+      if (chunk) pushEvent('delta', { text: chunk });
+    };
+
+    (async () => {
+      try {
+        const result = role === 'admin' ? await handleAdminRequest(ctx) : await handlePatientRequest(ctx);
+        const payload = finalizePayload(result);
+        pushEvent('message', payload);
+        pushEvent('done', {});
+      } catch (err) {
+        if (!streamOpened) {
+          streamClosed = true;
+          writer.close().catch(() => {});
+          failBeforeStream(err);
+          return;
+        }
+        const message = err instanceof AppError ? err.message : 'Assistant stream interrupted.';
+        const code = err instanceof AppError ? err.code : 'STREAM_ERROR';
+        pushEvent('error', { ok: false, error: { code, message } });
+        pushEvent('done', {});
+      } finally {
+        if (!streamClosed) {
+          streamClosed = true;
+          writer.close().catch(() => {});
+        }
+      }
+    })();
+
+    return await responseReady;
   } catch (err) {
     return errorResponse(err, corsHeaders);
   }

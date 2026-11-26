@@ -9,7 +9,7 @@
 // tools, sees their results and answers in its own words. Without a model
 // (no key, outage) the same tools still answer common questions from live data.
 import { AppError } from '../../_shared/errors.ts';
-import { runLlmCompletion, type LlmToolCall } from '../../_shared/llm.ts';
+import { DEFAULT_PATIENT_MODEL, runLlmCompletion, type LlmToolCall } from '../../_shared/llm.ts';
 import { checkRateLimit, hashIdentifier } from '../../_shared/rate-limit.ts';
 import { getEnv } from '../../_shared/supabase.ts';
 import { runAgentLoop, type AgentLoopResult, type ToolRun } from '../agent.ts';
@@ -23,6 +23,12 @@ import {
 } from '../conversations.ts';
 import { RATE_WINDOW_MS } from '../roles.ts';
 import type { AssistantContext, AssistantResult } from '../roles.ts';
+import {
+  buildFollowUpSuggestions,
+  describeToolActivity,
+  sanitizePageContext,
+  type SuggestionChip,
+} from '../suggestions.ts';
 import { MAX_VOICE_TRANSCRIPT_CHARS, voicePromptAddendum } from '../voice.ts';
 import {
   BOOKING_PAGE,
@@ -468,6 +474,7 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
   let toolResult: Record<string, unknown> | null = null;
   let replyText = '';
   let richCards: RichCard[] = [];
+  let usedToolNames: string[] = [];
 
   const runTool = (toolName: string, args: Record<string, unknown> = {}, confirmationToken: string | null = null) =>
     executePatientTool({
@@ -490,6 +497,7 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
 
   if (explicitToolCall?.name) {
     // An on-screen tap (Confirm, or a quick action). The only path that can carry a confirmation token.
+    usedToolNames = [explicitToolCall.name];
     toolResult = await runTool(
       explicitToolCall.name,
       explicitToolCall.args ?? {},
@@ -500,14 +508,25 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
     // "hi", "thanks", "bye": answered at once, with no model round trip.
     replyText = smallTalkOnly;
   } else {
+    const loadedFacts = await clinicFacts;
+    const preloadedTools = new Set<string>();
+    if (loadedFacts.includes('Services (')) preloadedTools.add('list_services');
+    if (loadedFacts.includes('Dentists (')) preloadedTools.add('list_dentists');
+    if (loadedFacts.includes('Hours:') || loadedFacts.includes('Address:')) preloadedTools.add('get_clinic_info');
+
     // Booking happens on the booking page: the model gets open_booking_page, not book_appointment.
+    // Public read tools already injected via clinicFacts are omitted so the model answers in 1 round.
     const visibleToolSpecs = PATIENT_TOOL_SPECS.filter(
-      (t) => persona.tools.includes(t.name) && !(MODEL_HIDDEN_TOOLS as readonly string[]).includes(t.name)
+      (t) =>
+        persona.tools.includes(t.name) &&
+        !(MODEL_HIDDEN_TOOLS as readonly string[]).includes(t.name) &&
+        !preloadedTools.has(t.name)
     );
     const messages = [
       ...normalizeConversationHistory(body?.history),
       { role: 'user' as const, content: rawMessage },
     ].slice(-MAX_HISTORY_TURNS);
+    const pageContext = sanitizePageContext(body?.pageContext);
 
     let pendingConfirmation: Record<string, unknown> | null = null;
     // Claimed before any await: tool calls run concurrently, so two changes must not both get through.
@@ -557,14 +576,25 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
             ctx.channel === 'voice'
               ? (opts) => (ctx.llmCompletion ?? runLlmCompletion)({ ...opts, thinking: 'minimal' })
               : ctx.llmCompletion,
-          model: getEnv('LLM_MODEL_PATIENT') ?? getEnv('LLM_MODEL_DEN') ?? getEnv('LLM_MODEL') ?? 'gemini-3.8-flash',
+          model:
+            getEnv('LLM_MODEL_PATIENT') ??
+            getEnv('LLM_MODEL_DEN') ??
+            getEnv('LLM_MODEL') ??
+            DEFAULT_PATIENT_MODEL,
           systemPrompt:
-            buildPatientSystemPrompt({ role, firstName, now: ctx.now, clinicFacts: await clinicFacts }) +
-            voicePromptAddendum(role, ctx.channel),
+            buildPatientSystemPrompt({
+              role,
+              firstName,
+              now: ctx.now,
+              clinicFacts: loadedFacts,
+              pageContext,
+            }) + voicePromptAddendum(role, ctx.channel),
           messages,
           tools: visibleToolSpecs,
           executeTool,
           parallelTools: true,
+          onDelta: ctx.channel === 'voice' ? undefined : ctx.onStreamDelta,
+          onToolStart: (names) => ctx.onStreamStatus?.(describeToolActivity(names)),
           // The booking button and the Confirm card already say what happens next: no second model
           // round to word it. Anything else in the round that failed still goes back to the model to explain.
           stopAfterRound: (runs) =>
@@ -575,6 +605,7 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
         });
 
     const runs: ToolRun[] = loop.toolRuns;
+    usedToolNames = runs.map((r) => r.name);
     for (const run of runs) {
       if (pendingConfirmation) break;
       const card =
@@ -609,6 +640,7 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
       }));
       replyText = offline.reply;
       richCards = offline.richCards;
+      if ('toolName' in offline && offline.toolName) usedToolNames = [offline.toolName];
       if ('toolResult' in offline && offline.toolResult) toolResult = offline.toolResult;
     }
   }
@@ -624,11 +656,20 @@ export async function handlePatientRequest(ctx: AssistantContext): Promise<Assis
     channel: ctx.channel,
   });
 
+  const requiresConfirmation = Boolean((toolResult as Record<string, unknown> | null)?.requiresConfirmation);
+  const suggestions: SuggestionChip[] = buildFollowUpSuggestions({
+    role,
+    message: rawMessage,
+    toolNames: usedToolNames,
+    requiresConfirmation,
+  });
+
   const payload: Record<string, unknown> = {
     ok: true,
     conversationId,
     reply: replyText,
     richCards,
+    suggestions,
     rateRemaining: rate.remaining,
   };
 

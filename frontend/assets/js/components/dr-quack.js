@@ -279,7 +279,10 @@ export function mountDrQuack() {
   let docked = false;
   let currentMood = null;
   let currentVoice = '';
+  let liveToolLabel = '';
   let settleTimer = 0;
+  let activeTypingRow = null;
+  let activeStreamTurn = null;
   const moodListeners = new Set();
   const voiceListeners = new Set();
   const workspace = { getStore: null, onNavigate: null, onRefresh: null };
@@ -502,9 +505,25 @@ export function mountDrQuack() {
 
   // ---------- Dr. Quack's mood and voice ----------
   function syncStatus() {
-    statusText.data = VOICE_LABELS[currentVoice] || MOOD_LABELS[currentMood] || MOOD_LABELS.idle;
+    statusText.data =
+      VOICE_LABELS[currentVoice] ||
+      liveToolLabel ||
+      MOOD_LABELS[currentMood] ||
+      MOOD_LABELS.idle;
     status.dataset.mood = currentMood || 'idle';
     status.dataset.voice = currentVoice;
+  }
+
+  function setLiveToolStatus(label = '') {
+    liveToolLabel = String(label || '').trim();
+    if (activeTypingRow?._labelEl) {
+      activeTypingRow._labelEl.textContent = liveToolLabel;
+      activeTypingRow._labelEl.hidden = !liveToolLabel;
+    }
+    if (liveToolLabel && currentMood === 'thinking') {
+      setMood('working');
+    }
+    syncStatus();
   }
 
   /** Draws a fresh duck in a live avatar slot, keeping the current voice state. */
@@ -553,7 +572,114 @@ export function mountDrQuack() {
   }
 
   // ---------- Messages ----------
-  function addMessage(who, text, decorate = null) {
+  function clearPriorSuggestions() {
+    for (const old of messages.querySelectorAll('.dq-suggestions')) {
+      old.remove();
+    }
+  }
+
+  function renderSuggestions(hostBubble, suggestions) {
+    if (!Array.isArray(suggestions) || !suggestions.length) return;
+    clearPriorSuggestions();
+    const wrap = node('div', 'dq-suggestions');
+    wrap.setAttribute('role', 'group');
+    wrap.setAttribute('aria-label', 'Suggested follow-up questions');
+    suggestions.slice(0, 3).forEach((item) => {
+      if (!item?.label || !item?.prompt) return;
+      const chip = node('button', 'dq-suggestion', item.label);
+      chip.type = 'button';
+      chip.addEventListener('click', () => {
+        wrap.remove();
+        handleUserPrompt(item.prompt);
+      });
+      wrap.append(chip);
+    });
+    if (wrap.childElementCount) hostBubble.append(wrap);
+  }
+
+  function beginStreamBubble() {
+    if (activeStreamTurn) return activeStreamTurn;
+    activeTypingRow?.remove();
+    activeTypingRow = null;
+    const turn = node('div', 'dq-turn dq-turn--bot');
+    if (messages.lastElementChild?.classList?.contains('dq-turn--bot')) {
+      turn.classList.add('dq-turn--grouped');
+    }
+    const avatar = node('span', 'dq-turn-avatar');
+    avatar.setAttribute('aria-hidden', 'true');
+    avatar.append(createDuckSvg(28, 'idle', document, { static: true }));
+    const bubble = node('div', 'dq-bubble dq-bubble--bot dq-streaming');
+    const textHost = node('div', 'dq-stream-body');
+    bubble.append(textHost);
+    turn.append(avatar, bubble);
+    messages.append(turn);
+
+    let accumulated = '';
+    let rafId = 0;
+    const flush = () => {
+      rafId = 0;
+      textHost.textContent = '';
+      if (accumulated) renderReply(textHost, accumulated);
+      scrollToEnd('auto');
+    };
+
+    activeStreamTurn = {
+      turn,
+      bubble,
+      textHost,
+      push(chunk) {
+        accumulated += chunk;
+        if (!rafId && typeof requestAnimationFrame === 'function') {
+          rafId = requestAnimationFrame(flush);
+        } else if (!rafId) {
+          flush();
+        }
+      },
+      discard() {
+        if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+        turn.remove();
+        if (activeStreamTurn?.turn === turn) activeStreamTurn = null;
+      },
+      finalize(finalText) {
+        if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+        bubble.classList.remove('dq-streaming');
+        bubble.textContent = '';
+        if (finalText) renderReply(bubble, finalText);
+        activeStreamTurn = null;
+        return { turn, bubble };
+      },
+    };
+    return activeStreamTurn;
+  }
+
+  function addMessage(who, text, decorate = null, { suggestions = null } = {}) {
+    if (who === 'user') clearPriorSuggestions();
+
+    // If tokens were already streaming live into a bot bubble, finalize it in place.
+    if (who === 'bot' && activeStreamTurn && !willSpeak()) {
+      const { bubble } = activeStreamTurn.finalize(text);
+      if (typeof decorate === 'function') decorate(bubble);
+      const spoken = speechOverride || text;
+      speechOverride = null;
+      if (speechSupport.tts && spoken) {
+        const tools = node('div', 'dq-bubble-tools');
+        const replay = node('button', 'dq-replay');
+        replay.type = 'button';
+        replay.setAttribute('aria-label', 'Play this reply aloud');
+        replay.append(createIcon('speaker', 14), node('span', '', 'Play'));
+        replay.addEventListener('click', () => {
+          stopSpeech();
+          speakReply(spoken, { force: true });
+        });
+        tools.append(replay);
+        bubble.append(tools);
+      }
+      renderSuggestions(bubble, suggestions);
+      scrollToEnd();
+      return bubble;
+    }
+    if (activeStreamTurn) activeStreamTurn.discard();
+
     const turn = node('div', `dq-turn dq-turn--${who}`);
     if (who === 'bot' && messages.lastElementChild?.classList?.contains('dq-turn--bot')) {
       turn.classList.add('dq-turn--grouped');
@@ -591,6 +717,7 @@ export function mountDrQuack() {
         tools.append(replay);
         bubble.append(tools);
       }
+      renderSuggestions(bubble, suggestions);
       if (willSpeak() && spoken) {
         messages.append(turn);
         speakReply(spoken, revealAsSpoken(turn, bubble));
@@ -603,7 +730,7 @@ export function mountDrQuack() {
     return bubble;
   }
 
-  /** Dr. Quack, thinking, beside the typing dots. Returns the row to remove. */
+  /** Dr. Quack, thinking, beside the typing dots and live tool status. Returns the row to remove. */
   function showTypingIndicator() {
     const row = node('div', 'dq-typing-row');
     row.setAttribute('role', 'status');
@@ -614,7 +741,11 @@ export function mountDrQuack() {
     const typing = node('div', 'dq-typing');
     typing.setAttribute('aria-hidden', 'true');
     for (let i = 0; i < 3; i++) typing.append(node('span', 'dq-typing-dot'));
-    row.append(avatar, typing);
+    const labelEl = node('span', 'dq-typing-label');
+    labelEl.hidden = !liveToolLabel;
+    if (liveToolLabel) labelEl.textContent = liveToolLabel;
+    row._labelEl = labelEl;
+    row.append(avatar, typing, labelEl);
     messages.append(row);
     scrollToEnd();
     return row;
@@ -736,21 +867,35 @@ export function mountDrQuack() {
       return ioMode;
     },
     send: (prompt) => handleUserPrompt(prompt),
-    /** Calls the assistant with this role's hint, conversation context and channel. */
+    /** Calls the assistant with live SSE token streaming & tool status updates. */
     async call(payload = {}, path = '') {
+      const canStreamText = !path && !payload.toolCall && !willSpeak();
       const res = await callDrQuack(
         { conversationId: context.conversationId, channel: ioMode, ...payload },
-        { path, roleHint: role }
+        {
+          path,
+          roleHint: role,
+          onStatus: (label) => setLiveToolStatus(label),
+          onDelta: canStreamText
+            ? (chunk) => {
+                setLiveToolStatus('');
+                beginStreamBubble().push(chunk);
+              }
+            : null,
+        }
       );
+      setLiveToolStatus('');
       if (res.ok) {
         speechOverride = typeof res.data.speech === 'string' && res.data.speech ? res.data.speech : null;
         if (res.data.conversationId) context.conversationId = res.data.conversationId;
         if (res.data.role && res.data.role !== role) {
+          activeStreamTurn?.discard();
           applyRole(res.data.role, { announce: true });
           return { ...res, ok: false, roleChanged: true };
         }
         return res;
       }
+      activeStreamTurn?.discard();
       if (res.error?.code === 'ROLE_CHANGED' || res.status === 403) {
         // The server's answer wins: re-read the role and start over if it moved.
         const before = role;
@@ -771,6 +916,7 @@ export function mountDrQuack() {
     stopSpeech();
     speechOverride = null;
     voiceError = '';
+    liveToolLabel = '';
     isBusy = true;
     settleWelcome();
     input.value = '';
@@ -782,6 +928,7 @@ export function mountDrQuack() {
     activeContext.history.push({ role: 'user', content: clean });
 
     const typing = showTypingIndicator();
+    activeTypingRow = typing;
     messages.setAttribute('aria-busy', 'true');
     setMood('thinking');
 
@@ -792,10 +939,14 @@ export function mountDrQuack() {
         context.history = context.history.slice(-MAX_HISTORY_TURNS);
       }
     } catch {
+      activeStreamTurn?.discard();
       setMood('alert');
       addMessage('bot', 'I couldn’t reach the clinic just now. Please try again in a moment.');
     } finally {
       typing.remove();
+      if (activeTypingRow === typing) activeTypingRow = null;
+      activeStreamTurn?.discard();
+      setLiveToolStatus('');
       isBusy = false;
       speechOverride = null;
       messages.removeAttribute('aria-busy');
@@ -817,6 +968,8 @@ export function mountDrQuack() {
     panel.hidden = !open;
     fab.setAttribute('aria-expanded', String(open));
     if (open) {
+      // Warm up cached website clinic data so instant answers respond in < 20 ms.
+      getClinicData().catch(() => {});
       if (isNarrow()) panel.focus({ preventScroll: true });
       else input.focus({ preventScroll: true });
       // A fresh conversation opens on Dr. Quack's greeting; an ongoing one on its latest turn.
