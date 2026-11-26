@@ -47,7 +47,7 @@
             <dl class="ap-ledger contact-ledger">
               <div class="ap-ledger-row">
                 <dt>Address</dt>
-                <dd id="clinicAddress">Batangas, Philippines</dd>
+                <dd id="clinicAddress">Alangilan, Batangas, Philippines</dd>
               </div>
               <div class="ap-ledger-row">
                 <dt>Phone</dt>
@@ -89,16 +89,23 @@
 
           <figure class="map contact-map-plate">
             <div class="contact-map-frame">
-              <iframe
-                id="clinicMap"
-                title="Clinic location map"
-                src="https://www.google.com/maps?q=13.7565,121.0583&amp;z=16&amp;output=embed"
-                loading="lazy"
-              ></iframe>
+              <!-- Filled by components/clinic-map.js: a Leaflet map, or the Google Maps embed if Leaflet cannot load. -->
+              <div class="contact-map-canvas" id="clinicMap" role="region" aria-label="Map of DentaCare Clinic in Alangilan, Batangas">
+                <p class="contact-map-loading">Loading the map…</p>
+              </div>
             </div>
+            <div class="contact-map-actions">
+              <button type="button" class="ap-btn ap-btn--primary contact-locate" id="locateBtn" aria-busy="false" aria-controls="clinicMap">
+                <svg class="contact-locate-icon" width="18" height="18" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" aria-hidden="true"><circle cx="128" cy="128" r="72" /><circle cx="128" cy="128" r="22" fill="currentColor" stroke="none" /><line x1="128" y1="24" x2="128" y2="56" /><line x1="128" y1="200" x2="128" y2="232" /><line x1="24" y1="128" x2="56" y2="128" /><line x1="200" y1="128" x2="232" y2="128" /></svg>
+                <span class="contact-locate-spinner" aria-hidden="true"></span>
+                <span class="contact-locate-label">Locate me</span>
+              </button>
+              <p class="contact-route" id="routeSummary" aria-live="polite">See the route from where you are to the clinic.</p>
+            </div>
+            <p class="contact-map-alert" id="mapAlert" role="alert"></p>
             <figcaption>
-              <span>DentaCare Clinic, Batangas, Philippines.</span>
-              <a class="ap-link contact-directions" id="clinicDirections" href="https://www.google.com/maps/dir/?api=1&amp;destination=13.7565,121.0583" target="_blank" rel="noopener noreferrer">Get directions<span class="sr-only"> in Google Maps (opens in a new tab)</span></a>
+              <span>DentaCare Clinic, Alangilan, Batangas, Philippines.</span>
+              <a class="ap-link contact-directions" id="clinicDirections" href="https://www.google.com/maps/dir/?api=1&amp;destination=13.78408,121.07439" target="_blank" rel="noopener noreferrer">Get directions<span class="sr-only"> in Google Maps (opens in a new tab)</span></a>
             </figcaption>
           </figure>
         </div>

@@ -89,7 +89,7 @@ function renderLayout() {
       '<div class="footer-info">' +
       '<div class="footer-info-head"><h2>Visit and hours</h2></div>' +
       '<dl>' +
-      '<div><dt>Location</dt><dd>Batangas, Philippines</dd></div>' +
+      '<div><dt>Location</dt><dd>Alangilan, Batangas, Philippines</dd></div>' +
       `<div><dt>Phone</dt><dd><a href="${telHref(CLINIC_PHONE)}">${CLINIC_PHONE}</a></dd></div>` +
       `<div><dt>Email</dt><dd><a href="${mailHref(CLINIC_EMAIL)}">${CLINIC_EMAIL}</a></dd></div>` +
       '<div><dt>Hours</dt><dd>Mon to Sat, 9:00 AM to 5:00 PM · Sun and public holidays closed</dd></div>' +

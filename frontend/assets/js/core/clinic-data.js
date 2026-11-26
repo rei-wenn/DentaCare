@@ -3,7 +3,7 @@
 // copies if Supabase is unreachable; dentists come ONLY from the dentists table.
 import { supabase } from './supabase.js';
 
-const CACHE_KEY = 'dentacare:clinic-data:v2';
+const CACHE_KEY = 'dentacare:clinic-data:v3';
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 export const STATIC_FALLBACK = {
@@ -11,15 +11,15 @@ export const STATIC_FALLBACK = {
     id: 1,
     name: 'DentaCare Clinic',
     tagline: 'Better Care for Healthier Smiles',
-    address: 'Batangas, Philippines',
+    address: 'Alangilan, Batangas, Philippines',
     phone: '+63 900 000 0000',
     email: 'dentacare.clinic01@gmail.com',
     clinic_hours: [
       { days: 'Mon-Sat', hours: '9:00 AM - 5:00 PM' },
       { days: 'Sun', hours: 'Closed' },
     ],
-    map_lat: 13.7565,
-    map_lng: 121.0583,
+    map_lat: 13.78408,
+    map_lng: 121.07439,
   },
   services: [
     {

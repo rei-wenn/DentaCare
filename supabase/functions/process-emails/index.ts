@@ -201,7 +201,7 @@ export async function handler(
               appointmentId: claimed.appointment_id ?? undefined,
               summary: `DentaCare: ${String(payload.service_name)}`,
               description: `Dentist: ${String(payload.dentist_name)}`,
-              location: 'DentaCare Clinic, Batangas, Philippines',
+              location: 'DentaCare Clinic, Alangilan, Batangas, Philippines',
               startsAt: String(payload.starts_at),
               endsAt: payload.ends_at ? String(payload.ends_at) : null,
               durationMinutes: Number(payload.duration_minutes ?? 30),

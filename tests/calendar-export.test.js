@@ -11,7 +11,7 @@ test('buildIcsContent produces RFC-5545 VCALENDAR with escaped text and computed
     uid: 'appt-123@dentacare',
     title: 'Check-up, Cleaning; Dr. De Guzman',
     description: 'Arrive 10 mins early\nBring previous X-ray',
-    location: 'DentaCare Clinic, Batangas',
+    location: 'DentaCare Clinic, Alangilan, Batangas',
     startsAt: '2026-11-25T09:00:00+08:00',
     durationMinutes: 45,
     now: new Date('2026-11-22T00:00:00Z'),
