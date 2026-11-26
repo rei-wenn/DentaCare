@@ -86,12 +86,12 @@ function renderServices() {
     const source = document.createElement('source');
     source.type = 'image/webp';
     source.srcset = `assets/images/photos/${key}-480.webp 480w, assets/images/photos/${key}-960.webp 960w`;
-    source.sizes = '(max-width: 900px) 92vw, 44vw';
+    source.sizes = '(max-width: 600px) 104px, (max-width: 820px) 46vw, (max-width: 1100px) 30vw, 22vw';
 
     const img = document.createElement('img');
     img.src = `assets/images/photos/${key}-480.jpg`;
     img.srcset = `assets/images/photos/${key}-480.jpg 480w, assets/images/photos/${key}-960.jpg 960w`;
-    img.sizes = '(max-width: 900px) 92vw, 44vw';
+    img.sizes = '(max-width: 600px) 104px, (max-width: 820px) 46vw, (max-width: 1100px) 30vw, 22vw';
     img.alt = svc.name;
     img.width = 480;
     img.height = 360;
