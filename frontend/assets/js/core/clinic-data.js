@@ -12,7 +12,7 @@ export const STATIC_FALLBACK = {
     name: 'DentaCare Clinic',
     tagline: 'Better Care for Healthier Smiles',
     address: 'Alangilan, Batangas, Philippines',
-    phone: '+63 900 000 0000',
+    phone: '0910 879 1234',
     email: 'dentacare.clinic01@gmail.com',
     clinic_hours: [
       { days: 'Mon-Sat', hours: '9:00 AM - 5:00 PM' },

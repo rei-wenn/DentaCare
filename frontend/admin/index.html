@@ -15,7 +15,7 @@
     <link rel="stylesheet" href="assets/css/layout.css" />
     <link rel="stylesheet" href="assets/css/components.css" />
     <link rel="stylesheet" href="assets/css/pages/admin.css" />
-    <link rel="stylesheet" href="assets/css/components/dr-quack.css" />
+    <link rel="stylesheet" href="assets/css/components/robi.css" />
     <!-- Robi moved the person here: his light covers the first frame, then draws back (base.css "Robi page move"). -->
     <script src="assets/js/core/robi-arrival.js"></script>
 
@@ -170,19 +170,19 @@
 
               <!-- Robi, one tap away: a suggested question, chat or voice. Called by
                    name ("Hi Robi") or with the mic here, Robi answers in this card. -->
-              <section class="desk-card quack-card" aria-labelledby="quackCardTitle">
-                <div class="quack-card-head">
-                  <h3 id="quackCardTitle">Robi</h3>
-                  <span class="quack-card-state" id="quackCardState">Ready to help</span>
+              <section class="desk-card robi-card" aria-labelledby="robiCardTitle">
+                <div class="robi-card-head">
+                  <h3 id="robiCardTitle">Robi</h3>
+                  <span class="robi-card-state" id="robiCardState">Ready to help</span>
                 </div>
-                <div class="quack-orb"><span class="quack-orb-face" id="quackCardOrb"></span></div>
-                <button type="button" class="quack-card-prompt" id="quackCardPrompt" data-dr-quack-open>Show me today's schedule and who hasn't confirmed yet.</button>
+                <div class="robi-orb"><span class="robi-orb-face" id="robiCardOrb"></span></div>
+                <button type="button" class="robi-card-prompt" id="robiCardPrompt" data-robi-open>Show me today's schedule and who hasn't confirmed yet.</button>
                 <!-- In a voice conversation: what was heard, then what Robi says, word by word -->
-                <p class="quack-card-caption" id="quackCardCaption" hidden><span class="quack-card-caption-text" id="quackCardCaptionText"></span></p>
-                <div class="quack-card-actions">
-                  <button type="button" class="quack-card-btn" id="quackCardChat" title="Open the chat" data-dr-quack-open><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" /></svg><span class="sr-only">Open the chat</span></button>
-                  <button type="button" class="quack-card-btn quack-card-btn--main" id="quackCardVoice" title="Talk to Robi"><svg class="quack-icon-talk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg><svg class="quack-icon-end" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" /></svg><span class="sr-only" id="quackCardVoiceLabel">Talk to Robi</span></button>
-                  <button type="button" class="quack-card-btn" id="quackCardNext" title="Suggest another question"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36" /><polyline points="21 3 21 9 15 9" /></svg><span class="sr-only">Suggest another question</span></button>
+                <p class="robi-card-caption" id="robiCardCaption" hidden><span class="robi-card-caption-text" id="robiCardCaptionText"></span></p>
+                <div class="robi-card-actions">
+                  <button type="button" class="robi-card-btn" id="robiCardChat" title="Open the chat" data-robi-open><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" /></svg><span class="sr-only">Open the chat</span></button>
+                  <button type="button" class="robi-card-btn robi-card-btn--main" id="robiCardVoice" title="Talk to Robi"><svg class="robi-icon-talk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg><svg class="robi-icon-end" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" /></svg><span class="sr-only" id="robiCardVoiceLabel">Talk to Robi</span></button>
+                  <button type="button" class="robi-card-btn" id="robiCardNext" title="Suggest another question"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36" /><polyline points="21 3 21 9 15 9" /></svg><span class="sr-only">Suggest another question</span></button>
                 </div>
               </section>
 

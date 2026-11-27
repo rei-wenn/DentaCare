@@ -197,7 +197,7 @@ html {
 /* ---------- Robi page move ----------
    When Robi takes the person to another page, a wave of his blue light
    spreads out from him and covers the page (html.dq-warp-out, set by
-   components/dr-quack-page-move.js), with what he said in the middle over
+   components/robi-page-move.js), with what he said in the middle over
    a running light. The next page opens under the same cover (html.dq-warp-in,
    set before its first frame by core/robi-arrival.js) and the light draws
    back into the spot he stands on. Both are one circle drawn by <html>

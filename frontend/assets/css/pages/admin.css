@@ -1974,8 +1974,8 @@ body.staff-app textarea {
 .desk-avatar:focus-visible,
 .desk-menu-link:focus-visible,
 .glance-item:focus-visible,
-.quack-card-prompt:focus-visible,
-.quack-card-btn:focus-visible {
+.robi-card-prompt:focus-visible,
+.robi-card-btn:focus-visible {
   outline: 2px solid var(--needs);
   outline-offset: 2px;
 }
@@ -2327,7 +2327,7 @@ body.staff-app textarea {
 }
 .snap-card { grid-column: span 4; }
 .board-card { grid-column: span 5; }
-.quack-card { grid-column: span 3; }
+.robi-card { grid-column: span 3; }
 .chairs-card { grid-column: span 6; }
 .mix-card { grid-column: span 3; }
 .stock-card { grid-column: span 3; }
@@ -2715,7 +2715,7 @@ body.staff-app textarea {
 }
 
 /* Robi card: a starry night sky, the tooth orb glowing at its heart */
-.quack-card {
+.robi-card {
   position: relative;
   align-items: center;
   justify-content: space-between;
@@ -2734,52 +2734,52 @@ body.staff-app textarea {
   color: #FFFFFF;
   text-align: center;
 }
-.quack-card-head {
+.robi-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
   width: 100%;
 }
-.quack-card-head h3 {
+.robi-card-head h3 {
   margin: 0;
   color: #FFFFFF;
   font-size: 1rem;
   font-weight: 700;
 }
-.quack-card-state {
+.robi-card-state {
   color: #CDEFF2;
   font-size: 0.75rem;
   font-weight: 600;
 }
-/* Robi's tooth orb (dr-quack-orb.js), glowing on the night sky. Its
-   light turns, speeds up and breathes in dr-quack.css. */
-.quack-orb {
+/* Robi's tooth orb (robi-orb.js), glowing on the night sky. Its
+   light turns, speeds up and breathes in robi.css. */
+.robi-orb {
   margin-top: auto;
   display: grid;
   place-items: center;
   width: 10rem;
   aspect-ratio: 1;
 }
-.quack-orb-face {
+.robi-orb-face {
   display: grid;
   place-items: center;
   width: 100%;
   height: 100%;
 }
-.quack-orb-face > svg {
+.robi-orb-face > svg {
   width: 100%;
   height: 100%;
 }
-.quack-card[data-voice="listening"] .quack-orb,
-.quack-card[data-voice="speaking"] .quack-orb {
+.robi-card[data-voice="listening"] .robi-orb,
+.robi-card[data-voice="speaking"] .robi-orb {
   animation: orb-breathe 1.8s var(--ease-base) infinite alternate;
 }
 @keyframes orb-breathe {
   from { transform: scale(1); }
   to { transform: scale(1.05); }
 }
-.quack-card-prompt {
+.robi-card-prompt {
   max-width: 24ch;
   margin: 0 0 auto;
   padding: 0.25rem;
@@ -2795,7 +2795,7 @@ body.staff-app textarea {
   text-wrap: balance;
   cursor: pointer;
 }
-.quack-card-prompt:hover {
+.robi-card-prompt:hover {
   text-decoration: underline;
   text-decoration-color: rgba(255, 255, 255, 0.5);
   text-underline-offset: 4px;
@@ -2803,7 +2803,7 @@ body.staff-app textarea {
 /* Robi answering in the card: what was heard, then what he says, word by
    word. Same place and size as the suggested question it replaces; the
    newest words stay at the bottom and older lines fade out at the top. */
-.quack-card-caption {
+.robi-card-caption {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -2819,33 +2819,33 @@ body.staff-app textarea {
   letter-spacing: -0.01em;
   text-wrap: pretty;
 }
-.quack-card-caption-text {
+.robi-card-caption-text {
   flex: none;
 }
-.quack-card-caption.is-long {
+.robi-card-caption.is-long {
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 1.4em);
   mask-image: linear-gradient(to bottom, transparent, #000 1.4em);
 }
-.quack-card-caption[data-who="user"],
-.quack-card-caption[data-who=""] {
+.robi-card-caption[data-who="user"],
+.robi-card-caption[data-who=""] {
   color: #CDEFF2;
   font-style: italic;
   font-weight: 500;
 }
 /* The mic turns into End while the conversation is on. */
-.quack-icon-end,
-.quack-card.is-live .quack-icon-talk {
+.robi-icon-end,
+.robi-card.is-live .robi-icon-talk {
   display: none;
 }
-.quack-card.is-live .quack-icon-end {
+.robi-card.is-live .robi-icon-end {
   display: block;
 }
-.quack-card-actions {
+.robi-card-actions {
   display: flex;
   align-items: center;
   gap: 0.85rem;
 }
-.quack-card-btn {
+.robi-card-btn {
   display: grid;
   place-items: center;
   width: 2.75rem;
@@ -2858,17 +2858,17 @@ body.staff-app textarea {
   cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-base), transform var(--dur-fast) var(--ease-base);
 }
-.quack-card-btn:hover {
+.robi-card-btn:hover {
   background: rgba(255, 255, 255, 0.22);
 }
-.quack-card-btn:active {
+.robi-card-btn:active {
   transform: scale(0.95);
 }
-.quack-card-btn svg {
+.robi-card-btn svg {
   width: 1.1rem;
   height: 1.1rem;
 }
-.quack-card-btn--main {
+.robi-card-btn--main {
   width: 3.5rem;
   height: 3.5rem;
   border: 0;
@@ -2876,10 +2876,10 @@ body.staff-app textarea {
   color: var(--color-accent-deep, #095D62);
   box-shadow: 0 10px 22px -10px rgba(4, 44, 48, 0.7);
 }
-.quack-card-btn--main:hover {
+.robi-card-btn--main:hover {
   background: #E9FAFB;
 }
-.quack-card-btn--main svg {
+.robi-card-btn--main svg {
   width: 1.35rem;
   height: 1.35rem;
 }
@@ -3099,7 +3099,7 @@ body.staff-app textarea {
     grid-column: 1 / -1;
   }
   .snap-card,
-  .quack-card,
+  .robi-card,
   .mix-card,
   .stock-card {
     grid-column: span 1;
@@ -3128,7 +3128,7 @@ body.staff-app textarea {
     grid-template-columns: minmax(0, 1fr);
   }
   .snap-card,
-  .quack-card,
+  .robi-card,
   .mix-card,
   .stock-card,
   .chairs-card,
@@ -3221,11 +3221,11 @@ body.staff-app textarea {
   .desk-icon,
   .desk-avatar,
   .visit,
-  .quack-card-btn {
+  .robi-card-btn {
     transition: none;
   }
   .admin-view.is-entering .snap-bar,
-  .quack-card[data-voice] .quack-orb {
+  .robi-card[data-voice] .robi-orb {
     animation: none !important;
   }
 }

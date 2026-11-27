@@ -611,7 +611,7 @@ renderLayout();
 // Auto-mount Robi, the one assistant, on every page. It picks patient or
 // staff mode from the signed-in user's Supabase role.
 if (typeof document !== 'undefined') {
-  import('./dr-quack.js')
-    .then((m) => m.mountDrQuack())
+  import('./robi.js')
+    .then((m) => m.mountRobi())
     .catch(() => {});
 }

@@ -2,7 +2,7 @@
 // Architecture:
 //  - Single-fetch shared `adminStore` consumed by Overview, Appointments, Patients,
 //    Bills (admin-billing.js), Stock (admin-stock.js), Records (admin-records.js),
-//    Analytics, and Robi staff mode (dr-quack.js, the shared assistant).
+//    Analytics, and Robi staff mode (robi.js, the shared assistant).
 //  - Uses accessible dialogs/toasts and strict DOM construction (textContent/createElement only).
 import { supabase } from '../core/supabase.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../core/config.js';
@@ -12,7 +12,7 @@ import { ROUTES, route } from '../core/routes.js';
 import { subscribeAdminWorkspace } from '../core/realtime.js';
 import { showToast, createRetryBanner } from '../components/toast.js';
 import { createDrawer } from '../components/drawer.js';
-import { attachStaffWorkspace } from '../components/dr-quack.js';
+import { attachStaffWorkspace } from '../components/robi.js';
 import { initGooeyPill, countTo, playEntrance, replayCharts } from '../components/admin-motion.js';
 import { renderBillsView, openCreateBillDrawer, openRecordPaymentDrawer } from './admin-billing.js';
 import { renderStockView, openStockItemDrawer, itemAlertState } from './admin-stock.js';
@@ -115,7 +115,7 @@ let analyticsChartMode = 'area';
 let revUnit = 'month';
 let revChartMode = 'area';
 const selectedPendingIds = new Set();
-let quackApi = null;
+let robiApi = null;
 let walkinDrawer = null;
 let adminFirstName = '';
 
@@ -1381,14 +1381,14 @@ function exportRevenueCsv() {
 
 // ---------- Today: the Robi card ----------
 // Questions the staff assistant answers from the dashboard's own data.
-const QUACK_SUGGESTIONS = [
+const ROBI_SUGGESTIONS = [
   "Show me today's schedule and who hasn't confirmed yet.",
   'Which walk-ins are waiting, and for how long?',
   'What is running low in stock?',
   'How much have we collected this week?',
   'Which bills are still unpaid?',
 ];
-let quackSuggestion = 0;
+let robiSuggestion = 0;
 
 /**
  * The Today card is where Robi answers on this view: called by name ("Hi
@@ -1396,17 +1396,17 @@ let quackSuggestion = 0;
  * left closed. What was heard, then what Robi says, shows in place of the
  * suggested question, word by word as he speaks.
  */
-function wireQuackCard() {
-  if (!quackApi || !$('quackCardPrompt')) return;
-  const prompt = $('quackCardPrompt');
-  const state = $('quackCardState');
-  const caption = $('quackCardCaption');
-  const captionText = $('quackCardCaptionText');
-  const voiceBtn = $('quackCardVoice');
-  const voiceLabel = $('quackCardVoiceLabel');
-  const next = $('quackCardNext');
-  quackApi.mountOrb($('quackCardOrb'));
-  const card = prompt.closest('.quack-card');
+function wireRobiCard() {
+  if (!robiApi || !$('robiCardPrompt')) return;
+  const prompt = $('robiCardPrompt');
+  const state = $('robiCardState');
+  const caption = $('robiCardCaption');
+  const captionText = $('robiCardCaptionText');
+  const voiceBtn = $('robiCardVoice');
+  const voiceLabel = $('robiCardVoiceLabel');
+  const next = $('robiCardNext');
+  robiApi.mountOrb($('robiCardOrb'));
+  const card = prompt.closest('.robi-card');
   const now = { live: false, voice: '', mood: 'idle', line: null };
 
   const render = () => {
@@ -1442,30 +1442,30 @@ function wireQuackCard() {
     if (voiceLabel) voiceLabel.textContent = label;
   };
 
-  quackApi.onLiveChange?.((live) => {
+  robiApi.onLiveChange?.((live) => {
     now.live = !!live;
     render();
   });
-  quackApi.onVoiceChange?.((voice) => {
+  robiApi.onVoiceChange?.((voice) => {
     now.voice = voice || '';
     render();
   });
-  quackApi.onMoodChange?.((mood) => {
+  robiApi.onMoodChange?.((mood) => {
     now.mood = mood || 'idle';
     render();
   });
-  quackApi.onCaption?.((line) => {
+  robiApi.onCaption?.((line) => {
     now.line = line;
     render();
   });
 
-  prompt.addEventListener('click', () => quackApi.ask(prompt.textContent));
+  prompt.addEventListener('click', () => robiApi.ask(prompt.textContent));
   // Mid-conversation the chat opens with the voice still on (the whole reply, and Approve, are there).
-  $('quackCardChat')?.addEventListener('click', () => quackApi.openIn(now.live ? 'voice' : 'text'));
-  voiceBtn?.addEventListener('click', () => (now.live ? quackApi.endTalk() : quackApi.talk()));
+  $('robiCardChat')?.addEventListener('click', () => robiApi.openIn(now.live ? 'voice' : 'text'));
+  voiceBtn?.addEventListener('click', () => (now.live ? robiApi.endTalk() : robiApi.talk()));
   next?.addEventListener('click', () => {
-    quackSuggestion = (quackSuggestion + 1) % QUACK_SUGGESTIONS.length;
-    prompt.textContent = QUACK_SUGGESTIONS[quackSuggestion];
+    robiSuggestion = (robiSuggestion + 1) % ROBI_SUGGESTIONS.length;
+    prompt.textContent = ROBI_SUGGESTIONS[robiSuggestion];
   });
 }
 
@@ -1528,7 +1528,7 @@ function showView(name) {
   }
   // Today has Robi's own card; every other view gets the floating orb, as on the public pages.
   // Called by name ("Hi Robi"), Robi answers on whichever of the two is showing.
-  quackApi?.setLauncherHidden(name === 'overview');
+  robiApi?.setLauncherHidden(name === 'overview');
 }
 
 function renderAll() {
@@ -1789,7 +1789,7 @@ function wireControls() {
       refreshAll().then(() => showToast({ message: 'Refreshed clinic data.', tone: 'info', duration: 2000 }));
     } else if (event.key.toLowerCase() === 'q') {
       event.preventDefault();
-      quackApi?.toggleDrawer();
+      robiApi?.toggleDrawer();
     }
   });
 
@@ -1806,9 +1806,9 @@ function wireControls() {
   }
 
   // Robi is mounted site-wide; the dashboard lends it live data.
-  quackApi = attachStaffWorkspace({ getStore: getAdminStore, onNavigate: showView, onRefresh: refreshAll });
-  quackApi.setLauncherHidden($('view-overview')?.hidden === false);
-  wireQuackCard();
+  robiApi = attachStaffWorkspace({ getStore: getAdminStore, onNavigate: showView, onRefresh: refreshAll });
+  robiApi.setLauncherHidden($('view-overview')?.hidden === false);
+  wireRobiCard();
 
   // Refresh walk-in wait timers every 60s and tear down on pagehide
   const walkinTimer = setInterval(() => {

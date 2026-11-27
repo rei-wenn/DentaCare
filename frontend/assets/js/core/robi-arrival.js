@@ -1,7 +1,7 @@
 /*
  * Robi's page move, the arriving half. When Robi takes the person to another
  * page, his light covers the old one and he hands over where he stood and
- * what he said (components/dr-quack-page-move.js). This runs in <head>, before
+ * what he said (components/robi-page-move.js). This runs in <head>, before
  * the first frame, so this page opens under the same light, which then draws
  * back into Robi's spot (base.css "Robi page move").
  *
@@ -10,8 +10,8 @@
  * browser restores for "back" after Robi left it.
  */
 (function () {
-  var KEY = 'dq-warp'; // dr-quack-page-move.js WARP_KEY
-  var EDGE = 150; // dr-quack-page-move.js WARP_EDGE
+  var KEY = 'dq-warp'; // robi-page-move.js WARP_KEY
+  var EDGE = 150; // robi-page-move.js WARP_EDGE
   var SETTLE_MS = 1100; // dqWarpReveal's delay and length, and a little more
   var FRESH_MS = 10000; // older than this, the hand-over isn't about this page
   var root = document.documentElement;

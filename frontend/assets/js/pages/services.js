@@ -24,7 +24,7 @@ const grid = document.getElementById('servicesGrid');
 const sortSelect = document.getElementById('serviceSort');
 const searchInput = document.getElementById('serviceSearch');
 const countLabel = document.getElementById('serviceCount');
-const askDrQuackBtn = document.getElementById('askDrQuackServicesBtn');
+const askRobiBtn = document.getElementById('askRobiServicesBtn');
 
 let allServices = [];
 
@@ -148,9 +148,9 @@ async function initServicesPage() {
 
   sortSelect?.addEventListener('change', renderServices);
   searchInput?.addEventListener('input', renderServices);
-  askDrQuackBtn?.addEventListener('click', () => {
+  askRobiBtn?.addEventListener('click', () => {
     window.dispatchEvent(
-      new CustomEvent('dentacare:open-dr-quack', {
+      new CustomEvent('dentacare:open-robi', {
         detail: {
           context: 'Services catalog',
           prompt: 'I am not sure which dental treatment fits my needs. Can you help me choose?',

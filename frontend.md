@@ -89,7 +89,7 @@ Completes the remaining `.impeccable` critique items and exposes full clinic ope
 | **Bills & Payments (`#bills`)** | **"+ Create Bill"** drawer (linked to patient/appointment), **"Record Payment"** modal (Cash / GCash / Card / Bank Transfer + reference number), filter by `Unpaid` / `Partial` / `Paid` / `Cancelled`, printable receipt view. |
 | **Stock (`#stock`)** | Add **`expiry_date`**, **`category`**, and **`supplier`** inputs to the Add/Edit item drawer; adjust quantity via atomic RPC with **reason/action** (`stock_in`, `stock_out`, `waste`, `adjustment`) and an expandable **Stock Movement Log** (`inventory_logs`). |
 | **Analytics (`#analytics`)** | Switch revenue charts from estimated `FALLBACK_PRICES` to real `payments` & `billing` aggregates (via `admin_reports` RPC), add CSV export button. |
-| **Robi Integration** | Persistent **"Ask Robi"** white duck button in `.admin-top-tools` opening a right-hand slide-over drawer + full-screen `#view-dr-quack` sidebar view (detailed in Plan 06). |
+| **Robi Integration** | Persistent **"Ask Robi"** white duck button in `.admin-top-tools` opening a right-hand slide-over drawer + full-screen `#view-robi` sidebar view (detailed in Plan 06). |
 
 ---
 
@@ -121,7 +121,7 @@ frontend/
     │   ├── components.css           [UPDATED] Toast, overflow menu, stepper, badges
     │   ├── components/
     │   │   ├── den-widget.css       [NEW] Patient AI bot floating panel & cards
-    │   │   └── dr-quack.css         [NEW] Admin white duck mascot & agent drawer
+    │   │   └── robi.css         [NEW] Admin white duck mascot & agent drawer
     │   └── pages/
     │       ├── portal.css           [NEW]
     │       └── ...existing page CSS
@@ -139,7 +139,7 @@ frontend/
         │   ├── drawer.js            [NEW] Accessible slide-over panel with focus trap
         │   ├── calendar-export.js   [NEW] .ics + Google Calendar link generator
         │   ├── den-bot.js           [NEW] Patient AI assistant controller
-        │   └── dr-quack.js          [NEW] Admin white duck agent controller
+        │   └── robi.js          [NEW] Admin white duck agent controller
         └── pages/
             ├── portal.js            [NEW]
             ├── reset-password.js    [NEW]

@@ -2,7 +2,7 @@
 -- DentaCare: Cross-Plan Alignment Migration (Plans 01-06)
 -- Reconciles committed migrations 20261122-20261126 against Plan 02,
 -- Plan 03 Edge Functions, Plan 04 DB specification, Plan 05 Google Auth
--- & Emails, and Plan 06 Den & Dr. Quack.
+-- & Emails, and Plan 06 Den & Robi.
 -- Append-only & idempotent.
 -- =====================================================================
 
@@ -901,7 +901,7 @@ BEGIN
 END
 $$;
 
--- ---------- 6. Reconcile Den & Dr. Quack Tables/RLS ----------
+-- ---------- 6. Reconcile Den & Robi Tables/RLS ----------
 DO $$
 BEGIN
   IF EXISTS (

@@ -272,7 +272,7 @@ components:
     textColor: "#2B1A02"
     rounded: "{rounded.full}"
     height: "1.25rem"
-  staff-quack-card:
+  staff-robi-card:
     backgroundColor: "{colors.accent-deep}"
     textColor: "{colors.calm-card}"
     rounded: "{rounded.2xl}"

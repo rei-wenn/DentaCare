@@ -288,7 +288,7 @@ if (modal) {
   const detailsEl = document.getElementById('modalDetails');
   const slotsEl = document.getElementById('modalSlots');
   const bookBtn = document.getElementById('modalBookBtn');
-  const askDrQuackBtn = document.getElementById('modalAskDrQuackBtn');
+  const askRobiBtn = document.getElementById('modalAskRobiBtn');
 
   let currentServiceTitle = '';
 
@@ -394,10 +394,10 @@ if (modal) {
     openServiceModal(btn);
   });
 
-  askDrQuackBtn?.addEventListener('click', () => {
+  askRobiBtn?.addEventListener('click', () => {
     modal.close();
     window.dispatchEvent(
-      new CustomEvent('dentacare:open-dr-quack', {
+      new CustomEvent('dentacare:open-robi', {
         detail: {
           context: currentServiceTitle,
           prompt: `Tell me what to expect for ${currentServiceTitle} and how to prepare.`,

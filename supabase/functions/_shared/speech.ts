@@ -8,6 +8,9 @@
 import { LlmUnavailableError } from './llm.ts';
 import { getEnv } from './supabase.ts';
 
+/** Robi's voice settings: ROBI_* first, then the old DR_QUACK_* names so secrets already set keep working. */
+const voiceEnv = (name: string) => getEnv(`ROBI_${name}`) ?? getEnv(`DR_QUACK_${name}`);
+
 export type SpeechStyle = 'cheerful' | 'briefing';
 
 /** Recorded clips the browser may send (MediaRecorder output varies by browser). */
@@ -198,7 +201,7 @@ export async function transcribeAudio({
     const ext = mimeType.split('/')[1]?.replace('mpeg', 'mp3') || 'webm';
     const form = new FormData();
     form.append('file', new Blob([base64ToBytes(audioBase64)], { type: mimeType }), `voice.${ext}`);
-    form.append('model', getEnv('DR_QUACK_STT_MODEL') ?? 'gpt-4o-mini-transcribe');
+    form.append('model', voiceEnv('STT_MODEL') ?? 'gpt-4o-mini-transcribe');
     const language = String(lang).slice(0, 2).toLowerCase();
     if (/^[a-z]{2}$/.test(language)) form.append('language', language);
     if (hint) form.append('prompt', hint);
@@ -217,7 +220,7 @@ export async function transcribeAudio({
     'Robi',
     ...new Set(vocabulary.map((t) => String(t ?? '').trim()).filter(Boolean)),
   ].slice(0, 80);
-  const sttModel = getEnv('DR_QUACK_STT_MODEL') ?? 'gemini-3.5-transcribe';
+  const sttModel = voiceEnv('STT_MODEL') ?? 'gemini-3.5-transcribe';
   const headers = {
     'Content-Type': 'application/json',
     'x-goog-api-key': config.key,
@@ -368,8 +371,8 @@ export async function synthesizeSpeech({
         method: 'POST',
         headers: { Authorization: `Bearer ${config.key}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          model: getEnv('DR_QUACK_TTS_MODEL') ?? 'gpt-4o-mini-tts',
-          voice: getEnv('DR_QUACK_TTS_VOICE') ?? 'onyx',
+          model: voiceEnv('TTS_MODEL') ?? 'gpt-4o-mini-tts',
+          voice: voiceEnv('TTS_VOICE') ?? 'onyx',
           input: text,
           instructions: delivery,
           response_format: 'mp3',
@@ -381,8 +384,8 @@ export async function synthesizeSpeech({
     return { audioBase64: bytesToBase64(bytes), mimeType: 'audio/mpeg' };
   }
 
-  const model = getEnv('DR_QUACK_TTS_MODEL') ?? 'gemini-3.8-flash-tts';
-  const voice = getEnv('DR_QUACK_TTS_VOICE') ?? 'Charon';
+  const model = voiceEnv('TTS_MODEL') ?? 'gemini-3.8-flash-tts';
+  const voice = voiceEnv('TTS_VOICE') ?? 'Charon';
   const headers = {
     'Content-Type': 'application/json',
     'x-goog-api-key': config.key,

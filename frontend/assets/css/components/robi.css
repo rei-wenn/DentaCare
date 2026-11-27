@@ -1,0 +1,2348 @@
+/* Robi — DentaCare's one AI assistant.
+   One chat shell for everyone; the signed-in role picks the mode:
+   patient mode (visitors and patients) and staff mode (admins).
+   Sections: shell (launcher, panel, conversation, slips, confirmation,
+   composer, mobile sheet), docked workspace mode, avatar frames and the
+   tooth orb, staff plan cards.
+
+   The look is frosted glass: the panel blurs the page behind it, a soft
+   blue light glows along its sides (the orb's colour), and hairline rules
+   stand in for stacked cards.
+   Teal fills only what acts (send, the chosen slot, the selected mode);
+   amber is the keyboard focus ring and "needs you", nothing else. */
+
+.dq-fab,
+.dq-panel {
+  --dq-ink: var(--color-support-deep);
+  --dq-surface: var(--color-calm-card);
+  --dq-canvas: var(--color-calm-canvas);
+  --dq-mist: var(--color-calm-mist);
+  --dq-line: var(--color-support-border);
+  --dq-hair: rgba(19, 46, 49, 0.09);
+  --dq-field: #7a938e;
+  --dq-muted: var(--color-support-muted);
+  --dq-teal: var(--color-accent-primary);
+  --dq-teal-deep: var(--color-accent-deep);
+  --dq-wash: var(--color-accent-wash);
+  --dq-amber: var(--color-accent-focus);
+  --dq-amber-paper: #fdf5e6;
+  --dq-amber-ink: #8c530c;
+  --dq-live: var(--color-accent-bright);
+  --dq-radius: var(--rounded-2xl);
+  --dq-radius-inner: var(--rounded-xl);
+  /* The launcher orb's size; the panel and toasts sit just above it. */
+  --dq-orb: 96px;
+}
+
+/* ---------- Launcher ----------
+   The glowing tooth orb (robi-orb.js, "Tooth orb" below) and nothing
+   else. Its words wait beside it and slide out on hover or keyboard focus;
+   the button's aria-label always carries them for screen readers. */
+.dq-fab {
+  position: fixed;
+  right: var(--space-300);
+  bottom: var(--space-300);
+  z-index: 85;
+  display: grid;
+  place-items: center;
+  width: var(--dq-orb);
+  height: var(--dq-orb);
+  padding: 0;
+  border: 0;
+  border-radius: var(--rounded-full);
+  background: transparent;
+  color: var(--dq-ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    opacity var(--dur-med) var(--ease-base),
+    transform var(--dur-med) var(--ease-base);
+}
+
+.dq-fab:focus-visible {
+  outline: 3px solid var(--dq-amber);
+  outline-offset: 4px;
+}
+
+.dq-fab-mark {
+  width: 100%;
+  height: 100%;
+}
+
+/* "Ask Robi": a callout to the orb's left, hidden until hover/focus. */
+.dq-fab-text {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 10px);
+  display: grid;
+  gap: 2px;
+  padding: 10px 18px 11px 16px;
+  border-radius: var(--rounded-full);
+  background: var(--dq-surface);
+  box-shadow:
+    var(--shadow-md),
+    0 0 0 1px rgba(47, 120, 255, 0.16),
+    0 0 22px rgba(47, 170, 255, 0.3);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(10px, -50%) scale(0.96);
+  transform-origin: right center;
+  pointer-events: none;
+  transition:
+    opacity var(--dur-hover) var(--ease-base),
+    transform var(--dur-hover) var(--ease-base);
+}
+
+.dq-fab:is(:hover, :focus-visible) .dq-fab-text {
+  opacity: 1;
+  transform: translate(0, -50%);
+  pointer-events: auto;
+}
+
+/* A voice conversation with the panel closed: the callout stays out, so it
+   is always clear the mic is still on ("Listening", "Talking"). */
+.dq-fab.is-live[aria-expanded='false'] .dq-fab-text {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+.dq-fab.is-live .dq-live-dot {
+  animation: dqDotPulse 1.2s ease-in-out infinite;
+}
+
+/* While the panel is open, the panel already says who is talking. */
+.dq-fab[aria-expanded='true'] .dq-fab-text {
+  display: none;
+}
+
+.dq-fab-label {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.dq-fab-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--dq-muted);
+}
+
+.dq-live-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: var(--rounded-full);
+  background: var(--dq-live);
+}
+
+/* ---------- Panel shell ----------
+   Frosted glass: the page shows through, blurred, under a milky white that
+   keeps text at full contrast. Blue light, the orb's, glows along both
+   sides. Inside, surfaces are translucent white so the glass reads through. */
+.dq-panel {
+  --dq-glow: 56, 150, 255;
+  --dq-glass: rgba(247, 251, 253, 0.74);
+  --dq-surface: rgba(255, 255, 255, 0.66);
+  --dq-canvas: rgba(255, 255, 255, 0.3);
+  --dq-mist: rgba(226, 241, 247, 0.78);
+  --dq-hair: rgba(19, 46, 49, 0.08);
+  position: fixed;
+  right: var(--space-300);
+  bottom: calc(var(--space-300) + var(--dq-orb) + var(--space-200));
+  z-index: 85;
+  display: flex;
+  flex-direction: column;
+  width: min(440px, calc(100vw - 48px));
+  height: min(700px, calc(100dvh - 10rem));
+  overflow: hidden;
+  border-radius: var(--dq-radius);
+  background:
+    linear-gradient(
+      90deg,
+      rgba(var(--dq-glow), 0.13),
+      rgba(var(--dq-glow), 0) 18%,
+      rgba(var(--dq-glow), 0) 82%,
+      rgba(var(--dq-glow), 0.13)
+    ),
+    var(--dq-glass);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  backdrop-filter: blur(24px) saturate(170%);
+  color: var(--dq-ink);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    inset 0 0 0 1px rgba(var(--dq-glow), 0.28),
+    -12px 0 34px -16px rgba(var(--dq-glow), 0.55),
+    12px 0 34px -16px rgba(var(--dq-glow), 0.55),
+    0 24px 48px -12px rgba(19, 46, 49, 0.28);
+  animation: dqPanelIn var(--dur-med) var(--ease-base) both;
+}
+
+/* No blur available, or the person asks for less transparency: solid. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .dq-panel {
+    --dq-glass: rgba(247, 251, 253, 0.97);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .dq-panel {
+    --dq-glass: #f7fbfd;
+    --dq-surface: #ffffff;
+    --dq-canvas: #f3f7f8;
+    --dq-mist: #e2f1f7;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.dq-panel[hidden] {
+  display: none;
+}
+
+/* The panel takes programmatic focus on phones (tabindex -1); it is a
+   container, not a control, so it draws no ring of its own. */
+.dq-panel:focus {
+  outline: none;
+}
+
+.dq-panel ::selection {
+  background: var(--dq-wash);
+  color: var(--dq-ink);
+}
+
+/* ---------- Header ---------- */
+.dq-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-100);
+  flex: none;
+  padding: 12px 10px 12px 16px;
+  border-bottom: 1px solid var(--dq-hair);
+  background: rgba(255, 255, 255, 0.35);
+  color: var(--dq-ink);
+}
+
+.dq-head-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.dq-head-avatar {
+  width: 48px;
+  height: 48px;
+}
+
+.dq-head-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.dq-head-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dq-head-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+
+/* Status reads as words with a dot; the dot's colour only repeats them. */
+.dq-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px 2px 7px;
+  border-radius: var(--rounded-full);
+  background: var(--dq-mist);
+  color: var(--dq-teal-deep);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  transition:
+    color var(--dur-fast) var(--ease-base),
+    background-color var(--dur-fast) var(--ease-base);
+}
+
+.dq-status .dq-live-dot {
+  width: 6px;
+  height: 6px;
+  transition: background-color var(--dur-fast) var(--ease-base);
+}
+
+/* Something needs the person: amber, per the Amber Is Attention rule. */
+.dq-status[data-mood='awaiting_approval'],
+.dq-status[data-mood='alert'] {
+  background: var(--dq-amber-paper);
+  color: var(--dq-amber-ink);
+}
+
+.dq-status[data-mood='awaiting_approval'] .dq-live-dot,
+.dq-status[data-mood='alert'] .dq-live-dot {
+  background: var(--dq-amber);
+}
+
+/* Busy or talking: the dot breathes so the label reads as live. */
+.dq-status[data-mood='thinking'] .dq-live-dot,
+.dq-status[data-mood='working'] .dq-live-dot,
+.dq-status[data-voice='listening'] .dq-live-dot,
+.dq-status[data-voice='speaking'] .dq-live-dot {
+  animation: dqDotPulse 1.2s ease-in-out infinite;
+}
+
+.dq-status[data-voice='listening'],
+.dq-status[data-voice='speaking'] {
+  background: var(--dq-wash);
+  color: var(--dq-ink);
+}
+
+.dq-head-sub {
+  margin: 0;
+  overflow: hidden;
+  color: var(--dq-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dq-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.dq-new-chat,
+.dq-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  border: 0;
+  border-radius: var(--rounded-full);
+  background: transparent;
+  color: var(--dq-muted);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-base),
+    color var(--dur-fast) var(--ease-base);
+}
+
+.dq-new-chat {
+  gap: 6px;
+  padding: 0 14px 0 12px;
+}
+
+.dq-close {
+  width: 40px;
+  padding: 0;
+}
+
+/* The floating panel keeps its header room for Robi's status label
+   ("Needs review" is the longest), so New chat is icon-only there, as on
+   phones. The docked workspace has room for the word. */
+.dq-panel:not(.is-docked) .dq-new-chat {
+  width: 40px;
+  padding: 0;
+}
+
+.dq-panel:not(.is-docked) .dq-new-chat span {
+  display: none;
+}
+
+.dq-new-chat:hover,
+.dq-close:hover {
+  background: var(--dq-canvas);
+  color: var(--dq-ink);
+}
+
+.dq-new-chat:focus-visible,
+.dq-close:focus-visible {
+  outline: 3px solid var(--dq-amber);
+  outline-offset: 1px;
+}
+
+/* ---------- Conversation ---------- */
+.dq-messages {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 16px 16px;
+  background: transparent;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-support-mid) transparent;
+}
+
+.dq-messages::-webkit-scrollbar {
+  width: 10px;
+}
+
+.dq-messages::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  border-radius: var(--rounded-full);
+  background: var(--color-support-mid);
+}
+
+.dq-messages::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ---------- Welcome / empty state ---------- */
+.dq-welcome {
+  display: grid;
+  gap: 20px;
+  padding-top: 4px;
+  animation: dqTurnIn var(--dur-med) var(--ease-base) both;
+}
+
+/* Robi greets beside the welcome copy, so the starters stay in view. */
+.dq-welcome-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+/* The welcome card's orb, the largest face in the panel. */
+.dq-welcome-mark {
+  width: 88px;
+  height: 88px;
+}
+
+.dq-panel.is-docked .dq-welcome-mark {
+  width: 104px;
+  height: 104px;
+}
+
+.dq-welcome-copy {
+  display: grid;
+  gap: 6px;
+}
+
+.dq-welcome-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.dq-welcome-text {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--dq-muted);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+/* Starters: one ruled list, not a stack of cards. */
+.dq-starters {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--dq-line);
+  border-radius: var(--dq-radius-inner);
+  background: var(--dq-surface);
+}
+
+.dq-starter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--dq-ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-base);
+}
+
+.dq-starter + .dq-starter {
+  border-top: 1px solid var(--dq-hair);
+}
+
+.dq-starter:hover {
+  background: var(--dq-mist);
+}
+
+.dq-starter:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 3px solid var(--dq-amber);
+  outline-offset: -3px;
+}
+
+.dq-starter-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: var(--rounded-full);
+  background: var(--dq-mist);
+  color: var(--dq-teal-deep);
+  transition: background-color var(--dur-fast) var(--ease-base);
+}
+
+.dq-starter:hover .dq-starter-icon {
+  background: var(--dq-surface);
+}
+
+.dq-starter-text {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dq-starter-label {
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.dq-starter-hint {
+  overflow: hidden;
+  color: var(--dq-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dq-starter-go {
+  flex: none;
+  color: var(--dq-muted);
+  transition:
+    transform var(--dur-hover) var(--ease-base),
+    color var(--dur-hover) var(--ease-base);
+}
+
+.dq-starter:hover .dq-starter-go {
+  color: var(--dq-teal-deep);
+  transform: translateX(3px);
+}
+
+.dq-welcome-note {
+  margin: 0;
+  color: var(--dq-muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+/* ---------- Turns ---------- */
+.dq-turn {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  animation: dqTurnIn var(--dur-fast) var(--ease-base) both;
+}
+
+.dq-turn--user {
+  justify-content: flex-end;
+}
+
+/* Consecutive replies read as one turn. */
+.dq-turn--grouped {
+  margin-top: -10px;
+}
+
+.dq-turn-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: var(--rounded-full);
+}
+
+.dq-turn--grouped .dq-turn-avatar {
+  visibility: hidden;
+}
+
+.dq-bubble {
+  min-width: 0;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  white-space: pre-line;
+  word-break: break-word;
+}
+
+/* Slashed zero: "0" (zero) never reads as "O" (the letter) in a phone
+   number, email or code. Manrope has no slashed-zero glyph, so the slash is
+   drawn: a thin diagonal stroke in the text colour, inside the digit. */
+.dq-zero {
+  position: relative;
+  display: inline-block;
+}
+
+.dq-zero::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.09em;
+  height: 0.62em;
+  background: currentColor;
+  border-radius: 1px;
+  transform: translate(-50%, -48%) rotate(32deg);
+  pointer-events: none;
+}
+
+.dq-bubble--bot {
+  max-width: calc(100% - 38px);
+  padding-top: 3px;
+  color: var(--dq-ink);
+  text-wrap: pretty;
+}
+
+/* Voice mode: a reply is written out as it is spoken (robi-reveal.js).
+   Unsaid words, empty blocks, cards and buttons stay out until their turn. */
+/* !important: cards and the Play row set their own display further down. */
+.dq-revealing .dq-w:not(.is-on),
+.dq-revealing [data-pending],
+.dq-revealing .dq-reveal-later {
+  display: none !important;
+}
+
+/* Each word types in left to right, and a caret follows the last one. */
+.dq-revealing .dq-w.is-on {
+  animation: dqWordType 120ms steps(4, end) both;
+}
+
+.dq-revealing .dq-w.is-caret::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: -0.17em;
+  border-radius: 1px;
+  background: var(--dq-teal);
+  animation: dqCaret 900ms steps(1, end) infinite;
+}
+
+@keyframes dqWordType {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes dqCaret {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dq-revealing .dq-w.is-on,
+  .dq-revealing .dq-w.is-caret::after {
+    animation: none;
+  }
+}
+
+/* Formatted replies: paragraphs and lists from the model's light Markdown. */
+.dq-bubble--bot .dq-md-p,
+.dq-bubble--bot .dq-md-list {
+  margin: 0;
+  white-space: normal;
+}
+
+.dq-bubble--bot .dq-md-p + *,
+.dq-bubble--bot .dq-md-list + * {
+  margin-top: 8px;
+}
+
+.dq-bubble--bot .dq-md-list {
+  padding-left: 1.25em;
+}
+
+.dq-bubble--bot .dq-md-list li + li {
+  margin-top: 4px;
+}
+
+.dq-bubble--bot strong {
+  font-weight: 600;
+}
+
+.dq-bubble--bot > .dq-slip,
+.dq-bubble--bot > .dq-link,
+.dq-bubble--bot > .dq-confirm {
+  white-space: normal;
+}
+
+.dq-bubble--user {
+  max-width: 82%;
+  padding: 9px 14px 10px;
+  border-radius: 18px 18px 6px 18px;
+  background: var(--dq-ink);
+  color: #ffffff;
+  white-space: pre-line;
+}
+
+.dq-bubble--user::selection {
+  background: rgba(197, 238, 242, 0.35);
+  color: #ffffff;
+}
+
+/* ---------- Typing: Robi, thinking, beside the dots ---------- */
+.dq-typing-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  animation: dqTurnIn var(--dur-fast) var(--ease-base) both;
+}
+
+.dq-typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: max-content;
+  padding: 11px 14px;
+  border-radius: 18px 18px 18px 6px;
+  background: var(--dq-surface);
+  box-shadow: 0 0 0 1px var(--dq-hair);
+}
+
+.dq-typing-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--rounded-full);
+  background: var(--dq-teal);
+  animation: dqBounce 1.1s infinite ease-in-out;
+}
+
+.dq-typing-dot:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.dq-typing-dot:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+/* ---------- Appointment slip (service + slots) ---------- */
+.dq-slip {
+  margin-top: 12px;
+  overflow: hidden;
+  border: 1px solid var(--dq-line);
+  border-radius: var(--dq-radius-inner);
+  background: var(--dq-surface);
+  white-space: normal;
+}
+
+.dq-slip-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-100);
+  padding: 14px 16px 0;
+}
+
+.dq-slip-title {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--dq-ink);
+}
+
+.dq-slip-meta {
+  flex: none;
+  color: var(--dq-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dq-slip-body {
+  display: grid;
+  gap: 14px;
+  padding: 6px 16px 16px;
+}
+
+.dq-slip-desc {
+  margin: 0;
+  color: var(--dq-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.dq-slip-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--dq-hair);
+  border-bottom: 1px solid var(--dq-hair);
+}
+
+.dq-slip-field {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dq-slip-label {
+  color: var(--dq-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.dq-slip-value {
+  overflow: hidden;
+  color: var(--dq-ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+}
+
+.dq-times {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dq-time {
+  min-height: 42px;
+  padding: 0 6px;
+  border: 1px solid rgba(14, 124, 130, 0.32);
+  border-radius: var(--rounded-full);
+  background: var(--dq-surface);
+  color: var(--dq-teal-deep);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-base),
+    border-color var(--dur-fast) var(--ease-base),
+    color var(--dur-fast) var(--ease-base);
+}
+
+.dq-time:hover {
+  border-color: var(--dq-teal);
+  background: var(--dq-teal);
+  color: #ffffff;
+}
+
+.dq-time:focus-visible {
+  outline: 3px solid var(--dq-amber);
+  outline-offset: 2px;
+}
+
+.dq-slip-note {
+  margin: 0;
+  color: var(--dq-muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.dq-slip-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-75);
+  min-height: 46px;
+  padding: 0 16px;
+  border-top: 1px solid var(--dq-hair);
+  background: var(--dq-surface);
+  color: var(--dq-teal-deep);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease-base);
+}
+
+.dq-slip-cta:hover {
+  background: var(--dq-mist);
+}
+
+.dq-slip-cta:focus-visible {
+  outline: 3px solid var(--dq-amber);
+  outline-offset: -3px;
+}
+
+.dq-slip-cta svg {
+  flex: none;
+  transition: transform var(--dur-hover) var(--ease-base);
+}
+
+.dq-slip-cta:hover svg {
+  transform: translateX(3px);
+}
+
+/* ---------- Standalone CTA links ---------- */
+.dq-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-75);
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 0 14px 0 16px;
+  border: 1px solid var(--dq-line);
+  border-radius: var(--rounded-full);
+  background: var(--dq-surface);
+  color: var(--dq-teal-deep);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: left;
+  text-decoration: none;
+  white-space: normal;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-base),
+    background-color var(--dur-fast) var(--ease-base);
+}
+
+.dq-link:hover {
+  border-color: var(--dq-teal);
+  background: var(--dq-mist);
+}
+
+.dq-link:focus-visible {
+  outline: 3px solid var(--dq-amber);
+  outline-offset: 2px;
+}
+
+.dq-link svg {
+  flex: none;
+  transition: transform var(--dur-hover) var(--ease-base);
+}
+
+.dq-link:hover svg {
+  transform: translateX(3px);
+}
+
+/* ---------- Confirmation ---------- */
+.dq-confirm {
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid rgba(14, 124, 130, 0.34);
+  border-radius: var(--dq-radius-inner);
+  background: var(--dq-surface);
+  white-space: normal;
+}
+
+.dq-confirm-title {
+  margin: 0;
+  color: var(--dq-ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.dq-confirm-sub {
+  margin: 3px 0 0;
+  color: var(--dq-muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.dq-confirm-list {
+  display: grid;
+  margin: 14px 0 16px;
+  padding: 0;
+  border-top: 1px solid var(--dq-hair);
+}
+
+.dq-confirm-row {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  gap: 12px;
+  align-items: baseline;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--dq-hair);
+}
+
+.dq-confirm-row dt {
+  color: var(--dq-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.dq-confirm-row dd {
+  margin: 0;
+  color: var(--dq-ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.dq-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dq-confirm-actions .btn {
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: var(--rounded-full);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+/* ---------- Composer ----------
+   One field box: the text line on top, a toolbar row underneath with the
+   Text / Voice switch on the left and mic + send on the right. */
+.dq-form {
+  display: grid;
+  gap: 8px;
+  flex: none;
+  padding: 12px 12px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--dq-hair);
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.dq-composer {
+  display: grid;
+  gap: 2px;
+  padding: 4px 6px 6px;
+  border: 1px solid var(--dq-field);
+  border-radius: var(--dq-radius);
+  background: rgba(255, 255, 255, 0.86);
+  cursor: text;
+  transition:
+    border-color var(--dur-fast) var(--ease-base),
+    box-shadow var(--dur-fast) var(--ease-base),
+    background-color var(--dur-fast) var(--ease-base);
+}
+
+/* Fields take the 2px teal ring (DESIGN.md: Fields). The toolbar buttons
+   inside keep their own amber keyboard ring. */
+.dq-composer:has(input:focus) {
+  border-color: var(--dq-teal);
+  box-shadow: 0 0 0 1px var(--dq-teal);
+}
+
+.dq-form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 8px 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--dq-ink);
+  caret-color: var(--dq-teal);
+  font-family: inherit;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.dq-form input:focus,
+.dq-form input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.dq-form input::placeholder {
+  color: #5a7370;
+  opacity: 1;
+}
+
+.dq-composer-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  cursor: default;
+}
+
+.dq-composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.dq-send {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--rounded-full);
+  background: var(--dq-teal);
+  color: #ffffff;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-base),
+    color var(--dur-fast) var(--ease-base),
+    transform var(--dur-fast) var(--ease-base);
+}
+
+.dq-send:hover:not(:disabled) {
+  background: var(--dq-teal-deep);
+}
+
+.dq-send:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+/* Nothing to send yet: a quiet grey well, not a washed-out teal. */
+.dq-send:disabled {
+  background: var(--dq-canvas);
+  color: #8aa19d;
+  cursor: not-allowed;
+}
+
+.dq-send:focus-visible {
+  outline: 3px solid var(--dq-amber);
+  outline-offset: 2px;
+}
+
+.dq-disclaimer {
+  margin: 0 4px;
+  color: var(--dq-muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.dq-disclaimer a {
+  color: var(--dq-teal-deep);
+  font-weight: 600;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.dq-disclaimer a:focus-visible {
+  outline: 3px solid var(--dq-amber);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* ---------- Text / voice ---------- */
+.dq-io-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dq-io-switch {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border-radius: var(--rounded-full);
+  background: var(--dq-canvas);
+}
+
+.dq-io-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 11px 0 9px;
+  border: 0;
+  border-radius: var(--rounded-full);
+  background: transparent;
+  color: var(--dq-muted);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-base),
+    color var(--dur-fast) var(--ease-base),
+    box-shadow var(--dur-fast) var(--ease-base);
+}
+
+.dq-io-option:hover:not(:disabled) {
+  color: var(--dq-ink);
+}
+
+.dq-io-option[aria-checked='true'] {
+  background: var(--dq-surface);
+  color: var(--dq-teal-deep);
+  box-shadow: 0 1px 3px rgba(19, 46, 49, 0.12), 0 0 0 1px var(--dq-hair);
+}
+
+.dq-io-option:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dq-io-option:focus-visible,
+.dq-voice-btn:focus-visible,
+.dq-mic:focus-visible,
+.dq-replay:focus-visible {
+  outline: 3px solid var(--dq-amber);
+  outline-offset: 2px;
+}
+
+.dq-voice-tools {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dq-panel[data-io='voice'] .dq-voice-tools {
+  display: inline-flex;
+}
+
+.dq-voice-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--rounded-full);
+  background: transparent;
+  color: var(--dq-muted);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-base),
+    color var(--dur-fast) var(--ease-base);
+}
+
+.dq-voice-btn:hover:not(:disabled) {
+  background: var(--dq-canvas);
+  color: var(--dq-ink);
+}
+
+.dq-voice-btn[hidden] {
+  display: none;
+}
+
+.dq-voice-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dq-voice-mute[aria-pressed='true'] {
+  background: var(--dq-amber-paper);
+  color: var(--dq-amber-ink);
+}
+
+.dq-voice-stop {
+  background: var(--dq-mist);
+  color: var(--dq-teal-deep);
+}
+
+/* End: the way out of a voice conversation, in the orb's blue. */
+.dq-voice-end {
+  background: rgba(56, 150, 255, 0.12);
+  color: #1d4fb8;
+  box-shadow: inset 0 0 0 1px rgba(56, 150, 255, 0.3);
+}
+
+.dq-voice-end:hover:not(:disabled) {
+  background: rgba(56, 150, 255, 0.2);
+  color: #163f94;
+}
+
+.dq-mic {
+  display: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  padding: 0;
+  border: 1px solid rgba(14, 124, 130, 0.4);
+  border-radius: var(--rounded-full);
+  background: var(--dq-surface);
+  color: var(--dq-teal-deep);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-base),
+    border-color var(--dur-fast) var(--ease-base),
+    color var(--dur-fast) var(--ease-base),
+    transform var(--dur-fast) var(--ease-base);
+}
+
+.dq-panel[data-io='voice'] .dq-mic {
+  display: inline-grid;
+}
+
+.dq-mic:hover:not(:disabled) {
+  border-color: var(--dq-teal);
+  background: var(--dq-mist);
+}
+
+.dq-mic:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.dq-mic:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dq-mic[aria-pressed='true'] {
+  border-color: var(--dq-ink);
+  background: var(--dq-ink);
+  color: #ffffff;
+  animation: dqMicPulse 1.4s var(--ease-base) infinite;
+}
+
+/* ---------- Listening light ----------
+   While the mic is open the field is lit by Robi's blue: a ring of light
+   travels round its edge (two bright comets on a faint full ring), a soft
+   glow breathes behind it, and thin ribbons of light flow along the top and
+   bottom edges like a voice wave. Cyan #4FB3FF to electric blue #1E6BFF,
+   highlights near white: the orb's light, brought to the field. It fades
+   in and out with the listening state; under reduced motion it holds still
+   (see the reduced-motion block below). */
+@property --dq-listen-turn {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+
+.dq-composer {
+  position: relative;
+  isolation: isolate;
+}
+
+.dq-composer.is-listening,
+.dq-composer.is-listening:has(input:focus) {
+  border-color: transparent;
+  background: var(--dq-mist);
+  box-shadow:
+    0 0 0 1px rgba(79, 179, 255, 0.28),
+    0 0 18px -2px rgba(79, 179, 255, 0.55),
+    0 0 40px -8px rgba(30, 107, 255, 0.45);
+  animation: dqListenBreathe 2.6s var(--ease-base) infinite;
+}
+
+/* Painted over the field's fill but under its text and buttons. */
+.dq-listen-fx {
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--dur-med) var(--ease-base),
+    visibility 0s linear var(--dur-med);
+}
+
+.dq-composer.is-listening .dq-listen-fx {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity var(--dur-med) var(--ease-base),
+    visibility 0s;
+}
+
+.dq-listen-fx,
+.dq-listen-fx * {
+  animation-play-state: paused;
+}
+
+.dq-composer.is-listening .dq-listen-fx,
+.dq-composer.is-listening .dq-listen-fx * {
+  animation-play-state: running;
+}
+
+/* The ring: a conic gradient cut down to a 2px band round the edge. */
+.dq-listen-ring {
+  position: absolute;
+  inset: 0;
+  padding: 2px;
+  border-radius: inherit;
+  background:
+    conic-gradient(
+      from var(--dq-listen-turn),
+      rgba(79, 179, 255, 0) 0deg,
+      rgba(79, 179, 255, 0.85) 46deg,
+      #e8f6ff 64deg,
+      rgba(30, 107, 255, 0.9) 84deg,
+      rgba(30, 107, 255, 0) 140deg,
+      rgba(79, 179, 255, 0) 180deg,
+      rgba(79, 179, 255, 0.85) 226deg,
+      #e8f6ff 244deg,
+      rgba(30, 107, 255, 0.9) 264deg,
+      rgba(30, 107, 255, 0) 320deg
+    ),
+    linear-gradient(rgba(79, 179, 255, 0.42), rgba(79, 179, 255, 0.42));
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+/* The same ring, blurred: the light it throws. */
+.dq-listen-glow {
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  filter: blur(7px);
+  opacity: 0.85;
+}
+
+.dq-listen-glow .dq-listen-ring {
+  padding: 4px;
+}
+
+.dq-listen-fx {
+  animation: dqListenTurn 3.6s linear infinite;
+}
+
+/* Ribbons of light along the top and bottom edges, fading out at the ends. */
+.dq-listen-waves {
+  position: absolute;
+  right: 14px;
+  left: 14px;
+  height: 14px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  filter: drop-shadow(0 0 2px rgba(79, 179, 255, 0.9)) drop-shadow(0 0 5px rgba(30, 107, 255, 0.5));
+}
+
+.dq-listen-waves--top {
+  top: -6px;
+}
+
+.dq-listen-waves--bottom {
+  bottom: -6px;
+}
+
+.dq-listen-waves svg {
+  display: block;
+  width: 200%;
+  height: 100%;
+  overflow: visible;
+}
+
+.dq-listen-ribbon {
+  transform-box: view-box;
+  animation: dqListenFlow 4.2s linear infinite;
+}
+
+.dq-listen-ribbon--a {
+  opacity: 0.95;
+}
+
+.dq-listen-ribbon--b {
+  opacity: 0.6;
+  animation-duration: 6.4s;
+  animation-direction: reverse;
+}
+
+.dq-listen-ribbon--c {
+  opacity: 0.75;
+  animation-duration: 3.1s;
+}
+
+.dq-listen-waves--bottom .dq-listen-ribbon {
+  animation-direction: reverse;
+}
+
+.dq-listen-waves--bottom .dq-listen-ribbon--b {
+  animation-direction: normal;
+}
+
+@keyframes dqListenTurn {
+  to {
+    --dq-listen-turn: 360deg;
+  }
+}
+
+@keyframes dqListenFlow {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes dqListenBreathe {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgba(79, 179, 255, 0.28),
+      0 0 16px -2px rgba(79, 179, 255, 0.5),
+      0 0 36px -8px rgba(30, 107, 255, 0.4);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgba(79, 179, 255, 0.4),
+      0 0 24px 0 rgba(79, 179, 255, 0.62),
+      0 0 52px -6px rgba(30, 107, 255, 0.5);
+  }
+}
+
+.dq-composer.is-listening .dq-io-switch {
+  background: var(--dq-surface);
+}
+
+.dq-composer.is-listening input {
+  font-style: italic;
+}
+
+.dq-voice-status {
+  display: none;
+  margin: 0 4px;
+  color: var(--dq-teal-deep);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.dq-panel[data-io='voice'] .dq-voice-status:not(:empty) {
+  display: block;
+}
+
+.dq-voice-status[data-tone='error'] {
+  color: #a3402c;
+}
+
+.dq-bubble-tools {
+  display: none;
+  margin-top: 6px;
+  white-space: normal;
+}
+
+.dq-panel[data-io='voice'] .dq-bubble-tools {
+  display: flex;
+}
+
+.dq-replay {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: var(--rounded-full);
+  background: var(--dq-surface);
+  box-shadow: 0 0 0 1px var(--dq-hair);
+  color: var(--dq-teal-deep);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-base),
+    box-shadow var(--dur-fast) var(--ease-base);
+}
+
+.dq-replay:hover {
+  background: var(--dq-mist);
+  box-shadow: 0 0 0 1px rgba(14, 124, 130, 0.3);
+}
+
+@keyframes dqMicPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(14, 124, 130, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(14, 124, 130, 0);
+  }
+}
+
+/* Narrow panels: the mode switch drops its words before anything wraps. */
+@media (max-width: 400px) {
+  .dq-io-option {
+    padding: 0 10px;
+  }
+
+  .dq-panel[data-io='voice'] .dq-io-option span,
+  .dq-voice-stop span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dq-io-option,
+  .dq-voice-btn,
+  .dq-mic,
+  .dq-replay {
+    transition: none;
+  }
+
+  .dq-mic[aria-pressed='true'] {
+    animation: none;
+  }
+
+  /* The listening light holds still: a steady glow, the ring's comets
+     parked at the corners, the ribbons unmoving. Its fade stays instant. */
+  .dq-composer.is-listening,
+  .dq-composer.is-listening:has(input:focus),
+  .dq-listen-fx,
+  .dq-listen-ribbon {
+    animation: none;
+  }
+
+  .dq-listen-fx {
+    --dq-listen-turn: 20deg;
+    transition: none;
+  }
+
+  .dq-composer.is-listening .dq-listen-fx {
+    transition: none;
+  }
+
+  .dq-mic:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* ---------- Motion ---------- */
+@keyframes dqPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes dqSheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dqTurnIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dqBounce {
+  0%,
+  80%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  40% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+/* ---------- Keep toasts clear of the launcher ---------- */
+body:has(.dq-fab) .toast-region {
+  bottom: calc(var(--space-300) + 96px + var(--space-200));
+}
+
+/* ---------- Small screens: bottom sheet ---------- */
+@media (max-width: 640px) {
+  .dq-fab {
+    --dq-orb: 76px;
+    right: 16px;
+    bottom: 16px;
+  }
+
+  .dq-fab-text {
+    display: none;
+  }
+
+  .dq-panel {
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+    width: auto;
+    height: min(88dvh, 680px, calc(100dvh - 84px));
+    border-radius: 20px;
+    animation-name: dqSheetIn;
+  }
+
+  .dq-head {
+    padding: 12px 8px 12px 14px;
+  }
+
+  .dq-messages {
+    padding: 18px 14px 14px;
+  }
+
+  .dq-form {
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+  }
+
+  .dq-new-chat {
+    padding: 0;
+    width: 40px;
+  }
+
+  .dq-new-chat span {
+    display: none;
+  }
+
+  body:has(.dq-panel:not([hidden])) {
+    overflow: hidden;
+  }
+
+  body:has(.dq-fab) .toast-region {
+    bottom: 6.25rem;
+  }
+}
+
+@media (max-width: 400px) {
+  .dq-head-avatar {
+    width: 38px;
+    height: 38px;
+  }
+
+  .dq-slip-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .dq-times {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dq-fab,
+  .dq-panel,
+  .dq-welcome,
+  .dq-typing-row,
+  .dq-turn,
+  .dq-starter,
+  .dq-starter-go,
+  .dq-time,
+  .dq-send,
+  .dq-slip-cta svg,
+  .dq-link svg,
+  .dq-composer,
+  .dq-new-chat,
+  .dq-close {
+    animation: none;
+    transition: none;
+  }
+
+  .dq-fab:hover,
+  .dq-send:active:not(:disabled) {
+    transform: none;
+  }
+
+  .dq-starter:hover .dq-starter-go,
+  .dq-slip-cta:hover svg,
+  .dq-link:hover svg {
+    transform: none;
+  }
+
+  .dq-typing-dot {
+    animation: none;
+    opacity: 0.55;
+  }
+}
+
+/* ---------- Launcher hidden where the page has its own trigger ---------- */
+body.dq-has-trigger .dq-fab {
+  display: none;
+}
+
+/* ---------- Docked: the same panel inside a page workspace ---------- */
+.dq-panel.is-docked {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  z-index: auto;
+  width: 100%;
+  height: min(680px, calc(100dvh - 14rem));
+  min-height: 460px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    inset 0 0 0 1px rgba(var(--dq-glow), 0.28),
+    0 0 0 1px var(--dq-line),
+    0 0 28px -12px rgba(var(--dq-glow), 0.45);
+  animation: none;
+}
+
+.dq-panel.is-docked .dq-close {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  body:has(.dq-panel.is-docked) {
+    overflow: auto;
+  }
+}
+/* ---------- Robi's face: avatar frames ----------
+   Every face is the tooth orb ("Tooth orb" below): the launcher, the panel
+   header, the welcome card, each reply, the staff trigger and the staff
+   dashboard card. These frames only size and place it, and carry the poke
+   ripple and the amber "needs you" ring. */
+.dq-fab-mark,
+.dq-head-avatar,
+.dq-welcome-mark,
+.robi-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  border-radius: var(--rounded-full);
+}
+
+.dq-fab-mark > svg,
+.dq-head-avatar > svg,
+.dq-welcome-mark > svg,
+.robi-avatar > svg,
+.dq-turn-avatar > svg {
+  width: 100%;
+  height: 100%;
+}
+
+.robi-avatar {
+  width: 2rem;
+  height: 2rem;
+}
+
+.dq-head-avatar,
+.dq-welcome-mark {
+  cursor: pointer;
+}
+
+/* The orb leans in on hover with a little spring (see "Tooth orb"). */
+.dq-fab .dq-fab-mark,
+[data-robi-trigger] .robi-avatar,
+.dq-head-avatar,
+.dq-welcome-mark {
+  transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Poke: a click on a live face (pokeAvatar in robi-avatar.js) squashes
+   and springs it, and a ripple rings out. */
+.is-poked:is(.dq-fab-mark, .dq-head-avatar, .dq-welcome-mark, .robi-avatar) {
+  animation: dqPokeMark 600ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+:is(.dq-fab-mark, .dq-head-avatar, .dq-welcome-mark, .robi-avatar)::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border: 2px solid var(--color-accent-bright);
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.is-poked:is(.dq-fab-mark, .dq-head-avatar, .dq-welcome-mark, .robi-avatar)::before {
+  animation: dqPokeRipple 650ms var(--ease-base) both;
+}
+
+/* ---------- The amber "needs you" ring ----------
+   The orb's own light says busy or talking. A ring shows only when the
+   person is needed (an approval, a heads-up), in amber: Amber Is Attention. */
+.dq-fab-mark::after,
+.dq-head-avatar::after,
+.robi-avatar::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 2px solid var(--color-accent-focus);
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-base);
+}
+
+.dq-fab-mark::after,
+.robi-avatar::after {
+  inset: -4px;
+}
+
+:is(.dq-fab-mark, .dq-head-avatar, .robi-avatar):is([data-mood='awaiting_approval'], [data-mood='alert'])::after {
+  opacity: 1;
+}
+
+:is(.dq-fab-mark, .dq-head-avatar, .robi-avatar)[data-mood='awaiting_approval']::after {
+  animation: dqRingPulse 2s ease-in-out infinite;
+}
+
+@keyframes dqPokeMark {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  18% {
+    transform: scale(0.88);
+  }
+  48% {
+    transform: scale(1.12);
+  }
+  72% {
+    transform: scale(0.97);
+  }
+}
+
+@keyframes dqPokeRipple {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+@keyframes dqRingPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.45;
+  }
+}
+
+@keyframes dqDotPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* ---------- Tooth orb ----------
+   Robi's face (robi-orb.js): a white molar in a ring of glowing
+   blue light. The blue and cyan ribbons turn in opposite directions round the
+   tooth, the halo and the bright core circle breathe, and a spark runs the
+   tilted orbit across the roots. While Robi is busy or talking, or the
+   orb is hovered, a faster turn joins in; it is paused rather than removed
+   at rest, so the light never jumps. */
+.dq-orb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter:
+    drop-shadow(0 0 5px rgba(56, 150, 255, 0.5))
+    drop-shadow(0 6px 12px rgba(19, 46, 49, 0.16));
+  transition: filter var(--dur-hover) var(--ease-base);
+}
+
+.dq-orb :is(.dq-orb-halo, .dq-orb-boost, .dq-orb-ring, .dq-orb-core) {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+}
+
+.dq-orb-ring--blue {
+  animation: dqOrbSpin 14s linear infinite;
+}
+
+.dq-orb-ring--cyan {
+  animation: dqOrbSpin 20s linear infinite reverse;
+}
+
+.dq-orb-boost {
+  animation: dqOrbSpin 4s linear infinite paused;
+}
+
+.dq-orb-halo {
+  animation: dqOrbBreathe 2.8s ease-in-out infinite;
+}
+
+.dq-orb-core {
+  animation: dqOrbCore 2.8s ease-in-out infinite;
+}
+
+.dq-orb-spark {
+  animation: dqOrbSpark 3.6s linear infinite;
+}
+
+/* Hover and keyboard focus: the orb leans in and glows brighter. */
+.dq-fab:is(:hover, :focus-visible) .dq-orb-mark,
+[data-robi-trigger]:is(:hover, :focus-visible) .dq-orb-mark,
+.dq-orb-mark:is(.dq-head-avatar, .dq-welcome-mark):hover {
+  transform: scale(1.06);
+}
+
+.dq-fab:is(:hover, :focus-visible) .dq-orb,
+.dq-orb-mark.dq-welcome-mark:hover .dq-orb {
+  filter:
+    drop-shadow(0 0 9px rgba(56, 170, 255, 0.75))
+    drop-shadow(0 8px 16px rgba(19, 46, 49, 0.18));
+}
+
+/* Small orbs (header, replies, the staff button) get a tighter glow. */
+:is(.dq-head-avatar, .dq-turn-avatar, .robi-avatar) .dq-orb {
+  filter:
+    drop-shadow(0 0 3px rgba(56, 150, 255, 0.5))
+    drop-shadow(0 3px 6px rgba(19, 46, 49, 0.14));
+}
+
+[data-robi-trigger]:is(:hover, :focus-visible) .robi-avatar .dq-orb,
+.dq-orb-mark.dq-head-avatar:hover .dq-orb {
+  filter:
+    drop-shadow(0 0 6px rgba(56, 170, 255, 0.75))
+    drop-shadow(0 4px 8px rgba(19, 46, 49, 0.16));
+}
+
+/* Busy, talking or hovered: the light speeds up and the halo quickens. */
+.dq-fab:is(:hover, :focus-visible) .dq-orb-boost,
+[data-robi-trigger]:is(:hover, :focus-visible) .dq-orb-boost,
+.dq-orb-mark:is(.dq-head-avatar, .dq-welcome-mark):hover .dq-orb-boost,
+.dq-orb-mark:is([data-mood='thinking'], [data-mood='working'], [data-voice='listening'], [data-voice='speaking']) .dq-orb-boost {
+  animation-play-state: running;
+}
+
+.dq-orb-mark:is([data-mood='thinking'], [data-mood='working'], [data-voice='listening'], [data-voice='speaking']) :is(.dq-orb-halo, .dq-orb-core) {
+  animation-duration: 1.1s;
+}
+
+/* Past replies keep their glow but never move. */
+.dq-orb--static,
+.dq-orb--static * {
+  animation: none !important;
+}
+
+@keyframes dqOrbSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes dqOrbBreathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes dqOrbCore {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+@keyframes dqOrbSpark {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+
+/* Reduced motion: the orb keeps its glow but stops turning, and the faces
+   stop springing. The amber ring and the status label still say what is
+   happening. */
+@media (prefers-reduced-motion: reduce) {
+  .dq-orb,
+  .dq-orb *,
+  .dq-fab-text,
+  .dq-fab-mark::after,
+  .dq-head-avatar::after,
+  .robi-avatar::after,
+  .dq-status .dq-live-dot,
+  :is(.dq-fab-mark, .dq-head-avatar, .dq-welcome-mark, .robi-avatar),
+  :is(.dq-fab-mark, .dq-head-avatar, .dq-welcome-mark, .robi-avatar)::before {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .dq-fab:is(:hover, :focus-visible) .dq-orb-mark,
+  [data-robi-trigger]:is(:hover, :focus-visible) .dq-orb-mark,
+  .dq-orb-mark:is(.dq-head-avatar, .dq-welcome-mark):hover {
+    transform: none;
+  }
+}
+
+/* ---------- Staff mode: plan stepper and approval cards ---------- */
+ul.robi-stepper {
+  list-style: none;
+  margin: 0.65rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+  white-space: normal;
+}
+
+.robi-stepper-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--ink, #1F3B3D);
+}
+
+.robi-stepper-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  flex-shrink: 0;
+  background: var(--bg-tinted, #E6F1F0);
+  color: var(--ink, #1F3B3D);
+}
+
+.robi-stepper-badge--done {
+  background: #eaf4ee;
+  color: #1b6338;
+}
+
+.robi-stepper-badge--waiting {
+  background: #fdf5e6;
+  color: #8c530c;
+}
+
+.robi-stepper-badge--failed {
+  background: #fdeceb;
+  color: #b3261e;
+}
+
+.robi-plan-card {
+  margin-top: 0.65rem;
+  padding: 0.75rem;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid #f0a23b;
+  background: #fdf9f0;
+  display: grid;
+  gap: 0.55rem;
+  white-space: normal;
+}
+
+.robi-plan-step {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid var(--border-subtle, #DCE8E6);
+  background: #ffffff;
+  font-size: 0.8125rem;
+}
+
+.robi-step-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-weight: 600;
+  color: var(--ink, #1F3B3D);
+  cursor: pointer;
+}
+
+.robi-step-diff {
+  display: grid;
+  gap: 0.2rem;
+  padding-left: 1.45rem;
+  font-size: 0.75rem;
+  color: var(--muted, #4F6B68);
+}
+
+.robi-diff-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.robi-diff-key {
+  font-weight: 700;
+  color: var(--ink, #1F3B3D);
+}
+
+.robi-diff-val {
+  color: var(--muted, #4F6B68);
+}
+
+.robi-step-editor {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.25rem;
+  padding: 0.5rem;
+  border-radius: var(--radius-sm, 6px);
+  background: var(--bg-tinted, #E6F1F0);
+  border: 1px solid var(--border-subtle, #DCE8E6);
+}
+
+.robi-step-editor label {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.robi-step-editor input,
+.robi-step-editor textarea {
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border-strong, rgba(31, 59, 61, 0.22));
+  border-radius: var(--radius-sm, 6px);
+  font-family: inherit;
+  font-size: 0.8rem;
+}
+
+.robi-plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.2rem;
+}
+
+/* Voice mode: the plan can be answered out loud. */
+.robi-plan-hint {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted, #4F6B68);
+}
+
+/* A reply held back until its voice starts (voice mode). */
+.dq-turn[hidden] {
+  display: none;
+}
+
+/* ---------- Live tool status & streaming caret ---------- */
+.dq-typing-label {
+  color: var(--dq-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.dq-typing-label[hidden] {
+  display: none;
+}
+
+.dq-streaming .dq-stream-body > *:last-child::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 3px;
+  vertical-align: -0.15em;
+  border-radius: 1px;
+  background: var(--dq-teal);
+  animation: dqCaret 900ms steps(1, end) infinite;
+}
+
+/* ---------- Follow-up suggestion chips ---------- */
+.dq-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  white-space: normal;
+}
+
+.dq-suggestion {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 5px 12px;
+  border: 1px solid var(--dq-line);
+  border-radius: var(--rounded-full);
+  background: var(--dq-surface);
+  color: var(--dq-teal-deep);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-base),
+    border-color var(--dur-fast) var(--ease-base),
+    color var(--dur-fast) var(--ease-base);
+}
+
+.dq-suggestion:hover {
+  border-color: var(--dq-teal);
+  background: var(--dq-wash);
+  color: var(--dq-ink);
+}
+
+.dq-suggestion:focus-visible {
+  outline: 3px solid var(--dq-amber);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dq-streaming .dq-stream-body > *:last-child::after {
+    animation: none;
+  }
+}

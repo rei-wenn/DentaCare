@@ -43,7 +43,7 @@ test('Reduced-motion media query present in animated stylesheets', () => {
     'frontend/assets/css/components.css',
     'frontend/assets/css/pages/home.css',
     'frontend/assets/css/pages/admin.css',
-    'frontend/assets/css/components/dr-quack.css',
+    'frontend/assets/css/components/robi.css',
     'frontend/assets/css/pages/about.css',
     'frontend/assets/css/pages/services.css',
     'frontend/assets/css/pages/contact.css',

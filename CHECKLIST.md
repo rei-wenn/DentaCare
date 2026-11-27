@@ -154,9 +154,9 @@ All **Phases 0–7** are implemented and verified (`npm test` passing across DOM
 - [x] **`change`** Auto-mount Den on all non-admin pages via shared site layout (`frontend/assets/js/components/site-layout.js`)
 
 ### Robi (Admin White Duck Agent)
-- [x] **`create`** Create Robi white duck mascot & agent drawer stylesheet (`frontend/assets/css/components/dr-quack.css`)
-- [x] **`create`** Create Robi admin agent controller reading live `adminStore` context with XSS-safe rendering (`frontend/assets/js/components/dr-quack.js`)
-- [x] **`change`** Add `.admin-top-tools` with persistent `"Ask Robi"` white duck button (opening right-hand slide-over drawer, `Q` shortcut) and full-screen `#view-dr-quack` sidebar view (`frontend/admin/index.html`, `frontend/assets/js/pages/admin.js`, `frontend/assets/css/pages/admin.css`)
+- [x] **`create`** Create Robi white duck mascot & agent drawer stylesheet (`frontend/assets/css/components/robi.css`)
+- [x] **`create`** Create Robi admin agent controller reading live `adminStore` context with XSS-safe rendering (`frontend/assets/js/components/robi.js`)
+- [x] **`change`** Add `.admin-top-tools` with persistent `"Ask Robi"` white duck button (opening right-hand slide-over drawer, `Q` shortcut) and full-screen `#view-robi` sidebar view (`frontend/admin/index.html`, `frontend/assets/js/pages/admin.js`, `frontend/assets/css/pages/admin.css`)
 
 ---
 

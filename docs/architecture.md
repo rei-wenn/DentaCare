@@ -33,12 +33,12 @@ caller first.
 | Welcome | `account/welcome.html` | `pages/welcome.js` | `pages/account.css` |
 | Reset password | `account/reset-password.html` | `pages/reset-password.js` | `pages/account.css` |
 | Patient portal | `account/portal.html` | `pages/portal.js` | `pages/portal.css` |
-| Staff dashboard | `admin/index.html` | `pages/admin.js`, `pages/admin-billing.js`, `pages/admin-stock.js`, `pages/admin-records.js` | `pages/admin.css`, `components/dr-quack.css` |
+| Staff dashboard | `admin/index.html` | `pages/admin.js`, `pages/admin-billing.js`, `pages/admin-stock.js`, `pages/admin-records.js` | `pages/admin.css`, `components/robi.css` |
 | Patient profile (staff) | `admin/patient.html` | `pages/admin.js`, `pages/admin-records.js`, `pages/admin-billing.js` | `pages/admin.css` |
 | Not found | `404.html` | `components/site-layout.js`, `components/header-auth.js` | — |
 
 Script and style paths are under `frontend/assets/js/` and `frontend/assets/css/`.
-Every page automatically mounts **Robi**, the one AI assistant, via `components/site-layout.js`. See [AI assistant](#ai-assistant-dr-quack) below.
+Every page automatically mounts **Robi**, the one AI assistant, via `components/site-layout.js`. See [AI assistant](#ai-assistant-robi) below.
 
 Every page also loads:
 
@@ -122,9 +122,9 @@ patient -> the page they were going to (default: booking).
 | `20261123000000_operational_rpcs.sql` | Atomic RPCs (`admin_create_bill`, `admin_record_payment`, `admin_adjust_inventory`, `admin_bulk_confirm_appointments`, `admin_create_walk_in`, reschedule RPCs) |
 | `20261124000000_notifications.sql` | `appointment_events`, `email_outbox`, notification preference flags, outbox trigger |
 | `20261125000000_den_ai.sql` | `den_conversations`, `den_messages`, `ai_rate_limits` |
-| `20261126000000_dr_quack.sql` | `agent_runs`, `agent_steps`, `admin_audit_logs` |
+| `20261126000000_robi.sql` | `agent_runs`, `agent_steps`, `admin_audit_logs` |
 | `20261127000000_cross_plan_alignment.sql` | Cross-plan alignment: `is_dentist_available` 4-arg fix, `email_outbox` & realtime reconciliation, Google OAuth avatar sync |
-| `20261129000000_unified_dr_quack.sql` | Renames Den tables to `assistant_conversations` / `assistant_messages`, adds `assistant_role` + `public.assistant_role()`, role-scoped conversation RLS |
+| `20261129000000_unified_robi.sql` | Renames Den tables to `assistant_conversations` / `assistant_messages`, adds `assistant_role` + `public.assistant_role()`, role-scoped conversation RLS |
 
 Migrations are history: never edit or delete one that has been applied.
 Every change is a new, later-dated file (`npx supabase migration new name`).
@@ -133,7 +133,7 @@ Every change is a new, later-dated file (`npx supabase migration new name`).
 
 | Function | Auth | Purpose |
 |---|---|---|
-| `dr-quack` | Anyone; role resolved per request from the JWT + `profiles.role` | The one AI assistant. Patient mode (guests, patients): prompt-injection guardrails, rate limits, HMAC confirmation tokens for mutations. Staff mode (admins): Plan → Inspect → Approve runs, idempotent step execution, `admin_audit_logs` |
+| `robi` | Anyone; role resolved per request from the JWT + `profiles.role` | The one AI assistant. Patient mode (guests, patients): prompt-injection guardrails, rate limits, HMAC confirmation tokens for mutations. Staff mode (admins): Plan → Inspect → Approve runs, idempotent step execution, `admin_audit_logs` |
 | `send-appointment-email` | Webhook secret or Admin JWT | Processes `email_outbox` via Resend with Asia/Manila templates, RFC 5545 `.ics` attachments, retry caps, and explicit admin manual retries |
 | `appointment-reminders` | Webhook secret (`pg_cron`) | Scans upcoming confirmed visits in the 23h–25h window and enqueues 24-hour reminder emails |
 
@@ -170,14 +170,14 @@ Edge Function. The signed-in user's Supabase role picks the mode:
 | Admin | Staff | Briefings, dashboard stats, appointments by date/patient/dentist, patient records, billing, revenue, inventory, inquiries; writes only after approval, every one audited |
 
 ```text
-Browser: components/dr-quack.js (shell: launcher, panel, messages, composer)
-         ├─ dr-quack-patient.js   patient mode: copy, starters, slot cards, confirmations
-         ├─ dr-quack-staff.js     staff mode: playbooks, plan stepper, approval cards
-         ├─ dr-quack-consent.js   "Shall I go ahead?": a spoken yes / no to a waiting change
-         ├─ dr-quack-voice.js     voice mode: speech-to-text + text-to-speech (on device)
-         └─ dr-quack-client.js    POST /functions/v1/dr-quack (+ JWT, role hint, channel)
+Browser: components/robi.js (shell: launcher, panel, messages, composer)
+         ├─ robi-patient.js   patient mode: copy, starters, slot cards, confirmations
+         ├─ robi-staff.js     staff mode: playbooks, plan stepper, approval cards
+         ├─ robi-consent.js   "Shall I go ahead?": a spoken yes / no to a waiting change
+         ├─ robi-voice.js     voice mode: speech-to-text + text-to-speech (on device)
+         └─ robi-client.js    POST /functions/v1/robi (+ JWT, role hint, channel)
                 │
-Edge Function: supabase/functions/dr-quack/index.ts
+Edge Function: supabase/functions/robi/index.ts
          1. verify JWT, read profiles.role  -> guest | patient | admin   (roles.ts)
          2. refuse a claimed role you don't hold (403), stale hint (409 ROLE_CHANGED)
          3. refuse actions/tools outside the role's list
@@ -189,7 +189,7 @@ Postgres RLS: assistant_conversations / assistant_messages scoped to
 ```
 
 - **How a reply is made.** Each message runs through a tool loop
-  (`dr-quack/agent.ts`): the model gets the conversation so far, today's
+  (`robi/agent.ts`): the model gets the conversation so far, today's
   Manila date and the role's tools. It calls tools, the results go back to it
   as native tool-result messages (`_shared/llm.ts`, Gemini or OpenAI), and it
   answers in its own words. That's up to 5 rounds per message, so it can do
@@ -220,8 +220,8 @@ Postgres RLS: assistant_conversations / assistant_messages scoped to
   conversation is in the chat too (the card's chat button opens it, where
   plans show as cards), and moving to another view carries it on in the
   chat there. "Hi Robi" on its own is a hello, never a command to press a button.
-- **Opening it from a page.** Dispatch `dentacare:open-dr-quack` with an
-  optional `detail.prompt`; mark the button `data-dr-quack-open`.
+- **Opening it from a page.** Dispatch `dentacare:open-robi` with an
+  optional `detail.prompt`; mark the button `data-robi-open`.
 - **Text or voice.** A Text / Voice switch above the composer picks how to
   talk (remembered per browser). Voice mode adds a mic (browser speech
   recognition; the transcript is sent like a typed message), reads every
@@ -230,12 +230,12 @@ Postgres RLS: assistant_conversations / assistant_messages scoped to
   Play button on each reply. Replies always show in the chat too. Audio
   never leaves the device: the server receives text with
   `channel: 'voice'`, answers in a short spoken style
-  (`dr-quack/voice.ts`), returns a speakable `speech` copy and stores the
+  (`robi/voice.ts`), returns a speakable `speech` copy and stores the
   channel on each `assistant_messages` row. Voice never confirms a patient's
   booking (that still needs the Confirm tap). A pause of 0.8 s after a bare
   "Hi Robi" lets a command follow it in the same breath. Browsers
   without speech recognition (e.g. Firefox) keep spoken replies and typing.
-- **Using the site for the person (patient mode).** `dr-quack-actions.js`
+- **Using the site for the person (patient mode).** `robi-actions.js`
   does on the visitor's own screen what they could do with a tap on the
   public pages: open a treatment's details, close the window on top, show the
   dentists or one dentist, show / search / sort the treatment list, open the
@@ -264,7 +264,7 @@ Postgres RLS: assistant_conversations / assistant_messages scoped to
   its own `page_action` tool (`admin/tools.ts`, screen only: never a plan step
   or an audit entry). Robi never fills a form, and never follows a link off
   the website.
-- **Asking first (staff mode).** `dr-quack-consent.js`: staff can work
+- **Asking first (staff mode).** `robi-consent.js`: staff can work
   hands-free. Nothing that changes the clinic's records runs on Robi's word.
   A plan from the assistant (a restock, a confirmation, a payment) or a button
   that changes records (Confirm, Complete, Mark…, Remove, Save, or any button
@@ -277,7 +277,7 @@ Postgres RLS: assistant_conversations / assistant_messages scoped to
   opens the page's own "Are you sure?" window is read out ("The screen asks:
   Mark Juan Cruz as no-show? …") and its button is asked about the same way;
   "no" closes the window.
-- **Interrupting.** `dr-quack-interrupt.js`: "stop", "wait", "be quiet",
+- **Interrupting.** `robi-interrupt.js`: "stop", "wait", "be quiet",
   "stop listening", "say that again", "mute", "switch to text", "new chat"
   are Robi's own controls, run in the browser at once, even mid-answer. While
   Robi talks (or works on an answer in a voice conversation) a small listener
