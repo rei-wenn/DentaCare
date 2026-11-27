@@ -2736,7 +2736,7 @@ body.staff-app textarea {
   padding: 0.75rem 0.5rem;
 }
 
-/* Robi card: deep teal, the tooth orb glowing at its heart */
+/* Robi card: a starry night sky, the tooth orb glowing at its heart */
 .quack-card {
   position: relative;
   align-items: center;
@@ -2744,10 +2744,15 @@ body.staff-app textarea {
   gap: 1.1rem;
   overflow: hidden;
   border-radius: var(--desk-radius);
-  background:
-    radial-gradient(85% 55% at 50% 36%, rgba(124, 214, 222, 0.38) 0%, rgba(34, 166, 179, 0) 70%),
-    linear-gradient(165deg, #138A92 0%, #0D6E75 52%, #0A5960 100%);
-  box-shadow: 0 18px 36px -18px rgba(9, 93, 98, 0.75);
+  background-color: #04081A;
+  background-image: url("../../images/photos/robi-night-sky.jpg");
+  background-image: image-set(
+    url("../../images/photos/robi-night-sky.webp") type("image/webp"),
+    url("../../images/photos/robi-night-sky.jpg") type("image/jpeg")
+  );
+  background-position: center;
+  background-size: cover;
+  box-shadow: 0 18px 36px -18px rgba(4, 10, 34, 0.85);
   color: #FFFFFF;
   text-align: center;
 }
@@ -2769,7 +2774,7 @@ body.staff-app textarea {
   font-size: 0.75rem;
   font-weight: 600;
 }
-/* Robi's tooth orb (dr-quack-orb.js), glowing on the deep teal. Its
+/* Robi's tooth orb (dr-quack-orb.js), glowing on the night sky. Its
    light turns, speeds up and breathes in dr-quack.css. */
 .quack-orb {
   margin-top: auto;
