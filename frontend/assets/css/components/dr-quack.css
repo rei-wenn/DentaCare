@@ -1338,9 +1338,196 @@
   animation: dqMicPulse 1.4s var(--ease-base) infinite;
 }
 
-.dq-composer.is-listening {
-  border-color: var(--dq-teal);
+/* ---------- Listening light ----------
+   While the mic is open the field is lit by Robi's blue: a ring of light
+   travels round its edge (two bright comets on a faint full ring), a soft
+   glow breathes behind it, and thin ribbons of light flow along the top and
+   bottom edges like a voice wave. Cyan #4FB3FF to electric blue #1E6BFF,
+   highlights near white: the orb's light, brought to the field. It fades
+   in and out with the listening state; under reduced motion it holds still
+   (see the reduced-motion block below). */
+@property --dq-listen-turn {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+
+.dq-composer {
+  position: relative;
+  isolation: isolate;
+}
+
+.dq-composer.is-listening,
+.dq-composer.is-listening:has(input:focus) {
+  border-color: transparent;
   background: var(--dq-mist);
+  box-shadow:
+    0 0 0 1px rgba(79, 179, 255, 0.28),
+    0 0 18px -2px rgba(79, 179, 255, 0.55),
+    0 0 40px -8px rgba(30, 107, 255, 0.45);
+  animation: dqListenBreathe 2.6s var(--ease-base) infinite;
+}
+
+/* Painted over the field's fill but under its text and buttons. */
+.dq-listen-fx {
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--dur-med) var(--ease-base),
+    visibility 0s linear var(--dur-med);
+}
+
+.dq-composer.is-listening .dq-listen-fx {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity var(--dur-med) var(--ease-base),
+    visibility 0s;
+}
+
+.dq-listen-fx,
+.dq-listen-fx * {
+  animation-play-state: paused;
+}
+
+.dq-composer.is-listening .dq-listen-fx,
+.dq-composer.is-listening .dq-listen-fx * {
+  animation-play-state: running;
+}
+
+/* The ring: a conic gradient cut down to a 2px band round the edge. */
+.dq-listen-ring {
+  position: absolute;
+  inset: 0;
+  padding: 2px;
+  border-radius: inherit;
+  background:
+    conic-gradient(
+      from var(--dq-listen-turn),
+      rgba(79, 179, 255, 0) 0deg,
+      rgba(79, 179, 255, 0.85) 46deg,
+      #e8f6ff 64deg,
+      rgba(30, 107, 255, 0.9) 84deg,
+      rgba(30, 107, 255, 0) 140deg,
+      rgba(79, 179, 255, 0) 180deg,
+      rgba(79, 179, 255, 0.85) 226deg,
+      #e8f6ff 244deg,
+      rgba(30, 107, 255, 0.9) 264deg,
+      rgba(30, 107, 255, 0) 320deg
+    ),
+    linear-gradient(rgba(79, 179, 255, 0.42), rgba(79, 179, 255, 0.42));
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+/* The same ring, blurred: the light it throws. */
+.dq-listen-glow {
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  filter: blur(7px);
+  opacity: 0.85;
+}
+
+.dq-listen-glow .dq-listen-ring {
+  padding: 4px;
+}
+
+.dq-listen-fx {
+  animation: dqListenTurn 3.6s linear infinite;
+}
+
+/* Ribbons of light along the top and bottom edges, fading out at the ends. */
+.dq-listen-waves {
+  position: absolute;
+  right: 14px;
+  left: 14px;
+  height: 14px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  filter: drop-shadow(0 0 2px rgba(79, 179, 255, 0.9)) drop-shadow(0 0 5px rgba(30, 107, 255, 0.5));
+}
+
+.dq-listen-waves--top {
+  top: -6px;
+}
+
+.dq-listen-waves--bottom {
+  bottom: -6px;
+}
+
+.dq-listen-waves svg {
+  display: block;
+  width: 200%;
+  height: 100%;
+  overflow: visible;
+}
+
+.dq-listen-ribbon {
+  transform-box: view-box;
+  animation: dqListenFlow 4.2s linear infinite;
+}
+
+.dq-listen-ribbon--a {
+  opacity: 0.95;
+}
+
+.dq-listen-ribbon--b {
+  opacity: 0.6;
+  animation-duration: 6.4s;
+  animation-direction: reverse;
+}
+
+.dq-listen-ribbon--c {
+  opacity: 0.75;
+  animation-duration: 3.1s;
+}
+
+.dq-listen-waves--bottom .dq-listen-ribbon {
+  animation-direction: reverse;
+}
+
+.dq-listen-waves--bottom .dq-listen-ribbon--b {
+  animation-direction: normal;
+}
+
+@keyframes dqListenTurn {
+  to {
+    --dq-listen-turn: 360deg;
+  }
+}
+
+@keyframes dqListenFlow {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes dqListenBreathe {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgba(79, 179, 255, 0.28),
+      0 0 16px -2px rgba(79, 179, 255, 0.5),
+      0 0 36px -8px rgba(30, 107, 255, 0.4);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgba(79, 179, 255, 0.4),
+      0 0 24px 0 rgba(79, 179, 255, 0.62),
+      0 0 52px -6px rgba(30, 107, 255, 0.5);
+  }
 }
 
 .dq-composer.is-listening .dq-io-switch {
@@ -1440,6 +1627,24 @@
 
   .dq-mic[aria-pressed='true'] {
     animation: none;
+  }
+
+  /* The listening light holds still: a steady glow, the ring's comets
+     parked at the corners, the ribbons unmoving. Its fade stays instant. */
+  .dq-composer.is-listening,
+  .dq-composer.is-listening:has(input:focus),
+  .dq-listen-fx,
+  .dq-listen-ribbon {
+    animation: none;
+  }
+
+  .dq-listen-fx {
+    --dq-listen-turn: 20deg;
+    transition: none;
+  }
+
+  .dq-composer.is-listening .dq-listen-fx {
+    transition: none;
   }
 
   .dq-mic:active:not(:disabled) {

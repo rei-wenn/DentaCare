@@ -579,6 +579,9 @@ Collected today large, billed today beside it after a hairline; then "Visits don
 ### Robi Card (staff)
 The desk's one deep surface: a deep-teal gradient with a soft cyan glow behind Robi's tooth orb, a white molar in a ring of glowing blue light that turns faster while he works or talks. A suggested question in white 1.125rem/600 asks it on click; under it a chat button, a white 56px voice button and a "suggest another" button. The orb breathes while Robi listens or speaks.
 
+### Robi Page Move
+When Robi takes the person to another page, a circle of his light spreads out from his orb (the chat's header avatar, or the launcher) and covers the page in 700ms: spruce night inside, a lit rim of near white to cyan to electric blue (#E8F6FF, #4FB3FF, #1E6BFF), a blue bloom at his spot. What he said ("Opening the Services page…") sits in the middle in #E9F1EE 1.125rem/500 over a 140px track with a running light; with the chat open on the right it centres in the room beside it. The cover sits under Robi's launcher and chat (z-index 84), so the conversation stays readable, and the page waits under it (clicks are blocked). The next page opens under the same cover (a classic script in every page's `<head>`, `core/robi-arrival.js`, sets it before the first frame), holds it 140ms, then draws it back into Robi's spot in 500ms, fading as it shrinks. These moves skip the site's cross-fade, and Robi's arrival skips the homepage intro. Under reduced motion nothing is drawn.
+
 ### Chair Time (staff)
 How today's clinic hours (8 AM – 6 PM, stretched to whole hours around any visit outside them) are used across the active dentists: one bar split into used so far (deep teal), booked ahead (chair cyan) and free (hatched), with a legend of percentages; then one row per dentist with visits, what comes next, % booked and an hour meter (one cell per hour, teal when it holds a visit).
 

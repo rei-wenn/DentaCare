@@ -340,6 +340,12 @@ const SWITCH_TO_RECORDER = new Set(['network', 'service-not-allowed', 'language-
 const PAUSE_AFTER_SPEECH_MS = 1500;
 /** Silence after "Hi Robi" on its own: a call, answered soon, after the breath before a command. */
 const PAUSE_AFTER_CALL_MS = 800;
+/**
+ * Below this the recogniser is guessing: treated as not caught rather than
+ * sent. Low on purpose (Chrome's real words sit around 0.6 to 0.95); a
+ * confidence of 0 means the browser doesn't report one, and is ignored.
+ */
+const MIN_CONFIDENCE = 0.2;
 
 function readStickyEngine() {
   try {
@@ -363,6 +369,11 @@ function writeStickyEngine(value) {
  *   onFinal(text)    the finished transcript (non-empty)
  *   onState(state)   { listening, speaking, transcribing }
  *   onError(message) a friendly message for the status line
+ *   onNothingHeard() listening ended with nothing usable to send: the person
+ *                    tapped the mic and said nothing, or made a sound the
+ *                    recogniser couldn't turn into words (or barely trusted).
+ *                    Never after cancelListening() (End, Escape, "stop"), nor
+ *                    when the person closed the mic themselves without a sound.
  *   server           { transcribe(blob, mimeType) -> { ok, text } | { ok: false, unavailable? } }
  *                    Speech out never uses the server: always the browser's Jarvis voice.
  */
@@ -376,7 +387,7 @@ export function listeningLang(lang) {
   return !value || /^en$/i.test(value) ? 'en-PH' : value;
 }
 
-export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, server = null } = {}) {
+export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, onNothingHeard, server = null } = {}) {
   const support = getSpeechSupport();
   const synth =
     typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function'
@@ -392,12 +403,26 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
   let deviceVoice = null;
   let speakToken = 0;
   let listenToken = 0;
+  // The listen the person closed with the mic button (stopListening).
+  let stopAskedToken = -1;
   let recognition = null;
   let recorder = null; // { stop(send), abort() }
   let serverSttOff = !server?.transcribe;
   let sttFailures = 0;
 
   const emit = () => onState?.({ listening, speaking, transcribing });
+
+  /**
+   * Listening ended with nothing to send. Silence stays quiet when the person
+   * closed the mic themselves, or when Robi opened it by himself
+   * (`quietIfSilent`: a voice conversation waiting for them to talk);
+   * anything heard but not understood is always said.
+   */
+  function missed(token, opts, heardSound) {
+    onInterim?.('');
+    if (!heardSound && (opts.quietIfSilent || token === stopAskedToken)) return;
+    onNothingHeard?.();
+  }
 
   // Once a British (Jarvis) voice is chosen it is kept for every message.
   // The browser can re-list its voices (new objects, same voices), so the
@@ -477,6 +502,9 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
     let lastInterim = '';
     let failed = false;
     let heardAnything = false;
+    // Any sound at all reached the recogniser (it may still find no words).
+    let heardSound = false;
+    let bestConfidence = 0;
     let switching = false;
     let retryInUsEnglish = false;
     let pauseTimer = 0;
@@ -486,8 +514,10 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
       let interim = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const piece = event.results[i][0]?.transcript || '';
-        if (event.results[i].isFinal) finalText = joinWords(finalText, piece);
-        else interim = joinWords(interim, piece);
+        if (event.results[i].isFinal) {
+          finalText = joinWords(finalText, piece);
+          bestConfidence = Math.max(bestConfidence, Number(event.results[i][0]?.confidence) || 0);
+        } else interim = joinWords(interim, piece);
       }
       lastInterim = interim;
       const heard = tidyTranscript(joinWords(finalText, interim));
@@ -505,8 +535,16 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
         );
       }
     };
+    recognition.onsoundstart = () => {
+      heardSound = true;
+    };
+    recognition.onspeechstart = () => {
+      heardSound = true;
+    };
     recognition.onerror = (event) => {
       if (event.error === 'aborted') return;
+      // Nothing came through: not a failure; onend says it wasn't caught.
+      if (event.error === 'no-speech') return;
       failed = true;
       if (event.error === 'language-not-supported' && recognitionLang !== 'en-US' && !heardAnything) {
         // This browser has no Philippine English: listen in US English instead.
@@ -520,7 +558,6 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
         switching = true;
         return;
       }
-      if (event.error === 'no-speech' && opts.quietIfSilent) return;
       onError?.(ERROR_MESSAGES[event.error] || 'Voice input stopped unexpectedly. Please try again or type.');
     };
     recognition.onend = () => {
@@ -539,8 +576,11 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
       }
       // Stopped before the last words were finalised: keep what was heard.
       const text = tidyTranscript(joinWords(finalText, lastInterim));
-      if (text && !failed) onFinal?.(text);
-      else if (!failed) onInterim?.('');
+      // Every finished phrase barely trusted (and nothing still in progress): not caught.
+      const unsure = !lastInterim && bestConfidence > 0 && bestConfidence < MIN_CONFIDENCE;
+      if (failed) return;
+      if (text && !unsure) onFinal?.(text);
+      else missed(token, opts, heardSound || heardAnything);
     };
 
     try {
@@ -570,8 +610,8 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
         listening = false;
         if (result.error) {
           emit();
-          if (result.error === 'no-speech' && opts.quietIfSilent) return;
-          onError?.(ERROR_MESSAGES[result.error] || 'Voice input stopped unexpectedly. Please try again or type.');
+          if (result.error === 'no-speech') missed(token, opts, !!result.heardSound);
+          else onError?.(ERROR_MESSAGES[result.error] || 'Voice input stopped unexpectedly. Please try again or type.');
           return;
         }
         if (!result.blob) {
@@ -594,7 +634,8 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
           sttFailures = 0;
           onFinal?.(text);
         } else if (res?.ok) {
-          if (!opts.quietIfSilent) onError?.(ERROR_MESSAGES['no-speech']);
+          // Something was said (the level meter heard it), but no words came back.
+          missed(token, opts, true);
         } else {
           // Out of quota or down: after two failures, go back to the browser's recogniser.
           if (res?.unavailable || ++sttFailures >= 2) serverSttOff = true;
@@ -678,7 +719,7 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
       if (!send) return onDone({ blob: null });
       if (!heardSpeech) return onDone({ error: 'no-speech' });
       const blob = new Blob(chunks, { type });
-      onDone(blob.size > 1000 ? { blob, mimeType: type } : { error: 'no-speech' });
+      onDone(blob.size > 1000 ? { blob, mimeType: type } : { error: 'no-speech', heardSound: true });
     };
 
     mr.ondataavailable = (e) => {
@@ -731,6 +772,7 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
 
   /** Stops listening; whatever was heard so far is still sent. */
   function stopListening() {
+    if (listening) stopAskedToken = listenToken;
     if (recognition && listening) recognition.stop();
     if (recorder && listening) recorder.stop(true);
   }
@@ -742,6 +784,8 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
       recognition.onresult = null;
       recognition.onerror = null;
       recognition.onend = null;
+      recognition.onsoundstart = null;
+      recognition.onspeechstart = null;
       try {
         recognition.abort();
       } catch {

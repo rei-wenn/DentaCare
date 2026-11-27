@@ -139,15 +139,75 @@ test('the mic Robi opens after "What can I do for you?" stays quiet if nothing i
   t.mock.timers.enable({ apis: ['setTimeout'] });
   await withFakeRecogniser(async (createVoiceIO, made) => {
     const errors = [];
-    const voice = createVoiceIO({ lang: 'en', onError: (message) => errors.push(message) });
+    let missed = 0;
+    const voice = createVoiceIO({
+      lang: 'en',
+      onError: (message) => errors.push(message),
+      onNothingHeard: () => missed++,
+    });
     voice.listen({ quietIfSilent: true });
     made.at(-1).onerror({ error: 'no-speech' });
     made.at(-1).stop();
-    assert.deepEqual(errors, [], 'no "I didn’t catch that"');
-    // Tapping the mic yourself and saying nothing still explains what happened.
+    assert.equal(missed, 0, 'no "I didn’t catch that"');
+    // Tapping the mic yourself and saying nothing still says what happened
+    // (out loud, not as an error that would end a voice conversation).
     voice.listen();
     made.at(-1).onerror({ error: 'no-speech' });
     made.at(-1).stop();
-    assert.equal(errors.length, 1);
+    assert.equal(missed, 1);
+    assert.deepEqual(errors, []);
+  });
+});
+
+test('Robi says "didn’t catch that" when he heard something but got no usable words', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await withFakeRecogniser(async (createVoiceIO, made) => {
+    const finals = [];
+    let missed = 0;
+    const voice = createVoiceIO({ lang: 'en', onFinal: (text) => finals.push(text), onNothingHeard: () => missed++ });
+
+    // In a voice conversation: a sound, but no words.
+    voice.listen({ quietIfSilent: true });
+    made.at(-1).onsoundstart();
+    made.at(-1).onerror({ error: 'no-speech' });
+    made.at(-1).stop();
+    assert.equal(missed, 1);
+
+    // Words the recogniser barely trusts are not sent.
+    voice.listen();
+    made.at(-1).onresult({
+      resultIndex: 0,
+      results: [Object.assign([{ transcript: 'uh blah', confidence: 0.05 }], { isFinal: true })],
+    });
+    made.at(-1).stop();
+    assert.equal(missed, 2);
+    assert.deepEqual(finals, []);
+
+    // A browser that reports no confidence (0) is trusted.
+    voice.listen();
+    made.at(-1).onresult({
+      resultIndex: 0,
+      results: [Object.assign([{ transcript: 'hello', confidence: 0 }], { isFinal: true })],
+    });
+    made.at(-1).stop();
+    assert.deepEqual(finals, ['Hello']);
+    assert.equal(missed, 2);
+  });
+});
+
+test('Robi stays quiet when the person stops the mic themselves', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await withFakeRecogniser(async (createVoiceIO, made) => {
+    let missed = 0;
+    const voice = createVoiceIO({ lang: 'en', onNothingHeard: () => missed++ });
+    // Mic tapped closed before saying anything.
+    voice.listen();
+    voice.stopListening();
+    assert.equal(missed, 0);
+    // End (or Escape, or the Text switch) throws the listen away, even after a sound.
+    voice.listen();
+    made.at(-1).onsoundstart();
+    voice.cancelListening();
+    assert.equal(missed, 0);
   });
 });

@@ -53,6 +53,8 @@ import { supabase } from '../core/supabase.js';
 import { callDrQuack, transcribeSpeech } from './dr-quack-client.js';
 import { DR_QUACK_MOODS, pokeAvatar, setAvatarVoiceState } from './dr-quack-avatar.js';
 import { createToothOrb } from './dr-quack-orb.js';
+import { createListenFx } from './dr-quack-listen-fx.js';
+import { coverPage, uncoverPage, watchDeparture } from './dr-quack-page-move.js';
 import { createPatientMode } from './dr-quack-patient.js';
 import { renderReply } from './dr-quack-format.js';
 import { prepareWordReveal } from './dr-quack-reveal.js';
@@ -113,6 +115,10 @@ const LIVE_REARM_MS = 450;
 const LIVE_MAX_REARM_MS = 8000;
 // Voice errors in a row before the conversation gives up and says why.
 const MAX_LIVE_FAILURES = 3;
+// Said out loud when the mic closes with nothing usable (the panel may be closed).
+const NOT_CAUGHT_LINE = 'Sorry, I didn’t catch that. Could you say it again?';
+// "Didn't catch that" in a row before Robi stops saying it and just keeps listening.
+const MAX_SPOKEN_MISSES = 2;
 // How long the celebration plays before Robi settles back to idle.
 const CELEBRATE_SETTLE_MS = 3600;
 // "Heads up" is a moment's warning, not a state: it clears by itself (or on the next message).
@@ -355,7 +361,8 @@ export function mountDrQuack() {
   composerActions.append(mic, send);
   const composerTools = node('div', 'dq-composer-tools');
   composerTools.append(ioBar, composerActions);
-  composer.append(input, composerTools);
+  // The listening light round the field (shown only while the mic is open).
+  composer.append(createListenFx(document), input, composerTools);
   // The whole field box reads as the text field: a click on its padding or
   // the toolbar's empty space puts the caret in the input.
   composer.addEventListener('mousedown', (e) => {
@@ -426,6 +433,8 @@ export function mountDrQuack() {
   let liveRearmMs = LIVE_REARM_MS;
   let liveListenAt = 0;
   let liveFailures = 0;
+  // "Didn't catch that" said in a row; anything heard resets it.
+  let missStreak = 0;
   // True while a heard message is being tidied up before it is sent.
   let sendingHeard = false;
   // The answer being worked on (0 when none). Stopping it moves this on, so a
@@ -585,6 +594,7 @@ export function mountDrQuack() {
     voiceLive = next;
     writeVoiceLive(next);
     liveFailures = 0;
+    missStreak = 0;
     liveRearmMs = LIVE_REARM_MS;
     liveListenAt = 0;
     clearTimeout(liveRearmTimer);
@@ -767,8 +777,10 @@ export function mountDrQuack() {
     onFinal(text) {
       input.value = '';
       liveFailures = 0;
+      missStreak = 0;
       sendHeard(text);
     },
+    onNothingHeard: () => sayNotCaught(),
     onState: (state) => syncVoiceUi(state),
     onError(message) {
       voiceError = message;
@@ -782,6 +794,27 @@ export function mountDrQuack() {
       syncVoiceUi();
     },
   });
+
+  /**
+   * The mic closed with nothing usable: Robi says so out loud as well as in
+   * the chat, because people often close the panel and only listen. A voice
+   * conversation then listens again once he has said it. A room that keeps
+   * making noise he can't make out isn't answered every time: after a couple
+   * in a row he just keeps listening.
+   */
+  function sayNotCaught() {
+    if (leaving || !mode) return;
+    input.value = '';
+    voiceError = '';
+    missStreak += 1;
+    if (missStreak > MAX_SPOKEN_MISSES) {
+      syncVoiceUi();
+      return;
+    }
+    addMessage('bot', NOT_CAUGHT_LINE, null, { quiet: true, record: false });
+    if (speechSupport.tts && !muted) speakReply(NOT_CAUGHT_LINE, { force: true });
+    syncVoiceUi();
+  }
 
   /** Sends what the person said: dentist names spelled right first ("dr kasal me" is Dr. Casalme). */
   async function sendHeard(text) {
@@ -1366,7 +1399,11 @@ export function mountDrQuack() {
     return { kind: 'section', label: sectionLabel(el) || section.query || 'that section' };
   }
 
-  /** Says "Opening …", hands the conversation to the next page, then goes there. */
+  /**
+   * Says "Opening …", hands the conversation to the next page, then goes
+   * there: his light spreads out from him over the page first, and the next
+   * page opens under it (dr-quack-page-move.js).
+   */
   function leave(target, departure, go) {
     leaving = true;
     syncSend();
@@ -1378,15 +1415,31 @@ export function mountDrQuack() {
       transcript: context.transcript.slice(-MAX_CARRIED_MESSAGES),
       target,
     });
+    const coverMs = coverPage({
+      from: robiSpot(),
+      chat: !docked && !panel.hidden ? panel.getBoundingClientRect() : null,
+      label: departure,
+    });
     setTimeout(() => {
       try {
         go();
+        watchDeparture();
       } catch {
         leaving = false;
+        uncoverPage();
         syncSend();
       }
-    }, NAV_DELAY_MS);
+    }, Math.max(NAV_DELAY_MS, coverMs));
     return departure;
+  }
+
+  /** Where Robi is on screen: his face in the chat's header, or the launcher. */
+  function robiSpot() {
+    for (const el of [headAvatar, fabMark]) {
+      const box = el.getBoundingClientRect();
+      if (box.width && box.height) return box;
+    }
+    return null;
   }
 
   const pageUrl = (path) => new URL(path, document.baseURI).href;
@@ -2120,6 +2173,8 @@ export function mountDrQuack() {
       return;
     }
     voiceError = '';
+    // A tap is a fresh try: "didn't catch that" may be said again.
+    missStreak = 0;
     // One recogniser at a time: hands-free waits while the mic button listens.
     wake.pause();
     interrupt?.stop();

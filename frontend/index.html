@@ -35,9 +35,12 @@
     <link rel="stylesheet" href="assets/css/layout.css" />
     <link rel="stylesheet" href="assets/css/components.css" />
     <link rel="stylesheet" href="assets/css/pages/home.css" />
+    <!-- Robi moved the person here: his light covers the first frame, then draws back (base.css "Robi page move"). -->
+    <script src="assets/js/core/robi-arrival.js"></script>
     <!-- Intro gate: arm the cinematic hero sequence before first paint unless
-         reduced motion is active or the visitor jumped directly to a section
-         anchor (?nointro skips it; ?intro forces it). -->
+         reduced motion is active, the visitor jumped directly to a section
+         anchor, or Robi just brought them here and his light is drawing back
+         (?nointro skips it; ?intro forces it). -->
     <script>
       (function () {
         try {
@@ -45,6 +48,7 @@
           var noIntro = /[?&]nointro(=|&|$)/.test(location.search);
           var forced = /[?&]intro(=|&|$)/.test(location.search);
           if (noIntro) return;
+          if (!forced && root.classList.contains('dq-warp-in')) return;
           if (!forced && location.hash) return;
           if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
           root.classList.add('is-intro');
