@@ -368,7 +368,6 @@ export const STAFF_VIEW_LABELS: Readonly<Record<string, string>> = Object.freeze
   bills: 'Bills',
   stock: 'Stock',
   analytics: 'Analytics',
-  'dr-quack': 'Robi',
 });
 
 /**
@@ -378,7 +377,7 @@ export const STAFF_VIEW_LABELS: Readonly<Record<string, string>> = Object.freeze
 export const OPEN_DASHBOARD_VIEW_TOOL: LlmToolSpec = {
   name: 'open_dashboard_view',
   description:
-    'Switch the admin\'s screen to a dashboard view. Use ONLY when they ask to go to, open, show or switch to a view or page ("go to stock", "open the bills page", "take me to inquiries"). Views: overview (Today), appointments, patients, inquiries, revenue, bills, stock, analytics, dr-quack.',
+    'Switch the admin\'s screen to a dashboard view. Use ONLY when they ask to go to, open, show or switch to a view or page ("go to stock", "open the bills page", "take me to inquiries"). Views: overview (Today), appointments, patients, inquiries, revenue, bills, stock, analytics.',
   parameters: {
     type: 'object',
     properties: {

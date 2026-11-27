@@ -94,24 +94,43 @@ function questionForRobi(heard) {
   return m ? m[1].trim().replace(/^./, (c) => c.toUpperCase()) : null;
 }
 
+/** True when `phrase` (normalised words) is said, word for word, somewhere in `spoken`. */
+const saysPhrase = (phrase, spoken) => ` ${words(spoken).join(' ')} `.includes(` ${phrase} `);
+
 /**
  * What an interruption heard while Robi talks asks for: { kind: 'stop' |
  * 'cancel' | 'wait' | 'end' | 'bye' | 'text' | 'mute' }, { kind: 'ask', text } for a new
  * question addressed to him, or null (his own echo, or anything else).
- * The words before a command may be his echo ("…reaches the nerve. Stop").
+ *
+ * His voice comes back through the speakers, so a long answer arrives as a
+ * long stretch of his own words with the person's "stop" somewhere in it
+ * ("…the dashboard pages stop Today Appointments…"): the words before and
+ * after a command may be his echo. The command itself must not be his: "Stop
+ * by the front desk" said by him is not the person telling him to stop.
  */
 export function matchInterrupt(heard, spoken = '') {
   const said = words(heard);
-  // Robi saying "stop" himself is not the person telling him to.
-  if (!said.length || isEcho(heard, spoken)) return null;
-  for (let take = Math.min(4, said.length); take >= 1; take--) {
-    const tail = said.slice(-take).join(' ');
-    const head = said.slice(0, -take).join(' ');
-    const control = parseControlCommand(tail);
-    if (!control || !INTERRUPT_KINDS.has(control.kind)) continue;
-    if (head && !isEcho(head, spoken)) continue;
-    return control;
+  if (!said.length) return null;
+  const echo = (part) => !part.length || isEcho(part.join(' '), spoken);
+  // The newest command first, the longest wording at each place ("stop listening" over "stop").
+  for (let end = said.length; end >= 1; end--) {
+    for (let take = Math.min(4, end); take >= 1; take--) {
+      const start = end - take;
+      const phrase = said.slice(start, end).join(' ');
+      const control = parseControlCommand(phrase);
+      if (!control || !INTERRUPT_KINDS.has(control.kind)) continue;
+      // His own words, with the word heard either side of them where there is one.
+      const before = said[start - 1];
+      const after = said[end];
+      const his =
+        before || after
+          ? (before && saysPhrase(`${before} ${phrase}`, spoken)) || (after && saysPhrase(`${phrase} ${after}`, spoken))
+          : saysPhrase(phrase, spoken);
+      if (his) continue;
+      if (echo(said.slice(0, start)) && echo(said.slice(end))) return control;
+    }
   }
+  if (isEcho(heard, spoken)) return null;
   const question = questionForRobi(heard);
   if (question) return { kind: 'ask', text: question };
   return null;
@@ -176,6 +195,8 @@ export function createInterruptListener({ lang, getSpoken = () => '', onCommand 
     rec.maxAlternatives = 1;
     recognition = rec;
     let actTimer = 0;
+    // The control already waiting to act ('' when none).
+    let pending = '';
 
     const act = (command) => {
       if (recognition !== rec) return;
@@ -190,14 +211,24 @@ export function createInterruptListener({ lang, getSpoken = () => '', onCommand 
       const latest = event.results[event.results.length - 1];
       const heard = latest?.[0]?.transcript || '';
       const command = matchInterrupt(heard, getSpoken());
-      clearTimeout(actTimer);
-      if (!command) return;
+      if (!command) {
+        clearTimeout(actTimer);
+        pending = '';
+        return;
+      }
       if (command.kind === 'ask') {
+        clearTimeout(actTimer);
+        pending = '';
         // A question is sent once they stop talking.
         if (latest.isFinal) act(command);
         else actTimer = setTimeout(() => act(command), ASK_PAUSE_MS);
         return;
       }
+      // His voice keeps adding words after the person's "stop": that never
+      // holds the stop back. It acts on time, or at once when the stretch ends.
+      if (pending === command.kind && !latest.isFinal) return;
+      clearTimeout(actTimer);
+      pending = command.kind;
       actTimer = setTimeout(() => act(command), latest.isFinal ? 0 : COMMAND_PAUSE_MS);
     };
     rec.onerror = (event) => {

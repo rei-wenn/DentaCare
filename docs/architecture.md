@@ -207,10 +207,18 @@ Postgres RLS: assistant_conversations / assistant_messages scoped to
   applies, but the server re-resolves the role on every request and RLS
   checks every query.
 - **Staff dashboard.** `admin.js` calls `attachStaffWorkspace()` to lend
-  Robi its live data (offline answers) and the Robi view, where the same
-  panel docks in place. Robi has no button in the top bar: on Today he lives
-  in his own card, and every other view shows the floating launcher in the
-  corner, as on the public pages (`setLauncherHidden`).
+  Robi its live data (offline answers). Robi has no button or view in the
+  top bar: on Today he lives in his own card, and every other view shows the
+  floating launcher orb in the corner, as on the public pages
+  (`setLauncherHidden`).
+- **Called by name.** "Hi Robi" opens the chat and answers out loud, as on
+  the front desk, on every dashboard view but Today. There (`answersInPlace`)
+  the voice conversation plays out in the Robi card, the chat left closed:
+  it shows what was heard, then what Robi says, word by word as he speaks
+  (`onCaption`, `onLiveChange`), and the card's mic starts or ends it. The
+  conversation is in the chat too (the card's chat button opens it, where
+  plans wait for Approve), and moving to another view carries it on in the
+  chat there. "Hi Robi" on its own is a hello, never a command to press a button.
 - **Opening it from a page.** Dispatch `dentacare:open-dr-quack` with an
   optional `detail.prompt`; mark the button `data-dr-quack-open`.
 - **Text or voice.** A Text / Voice switch above the composer picks how to

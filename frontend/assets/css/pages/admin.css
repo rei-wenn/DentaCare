@@ -2817,6 +2817,46 @@ body.staff-app textarea {
   text-decoration-color: rgba(255, 255, 255, 0.5);
   text-underline-offset: 4px;
 }
+/* Robi answering in the card: what was heard, then what he says, word by
+   word. Same place and size as the suggested question it replaces; the
+   newest words stay at the bottom and older lines fade out at the top. */
+.quack-card-caption {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100%;
+  max-width: 28ch;
+  max-height: calc(1.4em * 5);
+  margin: 0 0 auto;
+  overflow: hidden;
+  color: #FFFFFF;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
+}
+.quack-card-caption-text {
+  flex: none;
+}
+.quack-card-caption.is-long {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 1.4em);
+  mask-image: linear-gradient(to bottom, transparent, #000 1.4em);
+}
+.quack-card-caption[data-who="user"],
+.quack-card-caption[data-who=""] {
+  color: #CDEFF2;
+  font-style: italic;
+  font-weight: 500;
+}
+/* The mic turns into End while the conversation is on. */
+.quack-icon-end,
+.quack-card.is-live .quack-icon-talk {
+  display: none;
+}
+.quack-card.is-live .quack-icon-end {
+  display: block;
+}
 .quack-card-actions {
   display: flex;
   align-items: center;

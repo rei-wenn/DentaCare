@@ -174,7 +174,6 @@ export const STAFF_VIEWS = [
   { key: 'bills', label: 'Bills', aliases: ['bills', 'billing', 'invoices', 'payments', 'unpaid bills'] },
   { key: 'stock', label: 'Stock', aliases: ['stock', 'stocks', 'inventory', 'supplies'] },
   { key: 'analytics', label: 'Analytics', aliases: ['analytics', 'reports', 'insights', 'charts', 'stats', 'statistics', 'trends'] },
-  { key: 'dr-quack', label: 'Robi', aliases: ['robi', 'assistant', 'ai assistant', 'copilot', 'robi workspace'] },
 ];
 
 export const STAFF_VIEW_KEYS = STAFF_VIEWS.map((v) => v.key);

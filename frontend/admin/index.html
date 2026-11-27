@@ -51,7 +51,6 @@
             <button type="button" class="desk-link" data-view="bills" aria-controls="view-bills">Bills</button>
             <button type="button" class="desk-link" data-view="stock" aria-controls="view-stock">Stock<span class="desk-badge" id="navStockCount" hidden></span></button>
             <button type="button" class="desk-link" data-view="analytics" aria-controls="view-analytics">Analytics</button>
-            <button type="button" class="desk-link" data-view="dr-quack" aria-controls="view-dr-quack">Robi</button>
           </nav>
           <div class="desk-tools">
             <label class="desk-search">
@@ -167,7 +166,8 @@
                 </ol>
               </section>
 
-              <!-- Robi, one tap away: a suggested question, chat or voice -->
+              <!-- Robi, one tap away: a suggested question, chat or voice. Called by
+                   name ("Hi Robi") or with the mic here, Robi answers in this card. -->
               <section class="desk-card quack-card" aria-labelledby="quackCardTitle">
                 <div class="quack-card-head">
                   <h3 id="quackCardTitle">Robi</h3>
@@ -175,9 +175,11 @@
                 </div>
                 <div class="quack-orb"><span class="quack-orb-face" id="quackCardOrb"></span></div>
                 <button type="button" class="quack-card-prompt" id="quackCardPrompt" data-dr-quack-open>Show me today's schedule and who hasn't confirmed yet.</button>
+                <!-- In a voice conversation: what was heard, then what Robi says, word by word -->
+                <p class="quack-card-caption" id="quackCardCaption" hidden><span class="quack-card-caption-text" id="quackCardCaptionText"></span></p>
                 <div class="quack-card-actions">
                   <button type="button" class="quack-card-btn" id="quackCardChat" title="Open the chat" data-dr-quack-open><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" /></svg><span class="sr-only">Open the chat</span></button>
-                  <button type="button" class="quack-card-btn quack-card-btn--main" id="quackCardVoice" title="Talk to Robi" data-dr-quack-open><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg><span class="sr-only">Talk to Robi</span></button>
+                  <button type="button" class="quack-card-btn quack-card-btn--main" id="quackCardVoice" title="Talk to Robi"><svg class="quack-icon-talk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg><svg class="quack-icon-end" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" /></svg><span class="sr-only" id="quackCardVoiceLabel">Talk to Robi</span></button>
                   <button type="button" class="quack-card-btn" id="quackCardNext" title="Suggest another question"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36" /><polyline points="21 3 21 9 15 9" /></svg><span class="sr-only">Suggest another question</span></button>
                 </div>
               </section>
@@ -591,18 +593,6 @@
               <h2 id="inquiriesTitle">Inquiries</h2>
             </div>
             <div class="x-list" id="inqList"></div>
-          </section>
-
-          <!-- Robi full view -->
-          <section class="admin-view" id="view-dr-quack" aria-labelledby="drQuackTitle" hidden>
-            <div class="view-head">
-              <h2 id="drQuackTitle">Robi</h2>
-              <p class="view-sub">Clinic operations assistant</p>
-            </div>
-            <section class="card card--pad">
-              <!-- The site-wide Robi panel docks here while this view is open. -->
-              <div id="drQuackFullHost"></div>
-            </section>
           </section>
         </div>
       </div>

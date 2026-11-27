@@ -1390,27 +1390,87 @@ const QUACK_SUGGESTIONS = [
 ];
 let quackSuggestion = 0;
 
+/**
+ * The Today card is where Robi answers on this view: called by name ("Hi
+ * Robi") or with the card's mic, the conversation plays out here, the chat
+ * left closed. What was heard, then what Robi says, shows in place of the
+ * suggested question, word by word as he speaks.
+ */
 function wireQuackCard() {
   if (!quackApi || !$('quackCardPrompt')) return;
   const prompt = $('quackCardPrompt');
   const state = $('quackCardState');
+  const caption = $('quackCardCaption');
+  const captionText = $('quackCardCaptionText');
+  const voiceBtn = $('quackCardVoice');
+  const voiceLabel = $('quackCardVoiceLabel');
+  const next = $('quackCardNext');
   quackApi.mountOrb($('quackCardOrb'));
   const card = prompt.closest('.quack-card');
-  quackApi.onVoiceChange?.((voice) => {
-    if (card) card.dataset.voice = voice || '';
-    if (state) state.textContent = voice === 'listening' ? 'Listening…' : voice === 'speaking' ? 'Speaking…' : 'Ready to help';
+  const now = { live: false, voice: '', mood: 'idle', line: null };
+
+  const render = () => {
+    if (card) {
+      card.dataset.voice = now.voice || '';
+      card.classList.toggle('is-live', now.live);
+    }
+    const thinking = now.mood === 'thinking' || now.mood === 'working';
+    if (state) {
+      state.textContent =
+        now.voice === 'listening'
+          ? 'Listening…'
+          : now.voice === 'speaking'
+          ? 'Speaking…'
+          : thinking
+          ? 'Thinking…'
+          : now.live
+          ? 'Voice chat on'
+          : 'Ready to help';
+    }
+    prompt.hidden = now.live;
+    if (next) next.hidden = now.live;
+    if (caption && captionText) {
+      caption.hidden = !now.live;
+      const line = now.line;
+      captionText.textContent = line ? (line.who === 'user' ? `“${line.text}”` : line.text) : 'I’m listening. Ask me anything.';
+      caption.dataset.who = line?.who || '';
+      // The newest words sit at the bottom; the top fades once older ones scroll away.
+      caption.classList.toggle('is-long', captionText.offsetHeight > caption.clientHeight + 1);
+    }
+    const label = now.live ? 'End the voice chat' : 'Talk to Robi';
+    if (voiceBtn) voiceBtn.title = label;
+    if (voiceLabel) voiceLabel.textContent = label;
+  };
+
+  quackApi.onLiveChange?.((live) => {
+    now.live = !!live;
+    render();
   });
+  quackApi.onVoiceChange?.((voice) => {
+    now.voice = voice || '';
+    render();
+  });
+  quackApi.onMoodChange?.((mood) => {
+    now.mood = mood || 'idle';
+    render();
+  });
+  quackApi.onCaption?.((line) => {
+    now.line = line;
+    render();
+  });
+
   prompt.addEventListener('click', () => quackApi.ask(prompt.textContent));
-  $('quackCardChat')?.addEventListener('click', () => quackApi.openIn('text'));
-  $('quackCardVoice')?.addEventListener('click', () => quackApi.openIn('voice'));
-  $('quackCardNext')?.addEventListener('click', () => {
+  // Mid-conversation the chat opens with the voice still on (the whole reply, and Approve, are there).
+  $('quackCardChat')?.addEventListener('click', () => quackApi.openIn(now.live ? 'voice' : 'text'));
+  voiceBtn?.addEventListener('click', () => (now.live ? quackApi.endTalk() : quackApi.talk()));
+  next?.addEventListener('click', () => {
     quackSuggestion = (quackSuggestion + 1) % QUACK_SUGGESTIONS.length;
     prompt.textContent = QUACK_SUGGESTIONS[quackSuggestion];
   });
 }
 
 // ---------- Top bar badges & view switching ----------
-const VIEWS = ['overview', 'analytics', 'revenue', 'appointments', 'patients', 'bills', 'stock', 'inquiries', 'dr-quack'];
+const VIEWS = ['overview', 'analytics', 'revenue', 'appointments', 'patients', 'bills', 'stock', 'inquiries'];
 
 function setNavBadge(id, count) {
   const node = $(id);
@@ -1466,9 +1526,8 @@ function showView(name) {
     // Keep the path: the page's <base href="../"> would resolve a bare "#name" to the site root.
     history.replaceState(null, '', location.pathname + location.search + '#' + name);
   }
-  // The Robi view hosts the same assistant panel, docked.
-  quackApi?.dockInto(name === 'dr-quack' ? $('drQuackFullHost') : null);
-  // Today has Robi's own card; every other view gets the floating launcher, as on the public pages.
+  // Today has Robi's own card; every other view gets the floating orb, as on the public pages.
+  // Called by name ("Hi Robi"), Robi answers on whichever of the two is showing.
   quackApi?.setLauncherHidden(name === 'overview');
 }
 
@@ -1746,9 +1805,8 @@ function wireControls() {
     });
   }
 
-  // Robi is mounted site-wide; the dashboard lends it live data and a dock.
+  // Robi is mounted site-wide; the dashboard lends it live data.
   quackApi = attachStaffWorkspace({ getStore: getAdminStore, onNavigate: showView, onRefresh: refreshAll });
-  if (!$('view-dr-quack')?.hidden) quackApi.dockInto($('drQuackFullHost'));
   quackApi.setLauncherHidden($('view-overview')?.hidden === false);
   wireQuackCard();
 

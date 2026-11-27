@@ -244,3 +244,19 @@ test('"stop" over Robi’s voice cuts in; his own words coming back never do', (
   assert.ok(isEcho('braces move crooked teeth', speaking));
   assert.ok(!isEcho('what about saturday', speaking));
 });
+
+test('"stop" cuts in on a long staff answer, even buried in his own echo', () => {
+  const briefing =
+    'I can read the clinic and move you between the dashboard pages: Today, Appointments, Patients, Inquiries, Revenue, Bills, Stock and Analytics.';
+  // A long stretch of his own words, then the person's "stop": most of it is echo.
+  assert.deepEqual(matchInterrupt('the clinic and move you between the dashboard pages stop', briefing), { kind: 'stop' });
+  // His voice carries on after it, into the same stretch.
+  assert.deepEqual(matchInterrupt('move you between the dashboard pages stop today appointments patients', briefing), { kind: 'stop' });
+  assert.deepEqual(matchInterrupt('dashboard pages robi stop', briefing), { kind: 'stop' });
+  assert.deepEqual(matchInterrupt('appointments patients stop talking', briefing), { kind: 'stop' });
+  assert.deepEqual(matchInterrupt('revenue bills stop listening', briefing), { kind: 'end' });
+  // Only his own words: nothing to do.
+  assert.equal(matchInterrupt('the clinic and move you between the dashboard pages', briefing), null);
+  // The person's own sentence that merely has "stop" in it is not a command.
+  assert.equal(matchInterrupt('how do i stop the low stock alerts', briefing), null);
+});

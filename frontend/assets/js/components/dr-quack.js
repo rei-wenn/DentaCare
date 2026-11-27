@@ -386,6 +386,10 @@ export function mountDrQuack() {
   let activeStreamTurn = null;
   const moodListeners = new Set();
   const voiceListeners = new Set();
+  // The line the Today card shows while Robi answers there: { who: 'user' | 'bot', text } or null.
+  let caption = null;
+  const captionListeners = new Set();
+  const liveListeners = new Set();
   const workspace = { getStore: null, onNavigate: null, onRefresh: null };
 
   // Voice state. `ioMode` is the user's choice; `speechOverride` is the
@@ -571,7 +575,36 @@ export function mountDrQuack() {
     liveListenAt = 0;
     clearTimeout(liveRearmTimer);
     if (!next) voice.cancelListening();
+    // A new conversation starts with a clean line in the card.
+    if (next) setCaption('', '');
     syncVoiceUi();
+    liveListeners.forEach((fn) => fn(voiceLive));
+  }
+
+  /**
+   * Staff mode on a page that shows Robi itself (the dashboard's Today card,
+   * where the launcher is hidden): called by name, he answers in that card and
+   * the chat stays closed. Everywhere else, for everyone, the chat opens, as
+   * on the front desk.
+   */
+  const answersInPlace = () => mode?.key === 'staff' && launcherHidden && !docked;
+
+  /** Sets the line a page's own Robi card shows ('' clears it). */
+  function setCaption(who, text) {
+    const clean = String(text || '').replace(/\s+/g, ' ').trim();
+    const next = clean ? { who: who === 'user' ? 'user' : 'bot', text: clean } : null;
+    if (next?.who === caption?.who && next?.text === caption?.text) return;
+    caption = next;
+    captionListeners.forEach((fn) => fn(caption));
+  }
+
+  /** What has been said of `spoken` once `fraction` of it is out, to the end of the word being said. */
+  function spokenSoFar(spoken, fraction) {
+    const text = String(spoken || '');
+    const at = Math.round(Math.max(0, Math.min(1, Number(fraction) || 0)) * text.length);
+    if (at >= text.length) return text;
+    const end = text.indexOf(' ', at);
+    return end < 0 ? text : text.slice(0, end);
   }
 
   /**
@@ -645,7 +678,8 @@ export function mountDrQuack() {
   function fabSubCopy() {
     if (voiceLive) {
       if (currentVoice === 'speaking') return 'Talking';
-      return currentVoice === 'listening' ? 'Listening' : 'Voice chat on';
+      if (currentVoice === 'listening') return 'Listening';
+      return isBusy ? 'Thinking' : 'Voice chat on';
     }
     return wakeOn ? 'Say “Hi Robi”' : mode?.copy.fabSub || '';
   }
@@ -662,13 +696,16 @@ export function mountDrQuack() {
     syncWake();
   }
 
-  /** "Hi Robi" was said: open the chat and answer out loud. */
+  /**
+   * "Hi Robi" was said: open the chat and answer out loud, as on the front
+   * desk. On the dashboard's Today view he answers in his card instead (answersInPlace).
+   */
   async function answerCall(text) {
     if (!mode || isBusy || leaving) {
       syncWake();
       return;
     }
-    if (!docked && !isOpen()) {
+    if (!docked && !isOpen() && !answersInPlace()) {
       pokeAvatar(fabMark);
       setOpen(true);
     }
@@ -710,6 +747,7 @@ export function mountDrQuack() {
     },
     onInterim(text) {
       if (voice.listening || !text) input.value = text;
+      if (voice.listening && text) setCaption('user', text);
       syncSend();
     },
     onFinal(text) {
@@ -798,15 +836,24 @@ export function mountDrQuack() {
     const gen = speechGen;
     // Kept for the interrupt listener: Robi's own words coming back are not the person.
     recentSpeech = `${recentSpeech} ${toSpeakable(text)}`.slice(-1500);
+    // The card's line keeps up with the voice, word by word.
+    let captioned = false;
+    const progress = (fraction, spoken) => {
+      captioned = true;
+      setCaption('bot', spokenSoFar(spoken, fraction));
+      onProgress?.(fraction, spoken);
+    };
     speechChain = speechChain
       .then(() => {
         if (gen !== speechGen) return null;
         // A live mic never stays open while Robi talks: it would hear him.
         if (voice.listening) voice.cancelListening();
-        return voice.speak(text, voiceStyle(), { onStart, onProgress });
+        return voice.speak(text, voiceStyle(), { onStart, onProgress: progress });
       })
       .catch(() => null)
       .finally(() => {
+        // No word timings (or no voice after all): the whole line at once.
+        if (!captioned && gen === speechGen) setCaption('bot', toSpeakable(text));
         onStart?.();
         onEnd?.();
       });
@@ -1056,6 +1103,7 @@ export function mountDrQuack() {
       }
       renderSuggestions(bubble, suggestions);
       scrollToEnd();
+      if (text) setCaption('bot', toSpeakable(text));
       return bubble;
     }
     if (activeStreamTurn) activeStreamTurn.discard();
@@ -1102,6 +1150,8 @@ export function mountDrQuack() {
         speakReply(spoken, revealAsSpoken(turn, bubble));
         return bubble;
       }
+      // Not read aloud: the card shows it whole.
+      if (text) setCaption('bot', toSpeakable(text));
     }
 
     messages.append(turn);
@@ -1509,6 +1559,8 @@ export function mountDrQuack() {
    * here. Returns the reply, or null when the assistant should answer.
    */
   async function handleScreenRequest(text) {
+    // "Hi Robi" is a hello, never a command: it must not press a button that says "Robi".
+    if (isCallToRobi(text)) return null;
     // "Open the braces details", "show me the dentists", "close it": done on the page itself.
     // Staff pages: "adjust lidocaine", "show low stock", "search patients for maria".
     const action = parseSiteAction(text, {
@@ -1795,6 +1847,7 @@ export function mountDrQuack() {
       input.value = '';
       settleWelcome();
       addMessage('user', clean, null, { record: false });
+      setCaption('user', clean);
       runControl(control, { source: 'message' });
       syncSend();
       return;
@@ -1816,6 +1869,7 @@ export function mountDrQuack() {
     syncSend();
 
     addMessage('user', clean);
+    setCaption('user', clean);
     const history = context.history.slice(-MAX_HISTORY_TURNS);
     const activeContext = context;
     activeContext.history.push({ role: 'user', content: clean });
@@ -1919,8 +1973,12 @@ export function mountDrQuack() {
 
   /** Hides the floating launcher where the page shows Robi itself; the panel still opens from there. */
   function setLauncherHidden(hidden) {
+    const leavingCard = launcherHidden && !hidden;
     launcherHidden = Boolean(hidden);
     syncLauncher();
+    // A voice conversation in the Today card that moves to another view ("go to
+    // stock") carries on in the chat there, as on every other page.
+    if (leavingCard && voiceLive && mode?.key === 'staff' && !docked && !isOpen()) setOpen(true);
   }
 
   fab.addEventListener('click', () => {
@@ -2116,9 +2174,45 @@ export function mountDrQuack() {
       setIoMode(next);
       if (ioMode === 'voice') setVoiceLive(true);
     },
+    /**
+     * Starts a voice conversation that plays out in the Today card, the chat left as
+     * it is: Robi greets, then listens. Without a mic to listen with, the chat
+     * opens in voice mode instead.
+     */
+    startVoice() {
+      if (!speechSupport.stt) {
+        setIoMode('voice');
+        setOpen(true);
+        return;
+      }
+      if (!wakeOn && micState !== 'denied') setWakeOn(true);
+      setIoMode('voice', { greet: true });
+      setVoiceLive(true);
+    },
+    /** Ends the voice conversation (the End button, without the panel). */
+    endVoice() {
+      setVoiceLive(false);
+      stopSpeech();
+    },
     /** True while a voice conversation is on (it ends only when the person ends it). */
     get voiceLive() {
       return voiceLive;
+    },
+    /** Fires with true / false as a voice conversation starts and ends. */
+    onLiveChange(fn) {
+      liveListeners.add(fn);
+      fn(voiceLive);
+      return () => liveListeners.delete(fn);
+    },
+    /**
+     * Fires with the line the Today card shows while Robi answers with the chat
+     * closed: { who: 'user', text } as the person talks, { who: 'bot', text }
+     * as he answers (word by word while he speaks), or null.
+     */
+    onCaption(fn) {
+      captionListeners.add(fn);
+      fn(caption);
+      return () => captionListeners.delete(fn);
     },
     get inputMode() {
       return ioMode;
@@ -2202,6 +2296,14 @@ export function attachStaffWorkspace({
       dq.setInputMode(mode);
       dq.open();
     },
+    /** Talk to Robi with the chat closed: he answers in the Today card. */
+    talk: () => dq.startVoice(),
+    /** End that voice conversation. */
+    endTalk: () => dq.endVoice(),
+    /** Fires with true / false as a voice conversation starts and ends. */
+    onLiveChange: (fn) => dq.onLiveChange(fn),
+    /** Fires with what the Today card shows: { who: 'user' | 'bot', text } or null. */
+    onCaption: (fn) => dq.onCaption(fn),
     /** Open the panel and ask a question as if the staff member typed it. */
     ask: (prompt) => {
       dq.setInputMode('text');

@@ -139,13 +139,14 @@ export function toSpeechText(input: unknown, maxChars = MAX_SPEECH_CHARS): strin
 }
 
 /**
- * Robi doesn't quack. Saved conversations from when the assistant was called
- * Dr. Quack can still hold a "Quack!" the model may copy, so strip a
- * standalone one while keeping a name like "Dr. Quack".
+ * Robi doesn't quack, and his name is Robi. Saved conversations from when the
+ * assistant had its old name can still hold that name ("I'm Dr. Quack") or a
+ * "Quack!" the model may copy: the name becomes Robi, and a standalone quack goes.
  */
 export function removeDuckNoises(text: string): string {
   return text
-    .replace(/(?<!\bDr\.?\s?)\bquack\b[!.,]*[ \t]*/gi, '')
+    .replace(/\b(?:Dr|Doctor)\.?\s?Quack\b/gi, 'Robi')
+    .replace(/\bquack\b[!.,]*[ \t]*/gi, '')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/[ \t]+$/gm, '')
     .trim();

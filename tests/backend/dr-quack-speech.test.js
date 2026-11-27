@@ -243,7 +243,12 @@ test('dr-quack never quacks: prompts forbid it, offline replies skip it, and mod
   const { removeDuckNoises } = await import('../../supabase/functions/dr-quack/voice.ts');
   assert.equal(removeDuckNoises("Hi! Quack! I'm Robi, the front desk."), "Hi! I'm Robi, the front desk.");
   assert.equal(removeDuckNoises('Take care! Quack quack!'), 'Take care!');
-  assert.equal(removeDuckNoises('Ask Robi or Dr Quack anything.'), 'Ask Robi or Dr Quack anything.');
+  // The old name, copied from a saved conversation, comes out as Robi.
+  assert.equal(
+    removeDuckNoises("I'm Dr. Quack, the staff copilot. Ask me about today's schedule."),
+    "I'm Robi, the staff copilot. Ask me about today's schedule."
+  );
+  assert.equal(removeDuckNoises('Ask Dr Quack or doctor quack anything.'), 'Ask Robi or Robi anything.');
 
   const { buildPatientSystemPrompt } = await import('../../supabase/functions/dr-quack/patient/prompt.ts');
   const { buildStaffSystemPrompt } = await import('../../supabase/functions/dr-quack/admin/prompt.ts');

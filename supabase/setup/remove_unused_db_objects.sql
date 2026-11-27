@@ -27,7 +27,7 @@ where n.nspname = 'public' and p.proname = 'confirm_appointment';
 -- ---------------------------------------------------------------------
 -- STEP 2: drop the unused confirm_appointment function.
 --
--- Nothing in the website, Dr. Quack or other database functions calls it:
+-- Nothing in the website, Robi or other database functions calls it:
 -- confirming appointments goes through admin_bulk_confirm_appointments.
 -- Logged-in users could still call it directly, so removing it also
 -- closes an unused door. Safe to run even if it is already gone.
@@ -38,7 +38,7 @@ drop function if exists public.confirm_appointment(uuid);
 -- ---------------------------------------------------------------------
 -- STEP 3: drop the old "Den" chat tables.
 --
--- The website no longer uses them: Dr. Quack replaced Den. Only the old
+-- The website no longer uses them: Robi (the AI assistant) replaced Den. Only the old
 -- den-chat Edge Function reads them, and nothing on the site calls it.
 -- This PERMANENTLY deletes the old Den chat history inside them.
 -- den_messages goes first because it points at den_conversations.
@@ -56,8 +56,8 @@ drop table if exists public.den_conversations;
 -- ---------------------------------------------------------------------
 -- DO NOT DROP these, even though they look old or empty:
 --   dentist_time_off   -> empty, but get_available_slots (booking page,
---       home page, admin, Dr. Quack), is_dentist_available and the
+--       home page, admin, Robi), is_dentist_available and the
 --       reschedule functions read it. Dropping it breaks booking.
 --   appointment_events -> history log written by the admin email Retry button.
---   ai_rate_limits     -> stops people spamming Dr. Quack.
+--   ai_rate_limits     -> stops people spamming Robi.
 -- ---------------------------------------------------------------------
