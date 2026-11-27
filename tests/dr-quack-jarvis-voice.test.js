@@ -10,6 +10,8 @@ import {
   createVoiceIO,
   jarvisTier,
   pickAssistantVoice,
+  respellForSpeech,
+  toSpeakable,
 } from '../frontend/assets/js/components/dr-quack-voice.js';
 
 const v = (name, lang, extra = {}) => ({ name, lang, voiceURI: name, localService: true, ...extra });
@@ -115,6 +117,37 @@ test('jarvis: every message uses the same British voice, never server audio, wit
   await voice.speak('Anything else?', 'briefing');
   assert.match(browser.spoken[0].voice.name, /George/, 'locked onto the first Jarvis voice');
   assert.equal(browser.spoken[0].rate, 1.06, 'staff briefings use the same delivery');
+  voice.destroy();
+});
+
+test('jarvis: "Casalme" is said "Casal-me", while the screen keeps the real spelling', async (t) => {
+  t.after(() => {
+    delete globalThis.window;
+    delete globalThis.document;
+  });
+  assert.equal(respellForSpeech('Dr. Casalme is in today.').said, 'Dr. Casal-me is in today.');
+  assert.equal(respellForSpeech('CASALME and casalme').said, 'Casal-me and Casal-me');
+  assert.equal(respellForSpeech('Casalmendoza').said, 'Casalmendoza', 'only the whole name');
+  assert.equal(toSpeakable('**Dr. Casalme** is in.'), 'Dr. Casalme is in.', 'the shown and remembered text is untouched');
+
+  // Positions in the respelled words map back to the same places in the shown words.
+  const { said, toShown } = respellForSpeech('Ask Casalme or Casalme now');
+  assert.equal(said, 'Ask Casal-me or Casal-me now');
+  assert.equal(toShown(3), 3, 'before the name');
+  assert.equal(toShown(said.indexOf(' or')), 'Ask Casalme'.length, 'end of the first name');
+  assert.equal(toShown(said.length), 'Ask Casalme or Casalme now'.length, 'the very end');
+
+  const browser = fakeBrowser(DEVICE);
+  const voice = createVoiceIO({ server: {} });
+  const progress = [];
+  const text = 'Dr. Jade Casalme is in today. Ask Dr. Casalme anything.';
+  assert.equal(await voice.speak(text, 'cheerful', { onProgress: (f) => progress.push(f) }), true);
+  assert.deepEqual(
+    browser.spoken.map((u) => u.text.trim()),
+    ['Dr. Jade Casal-me is in today.', 'Ask Dr. Casal-me anything.']
+  );
+  assert.ok(progress.every((f, i) => f <= 1 && (i === 0 || f >= progress[i - 1])), 'progress stays in step');
+  assert.equal(progress.at(-1), 1);
   voice.destroy();
 });
 

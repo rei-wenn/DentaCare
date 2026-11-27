@@ -196,6 +196,37 @@ export function wordLengthAt(text, index) {
   return m ? m[0].length : 0;
 }
 
+/**
+ * Names the speech engine says wrong, spelled the way they should sound:
+ * read as English, "Casalme" lost its last syllable ("casalm").
+ */
+export const SAY_NAMES_AS = Object.freeze({ casalme: 'Casal-me' });
+const SAY_NAMES_RE = new RegExp(`\\b(?:${Object.keys(SAY_NAMES_AS).join('|')})\\b`, 'gi');
+
+/**
+ * The words handed to the speech engine, with the names in SAY_NAMES_AS
+ * respelled. The shown text keeps the real spelling; `toShown` maps a place in
+ * the respelled words back to the same place in the original, so the words on
+ * screen still keep up with the voice.
+ */
+export function respellForSpeech(input) {
+  const text = String(input ?? '');
+  const shifts = [];
+  let extra = 0;
+  const said = text.replace(SAY_NAMES_RE, (word, at) => {
+    const say = SAY_NAMES_AS[word.toLowerCase()];
+    extra += say.length - word.length;
+    shifts.push([at + word.length + extra, extra]);
+    return say;
+  });
+  const toShown = (index) => {
+    let back = 0;
+    for (const [from, by] of shifts) if (index >= from) back = by;
+    return Math.min(Math.max(0, index - back), text.length);
+  };
+  return { said, toShown };
+}
+
 /** Long utterances get cut off in some browsers; speak sentence-sized pieces instead. */
 export function splitForSpeech(text, maxLen = 180) {
   // "Dr. De Guzman", "9 a.m. today", "e.g. braces": not the end of a sentence.
@@ -757,7 +788,9 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
         const start = Math.max(spoken.indexOf(chunk, offset), offset);
         const end = start + chunk.length;
         offset = end;
-        const utterance = new window.SpeechSynthesisUtterance(chunk);
+        // The engine hears names respelled to sound right; timings map back to the shown spelling.
+        const { said, toShown } = respellForSpeech(chunk);
+        const utterance = new window.SpeechSynthesisUtterance(said);
         if (deviceVoice) utterance.voice = deviceVoice;
         // Without a chosen voice, asking for British English still steers the engine to one.
         utterance.lang = deviceVoice?.lang || 'en-GB';
@@ -775,7 +808,7 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, serv
           if (event.name && event.name !== 'word') return;
           boundaries = true;
           clearTimeout(fallback);
-          const wordEnd = start + event.charIndex + (event.charLength || wordLengthAt(chunk, event.charIndex));
+          const wordEnd = start + toShown(event.charIndex + (event.charLength || wordLengthAt(said, event.charIndex)));
           progress(Math.min(wordEnd, end) / total);
         };
         utterance.onend = () => {
