@@ -1537,23 +1537,14 @@ button.email-status--failed:hover {
   box-shadow: 0 4px 12px -4px rgba(15, 38, 41, 0.5);
 }
 
-/* ---------- Lollipop bars ---------- */
+/* ---------- Grouped bars ---------- */
 .ichart-bar {
-  opacity: 0.55;
+  opacity: 0.92;
 }
 .ichart-bar.is-active {
-  opacity: 0.9;
+  opacity: 1;
   transform: none;
-}
-.ichart-lolli-head {
-  stroke: #FFFFFF;
-  stroke-width: 2;
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: transform var(--dur-hover) var(--ease-base);
-}
-.ichart-lolli-head.is-active {
-  transform: scale(1.35);
+  filter: brightness(1.08);
 }
 
 /* ---------- Entrance and chart draw-in ---------- */
@@ -1573,17 +1564,6 @@ button.email-status--failed:hover {
 }
 @keyframes bar-grow {
   from { transform: scaleY(0); }
-}
-:is(.is-entering, .is-charting) .ichart-lolli-head {
-  animation: head-ride 760ms var(--ease-base) both;
-  animation-delay: calc(240ms + var(--bar-i, 0) * 35ms);
-}
-@keyframes head-ride {
-  from {
-    opacity: 0;
-    transform: translateY(var(--bar-h, 0)) scale(0.4);
-  }
-  30% { opacity: 1; }
 }
 :is(.is-entering, .is-charting) .ichart-line {
   stroke-dasharray: 1;
@@ -1626,15 +1606,13 @@ button.email-status--failed:hover {
 /* ---------- Responsive ---------- */
 
 @media (prefers-reduced-motion: reduce) {
-  .gooey-pill,
-.ichart-lolli-head {
+  .gooey-pill {
     transition: none;
   }
   .live-dot::after,
   .admin-view [data-enter],
   .ichart-bar,
   .hours-bar i,
-  .ichart-lolli-head,
   .ichart-line,
   .ichart-area,
   .ichart-dot,

@@ -532,37 +532,36 @@ export function renderInteractiveTrendChart(
         });
       });
     } else {
-      // Lollipop bars: a slim stem with a round head, one per series in each slot
-      const groupW = Math.min(34, stepX * 0.7);
-      const slotW = groupW / visibleSeries.length;
-      const headR = Math.max(3, Math.min(6, slotW / 2 - 1));
+      // Grouped bars: one solid bar per series in each slot, square at the
+      // baseline and rounded on top. Zero values draw nothing.
+      const n = visibleSeries.length;
+      const gap = n > 1 ? 3 : 0;
+      const barW = Math.max(4, Math.min(22, (stepX * 0.72 - gap * (n - 1)) / n));
+      const groupW = barW * n + gap * (n - 1);
       const baseY = pad.top + plotH;
       visibleSeries.forEach((s, sIdx) => {
         labels.forEach((_, idx) => {
           const val = Number(s.values[idx] || 0);
+          if (val <= 0) return;
           const y = Math.min(yFor(val), baseY - 2);
-          const cx = xFor(idx) - groupW / 2 + slotW * (sIdx + 0.5);
-          const color = s.color || '#2C7A80';
-          const stem = svgEl('rect', {
+          const h = baseY - y;
+          const x = xFor(idx) - groupW / 2 + (barW + gap) * sIdx;
+          const r = Math.min(4, barW / 2, h);
+          const d =
+            `M ${x.toFixed(1)} ${baseY.toFixed(1)}` +
+            ` V ${(y + r).toFixed(1)}` +
+            ` Q ${x.toFixed(1)} ${y.toFixed(1)} ${(x + r).toFixed(1)} ${y.toFixed(1)}` +
+            ` H ${(x + barW - r).toFixed(1)}` +
+            ` Q ${(x + barW).toFixed(1)} ${y.toFixed(1)} ${(x + barW).toFixed(1)} ${(y + r).toFixed(1)}` +
+            ` V ${baseY.toFixed(1)} Z`;
+          const bar = svgEl('path', {
             class: 'ichart-bar',
-            x: (cx - 1.5).toFixed(1),
-            y: y.toFixed(1),
-            width: '3',
-            height: (baseY - y).toFixed(1),
-            rx: '1.5',
-            fill: color,
+            d,
+            fill: s.color || '#2C7A80',
             style: `--bar-i:${idx}`,
           });
-          const head = svgEl('circle', {
-            class: 'ichart-lolli-head',
-            cx: cx.toFixed(1),
-            cy: y.toFixed(1),
-            r: headR.toFixed(1),
-            fill: color,
-            style: `--bar-i:${idx};--bar-h:${(baseY - y).toFixed(1)}px`,
-          });
-          svg.append(stem, head);
-          barRefs[idx].push(stem, head);
+          svg.append(bar);
+          barRefs[idx].push(bar);
         });
       });
     }
