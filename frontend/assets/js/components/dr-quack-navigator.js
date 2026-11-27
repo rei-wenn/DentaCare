@@ -436,6 +436,8 @@ export function navigationFromServer(nav, role = 'guest') {
 // ---------- Reading the screen ----------
 
 const TEXT_SELECTOR = 'h1, h2, h3, h4, p, li, dt, dd, th, td, figcaption, blockquote, summary, caption, legend, label';
+/** How much of a whole staff view is read: every row of a long table fits. */
+const WHOLE_TEXT_CHARS = 4500;
 
 /** On screen: rendered, not hidden from view, and not inside `exclude` (Robi's own panel). */
 export function isShown(el, exclude) {
@@ -524,7 +526,9 @@ export function sectionLabel(el) {
  * What the person can see right now: the page, the section in view, the
  * page's headings and the visible text (form values are never read).
  */
-export function scanScreen({ doc = document, win = window, exclude = null, role = 'guest', view = '' } = {}) {
+export function scanScreen({ doc = document, win = window, exclude = null, role = 'guest', view = '', whole = false } = {}) {
+  // `whole`: all of the view, scrolled into sight or not (a staff member's dashboard).
+  const maxText = whole ? WHOLE_TEXT_CHARS : 1400;
   const pageKey = pageKeyFromPath(win.location?.pathname || '');
   const page = pageByKey(pageKey);
   const staffView = pageKey === 'admin' ? staffViewByKey(view || (win.location?.hash || '').slice(1) || 'overview') : null;
@@ -570,12 +574,14 @@ export function scanScreen({ doc = document, win = window, exclude = null, role 
   if (root) {
     const taken = new Set();
     for (const el of root.querySelectorAll(TEXT_SELECTOR)) {
-      if (length > 1400) break;
+      if (length > maxText) break;
       const parent = el.parentElement?.closest(TEXT_SELECTOR);
       if (parent && taken.has(parent)) continue;
       if (!isShown(el, exclude)) continue;
-      const rect = el.getBoundingClientRect();
-      if (rect.bottom <= 0 || rect.top >= viewport) continue;
+      if (!whole) {
+        const rect = el.getBoundingClientRect();
+        if (rect.bottom <= 0 || rect.top >= viewport) continue;
+      }
       const text = cleanText(renderedText(el), 220);
       if (!text) continue;
       taken.add(el);
@@ -593,7 +599,8 @@ export function scanScreen({ doc = document, win = window, exclude = null, role 
     dialog: dialog ? dialogTitle(dialog) : '',
     inView,
     headings: headings.slice(0, 14),
-    visibleText: pieces.join(' / ').slice(0, 1400),
+    visibleText: pieces.join(' / ').slice(0, maxText),
+    whole,
     role,
   };
 }
@@ -615,7 +622,9 @@ export function formatScreenScan(scan, { maxChars = 1500 } = {}) {
     scan.inView ? `In view now: "${scan.inView}"` : '',
     scan.controls ? `Controls Robi can use: ${scan.controls}` : '',
     scan.headings?.length ? `Page sections: ${scan.headings.join(' · ')}` : '',
-    scan.visibleText ? `Visible text: ${scan.visibleText}` : '',
+    scan.visibleText
+      ? `${scan.whole ? 'Text on this view (all of it, scrolled into sight or not)' : 'Visible text'}: ${scan.visibleText}`
+      : '',
   ].filter(Boolean);
   return lines.join('\n').slice(0, maxChars);
 }

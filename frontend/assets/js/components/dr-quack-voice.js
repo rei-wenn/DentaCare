@@ -338,8 +338,8 @@ const ERROR_MESSAGES = {
 const SWITCH_TO_RECORDER = new Set(['network', 'service-not-allowed', 'language-not-supported']);
 /** Silence after speech that ends a spoken message. */
 const PAUSE_AFTER_SPEECH_MS = 1500;
-/** Silence after "Hi Robi" on its own: a call, so answer it at once. */
-const PAUSE_AFTER_CALL_MS = 350;
+/** Silence after "Hi Robi" on its own: a call, answered soon, after the breath before a command. */
+const PAUSE_AFTER_CALL_MS = 800;
 
 function readStickyEngine() {
   try {

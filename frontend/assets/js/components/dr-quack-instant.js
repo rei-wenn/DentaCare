@@ -1219,10 +1219,14 @@ export function buildPatientPageContext(clinicData, screen = '') {
  */
 export function buildStaffPageContext(store, screen = '') {
   const snapshot = buildStaffStoreSnapshot(store);
-  // The scan (with the controls Robi can use) first; the live numbers fill the rest.
-  const scan = screen ? String(screen).slice(0, 1400) : '';
-  return [scan, snapshot].filter(Boolean).join('\n').slice(0, 2300);
+  // The scan of the whole view (with the controls Robi can use) first; the live numbers fill the rest.
+  const scan = screen ? String(screen).slice(0, STAFF_SCAN_CHARS) : '';
+  return [scan, snapshot].filter(Boolean).join('\n').slice(0, STAFF_CONTEXT_CHARS);
 }
+
+/** The staff page context: the whole view's scan, then the dashboard numbers (the server keeps up to 7,200). */
+const STAFF_SCAN_CHARS = 6000;
+const STAFF_CONTEXT_CHARS = 7000;
 
 function buildStaffStoreSnapshot(store) {
   if (!store || (!store.loadedAt && !Array.isArray(store.appts))) return '';

@@ -410,11 +410,11 @@ export const STAFF_PAGE_ACTIONS: Readonly<Record<string, string>> = Object.freez
 const STAFF_PAGE_ACTIONS_NEEDING_TARGET = new Set(['click', 'choose', 'search', 'sort_by', 'open_service', 'open_faq']);
 
 /**
- * Buttons Robi never presses for staff: anything that books, confirms,
- * sends, pays, cancels, deletes, saves or signs out, and every button that
- * changes the clinic's records by itself. Kept in step with RISKY_LABEL_RE
- * and STAFF_RISKY_LABEL_RE in dr-quack-actions.js. Those changes go through
- * the write tools, which wait for the admin's approval.
+ * Buttons that change the clinic's records by themselves: anything that
+ * books, confirms, sends, pays, cancels, deletes, saves or signs out, and
+ * more. Kept in step with RISKY_LABEL_RE and STAFF_RISKY_LABEL_RE in
+ * dr-quack-actions.js. The admin's browser never presses one straight away:
+ * it asks them "Shall I go ahead?" and presses it only on their yes.
  */
 const STAFF_RISKY_LABEL_RE =
   /\b(confirm\w*|submit\w*|send\w*|delete\w*|remove\w*|cancel\w*|pay|paying|payment|purchase|buy|checkout|log ?out|logout|sign ?out|signout|save\w*|update\w*|approve\w*|reject\w*|decline\w*|reschedule\w*|resend|reset|book (?:now|it|this|that)|place order|deactivate|unsubscribe|complete\w*|mark\w*|retry\w*|apply\w*|undo|print\w*|add to|record\w*|restore\w*|archive\w*|refund\w*|void\w*|dispense\w*|deduct\w*|receive\w*|check ?in|check ?out|no ?show|discharge\w*|assign\w*|merge\w*|import\w*|upload\w*)\b/i;
@@ -437,18 +437,15 @@ export function staffPageAction(args: Record<string, unknown>): Record<string, u
   if (STAFF_PAGE_ACTIONS_NEEDING_TARGET.has(action) && !target) {
     return { ok: false, error: `${action} needs a target: ${STAFF_PAGE_ACTIONS[action]}.` };
   }
-  if (action === 'click' && STAFF_RISKY_LABEL_RE.test(target)) {
-    return {
-      ok: false,
-      error: `Robi never presses "${target}" for staff: it changes the clinic's records. Use the matching write tool instead (it waits for the admin's approval), or tell them to tap it themselves.`,
-    };
-  }
+  const asksFirst = action === 'click' && STAFF_RISKY_LABEL_RE.test(target);
   return {
     ok: true,
     action,
     ...(target ? { target } : {}),
     ...(within ? { within } : {}),
-    note: "The admin's screen is doing this now and will say what happened. Do not describe the result.",
+    note: asksFirst
+      ? `"${target}" changes the clinic's records: the admin's screen asks them "Shall I go ahead?" and presses it only on their yes. Do not describe the result.`
+      : "The admin's screen is doing this now and will say what happened. Do not describe the result.",
   };
 }
 
@@ -456,7 +453,7 @@ export function staffPageAction(args: Record<string, unknown>): Record<string, u
 export const STAFF_PAGE_ACTION_TOOL: LlmToolSpec = {
   name: 'page_action',
   description:
-    "Do something on the admin's own screen with what it shows (see \"Controls Robi can use\" in the screen scan): press a button, pick a filter option, search, sort, close a window. Use it when they ask you to press, open, show, filter, search or sort something on screen (\"adjust lidocaine\", \"show the low stock items\", \"open Maria's profile\"). Screen only: it never changes clinic data, so never use it for a change (confirming, completing, marking, removing, saving, recording a payment); use the write tools for those.",
+    "Do something on the admin's own screen with what it shows (see \"Controls Robi can use\" in the screen scan): press a button, pick a filter option, search, sort, close a window. Use it when they ask you to press, open, show, filter, search or sort something on screen (\"adjust lidocaine\", \"show the low stock items\", \"open Maria's profile\"). For a change described in words (confirming, completing, restocking, recording a payment), use the write tools. Press a button that changes records (Complete, Confirm, Remove, Save…) only when the admin asks for that button by name: their screen asks them first and presses it on their yes.",
   parameters: {
     type: 'object',
     properties: {

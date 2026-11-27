@@ -84,7 +84,10 @@ test('spoken "Hi Robi" is sent after a short pause, not the usual 1.5 s', async 
     assert.equal(voice.listen(), true);
     const rec = made.at(-1);
     rec.say('hi robbie', true);
+    // The breath before a command ("Hi Robi… add 10 gloves") does not cut it off.
     t.mock.timers.tick(400);
+    assert.deepEqual(sent, []);
+    t.mock.timers.tick(500);
     assert.deepEqual(sent, ['Hi Robi']);
   });
 });

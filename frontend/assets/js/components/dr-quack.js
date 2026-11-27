@@ -17,7 +17,7 @@
 // where it works, otherwise a recorded clip transcribed by the server; the
 // voice comes from the server, or the device's closest match. Chat messages
 // are tagged channel: 'voice' so replies come back short and spoken. Voice
-// never approves or confirms anything: that always takes a tap on screen.
+// never approves or confirms anything by itself (see Asking first, below).
 //
 // Eyes and hands (dr-quack-navigator.js): Robi reads the screen the
 // person is looking at, so "where am I?" and "explain this part" are answered
@@ -38,6 +38,13 @@
 // talks or works on an answer, a small listener hears "stop" (or "Robi, …"
 // with a new question) and cuts in; a typed message or the Stop button does
 // the same. An answer that is cut off is dropped, never shown late.
+//
+// Asking first (dr-quack-consent.js): staff work hands-free. A change to the
+// clinic's records (a plan from the assistant, or a button such as Complete)
+// runs only after Robi says what it is and asks "Shall I go ahead?", and the
+// staff member answers "yes" (or taps Approve). "No" drops it. The question
+// is answered by the very next thing they say; anything else lets it go.
+//
 // Strict DOM construction: createElement/textContent only.
 import { getProfile, getSession } from '../core/auth.js';
 import { getClinicData } from '../core/clinic-data.js';
@@ -54,6 +61,7 @@ import { createVoiceIO, getSpeechSupport, isCallToRobi, listeningLang, toSpeakab
 import { createWakeListener, wakeSupported, watchMicrophone } from './dr-quack-wake.js';
 import { correctDentistNames } from './dr-quack-names.js';
 import { createInterruptListener, interruptSupported, parseControlCommand } from './dr-quack-interrupt.js';
+import { isExplicitApproval, parseConsentReply } from './dr-quack-consent.js';
 import { describeControls, isStaffPage, openDialogEl, parseSiteAction, runSiteAction } from './dr-quack-actions.js';
 import {
   findHeadingOnPage,
@@ -83,6 +91,8 @@ const MAX_HISTORY_TURNS = 12;
 const MAX_CARRIED_MESSAGES = 16;
 // Long enough to read "Opening the Services page…" before the page changes.
 const NAV_DELAY_MS = 450;
+// A staff member's whole dashboard view (every row and button), sent with each message.
+const STAFF_SCAN_CHARS = 6000;
 const SCROLL_REPLIES = {
   top: 'You’re at the top of the page.',
   bottom: 'You’re at the bottom of the page.',
@@ -430,6 +440,10 @@ export function mountDrQuack() {
   let voiceNotice = '';
   let interrupt = null;
   let interruptStopTimer = 0;
+  // A change Robi has just asked permission for ("Shall I go ahead?"), waiting
+  // for the person's yes or no: { approve(), cancel() }, each resolving to what
+  // he said. Only the next message answers it.
+  let consent = null;
 
   const prefersReducedMotion = () =>
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
@@ -1255,6 +1269,7 @@ export function mountDrQuack() {
     voiceError = '';
     speechOverride = null;
     context = { conversationId: null, history: [], transcript: [] };
+    consent = null;
     isBusy = false;
     setMood('idle');
     renderWelcome();
@@ -1291,17 +1306,34 @@ export function mountDrQuack() {
   /** A signed-in admin on a staff page: Robi's hands work from what is on the screen. */
   const onStaffPage = () => role === 'admin' && isStaffPage(currentPageKey(), location.pathname);
 
-  /** What the person sees right now (never what they typed into a form), and what Robi can press. */
+  /**
+   * What the person sees right now (never what they typed into a form), and
+   * what Robi can press. On the staff pages, the whole view, scrolled or not:
+   * every row of a table, every button.
+   */
   function readScreen() {
+    const whole = onStaffPage();
     return {
-      ...scanScreen({ exclude: panel, role, view: currentView() }),
-      controls: describeControls({ exclude: panel }),
+      ...scanScreen({ exclude: panel, role, view: currentView(), whole }),
+      controls: describeControls({ exclude: panel, whole }),
     };
   }
 
   function say(text) {
     addMessage('bot', text);
     return text;
+  }
+
+  /**
+   * Robi has just asked "Shall I go ahead?" about a change: the person's next
+   * message, if it is a yes or a no, answers it. Returns a function that takes
+   * the question back (the change was tapped through, or is gone).
+   */
+  function askConsent(ask) {
+    consent = ask;
+    return () => {
+      if (consent === ask) consent = null;
+    };
   }
 
   function scrollPage(to) {
@@ -1417,8 +1449,34 @@ export function mountDrQuack() {
       setOpen(false);
       return text;
     }
-    const result = await runSiteAction(action, siteEnv());
+    return settleSiteAction(await runSiteAction(action, siteEnv()), action, { announce });
+  }
+
+  /** Carries out what runSiteAction() decided: a move, a link, a question first, or the words to say. */
+  function settleSiteAction(result, action, { announce = true } = {}) {
     if (!result) return null;
+    if (result.confirm) {
+      // A button that changes the clinic's records: Robi says what it will do and
+      // asks first. It is pressed only on the person's yes.
+      setMood('awaiting_approval');
+      // The page's own "Are you sure?" window may be open: the chat steps aside for it.
+      if (result.dialog) stepAsideFor(result.dialog);
+      const question = say(result.text);
+      askConsent({
+        approve: async () => {
+          setMood('working');
+          const pressed = await result.confirm();
+          setMood('idle');
+          return settleSiteAction(pressed, action);
+        },
+        cancel: () => {
+          setMood('idle');
+          result.onDecline?.();
+          return say(result.declined || 'Okay, I won’t press it.');
+        },
+      });
+      return question;
+    }
     if (result.move) {
       const page = pageByKey(result.move.page);
       if (!page) return null;
@@ -1615,11 +1673,13 @@ export function mountDrQuack() {
     },
     send: (prompt) => handleUserPrompt(prompt),
     /** A compact scan of the person's screen, sent with each message as page context. */
-    screenContext: () => formatScreenScan(readScreen()),
+    screenContext: () => formatScreenScan(readScreen(), { maxChars: onStaffPage() ? STAFF_SCAN_CHARS : 1500 }),
     /** Moves the person (a command from navigator / the assistant). Resolves to what was said. */
     navigate: (command, opts) => navigateTo(command, opts),
     /** Does something on the page for the person (an action from the assistant). Resolves to what was said. */
     act: (action, opts) => performSiteAction(action, opts),
+    /** Robi just asked "Shall I go ahead?": the next yes or no runs `approve()` or `cancel()`. */
+    askConsent,
     /**
      * For the answer being worked on now: a check that is false once the
      * person has stopped it (or moved on), so nothing from it is shown late.
@@ -1853,6 +1913,13 @@ export function mountDrQuack() {
       return;
     }
     if (isBusy) return;
+    // "Yes" or "no" straight after "Shall I go ahead?" answers it. Anything else
+    // lets the question go: a later "okay" never approves a change by accident.
+    const ask = consent;
+    consent = null;
+    const decision = ask ? parseConsentReply(clean) : null;
+    // "Approve it" later on, with a plan still waiting: Robi asks about it again.
+    const reask = !ask && isExplicitApproval(clean) && typeof mode.reaskConsent === 'function';
     // A new question interrupts whatever Robi was saying.
     voice.cancelListening();
     stopSpeech();
@@ -1884,7 +1951,11 @@ export function mountDrQuack() {
     try {
       // "Open the braces details", "go to the services page", "where am I?": handled here at once;
       // anything else goes to the mode.
-      const replyText = (await handleScreenRequest(clean)) ?? (await mode.respond(clean, { history }));
+      const replyText = decision
+        ? await (decision === 'yes' ? ask.approve() : ask.cancel())
+        : ((reask ? mode.reaskConsent() : null) ??
+          (await handleScreenRequest(clean)) ??
+          (await mode.respond(clean, { history })));
       if (replyText && activeContext === context && turn === activeTurn) {
         context.history.push({ role: 'assistant', content: String(replyText) });
         context.history = context.history.slice(-MAX_HISTORY_TURNS);

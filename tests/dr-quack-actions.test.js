@@ -180,7 +180,7 @@ test('Robi never presses a button that books, confirms, sends, pays, cancels or 
   assert.match(clickRefusal(el({ tag: 'A', label: 'Call us', href: 'tel:+639000000000' }), { origin }), /leaves the DentaCare website/);
 });
 
-test('on the staff pages Robi never presses what changes the clinic’s records, nor a form’s buttons', () => {
+test('on the staff pages Robi presses what changes the clinic’s records, or a form’s buttons, only on a yes', () => {
   for (const label of ['complete', 'mark as replied', 'mark all as seen', 'failed retry', 'apply movement', 'undo', 'add to walk-in queue', 'record payment', 'print receipt', 'mark no-show']) {
     assert.ok(STAFF_RISKY_LABEL_RE.test(label) || RISKY_LABEL_RE.test(label), label);
   }
@@ -197,8 +197,11 @@ test('on the staff pages Robi never presses what changes the clinic’s records,
   });
   assert.equal(clickRefusal(button('Adjust'), { origin, staff: true }), '');
   assert.match(clickRefusal(button('Complete'), { origin, staff: true }), /changes the clinic’s records/);
-  assert.match(clickRefusal(button('Remove'), { origin, staff: true }), /approval/);
+  assert.match(clickRefusal(button('Remove'), { origin, staff: true }), /without your go-ahead/);
   assert.match(clickRefusal(button('Create bill', true), { origin, staff: true }), /inside this window/);
+  // With the admin's yes, only a link off the website is still refused.
+  assert.equal(clickRefusal(button('Complete'), { origin, staff: true, consented: true }), '');
+  assert.equal(clickRefusal(button('Create bill', true), { origin, staff: true, consented: true }), '');
   // The same words on a public page are only the public rules.
   assert.equal(clickRefusal(button('Complete'), { origin }), '');
 });

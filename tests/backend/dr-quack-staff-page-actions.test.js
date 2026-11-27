@@ -2,8 +2,9 @@
 // press a button by its label and row, pick a filter option, search, sort,
 // close a window. The browser does it from what the screen shows; the server
 // only checks the call. It is screen only: never a plan step or an audit
-// entry, and never a press that changes the clinic's records (those go
-// through the write tools and wait for approval).
+// entry. A press that changes the clinic's records is allowed only when the
+// admin names the button, and their screen asks "Shall I go ahead?" first and
+// presses it on their yes (changes described in words go through the write tools).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -79,14 +80,16 @@ test('staff page_action checks the action, its target and its row', () => {
   assert.match(staffPageAction({ action: 'delete_row', target: 'x' }).error, /Use one of: click, choose, search/);
 });
 
-test('staff page_action never presses what changes the clinic’s records', () => {
+test('staff page_action presses what changes the clinic’s records only after the admin’s yes', () => {
   for (const label of ['Complete', 'Confirm', 'Mark as replied', 'Remove', 'Record payment', 'Apply movement', 'Failed — Retry', 'Log out']) {
     const result = staffPageAction({ action: 'click', target: label });
-    assert.equal(result.ok, false, label);
-    assert.match(result.error, /write tool|tap it themselves/);
+    assert.equal(result.ok, true, label);
+    assert.match(result.note, /asks them "Shall I go ahead\?" and presses it only on their yes/, label);
   }
   for (const label of ['Adjust', 'Edit', 'Log', 'View profile', 'Add stock item', 'Create bill', 'Export CSV']) {
-    assert.equal(staffPageAction({ action: 'click', target: label }).ok, true, label);
+    const result = staffPageAction({ action: 'click', target: label });
+    assert.equal(result.ok, true, label);
+    assert.match(result.note, /doing this now/, label);
   }
 });
 
@@ -117,27 +120,32 @@ test('staff chat: the model uses the screen, and the browser says what happened'
   assert.equal(client.rpcCalls.length, 0, 'nothing was read or written');
 });
 
-test('staff chat: a refused press goes back to the model, which prepares the change instead', async () => {
+test('staff chat: "press Complete for Maria" goes to the screen, which asks the admin first', async () => {
   resetRateLimitMemory();
   resetAgentRunsMemory();
-  let round = 0;
-  let toolResult = '';
-  const llmCompletion = async ({ messages }) => {
-    if (round++ === 0) {
-      return { text: null, toolCalls: [{ name: 'page_action', args: { action: 'click', target: 'Complete' } }], provider: 'gemini', model: 'm' };
-    }
-    toolResult = messages.find((m) => m.role === 'tool')?.content ?? '';
-    return { text: 'Tap Complete on the row yourself, or I can set it up for your approval.', toolCalls: [], provider: 'gemini', model: 'm' };
+  let calls = 0;
+  const client = adminClient();
+  const llmCompletion = async () => {
+    calls += 1;
+    return {
+      text: null,
+      toolCalls: [{ name: 'page_action', args: { action: 'click', target: 'Complete', within: 'Maria' } }],
+      provider: 'gemini',
+      model: 'm',
+    };
   };
-  const body = await (await staffChat('press complete', llmCompletion)).json();
-  assert.match(toolResult, /changes the clinic's records/);
-  assert.equal(body.pageAction, undefined);
-  assert.equal(body.reply, 'Tap Complete on the row yourself, or I can set it up for your approval.');
+  const body = await (await staffChat('press complete for maria', llmCompletion, client)).json();
+  assert.equal(calls, 1);
+  assert.deepEqual(body.pageAction, { action: 'click', target: 'Complete', within: 'Maria', withAnswer: false });
+  assert.equal(body.run, undefined, 'not a plan step: the browser asks and presses');
+  assert.equal(client.rpcCalls.length, 0, 'nothing was written by the server');
 });
 
 test('the staff prompt explains page_action, the controls line and its limits', () => {
   const prompt = buildStaffSystemPrompt({ now: new Date('2026-11-27T02:00:00Z') });
   assert.match(prompt, /page_action/);
   assert.match(prompt, /Controls Robi can use/);
-  assert.match(prompt, /never confirms, completes, marks, removes, saves, records a payment or sends anything/);
+  assert.match(prompt, /only when the admin asks for that button by name/);
+  assert.match(prompt, /asks them "Shall I go ahead\?" and presses it only on their yes/);
+  assert.match(prompt, /whole dashboard view/);
 });

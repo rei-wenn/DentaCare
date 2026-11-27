@@ -173,6 +173,7 @@ Edge Function. The signed-in user's Supabase role picks the mode:
 Browser: components/dr-quack.js (shell: launcher, panel, messages, composer)
          ├─ dr-quack-patient.js   patient mode: copy, starters, slot cards, confirmations
          ├─ dr-quack-staff.js     staff mode: playbooks, plan stepper, approval cards
+         ├─ dr-quack-consent.js   "Shall I go ahead?": a spoken yes / no to a waiting change
          ├─ dr-quack-voice.js     voice mode: speech-to-text + text-to-speech (on device)
          └─ dr-quack-client.js    POST /functions/v1/dr-quack (+ JWT, role hint, channel)
                 │
@@ -195,7 +196,7 @@ Postgres RLS: assistant_conversations / assistant_messages scoped to
   things like search a patient and then open their record. Patient changes
   come back as a Confirm card (only a tap sends the confirmation token, so the
   model can never confirm). Staff write tools become plan steps waiting for
-  Approve. Tool errors go back to the model so it can explain them. If no
+  the admin's yes (said, or the Approve tap). Tool errors go back to the model so it can explain them. If no
   model is configured or the provider fails, the same tools still answer
   common questions from live data (`offlineReply`, `admin/summary.ts`), and
   greetings and small talk get a normal reply.
@@ -217,7 +218,7 @@ Postgres RLS: assistant_conversations / assistant_messages scoped to
   it shows what was heard, then what Robi says, word by word as he speaks
   (`onCaption`, `onLiveChange`), and the card's mic starts or ends it. The
   conversation is in the chat too (the card's chat button opens it, where
-  plans wait for Approve), and moving to another view carries it on in the
+  plans show as cards), and moving to another view carries it on in the
   chat there. "Hi Robi" on its own is a hello, never a command to press a button.
 - **Opening it from a page.** Dispatch `dentacare:open-dr-quack` with an
   optional `detail.prompt`; mark the button `data-dr-quack-open`.
@@ -230,8 +231,9 @@ Postgres RLS: assistant_conversations / assistant_messages scoped to
   never leaves the device: the server receives text with
   `channel: 'voice'`, answers in a short spoken style
   (`dr-quack/voice.ts`), returns a speakable `speech` copy and stores the
-  channel on each `assistant_messages` row. Voice never confirms a booking
-  or approves a staff change; those still need a tap on screen. Browsers
+  channel on each `assistant_messages` row. Voice never confirms a patient's
+  booking (that still needs the Confirm tap). A pause of 0.8 s after a bare
+  "Hi Robi" lets a command follow it in the same breath. Browsers
   without speech recognition (e.g. Firefox) keep spoken replies and typing.
 - **Using the site for the person (patient mode).** `dr-quack-actions.js`
   does on the visitor's own screen what they could do with a tap on the
@@ -254,14 +256,27 @@ Postgres RLS: assistant_conversations / assistant_messages scoped to
   switches to Bills first), search ("search patients for Cruz"), sort a
   table, clear the search, close the window or slide-over on top. Clear
   commands run in the browser; a guess from the words alone runs only when
-  the screen clearly has it, otherwise it goes on to the assistant. The
-  assistant sees the same list of controls ("Controls Robi can use" in the
-  screen scan) and can call its own `page_action` tool (`admin/tools.ts`,
-  screen only: never a plan step or an audit entry). Robi never presses
-  anything that changes the clinic's records (Confirm, Complete, Mark…,
-  Remove, Record payment, Retry, Undo…) or any button inside a form window,
-  and never fills a form: those changes go through the write tools and wait
-  for the admin's Approve.
+  the screen clearly has it, otherwise it goes on to the assistant. Robi reads
+  the whole view, scrolled into sight or not: every row of a table and every
+  button (`scanScreen`/`describeControls` with `whole`, up to 6,000
+  characters, kept by the server up to 7,200). The assistant sees the same
+  list of controls ("Controls Robi can use" in the screen scan) and can call
+  its own `page_action` tool (`admin/tools.ts`, screen only: never a plan step
+  or an audit entry). Robi never fills a form, and never follows a link off
+  the website.
+- **Asking first (staff mode).** `dr-quack-consent.js`: staff can work
+  hands-free. Nothing that changes the clinic's records runs on Robi's word.
+  A plan from the assistant (a restock, a confirmation, a payment) or a button
+  that changes records (Confirm, Complete, Mark…, Remove, Save, or any button
+  in a window but Close) is described first, and Robi asks "Shall I go
+  ahead?". The admin's next message answers it: "yes", "go ahead", "approve
+  it", "sige" runs it (a plan through the same `/approve` route as the Approve
+  tap, audited the same way); "no" or "cancel" drops it. Anything else lets
+  the question go, so a later "okay" never approves anything; "approve it"
+  said later, with a plan still waiting, makes Robi ask again. A button that
+  opens the page's own "Are you sure?" window is read out ("The screen asks:
+  Mark Juan Cruz as no-show? …") and its button is asked about the same way;
+  "no" closes the window.
 - **Interrupting.** `dr-quack-interrupt.js`: "stop", "wait", "be quiet",
   "stop listening", "say that again", "mute", "switch to text", "new chat"
   are Robi's own controls, run in the browser at once, even mid-answer. While

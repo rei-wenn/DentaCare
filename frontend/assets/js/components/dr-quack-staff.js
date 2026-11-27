@@ -2,7 +2,9 @@
 // Capabilities: dashboard briefings, schedule and conflict checks, stock and
 // expiry sweeps, inquiry triage, billing reconciliation. Read checks run at
 // once; every write is shown as a plan step that a human must approve, and
-// each executed step is recorded in admin_audit_logs. The server
+// each executed step is recorded in admin_audit_logs. Robi says what the plan
+// will do and asks "Shall I go ahead?": a spoken (or typed) yes runs it, the
+// same as tapping Approve, so the work can be done hands-free. The server
 // (`dr-quack`, staff mode) and RLS (is_admin()) decide who may do any of it.
 // When the assistant is unreachable on the dashboard, answers come from the
 // dashboard's live store and approved steps run through the same admin RPCs.
@@ -11,6 +13,7 @@ import { peso, todayInManila } from '../core/format.js';
 import { ROUTES } from '../core/routes.js';
 import { supabase } from '../core/supabase.js';
 import { actionFromServer } from './dr-quack-actions.js';
+import { GO_AHEAD_QUESTION, asksSomething, withGoAhead } from './dr-quack-consent.js';
 import { buildStaffPageContext, tryInstantStaffReply } from './dr-quack-instant.js';
 import { STAFF_VIEW_KEYS } from './dr-quack-navigator.js';
 import { showToast } from './toast.js';
@@ -429,6 +432,15 @@ export function createStaffMode(ui) {
     else location.href = `${ROUTES.admin}#${view}`;
   }
 
+  // The newest plan card still waiting for a go-ahead (for "approve it" said later).
+  let waitingPlan = null;
+
+  /** What a plan does, in a few words ("adjust stock, confirm 2 pending visits"). */
+  const planWords = (steps) =>
+    [...new Set(steps.map((s) => String(s.label || (s.tool_name || s.toolName || 'change').replace(/_/g, ' ')).trim()))]
+      .slice(0, 3)
+      .join(', ');
+
   function addApprovalCard(hostBubble, { runId, steps, isServerRun }) {
     const card = el('div', 'quack-plan-card');
     card.append(el('strong', '', 'Proposed plan — review before anything runs:'));
@@ -480,14 +492,28 @@ export function createStaffMode(ui) {
       editBtn.textContent = nextHidden ? 'Edit parameters' : 'Hide parameters';
     });
 
-    approveBtn.addEventListener('click', async () => {
+    // Robi asked "Shall I go ahead?" with this plan: the next yes or no answers it.
+    let takeBack = () => {};
+    let settled = false;
+    const finish = () => {
+      settled = true;
+      takeBack();
+      if (waitingPlan?.card === card) waitingPlan = null;
+    };
+
+    /** Runs the selected steps (the Approve button, or a spoken yes). Resolves to what Robi said. */
+    async function approve() {
+      if (settled || approveBtn.disabled) return null;
       const selected = checkboxes.filter((x) => x.chk.checked).map((x) => x.step);
       if (!selected.length) {
+        finish();
         card.remove();
         ui.setMood('idle');
-        ui.addMessage('bot', 'No steps were selected, so nothing ran.');
-        return;
+        const text = 'No steps were selected, so nothing ran.';
+        ui.addMessage('bot', text);
+        return text;
       }
+      takeBack();
       [approveBtn, editBtn, cancelBtn].forEach((b) => {
         b.disabled = true;
       });
@@ -514,35 +540,72 @@ export function createStaffMode(ui) {
             await executeLocalApprovedStep({ ...st, args: effectiveArgs });
           }
         }
+        finish();
         card.remove();
         ui.setMood('celebrating');
-        ui.addMessage(
-          'bot',
-          `Done. Ran ${selected.length} approved step${selected.length === 1 ? '' : 's'} and logged ${selected.length === 1 ? 'it' : 'them'} in the audit trail.`
-        );
+        const text = `Done. Ran ${selected.length} approved step${selected.length === 1 ? '' : 's'} and logged ${selected.length === 1 ? 'it' : 'them'} in the audit trail.`;
+        ui.addMessage('bot', text);
         showToast({ message: `Robi completed ${selected.length} action(s).`, tone: 'success' });
         await ui.workspace.onRefresh?.();
+        return text;
       } catch (err) {
         ui.setMood('alert');
         [approveBtn, editBtn, cancelBtn].forEach((b) => {
           b.disabled = false;
         });
-        showToast({ message: err?.message || 'Could not run that plan step.', tone: 'error' });
+        const why = err?.message || 'Could not run that plan step.';
+        showToast({ message: why, tone: 'error' });
+        // Said too, for someone working hands-free: the plan is still there to try again.
+        const text = `That didn’t go through: ${why.replace(/[.\s]+$/, '')}. The plan is still here if you want to try again.`;
+        ui.addMessage('bot', text);
+        return text;
       }
-    });
+    }
 
-    cancelBtn.addEventListener('click', () => {
+    /** Drops the plan (the Cancel button, or a spoken no). Resolves to what Robi said. */
+    function cancel() {
+      if (settled) return null;
+      finish();
       card.remove();
       ui.setMood('idle');
-      ui.addMessage('bot', 'Plan cancelled. Nothing was changed.');
-    });
+      const text = 'Plan cancelled. Nothing was changed.';
+      ui.addMessage('bot', text);
+      return text;
+    }
+
+    approveBtn.addEventListener('click', () => approve());
+    cancelBtn.addEventListener('click', () => cancel());
 
     actions.append(approveBtn, editBtn, cancelBtn);
     card.append(actions);
+    // Hands-free: the card says it can be answered out loud.
+    if (ui.channel === 'voice') card.append(el('p', 'quack-plan-hint', 'Or just say “yes” to run it, or “no” to cancel.'));
     hostBubble.append(card);
+
+    if (typeof ui.askConsent === 'function') takeBack = ui.askConsent({ approve, cancel });
+    waitingPlan = { card, approve, cancel, what: planWords(steps) };
+  }
+
+  /**
+   * "Approve it" said later, with a plan still waiting: Robi asks about it
+   * again rather than running it on words that may have meant something else.
+   */
+  function reaskConsent() {
+    const plan = waitingPlan;
+    if (!plan || !plan.card.isConnected) return null;
+    ui.setMood('awaiting_approval');
+    const text = `The plan to ${plan.what} is still waiting. ${GO_AHEAD_QUESTION}`;
+    ui.addMessage('bot', text);
+    if (typeof ui.askConsent === 'function') ui.askConsent({ approve: plan.approve, cancel: plan.cancel });
+    return text;
   }
 
   function addStaffReply(text, { nav = '', plan = null, stepperSteps = [], suggestions = null } = {}) {
+    // A plan waiting for a go-ahead ends with the question, so a spoken yes can answer it.
+    if (plan?.steps?.length && !asksSomething(text)) {
+      ui.dropSpeech?.();
+      text = withGoAhead(text);
+    }
     ui.addMessage(
       'bot',
       text,
@@ -559,6 +622,7 @@ export function createStaffMode(ui) {
       },
       { suggestions }
     );
+    return text;
   }
 
   return {
@@ -568,18 +632,19 @@ export function createStaffMode(ui) {
       subtitle: 'Staff copilot',
       placeholder: 'Ask for a briefing, a stock sweep or a triage plan…',
       maxChars: MAX_GOAL_CHARS,
-      // Voice mode: brisk and friendly; spoken words never approve a change.
+      // Voice mode: brisk and friendly. A change runs only on the staff member's own yes.
       voiceStyle: 'briefing',
       voicePlaceholder: 'Ask for a briefing out loud, or type…',
-      voiceHint: 'Tap the mic and ask. I’ll keep listening until you tap End; changes still wait for Approve.',
+      voiceHint: 'Tap the mic and ask. I’ll keep listening until you tap End, and I ask before changing anything.',
       voiceGreeting: 'Robi online. I’m listening, so tell me what you need.',
       welcomeTitle: 'What needs doing?',
       welcomeText:
         'I’m Robi in staff mode. I check the schedule, stock, bills and inquiries, then propose changes for you to approve.',
-      welcomeNote: 'Nothing is written until you approve it. Every action is logged.',
-      disclaimer: ['Staff mode runs with your own permissions. Changes need your approval and are audited.'],
+      welcomeNote: 'Nothing is written until you say yes or tap Approve. Every action is logged.',
+      disclaimer: ['Staff mode runs with your own permissions. Changes need your yes and are audited.'],
     },
     getStarters: () => PLAYBOOKS,
+    reaskConsent,
     async respond(text, { history }) {
       const store = ui.workspace.getStore?.();
 
@@ -587,7 +652,7 @@ export function createStaffMode(ui) {
       const instant = tryInstantStaffReply(text, store, { history });
       if (instant) {
         ui.setMood(instant.mood || 'idle');
-        addStaffReply(instant.text, {
+        return addStaffReply(instant.text, {
           nav: instant.nav || '',
           plan: instant.proposedSteps?.length
             ? { runId: null, steps: instant.proposedSteps, isServerRun: false }
@@ -595,7 +660,6 @@ export function createStaffMode(ui) {
           stepperSteps: instant.stepperSteps || [],
           suggestions: instant.suggestions || null,
         });
-        return instant.text;
       }
 
       // 2. Otherwise stream from Gemini Interactions API with the scan of the
@@ -645,7 +709,7 @@ export function createStaffMode(ui) {
         const failed = steps.filter((s) => s.status === 'failed');
         ui.setMood(awaiting.length ? 'awaiting_approval' : failed.length ? 'alert' : 'celebrating');
         const summary = res.data.reply || run.summary || 'Finished planning.';
-        addStaffReply(summary, {
+        return addStaffReply(summary, {
           plan: awaiting.length ? { runId: run.id, steps: awaiting, isServerRun: true } : null,
           stepperSteps: steps.map((s) => ({
             label: (s.tool_name || 'step').replace(/_/g, ' '),
@@ -653,7 +717,6 @@ export function createStaffMode(ui) {
           })),
           suggestions: Array.isArray(res.data.suggestions) ? res.data.suggestions : null,
         });
-        return summary;
       }
 
       // A conversational answer (greeting, follow-up, explanation) with no plan attached.
@@ -681,12 +744,11 @@ export function createStaffMode(ui) {
       }
       const reply = answerFromStore(text, store);
       ui.setMood(reply.mood || 'idle');
-      addStaffReply(reply.text, {
+      return addStaffReply(reply.text, {
         nav: reply.nav,
         plan: reply.proposedSteps?.length ? { runId: null, steps: reply.proposedSteps, isServerRun: false } : null,
         stepperSteps: reply.stepperSteps || [],
       });
-      return reply.text;
     },
   };
 }

@@ -76,6 +76,8 @@ test('"Hi Robi" wakes it at once, then it holds off until the chat resumes it', 
     assert.equal(browser.live().length, 1, 'the mic opens in the background');
     browser.live()[0].say('hi robbie');
     t.mock.timers.tick(400);
+    assert.deepEqual(calls, [], 'a breath before the command does not cut it off');
+    t.mock.timers.tick(500);
     assert.deepEqual(calls, ['Hi Robi']);
     // The chat answers out loud now: nothing listens, so Robi never hears himself.
     t.mock.timers.tick(5000);

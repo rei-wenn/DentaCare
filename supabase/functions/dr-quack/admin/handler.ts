@@ -252,7 +252,7 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
     const steps: AgentStepRecord[] = [];
     const plannedSteps: PlannedStepInput[] = [];
 
-    // Read steps run now (in parallel when requested in one round, under RLS); write steps wait for an on-screen Approve.
+    // Read steps run now (in parallel when requested in one round, under RLS); write steps wait for the admin's yes (said, or the Approve tap).
     // Pre-allocate step_index synchronously before awaiting so parallel reads keep exact call order.
     const recordStep = async (spec: PlannedStepInput): Promise<Record<string, unknown>> => {
       const toolName = spec.toolName;
@@ -274,7 +274,7 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
       if (tier !== 'read') {
         return {
           status: 'queued_for_approval',
-          note: 'Not executed. Shown to the admin as a plan step; it runs only after they tap Approve.',
+          note: 'Not executed. Shown to the admin as a plan step; it runs only after they say yes or tap Approve.',
         };
       }
       try {

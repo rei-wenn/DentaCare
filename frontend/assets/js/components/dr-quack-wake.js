@@ -9,8 +9,12 @@
 
 import { browserRecognitionLikelyBroken, isCallToRobi, listeningLang, tidyTranscript } from './dr-quack-voice.js';
 
-/** Silence after "Hi Robi" on its own before it is answered. */
-const CALL_PAUSE_MS = 350;
+/**
+ * Silence after "Hi Robi" on its own before it is answered: long enough for
+ * the breath people take before the command ("Hi Robi… add 10 boxes of gloves"),
+ * so the whole sentence is heard as one.
+ */
+const CALL_PAUSE_MS = 800;
 /** Silence that ends a question asked straight after the call. */
 const QUESTION_PAUSE_MS = 1500;
 /** Restarts after the recogniser stops by itself (Chrome ends sessions every minute or so). */

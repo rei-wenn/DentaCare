@@ -141,7 +141,7 @@ export function summarizeStaffSteps(steps: StepLike[]): string {
   if (waiting.length) {
     const what = [...new Set(waiting.map((s) => WRITE_LABELS[s.tool_name] ?? s.tool_name.replace(/_/g, ' ')))];
     lines.push(
-      `I've prepared ${plural(waiting.length, 'change')} (${what.join(', ')}). Nothing has been changed yet: review the plan below and tap Approve when you're happy.`
+      `I've prepared ${plural(waiting.length, 'change')} (${what.join(', ')}). Nothing has been changed yet. Shall I go ahead?`
     );
   }
   return lines.join('\n\n') || 'I checked, but there was nothing to report.';

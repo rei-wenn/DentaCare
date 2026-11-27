@@ -119,7 +119,8 @@ test('dr-quack voice: every role may use both channels, with a role-specific spe
   assert.equal(ASSISTANT_PERSONAS.admin.voiceStyle, 'briefing');
   assert.equal(voicePromptAddendum('patient', 'text'), '');
   assert.match(voicePromptAddendum('guest', 'voice'), /Confirm on screen|tap Confirm/);
-  assert.match(voicePromptAddendum('admin', 'voice'), /tap Approve/);
+  assert.match(voicePromptAddendum('admin', 'voice'), /Shall I go ahead\?/);
+  assert.match(voicePromptAddendum('admin', 'voice'), /never say a change is done before then/);
 });
 
 test('dr-quack voice: replies become natural speech without markdown, bullets or symbols', () => {
@@ -138,10 +139,15 @@ test('dr-quack voice: replies become natural speech without markdown, bullets or
   assert.match(long, /The rest is on your screen\.$/);
 });
 
-test('dr-quack voice: speech nudges the user to tap when something waits on them', () => {
-  assert.match(
+test('dr-quack voice: speech says what to do when something waits on the user', () => {
+  // Staff answer out loud: a waiting plan ends with the question (asked once).
+  assert.equal(
     buildSpeech({ reply: 'Two checks done.', run: { status: 'awaiting_approval' } }, 'admin'),
-    /Tap Approve on screen/
+    'Two checks done. Shall I go ahead?'
+  );
+  assert.equal(
+    buildSpeech({ reply: "I've prepared a restock of 10 gloves. Shall I go ahead?", run: { status: 'awaiting_approval' } }, 'admin'),
+    "I've prepared a restock of 10 gloves. Shall I go ahead?"
   );
   assert.match(buildSpeech({ reply: 'Booking ready.', requiresConfirmation: true }, 'patient'), /tap Confirm/);
   assert.equal(buildSpeech({ reply: 'Hello!' }, 'guest'), 'Hello!');
@@ -201,7 +207,7 @@ test('dr-quack voice: spoken transcripts are capped shorter than typed messages'
   assert.equal(sent.length, MAX_VOICE_TRANSCRIPT_CHARS);
 });
 
-test('dr-quack voice: staff voice plans still wait for an on-screen approval', async () => {
+test('dr-quack voice: staff voice plans wait for the admin’s yes, and ask for it', async () => {
   resetRateLimitMemory();
   resetAgentRunsMemory();
   const client = createClient({ user: ADMIN, role: 'admin' });
@@ -223,8 +229,10 @@ test('dr-quack voice: staff voice plans still wait for an on-screen approval', a
   assert.equal(body.role, 'admin');
   assert.equal(body.channel, 'voice');
   assert.equal(body.run.status, 'awaiting_approval');
-  assert.ok(body.run.steps.every((s) => s.status !== 'executed'), 'nothing is written by voice');
-  assert.match(body.speech, /Tap Approve on screen/);
+  assert.ok(body.run.steps.every((s) => s.status !== 'executed'), 'nothing is written until they say yes');
+  assert.match(body.reply, /Nothing has been changed yet\. Shall I go ahead\?$/);
+  assert.match(body.speech, /Shall I go ahead\?$/);
+  assert.equal(body.speech.match(/Shall I go ahead/g).length, 1, 'asked once');
 });
 
 test('dr-quack voice: voice does not change role checks', async () => {

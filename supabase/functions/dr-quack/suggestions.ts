@@ -8,7 +8,8 @@ export type SuggestionChip = {
 };
 
 // Room for the scan of the person's screen plus the live data snapshot.
-export const MAX_PAGE_CONTEXT_CHARS = 2400;
+// A staff member's whole dashboard view (every row and button) plus the live numbers.
+export const MAX_PAGE_CONTEXT_CHARS = 7200;
 
 const TOOL_STATUS_LABELS: Record<string, string> = {
   list_services: 'Checking treatments…',

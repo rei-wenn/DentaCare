@@ -27,12 +27,14 @@
 // They read the screen only: the numbers behind it stay the staff assistant's job.
 //
 // Robi only ever does what the person could do with a tap. Nothing here reads
-// clinic data, and nothing books, confirms, sends, pays, cancels, deletes or
-// signs out: those always take the person's own tap (the Confirm card in the
-// chat, or the page's own button). On the staff pages that includes every
-// button that changes the clinic's records (Complete, Mark as replied,
-// Remove…) and anything inside a form window: staff ask the assistant for
-// those, and it prepares them for their approval.
+// clinic data. On the public pages nothing books, confirms, sends, pays,
+// cancels, deletes or signs out: those always take the person's own tap (the
+// Confirm card in the chat, or the page's own button).
+// On the staff pages a signed-in admin has full use of the screen, with their
+// permission: a button that changes the clinic's records (Complete, Confirm,
+// Mark as replied, Remove…) or one inside a window is pressed only after Robi
+// says what it is and asks "Shall I go ahead?" (a { confirm } result), and the
+// admin says yes. Links that leave the website are never followed.
 import { dentistName, dentistSurname } from '../core/format.js';
 import { findDentistsByName, unknownDentistReply } from './dr-quack-names.js';
 import { STAFF_VIEWS, dialogTitle, isShown, normalizeCommand, stripFillers, topWindow } from './dr-quack-navigator.js';
@@ -350,20 +352,77 @@ export function controlLabel(el) {
  * `staff`: on the staff pages, also anything that changes the clinic's
  * records and any button inside a window (those are forms to fill in).
  */
-export function clickRefusal(el, { origin = typeof location !== 'undefined' ? location.origin : '', staff = false } = {}) {
+const submitsForm = (el) =>
+  el.matches?.('button[type="submit"], input[type="submit"]') ||
+  (el.tagName === 'BUTTON' && !el.getAttribute('type') && !!el.closest?.('form'));
+
+/** A staff button that changes the clinic's records by itself (Complete, Confirm, Save, Remove…). */
+export function changesRecords(el) {
+  const words = normalizeCommand(controlLabel(el));
+  return submitsForm(el) || RISKY_LABEL_RE.test(words) || STAFF_RISKY_LABEL_RE.test(words);
+}
+
+/**
+ * On the staff pages: true when Robi asks before pressing this (it changes
+ * the clinic's records, or it sits inside a window, where buttons save forms).
+ * Closing a window never needs asking.
+ */
+export function needsStaffConsent(el) {
+  if (changesRecords(el)) return true;
+  return Boolean(el.closest?.(WINDOW)) && !/^close\b/.test(normalizeCommand(controlLabel(el)));
+}
+
+/** A window on the page: a <dialog>, or a slide-over marked as one. */
+const WINDOW = 'dialog, [role="dialog"][aria-modal="true"]';
+
+/**
+ * The page's own "Are you sure?" window: its one button that goes ahead
+ * (Confirm, Remove, Save…), when it has no fields to fill in. Null otherwise.
+ */
+function goAheadButtonIn(dialog, exclude) {
+  const fields = [...dialog.querySelectorAll('input:not([type="hidden"]), select')].filter((f) => isShown(f, exclude));
+  if (fields.length) return null;
+  const buttons = [...dialog.querySelectorAll('button')].filter(
+    (b) => shownControl(b, exclude) && changesRecords(b) && !/^(?:cancel|close|back|no|keep|go back)\b/.test(normalizeCommand(controlLabel(b)))
+  );
+  return buttons.length === 1 ? buttons[0] : null;
+}
+
+/**
+ * What the page's own "Are you sure?" window asks, said by Robi before he asks
+ * to press its button: "The screen asks: Mark Juan Cruz as no-show? This records
+ * the missed visit in the schedule history."
+ */
+function windowQuestion(dialog, exclude) {
+  const title = dialogTitle(dialog);
+  const message = [...dialog.querySelectorAll('p')]
+    .filter((p) => isShown(p, exclude) && !p.closest('label'))
+    .map(textOf)
+    .filter(Boolean)
+    .join(' ')
+    .slice(0, 200);
+  const said = [title && `${title}${/[.?!]$/.test(title) ? '' : '.'}`, message].filter(Boolean).join(' ');
+  return said ? `The screen asks: ${said}` : '';
+}
+
+export function clickRefusal(
+  el,
+  { origin = typeof location !== 'undefined' ? location.origin : '', staff = false, consented = false } = {}
+) {
   const label = controlLabel(el);
   const name = label ? `“${label}”` : 'that';
-  const submits =
-    el.matches?.('button[type="submit"], input[type="submit"]') ||
-    (el.tagName === 'BUTTON' && !el.getAttribute('type') && !!el.closest?.('form'));
+  const submits = submitsForm(el);
   const words = normalizeCommand(label);
-  if (staff && (submits || RISKY_LABEL_RE.test(words) || STAFF_RISKY_LABEL_RE.test(words))) {
-    return `I can’t press ${name} for you: it changes the clinic’s records. Tap it yourself, or ask me to do it and I’ll set it up for your approval.`;
+  // The admin said yes to pressing it: only a link that leaves the website is still refused.
+  if (!consented) {
+    if (staff && (submits || RISKY_LABEL_RE.test(words) || STAFF_RISKY_LABEL_RE.test(words))) {
+      return `I can’t press ${name} without your go-ahead: it changes the clinic’s records. Ask me to press it, and I’ll check with you first.`;
+    }
+    if (staff && el.closest?.('dialog')) {
+      return `I won’t press ${name} inside this window without your go-ahead. Ask me to press it, and I’ll check with you first.`;
+    }
   }
-  if (staff && el.closest?.('dialog')) {
-    return `I won’t press ${name} inside this window: fill it in and use its buttons yourself. Say “close it” to close it.`;
-  }
-  if (submits || RISKY_LABEL_RE.test(words)) {
+  if (!staff && (submits || RISKY_LABEL_RE.test(words))) {
     return `I can’t press ${name} for you. Anything that books, confirms, sends, pays, cancels or signs out needs your own tap.`;
   }
   if (el.tagName === 'A') {
@@ -579,10 +638,15 @@ function rowMatches(rowText, words) {
   );
 }
 
-/** A row's name: its main cell or its heading. */
+/** A row's name: its main cell ("Maria Santos"), else its heading, else its first cell with words. */
 function rowName(row) {
-  const main = row?.querySelector?.('.cell-main, .visit-name, strong, h3, th, td');
-  return cleanLabel(textOf(main) || textOf(row)).slice(0, 40);
+  for (const selector of ['.cell-main', '.visit-name', 'strong', 'h3', 'th', 'td']) {
+    for (const el of row?.querySelectorAll?.(selector) || []) {
+      const text = cleanLabel(textOf(el));
+      if (text) return text.slice(0, 40);
+    }
+  }
+  return cleanLabel(textOf(row)).slice(0, 40);
 }
 
 /**
@@ -768,10 +832,13 @@ function openedMenuText(el, exclude) {
 /**
  * The controls on screen, for the assistant's page context: what Robi can
  * see and press. One line, short ("Add stock item · Adjust (7 rows) · menu Show: …").
+ * `whole`: every control on the view, scrolled into sight or not (the staff pages).
  */
-export function describeControls({ doc = document, win = window, exclude = null, maxChars = 480 } = {}) {
+export function describeControls({ doc = document, win = window, exclude = null, maxChars, whole = false } = {}) {
+  const limit = maxChars ?? (whole ? 1200 : 480);
   const viewport = win?.innerHeight || 800;
   const inView = (el) => {
+    if (whole) return true;
     const rect = el.getBoundingClientRect();
     return rect.bottom > 0 && rect.top < viewport;
   };
@@ -795,7 +862,7 @@ export function describeControls({ doc = document, win = window, exclude = null,
     if (!isShown(box, exclude) || !isFilterField(box)) continue;
     parts.push(`search box "${fieldName(box)}"${box.value ? ` (has "${cleanLabel(box.value).slice(0, 30)}")` : ''}`);
   }
-  return parts.join(' · ').slice(0, maxChars);
+  return parts.join(' · ').slice(0, limit);
 }
 
 /**
@@ -830,12 +897,33 @@ export async function runSiteAction(action, env = {}) {
   const fail = (text) => ({ ok: false, text });
   const moveTo = (page) => (arrived || pageKey === page ? null : { move: { page } });
 
-  /** Presses a control Robi found on the screen (never a refused one) and says what happened. */
-  async function press(el, row = null) {
-    const refusal = clickRefusal(el, { origin: win.location?.origin || '', staff });
-    if (refusal) return loose ? null : fail(refusal);
+  /**
+   * Presses a control Robi found on the screen (never a refused one) and says
+   * what happened. On the staff pages a button that changes the clinic's
+   * records, or one inside a window, is not pressed yet: Robi says what he
+   * will press and asks first ({ confirm }), and presses it on the admin's yes.
+   */
+  async function press(el, row = null, { consented = false } = {}) {
     const label = shownLabel(el);
     const where = row ? rowName(row) : '';
+    if (staff && !consented && needsStaffConsent(el)) {
+      const named = where && !normalizeCommand(label).includes(normalizeCommand(where)) ? ` for ${where}` : '';
+      const box = el.closest(WINDOW) || null;
+      const inWindow = box && dialogTitle(box) ? ` in the “${dialogTitle(box)}” window` : '';
+      const why = changesRecords(el) ? ' That changes the clinic’s records.' : '';
+      return done(`I’ll press “${label}”${named}${inWindow}.${why} Shall I go ahead?`, {
+        declined: `Okay, I didn’t press “${label}”.`,
+        confirm: async () => {
+          // The screen may have moved on since the question.
+          if (!el.isConnected || !isShown(el, exclude) || el.disabled) {
+            return fail(`“${label}” isn’t on your screen any more, so I didn’t press anything.`);
+          }
+          return press(el, row, { consented: true });
+        },
+      });
+    }
+    const refusal = clickRefusal(el, { origin: win.location?.origin || '', staff, consented });
+    if (refusal) return loose ? null : fail(refusal);
     if (el.tagName === 'A') {
       const url = new URL(el.href);
       const samePage = url.pathname === win.location?.pathname && url.search === win.location?.search;
@@ -848,6 +936,24 @@ export async function runSiteAction(action, env = {}) {
       const now = openDialogEl(doc, exclude);
       return now && now !== before ? now : null;
     }, 500);
+    if (dialog && staff) {
+      // The page asks "Are you sure?" itself: Robi reads it out and asks before pressing its button.
+      const next = goAheadButtonIn(dialog, exclude);
+      if (next) {
+        const ask = await press(next);
+        if (ask?.confirm) {
+          const asks = windowQuestion(dialog, exclude);
+          const button = shownLabel(next);
+          return {
+            ...ask,
+            dialog,
+            text: `${asks ? `${asks} ` : ''}Shall I press “${button}”?`,
+            declined: `Okay, I didn’t press “${button}”, and I’ve closed the window.`,
+            onDecline: () => closeWindow(dialog, doc),
+          };
+        }
+      }
+    }
     if (dialog) return done(describeDialog(dialog), { dialog });
     const named = where && !normalizeCommand(label).includes(normalizeCommand(where)) ? ` for ${where}` : '';
     const menu = openedMenuText(el, exclude);

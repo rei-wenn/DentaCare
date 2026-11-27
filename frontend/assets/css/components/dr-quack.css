@@ -2060,6 +2060,13 @@ ul.quack-stepper {
   margin-top: 0.2rem;
 }
 
+/* Voice mode: the plan can be answered out loud. */
+.quack-plan-hint {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted, #4F6B68);
+}
+
 /* A reply held back until its voice starts (voice mode). */
 .dq-turn[hidden] {
   display: none;

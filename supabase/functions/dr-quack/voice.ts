@@ -11,8 +11,10 @@
 // Audio is transcribed or synthesized in memory and never stored. Without a
 // model key both routes answer 503 VOICE_UNAVAILABLE and the browser falls
 // back to its built-in speech engines.
-// Voice never widens what a role can do: changes still need an on-screen tap
-// (patient confirmation token / staff Approve button), never a spoken "yes".
+// Voice never widens what a role can do. A patient's booking still needs the
+// on-screen Confirm tap (the confirmation token). Staff changes still wait in a
+// plan: Robi asks "Shall I go ahead?", and the admin's browser runs the plan
+// on their own yes (said or tapped), through the same /approve route.
 import { AppError } from '../_shared/errors.ts';
 import { LlmUnavailableError } from '../_shared/llm.ts';
 import { checkRateLimit, hashIdentifier } from '../_shared/rate-limit.ts';
@@ -59,7 +61,7 @@ Voice mode: the patient is speaking to you and will HEAR your reply read aloud.
 Voice mode: the staff member is speaking and will HEAR your summary read aloud.
 - Crisp, brisk and composed, like a refined British AI butler giving a status briefing, but natural and human, with contractions: lead with the answer, at most two short sentences (about 30 words). A dry, understated touch is fine; never chatty or stiff, and never "sir" or "ma'am".
 - Plain sentences only: no markdown, lists, IDs, tables or URLs. Numbers stay as digits, never words: "12,000 pesos" (not "twelve thousand pesos", no ₱ sign).
-- Changes still go through the plan and wait for the staff member to tap Approve on screen. Never treat a spoken "yes" or "approve" as approval.`,
+- Changes go through the plan: say in one short sentence exactly what you prepared, then ask "Shall I go ahead?". The app runs it when they say yes; never say a change is done before then.`,
 };
 
 export function voicePromptAddendum(role: AssistantRole, channel: AssistantChannel): string {
@@ -152,7 +154,7 @@ export function removeDuckNoises(text: string): string {
     .trim();
 }
 
-/** The speakable reply plus, when something waits on the user, a nudge to tap. */
+/** The speakable reply plus, when something waits on the user, what to do next. */
 export function buildSpeech(
   payload: Record<string, unknown>,
   role: AssistantRole
@@ -160,7 +162,8 @@ export function buildSpeech(
   const base = toSpeechText(payload.reply ?? '');
   const run = payload.run as { status?: string } | undefined;
   if (role === 'admin' && run?.status === 'awaiting_approval') {
-    return `${base} Tap Approve on screen when you're ready.`.trim();
+    // Staff answer out loud: the question is asked unless the reply already asks it.
+    return /\?\s*$/.test(base) ? base : `${base} Shall I go ahead?`.trim();
   }
   if (payload.requiresConfirmation) {
     return `${base} Please tap Confirm on screen to go ahead.`.trim();
