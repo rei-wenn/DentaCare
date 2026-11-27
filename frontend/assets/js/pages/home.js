@@ -406,41 +406,34 @@ window.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('cha
 function initTaglineReveal() {
   const el = document.getElementById('taglineRevealText');
   if (!el) return;
+  const wrap = el.parentElement;
 
-  // Each word gets its own span so it can light up on its own (B11). The
-  // decorative pills stay whole and join the same reading order, so each one
-  // pops in as the sentence reaches it.
-  const rows = [...el.querySelectorAll('.tagline-row')].map((row) => {
-    const units = [];
-    const walk = (parent) => {
-      [...parent.childNodes].forEach((node) => {
-        if (node.nodeType === Node.TEXT_NODE) {
-          const frag = document.createDocumentFragment();
-          String(node.textContent || '').split(/(\s+)/).forEach((part) => {
-            if (!part) return;
-            if (!part.trim()) {
-              frag.append(' ');
-              return;
-            }
-            const word = document.createElement('span');
-            word.className = 'reveal-word';
-            word.textContent = part;
-            frag.append(word);
-            units.push(word);
-          });
-          node.replaceWith(frag);
-        } else if (node.classList?.contains('tagline-pill')) {
-          units.push(node);
-        } else if (node.nodeType === Node.ELEMENT_NODE) {
-          walk(node);
-        }
-      });
-    };
-    const line = row.querySelector('.tagline-line');
-    if (line) walk(line);
-    return { row, units };
-  });
-  const units = rows.flatMap((r) => r.units);
+  // Each word gets its own span so it can light up on its own (B11); the
+  // mint promise phrases are walked into, so their words keep their colour.
+  const units = [];
+  const walk = (parent) => {
+    [...parent.childNodes].forEach((node) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        const frag = document.createDocumentFragment();
+        String(node.textContent || '').split(/(\s+)/).forEach((part) => {
+          if (!part) return;
+          if (!part.trim()) {
+            frag.append(' ');
+            return;
+          }
+          const word = document.createElement('span');
+          word.className = 'reveal-word';
+          word.textContent = part;
+          frag.append(word);
+          units.push(word);
+        });
+        node.replaceWith(frag);
+      } else if (node.nodeType === Node.ELEMENT_NODE) {
+        walk(node);
+      }
+    });
+  };
+  walk(el);
   if (!units.length) return;
 
   // Reduced motion: the final text at full colour, no word by word animation.
@@ -451,26 +444,24 @@ function initTaglineReveal() {
   scrollTasks.push(() => {
     if (reduceMotion()) {
       el.classList.remove('is-armed');
+      wrap.style.removeProperty('--tagline-progress');
       return;
     }
-    // Words activate one at a time, in reading order, as the block crosses
-    // the trigger line (rAF throttled through scheduleScrollUpdate). The last
-    // word lights while the block still sits a little below centre.
+    el.classList.add('is-armed');
+    // Words activate one at a time, in reading order, as the sentence rises
+    // through the lower part of the viewport (rAF throttled through
+    // scheduleScrollUpdate). The sweep starts when its top crosses 85% of the
+    // viewport and ends when its bottom crosses 80%, so the whole sentence is
+    // lit, and the hairline beneath drawn, while it is fully in view.
     const rect = el.getBoundingClientRect();
     const vh = window.innerHeight || 800;
     const start = vh * 0.85;
-    const distance = rect.height + vh * 0.3;
+    const distance = Math.max(rect.height + vh * 0.05, vh * 0.35);
     const progress = distance > 0 ? clamp01((start - rect.top) / distance) : 1;
     const litCount = Math.round(progress * units.length);
     units.forEach((unit, i) => unit.classList.toggle('is-lit', i < litCount));
-
-    // Each line's numeral wakes with its first word, and its mint rule draws
-    // across as the line fills.
-    rows.forEach(({ row, units: rowUnits }) => {
-      const lit = rowUnits.filter((unit) => unit.classList.contains('is-lit')).length;
-      row.style.setProperty('--row-progress', (lit / (rowUnits.length || 1)).toFixed(3));
-      row.classList.toggle('is-lit', lit > 0);
-    });
+    wrap.style.setProperty('--tagline-progress', (litCount / units.length).toFixed(3));
+    el.classList.toggle('is-done', litCount === units.length);
   });
 }
 

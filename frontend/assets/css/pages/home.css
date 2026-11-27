@@ -88,7 +88,6 @@ body.home-ap ::selection {
 /* Spruce fields: the cinematic hero, the care promise, the first-visit panel,
    the close and the footer. Same rules, light ink. */
 body.home-ap .hero,
-body.home-ap .tagline-reveal,
 body.home-ap .visit,
 body.home-ap .close {
   --hp-ground: var(--hp-spruce);
@@ -105,7 +104,6 @@ body.home-ap .close {
   color: var(--hp-ink);
 }
 body.home-ap .hero ::selection,
-body.home-ap .tagline-reveal ::selection,
 body.home-ap .visit ::selection,
 body.home-ap .close ::selection {
   background: var(--hp-ink);
@@ -891,175 +889,98 @@ html.is-intro:not(.is-intro-settling) .hero-skip {
 }
 
 /* =====================================================================
-   2. Care promise: three ruled lines. Words light up one at a time in
-   reading order, the pills pop in as the sentence reaches them, and a
-   mint rule draws under each line as it fills.
+   2. Care promise: the first light field after the nocturnal hero. One
+   sentence in spruce ink on lifted porcelain, set large like the engraved
+   name on a jar. The three promises carry the sage and are
+   laid on a mint wash the moment their last word lights; the words light up one
+   at a time in reading order, and the hairline beneath draws across as
+   the sentence fills.
    ===================================================================== */
 .tagline-reveal {
-  padding-block: 96px;
+  --hp-ground: var(--hp-porcelain);
+  padding-block: clamp(88px, 10vw, 152px);
   background: var(--hp-ground);
+  border-bottom: 1px solid var(--hp-rule);
 }
-.tagline-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px 32px;
-  padding-bottom: 32px;
-}
-.tagline-note {
-  color: var(--hp-ink-3);
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+.tagline-wrap {
+  display: grid;
+  gap: clamp(40px, 4.5vw, 64px);
 }
 .tagline-text {
-  border-top: 1px solid var(--hp-rule);
   font-family: var(--hp-serif);
   font-weight: 400;
-  font-size: 3rem;
-  line-height: 3rem;
-  letter-spacing: -0.01em;
+  font-size: clamp(2rem, 1.1rem + 3.2vw, 4rem);
+  line-height: 1.1;
+  letter-spacing: -0.015em;
   color: var(--hp-ink);
 }
-.tagline-row {
-  position: relative;
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  align-items: baseline;
-  padding-block: 32px;
-}
-.tagline-row::before,
-.tagline-row::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  height: 1px;
-}
-.tagline-row::before {
-  background: var(--hp-rule);
-}
-.tagline-row::after {
-  background: var(--hp-accent);
-  opacity: 0.7;
-  transform-origin: 0 50%;
-  transform: scaleX(var(--row-progress, 1));
-  transition: transform 700ms var(--hp-ease);
-}
-.tagline-num {
-  color: var(--hp-accent);
-  font-size: 1.5rem;
-  line-height: 2rem;
-  letter-spacing: 0.02em;
-  transition: opacity 500ms var(--hp-ease);
-}
-.tagline-line {
+/* One promise per line, so every break falls on a comma; a promise too
+   long for the measure wraps balanced within itself. */
+.tagline-clause {
   display: block;
+  max-width: 30ch;
   text-wrap: balance;
 }
 .tagline-key {
-  color: var(--hp-accent-display);
-}
-.tagline-aside {
-  grid-column: 2;
-  margin-top: 8px;
-  color: var(--hp-ink-3);
-  font-family: var(--hp-sans);
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  letter-spacing: 0;
-  text-wrap: pretty;
-  transition: opacity 500ms var(--hp-ease);
-}
-@media (min-width: 1280px) {
-  .tagline-row {
-    grid-template-columns: 64px minmax(0, 1fr) 176px;
-    column-gap: 32px;
-  }
-  .tagline-aside {
-    grid-column: 3;
-    margin-top: 0;
-    text-align: right;
-  }
-}
-
-/* Inline pills: sized in em so they track the line at every breakpoint */
-.tagline-pill {
-  position: relative;
-  top: -0.06em;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.14em;
-  height: 0.84em;
-  padding-inline: 0.26em;
-  margin-inline: 0.04em;
-  border-radius: 999px;
-  background: rgba(158, 230, 200, 0.14);
   color: var(--hp-accent);
-  vertical-align: middle;
+  background: linear-gradient(rgba(158, 230, 200, 0.55), rgba(158, 230, 200, 0.55)) 0 88% / 100% 0.36em no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-size 700ms var(--hp-ease);
 }
-.tagline-pill svg {
-  width: 0.44em;
-  height: 0.44em;
-  flex: none;
+/* The hairline under the sentence carries its footnote and the way on */
+.tagline-foot {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 32px;
+  padding-top: 16px;
+  transition: opacity 600ms var(--hp-ease);
 }
-.tagline-pill--label span {
-  font: 600 0.375em/1 var(--hp-sans);
-  letter-spacing: 0.04em;
+.tagline-note {
+  color: var(--hp-ink-2);
+  font-size: 1rem;
+  line-height: 1.5rem;
 }
-.tagline-pill--faces {
-  gap: 0;
-  padding-inline: 0;
-  background: none;
+.tagline-foot::before,
+.tagline-foot::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 1px;
 }
-.tagline-pill--faces img {
-  --face-i: 0;
-  width: 0.84em;
-  height: 0.84em;
-  flex: none;
-  border: 0.05em solid var(--hp-ground);
-  border-radius: 999px;
-  background: var(--hp-mist);
-  object-fit: cover;
-  object-position: 50% 14%;
+.tagline-foot::before {
+  background: var(--hp-rule);
 }
-.tagline-pill--faces img + img {
-  margin-left: -0.24em;
+.tagline-foot::after {
+  background: var(--hp-accent);
+  transform-origin: 0 50%;
+  transform: scaleX(var(--tagline-progress, 1));
+  transition: transform 700ms var(--hp-ease);
 }
-.tagline-pill--faces img:nth-child(2) { --face-i: 1; }
-.tagline-pill--faces img:nth-child(3) { --face-i: 2; }
 
 /* Armed by home.js, so the sentence reads in full if the script never runs */
-.tagline-text.is-armed .reveal-word,
-.tagline-text.is-armed .tagline-num,
-.tagline-text.is-armed .tagline-aside {
-  opacity: 0.28;
-  transition: opacity 500ms var(--hp-ease);
+.tagline-text.is-armed .reveal-word {
+  opacity: 0.24;
+  transition: opacity 600ms var(--hp-ease);
 }
-.tagline-text.is-armed .reveal-word.is-lit,
-.tagline-text.is-armed .tagline-row.is-lit .tagline-num,
-.tagline-text.is-armed .tagline-row.is-lit .tagline-aside {
+.tagline-text.is-armed .reveal-word.is-lit {
   opacity: 1;
 }
-.tagline-text.is-armed .tagline-row::after {
-  transform: scaleX(var(--row-progress, 0));
+.tagline-text.is-armed .tagline-key {
+  background-size: 0 0.36em;
 }
-.tagline-text.is-armed .tagline-pill:not(.tagline-pill--faces),
-.tagline-text.is-armed .tagline-pill--faces img {
-  opacity: 0;
-  transform: scale(0.6);
-  transition:
-    opacity 400ms var(--hp-ease) calc(var(--face-i, 0) * 90ms),
-    transform 600ms var(--hp-ease) calc(var(--face-i, 0) * 90ms);
+.tagline-text.is-armed .tagline-key:has(.reveal-word.is-lit:last-of-type) {
+  background-size: 100% 0.36em;
 }
-.tagline-text.is-armed .tagline-pill--faces img {
-  transform: translateX(-0.3em) scale(0.7);
+.tagline-text.is-armed + .tagline-foot {
+  opacity: 0.5;
 }
-.tagline-text.is-armed .tagline-pill.is-lit:not(.tagline-pill--faces),
-.tagline-text.is-armed .tagline-pill--faces.is-lit img {
+.tagline-text.is-armed.is-done + .tagline-foot {
   opacity: 1;
-  transform: none;
 }
 
 /* =====================================================================
@@ -1814,14 +1735,6 @@ body.home-ap .site-footer {
     font-size: 3rem;
     line-height: 3rem;
   }
-  .tagline-text {
-    font-size: 2.25rem;
-    line-height: 2.5rem;
-  }
-  .tagline-row {
-    grid-template-columns: 72px minmax(0, 1fr);
-    padding-block: 24px;
-  }
   .hero-ledger {
     width: 100%;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1861,20 +1774,6 @@ body.home-ap .site-footer {
   .close-title {
     font-size: 2.25rem;
     line-height: 2.5rem;
-  }
-  .tagline-head {
-    padding-bottom: 24px;
-  }
-  .tagline-text {
-    font-size: 1.875rem;
-    line-height: 2.25rem;
-  }
-  .tagline-row {
-    grid-template-columns: 48px minmax(0, 1fr);
-  }
-  .tagline-num {
-    font-size: 1.125rem;
-    line-height: 1.75rem;
   }
   .hero-sub,
   .ap-lead,
@@ -1988,14 +1887,10 @@ body.home-ap .site-footer {
     transition-duration: 1ms !important;
   }
   .tagline-text.is-armed .reveal-word,
-  .tagline-text.is-armed .tagline-num,
-  .tagline-text.is-armed .tagline-aside,
-  .tagline-text.is-armed .tagline-pill,
-  .tagline-text.is-armed .tagline-pill--faces img {
+  .tagline-text.is-armed + .tagline-foot {
     opacity: 1;
-    transform: none;
   }
-  .tagline-text.is-armed .tagline-row::after {
+  .tagline-foot::after {
     transform: none;
   }
   .hero-building-pic {
