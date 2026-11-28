@@ -2,7 +2,7 @@
 // Pure calculations first (tested in tests/admin-desk.test.js), then small DOM
 // renderers that draw them. Every figure comes from the shared adminStore the
 // dashboard already fetched; nothing here asks Supabase for more.
-import { peso, fmtTime } from '../core/format.js';
+import { peso, fmtTime, dentistName } from '../core/format.js';
 
 const DAY_MS = 86400000;
 /** Clinic hours on the chair-time card, in Manila minutes after midnight (8 AM – 6 PM). */
@@ -37,22 +37,36 @@ export function lastDays(todayIso, count) {
   return Array.from({ length: count }, (_, i) => new Date(end - (count - 1 - i) * DAY_MS).toISOString().slice(0, 10));
 }
 
-/** Change from one week to the next, said the way the card says it. */
+/**
+ * Change from the 7 days before to the last 7 days, said the way the card says it.
+ * ("Prior 7 days", not "last week": the window is rolling, not a calendar week.)
+ */
 export function weekDelta(current, previous) {
   const cur = Number(current || 0);
   const prev = Number(previous || 0);
   if (prev <= 0) {
-    return cur > 0 ? { direction: 'up', label: 'New this week' } : { direction: 'flat', label: 'None either week' };
+    return cur > 0 ? { direction: 'up', label: 'None in prior 7 days' } : { direction: 'flat', label: 'None in either period' };
   }
   const pct = Math.round(((cur - prev) / prev) * 100);
-  if (pct === 0) return { direction: 'flat', label: 'Same as last week' };
-  return { direction: pct > 0 ? 'up' : 'down', label: `${pct > 0 ? '+' : ''}${pct}% vs last week` };
+  if (pct === 0) return { direction: 'flat', label: 'Same as prior 7 days' };
+  return { direction: pct > 0 ? 'up' : 'down', label: `${pct > 0 ? '+' : ''}${pct}% vs prior 7 days` };
+}
+
+const dayLabel = (iso) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+/** "Nov 20 – Nov 26": a run of Manila dates as the cards say it. */
+export function dayRange(fromIso, toIso) {
+  return `${dayLabel(fromIso)} – ${dayLabel(toIso)}`;
 }
 
 /**
- * Four figures for the last 7 days against the 7 before: money collected,
- * visits, new patients and the average bill. Each carries a daily series
- * for its sparkline (null where a day has nothing to average).
+ * Four figures for the last 7 Manila days (today included) against the 7 before:
+ * money collected (payments.amount by payments.created_at), visits (appointments,
+ * cancelled and no-show left out), new patients (patient profiles created) and the
+ * average bill (billing.total_amount, cancelled bills left out). Each carries a
+ * daily series for its sparkline (null where a day has nothing to average), the
+ * period it covers, and a hint that names the exact dates.
  */
 export function weekTrends(store, todayIso) {
   const days = lastDays(todayIso, 14);
@@ -91,9 +105,13 @@ export function weekTrends(store, todayIso) {
   };
   const avgSeries = billSum.slice(7).map((v, i) => (billCount[i + 7] ? v / billCount[i + 7] : null));
 
-  const figure = (key, label, cur, prev, series, format) => ({
+  const current = dayRange(days[7], days[13]);
+  const prior = dayRange(days[0], days[6]);
+  const figure = (key, label, what, cur, prev, series, format) => ({
     key,
     label,
+    period: 'last 7 days',
+    hint: `${what} ${current}, compared with ${prior} (Manila time).`,
     value: cur,
     display: format(cur),
     delta: weekDelta(cur, prev),
@@ -101,10 +119,10 @@ export function weekTrends(store, todayIso) {
   });
   const count = (n) => String(Math.round(n));
   return [
-    figure('collected', 'Collected', sum(collected, 7, 14), sum(collected, 0, 7), collected.slice(7), peso),
-    figure('visits', 'Visits', sum(visits, 7, 14), sum(visits, 0, 7), visits.slice(7), count),
-    figure('patients', 'New patients', sum(patients, 7, 14), sum(patients, 0, 7), patients.slice(7), count),
-    figure('avgBill', 'Average bill', Math.round(avgOf(7, 14)), Math.round(avgOf(0, 7)), avgSeries, peso),
+    figure('collected', 'Collected', 'Payments recorded', sum(collected, 7, 14), sum(collected, 0, 7), collected.slice(7), peso),
+    figure('visits', 'Visits', 'Visits booked, not counting cancelled or no-show,', sum(visits, 7, 14), sum(visits, 0, 7), visits.slice(7), count),
+    figure('patients', 'New patients', 'Patient accounts created', sum(patients, 7, 14), sum(patients, 0, 7), patients.slice(7), count),
+    figure('avgBill', 'Average bill', 'Average of bills raised, not counting cancelled bills,', Math.round(avgOf(7, 14)), Math.round(avgOf(0, 7)), avgSeries, peso),
   ];
 }
 
@@ -138,7 +156,7 @@ export function chairTime(store, todayIso, nowMs = Date.now()) {
 
   const roster = new Map();
   for (const d of store.dentists || []) {
-    roster.set(d.id, { id: d.id, name: d.full_name || 'Dentist', role: d.specialization || 'Dentist' });
+    roster.set(d.id, { id: d.id, name: dentistName(d.full_name) || 'Dentist', role: d.specialization || 'Dentist' });
   }
   for (const a of todays) {
     if (a.dentist_id && !roster.has(a.dentist_id)) roster.set(a.dentist_id, { id: a.dentist_id, name: a.dentist || 'Dentist', role: 'Dentist' });
@@ -278,13 +296,16 @@ export function renderTrendCards(host, trends) {
   host.textContent = '';
   for (const t of trends) {
     const delta = el('span', { className: `trend-delta trend-delta--${t.delta.direction}`, textContent: t.delta.label });
+    // "Collected (last 7 days)": the period is part of the label, the exact dates are in the hint.
+    const name = el('span', { className: 'trend-name', textContent: `${t.label} ` }, el('span', { className: 'trend-period', textContent: `(${t.period})` }));
     const card = el(
       'div',
-      { className: 'trend-card' },
-      el('p', { className: 'trend-label' }, icon(TREND_ICONS[t.key]), el('span', { textContent: t.label })),
+      { className: 'trend-card', title: t.hint },
+      el('p', { className: 'trend-label' }, icon(TREND_ICONS[t.key]), name),
       sparkline(t.series),
       el('p', { className: 'trend-value num', textContent: t.display }),
-      delta
+      delta,
+      el('span', { className: 'sr-only', textContent: t.hint })
     );
     card.setAttribute('role', 'listitem');
     host.append(card);

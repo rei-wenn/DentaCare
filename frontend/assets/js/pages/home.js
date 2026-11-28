@@ -11,7 +11,7 @@
 import { runHomeIntro } from '../components/home-intro.js';
 import { getClinicData } from '../core/clinic-data.js';
 import { supabase } from '../core/supabase.js';
-import { fmtDate, fmtTime, todayInManila, dayOfWeek } from '../core/format.js';
+import { fmtDate, fmtTime, todayInManila, dayOfWeek, dentistName, dentistSurname, dentistShortName } from '../core/format.js';
 
 // ---------- PART 1: Hero tooth (WebGL) ----------
 // The 3D molar loads on its own, after the page is usable. If WebGL or the
@@ -82,15 +82,15 @@ async function initHomeData() {
 }
 
 // ---------- PART 5: Hero proof signal, the real next open time ----------
-// Uses the live schedule only. With sample data or no answer, the static
-// sentence stays in place: no invented times.
+// Uses the live schedule only. With offline fallback data or no answer, the
+// static sentence stays in place: no invented times.
 async function showNextOpenTime(data) {
   const el = document.getElementById('heroNextOpen');
   if (!el) return;
-  const isSample = (row) => !row || String(row.id).startsWith('sample-');
+  // Offline fallback services (ids starting "sample-") are not real database rows.
   const service = data.services.find((s) => /^check/i.test(s.name)) || data.services[0];
-  const dentists = data.dentists.filter((d) => !isSample(d));
-  if (isSample(service) || !dentists.length) return;
+  const dentists = data.dentists;
+  if (!service || String(service.id).startsWith('sample-') || !dentists.length) return;
 
   const start = new Date(`${todayInManila()}T00:00:00+08:00`);
   const now = Date.now();
@@ -111,8 +111,7 @@ async function showNextOpenTime(data) {
       .sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt))[0];
     if (next) {
       const when = day === todayInManila() ? 'Today' : fmtDate(day, 'short');
-      const surname = next.dentist.full_name.split(' ').slice(-1)[0];
-      el.textContent = `${when}, ${fmtTime(next.startsAt)} with Dr. ${surname}`;
+      el.textContent = `${when}, ${fmtTime(next.startsAt)} with ${dentistShortName(next.dentist.full_name)}`;
       el.title = service.name;
       return;
     }
@@ -230,14 +229,6 @@ const DENTIST_PHOTOS = ['dentist1', 'dentist2', 'dentist3'];
 const PHOTO_BY_SURNAME = { 'de guzman': 'dentist1', montalbo: 'dentist2', casalme: 'dentist3' };
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-// "Dr. Rheywen M. De Guzman" -> "De Guzman": everything after the middle initial.
-function shortName(fullName) {
-  const tokens = String(fullName || '').replace(/^Dr\.?\s+/i, '').trim().split(/\s+/);
-  const initial = tokens.map((t) => /^[A-Z]\.$/.test(t)).lastIndexOf(true);
-  const surname = initial >= 0 && initial < tokens.length - 1 ? tokens.slice(initial + 1) : tokens.slice(-1);
-  return surname.join(' ');
-}
-
 function clock(hhmm) {
   const [h, m] = String(hhmm || '').split(':').map(Number);
   if (Number.isNaN(h)) return '';
@@ -257,27 +248,33 @@ function initSpecialists(dentists) {
   const stage = document.getElementById('specialistTabs');
   const card = document.getElementById('specialistCard');
   const plate = document.getElementById('specialistPlate');
-  if (!stage || !card || !dentists?.length) return;
+  if (!stage || !card) return;
+  if (!dentists?.length) {
+    document.getElementById('specName').textContent = 'Dentist profiles coming back shortly';
+    const emptyBio = document.getElementById('specBio');
+    emptyBio.textContent = 'You can still request a visit on the booking page.';
+    emptyBio.hidden = false;
+    if (plate) plate.hidden = true;
+    return;
+  }
 
   const byId = (id) => document.getElementById(id);
   // Show the dentists in photo order (De Guzman, Montalbo, Casalme), then anyone else.
   const surnameOrder = Object.keys(PHOTO_BY_SURNAME);
   const rank = (d) => {
-    const r = surnameOrder.indexOf(shortName(d.full_name).toLowerCase());
+    const r = surnameOrder.indexOf(dentistSurname(d.full_name).toLowerCase());
     return r === -1 ? surnameOrder.length : r;
   };
   const ordered = [...dentists].sort((a, b) => rank(a) - rank(b));
   const people = ordered.slice(0, 6).map((d, i) => {
-    const surname = shortName(d.full_name);
-    const isSample = String(d.id).startsWith('sample-');
+    const surname = dentistSurname(d.full_name);
     return {
-      name: d.full_name,
-      surname,
+      name: dentistName(d.full_name),
+      shortName: dentistShortName(d.full_name),
       role: d.specialization || 'Dentist',
       bio: d.bio || '',
       photo: PHOTO_BY_SURNAME[surname.toLowerCase()] || DENTIST_PHOTOS[i % DENTIST_PHOTOS.length],
-      // The booking page matches a real id, or a name for the sample roster.
-      href: `pages/appointment.html?dentist=${encodeURIComponent(isSample ? surname : d.id)}`,
+      href: `pages/appointment.html?dentist=${encodeURIComponent(d.id)}`,
       ...scheduleText(d.schedules),
     };
   });
@@ -296,7 +293,7 @@ function initSpecialists(dentists) {
     text.className = 'spec-pick-text';
     const name = document.createElement('span');
     name.className = 'spec-pick-name';
-    name.textContent = `Dr. ${p.surname}`;
+    name.textContent = p.shortName;
     const role = document.createElement('span');
     role.className = 'spec-pick-role';
     role.textContent = p.role;
@@ -325,7 +322,7 @@ function initSpecialists(dentists) {
     bio.hidden = !p.bio;
     byId('specDays').textContent = p.days;
     byId('specHours').textContent = p.hours;
-    byId('specBookLabel').textContent = `Book with Dr. ${p.surname}`;
+    byId('specBookLabel').textContent = `Book with ${p.shortName}`;
     byId('specBook').href = p.href;
   };
 
@@ -409,41 +406,34 @@ window.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('cha
 function initTaglineReveal() {
   const el = document.getElementById('taglineRevealText');
   if (!el) return;
+  const wrap = el.parentElement;
 
-  // Each word gets its own span so it can light up on its own (B11). The
-  // decorative pills stay whole and join the same reading order, so each one
-  // pops in as the sentence reaches it.
-  const rows = [...el.querySelectorAll('.tagline-row')].map((row) => {
-    const units = [];
-    const walk = (parent) => {
-      [...parent.childNodes].forEach((node) => {
-        if (node.nodeType === Node.TEXT_NODE) {
-          const frag = document.createDocumentFragment();
-          String(node.textContent || '').split(/(\s+)/).forEach((part) => {
-            if (!part) return;
-            if (!part.trim()) {
-              frag.append(' ');
-              return;
-            }
-            const word = document.createElement('span');
-            word.className = 'reveal-word';
-            word.textContent = part;
-            frag.append(word);
-            units.push(word);
-          });
-          node.replaceWith(frag);
-        } else if (node.classList?.contains('tagline-pill')) {
-          units.push(node);
-        } else if (node.nodeType === Node.ELEMENT_NODE) {
-          walk(node);
-        }
-      });
-    };
-    const line = row.querySelector('.tagline-line');
-    if (line) walk(line);
-    return { row, units };
-  });
-  const units = rows.flatMap((r) => r.units);
+  // Each word gets its own span so it can light up on its own (B11); the
+  // mint promise phrases are walked into, so their words keep their colour.
+  const units = [];
+  const walk = (parent) => {
+    [...parent.childNodes].forEach((node) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        const frag = document.createDocumentFragment();
+        String(node.textContent || '').split(/(\s+)/).forEach((part) => {
+          if (!part) return;
+          if (!part.trim()) {
+            frag.append(' ');
+            return;
+          }
+          const word = document.createElement('span');
+          word.className = 'reveal-word';
+          word.textContent = part;
+          frag.append(word);
+          units.push(word);
+        });
+        node.replaceWith(frag);
+      } else if (node.nodeType === Node.ELEMENT_NODE) {
+        walk(node);
+      }
+    });
+  };
+  walk(el);
   if (!units.length) return;
 
   // Reduced motion: the final text at full colour, no word by word animation.
@@ -454,26 +444,24 @@ function initTaglineReveal() {
   scrollTasks.push(() => {
     if (reduceMotion()) {
       el.classList.remove('is-armed');
+      wrap.style.removeProperty('--tagline-progress');
       return;
     }
-    // Words activate one at a time, in reading order, as the block crosses
-    // the trigger line (rAF throttled through scheduleScrollUpdate). The last
-    // word lights while the block still sits a little below centre.
+    el.classList.add('is-armed');
+    // Words activate one at a time, in reading order, as the sentence rises
+    // through the lower part of the viewport (rAF throttled through
+    // scheduleScrollUpdate). The sweep starts when its top crosses 85% of the
+    // viewport and ends when its bottom crosses 80%, so the whole sentence is
+    // lit, and the hairline beneath drawn, while it is fully in view.
     const rect = el.getBoundingClientRect();
     const vh = window.innerHeight || 800;
     const start = vh * 0.85;
-    const distance = rect.height + vh * 0.3;
+    const distance = Math.max(rect.height + vh * 0.05, vh * 0.35);
     const progress = distance > 0 ? clamp01((start - rect.top) / distance) : 1;
     const litCount = Math.round(progress * units.length);
     units.forEach((unit, i) => unit.classList.toggle('is-lit', i < litCount));
-
-    // Each line's numeral wakes with its first word, and its mint rule draws
-    // across as the line fills.
-    rows.forEach(({ row, units: rowUnits }) => {
-      const lit = rowUnits.filter((unit) => unit.classList.contains('is-lit')).length;
-      row.style.setProperty('--row-progress', (lit / (rowUnits.length || 1)).toFixed(3));
-      row.classList.toggle('is-lit', lit > 0);
-    });
+    wrap.style.setProperty('--tagline-progress', (litCount / units.length).toFixed(3));
+    el.classList.toggle('is-done', litCount === units.length);
   });
 }
 

@@ -194,6 +194,144 @@ html {
   animation-timing-function: var(--ease-base);
 }
 
+/* ---------- Robi page move ----------
+   When Robi takes the person to another page, a wave of his blue light
+   spreads out from him and covers the page (html.dq-warp-out, set by
+   components/robi-page-move.js), with what he said in the middle over
+   a running light. The next page opens under the same cover (html.dq-warp-in,
+   set before its first frame by core/robi-arrival.js) and the light draws
+   back into the spot he stands on. Both are one circle drawn by <html>
+   itself, centred on Robi (--dq-warp-x / --dq-warp-y); its radius runs out to
+   --dq-warp-end, past the farthest corner. The rim is lit like his orb:
+   near white at the edge, cyan to electric blue (#4FB3FF to #1E6BFF) inward,
+   then spruce night. It sits under Robi's launcher and chat (z-index 85),
+   over the page, and these moves skip the site's cross-fade. Under reduced
+   motion it isn't drawn. */
+@property --dq-warp-p {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+html.dq-warp-out::before,
+html.dq-warp-in::before {
+  --dq-warp-at: var(--dq-warp-x, 100%) var(--dq-warp-y, 100%);
+  --dq-warp-r: calc(var(--dq-warp-end, 150vmax) * var(--dq-warp-p));
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 84;
+  pointer-events: none;
+  /* Small, near Robi, the light is faint: it comes out of him and goes back into him. */
+  opacity: min(1, calc(var(--dq-warp-p) * 3));
+  background:
+    radial-gradient(
+      circle at var(--dq-warp-at),
+      rgba(30, 107, 255, 0) calc(var(--dq-warp-r) - 150px),
+      rgba(30, 107, 255, 0.34) calc(var(--dq-warp-r) - 60px),
+      rgba(79, 179, 255, 0.88) calc(var(--dq-warp-r) - 10px),
+      #e8f6ff calc(var(--dq-warp-r) - 2px)
+    ),
+    radial-gradient(circle at var(--dq-warp-at), rgba(30, 107, 255, 0.26), rgba(30, 107, 255, 0) 62vmax),
+    radial-gradient(closest-side, rgba(79, 179, 255, 0.1), rgba(79, 179, 255, 0))
+      calc(var(--dq-warp-words-x, 50vw) - 35vmin) calc(50vh - 35vmin) / 70vmin 70vmin no-repeat,
+    #0f2629;
+  -webkit-mask: radial-gradient(circle at var(--dq-warp-at), #000 calc(var(--dq-warp-r) - 1px), transparent var(--dq-warp-r));
+  mask: radial-gradient(circle at var(--dq-warp-at), #000 calc(var(--dq-warp-r) - 1px), transparent var(--dq-warp-r));
+}
+
+/* What Robi said ("Opening the Services page…"), over a short running light:
+   in the middle, or in the middle of the room beside the open chat. */
+html.dq-warp-out::after,
+html.dq-warp-in::after {
+  content: attr(data-dq-warp);
+  position: fixed;
+  top: 50%;
+  left: var(--dq-warp-words-x, 50%);
+  z-index: 84;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(30rem, calc(var(--dq-warp-words-room, 100vw) - 3rem));
+  padding-bottom: 1.5rem;
+  color: #e9f1ee;
+  font-family: var(--font-sans);
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+  translate: -50% -50%;
+  background:
+    linear-gradient(90deg, rgba(79, 179, 255, 0), #4fb3ff 30%, #e8f6ff 50%, #4fb3ff 70%, rgba(79, 179, 255, 0)) no-repeat,
+    linear-gradient(90deg, rgba(79, 179, 255, 0), rgba(79, 179, 255, 0.32) 20%, rgba(79, 179, 255, 0.32) 80%, rgba(79, 179, 255, 0)) no-repeat;
+  background-size: 56px 2px, 140px 1px;
+  background-position: calc(50% - 70px) 100%, 50% calc(100% - 0.5px);
+}
+
+/* Leaving: the light spreads out and the page waits under it. */
+html.dq-warp-out::before {
+  pointer-events: auto;
+  animation: dqWarpSpread var(--dur-reveal) var(--ease-base) both;
+}
+
+html.dq-warp-out::after {
+  animation:
+    dqWarpWordsIn var(--dur-slow) var(--ease-base) 160ms both,
+    dqWarpRun 1.2s var(--ease-base) 160ms infinite;
+}
+
+/* Arriving: the first frame is covered, then the light draws back into Robi. */
+html.dq-warp-in::before {
+  animation: dqWarpDrawBack var(--dur-slow) var(--ease-base) 140ms both;
+}
+
+html.dq-warp-in::after {
+  animation:
+    dqWarpWordsOut 280ms var(--ease-base) 60ms both,
+    dqWarpRun 1.2s var(--ease-base) infinite;
+}
+
+@keyframes dqWarpSpread {
+  from {
+    --dq-warp-p: 0;
+  }
+  to {
+    --dq-warp-p: 1;
+  }
+}
+
+@keyframes dqWarpDrawBack {
+  from {
+    --dq-warp-p: 1;
+  }
+  to {
+    --dq-warp-p: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes dqWarpWordsIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes dqWarpWordsOut {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+    visibility: hidden;
+  }
+}
+
+@keyframes dqWarpRun {
+  to {
+    background-position: calc(50% + 70px) 100%, 50% calc(100% - 0.5px);
+  }
+}
+
 body {
   margin: 0;
   font-family: var(--font-sans);
@@ -687,6 +825,14 @@ textarea[aria-invalid="true"] {
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
+  }
+
+  /* Robi's page move isn't drawn: the page simply changes. */
+  html.dq-warp-out::before,
+  html.dq-warp-out::after,
+  html.dq-warp-in::before,
+  html.dq-warp-in::after {
+    content: none;
   }
 
   .btn:hover:not(:disabled),

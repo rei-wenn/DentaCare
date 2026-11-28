@@ -43,7 +43,7 @@ test('Reduced-motion media query present in animated stylesheets', () => {
     'frontend/assets/css/components.css',
     'frontend/assets/css/pages/home.css',
     'frontend/assets/css/pages/admin.css',
-    'frontend/assets/css/components/dr-quack.css',
+    'frontend/assets/css/components/robi.css',
     'frontend/assets/css/pages/about.css',
     'frontend/assets/css/pages/services.css',
     'frontend/assets/css/pages/contact.css',
@@ -153,12 +153,13 @@ test('Public inner and auth pages share the Apothecary Editorial layer', () => {
   }
 });
 
-test('Shared footer lists legal links once and marks sample clinic details', () => {
+test('Shared footer lists legal links once and shows no sample badge', () => {
   const siteLayoutJs = fs.readFileSync(path.resolve('frontend/assets/js/components/site-layout.js'), 'utf8');
   const footer = siteLayoutJs.slice(siteLayoutJs.indexOf("getElementById('footer-slot')"), siteLayoutJs.indexOf("getElementById('siteLiveRegion')"));
   assert.equal(footer.match(/ROUTES\.privacy/g)?.length, 1, 'Privacy Policy must appear once in the footer');
   assert.equal(footer.match(/ROUTES\.terms/g)?.length, 1, 'Terms of Care must appear once in the footer');
-  for (const piece of ['footer-inner', 'Where Healthy Smiles Begin', 'Sample details', 'ROUTES.portal', 'ROUTES.resetPassword']) {
+  for (const piece of ['footer-inner', 'Where Healthy Smiles Begin', 'ROUTES.portal', 'ROUTES.resetPassword']) {
     assert.ok(footer.includes(piece), `footer missing ${piece}`);
   }
+  assert.ok(!/sample/i.test(footer), 'footer must not show a "Sample" badge');
 });

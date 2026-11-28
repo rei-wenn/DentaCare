@@ -1,6 +1,6 @@
 BEGIN;
 
-DROP TABLE IF public.inventory_logs;
+DROP TABLE IF EXISTS public.inventory_logs;
 
 CREATE TABLE public.inventory_logs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

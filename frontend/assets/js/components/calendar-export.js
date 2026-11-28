@@ -34,7 +34,7 @@ export function buildIcsContent({
   uid,
   title = 'DentaCare Clinic Appointment',
   description = '',
-  location = 'DentaCare Clinic, Batangas, Philippines',
+  location = 'DentaCare Clinic, Alangilan, Batangas, Philippines',
   startsAt,
   durationMinutes = 30,
   now = new Date(),
@@ -69,7 +69,7 @@ export function buildIcsContent({
 export function buildGoogleCalendarUrl({
   title = 'DentaCare Clinic Appointment',
   description = '',
-  location = 'DentaCare Clinic, Batangas, Philippines',
+  location = 'DentaCare Clinic, Alangilan, Batangas, Philippines',
   startsAt,
   durationMinutes = 30,
 } = {}) {

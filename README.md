@@ -29,7 +29,7 @@ DentaCare/
 │   │   ├── css/               base, layout, components + components/ (AI) + pages/
 │   │   ├── js/
 │   │   │   ├── core/          Config, Supabase PKCE client, routes, auth, errors, realtime, format
-│   │   │   ├── components/    Layout, header-auth, toast, drawer, calendar-export, Dr. Quack (one assistant: patient + staff modes)
+│   │   │   ├── components/    Layout, header-auth, toast, drawer, calendar-export, Robi (one assistant: patient + staff modes)
 │   │   │   └── pages/         Page controllers + modular admin modules (billing, stock, records)
 │   │   └── images/            brand/ (logo), photos/ (responsive WebP + JPG sets)
 │   └── serve.json             Local dev-server settings
@@ -37,7 +37,7 @@ DentaCare/
 │   ├── config.toml            Local auth, DB, and Edge Function configuration
 │   ├── migrations/            Append-only SQL migrations (schema, RLS, RPCs, notifications, AI)
 │   ├── seed.sql               Idempotent clinic, service, dentist, and schedule seed data
-│   └── functions/             Deno Edge Functions (dr-quack, send-appointment-email, appointment-reminders)
+│   └── functions/             Deno Edge Functions (robi, send-appointment-email, appointment-reminders)
 ├── src/api/                   Reusable Supabase data/RPC client helpers
 ├── backend/scripts/           Live Supabase connection & Edge Function health verifier
 ├── tests/                     Node test suites (frontend contracts, security, CSS, and backend Edge Functions)

@@ -6,6 +6,7 @@ import {
   lastDays,
   weekDelta,
   weekTrends,
+  dayRange,
   dailyCollected,
   billedOn,
   chairTime,
@@ -32,9 +33,10 @@ test('Manila dates and minutes ignore the machine time zone', () => {
 });
 
 test('weekDelta says the change the way the card shows it', () => {
-  assert.deepEqual(weekDelta(150, 100), { direction: 'up', label: '+50% vs last week' });
-  assert.deepEqual(weekDelta(90, 100), { direction: 'down', label: '-10% vs last week' });
-  assert.equal(weekDelta(5, 0).label, 'New this week');
+  assert.deepEqual(weekDelta(150, 100), { direction: 'up', label: '+50% vs prior 7 days' });
+  assert.deepEqual(weekDelta(90, 100), { direction: 'down', label: '-10% vs prior 7 days' });
+  assert.equal(weekDelta(5, 0).label, 'None in prior 7 days');
+  assert.equal(weekDelta(100, 100).label, 'Same as prior 7 days');
   assert.equal(weekDelta(0, 0).direction, 'flat');
 });
 
@@ -55,13 +57,38 @@ test('weekTrends compares the last 7 Manila days with the 7 before', () => {
   };
   const [collected, visits, patients, avgBill] = weekTrends(store, TODAY);
   assert.equal(collected.value, 1500);
-  assert.equal(collected.delta.label, '+200% vs last week');
+  assert.equal(collected.delta.label, '+200% vs prior 7 days');
   assert.equal(collected.series.length, 7);
   assert.equal(collected.series[6], 1000);
   assert.equal(visits.value, 2, 'cancelled visits are left out');
   assert.equal(patients.value, 1);
   assert.equal(avgBill.value, 2000, 'cancelled bills are left out of the average');
   assert.equal(avgBill.series[0], null, 'a day with no bills breaks the line');
+});
+
+test('Every trend card names its period and the exact Manila dates', () => {
+  assert.equal(dayRange('2026-11-19', '2026-11-25'), 'Nov 19 – Nov 25');
+  const cards = weekTrends({}, TODAY);
+  assert.deepEqual(
+    cards.map((c) => `${c.label} (${c.period})`),
+    ['Collected (last 7 days)', 'Visits (last 7 days)', 'New patients (last 7 days)', 'Average bill (last 7 days)']
+  );
+  assert.equal(cards[0].hint, 'Payments recorded Nov 19 – Nov 25, compared with Nov 12 – Nov 18 (Manila time).');
+  for (const c of cards) assert.match(c.hint, /Nov 19 – Nov 25, compared with Nov 12 – Nov 18/);
+});
+
+test('Collected sums every payment in the 7-day window, including late-night Manila ones', () => {
+  const store = {
+    payments: [
+      { amount: 1200, created_at: '2026-11-18T16:30:00Z' }, // Nov 19, 00:30 Manila: first day of the window
+      { amount: 800, created_at: '2026-11-18T15:30:00Z' }, // Nov 18, 23:30 Manila: the 7 days before
+      { amount: '450.50', created_at: '2026-11-25T15:59:00Z' }, // Nov 25, 23:59 Manila: today
+      { amount: 300, created_at: '2026-11-25T16:00:00Z' }, // Nov 26 in Manila: after today
+    ],
+  };
+  const [collected] = weekTrends(store, TODAY);
+  assert.equal(collected.value, 1650.5);
+  assert.equal(collected.delta.label, '+106% vs prior 7 days');
 });
 
 test('dailyCollected and billedOn read today in Manila', () => {

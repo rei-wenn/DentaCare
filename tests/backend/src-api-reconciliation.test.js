@@ -18,7 +18,7 @@ test('src/api/supabaseClient loads cleanly without .env using config.js fallback
 test('src/api/auth resolvePostLoginRoute matches frontend ROUTES', () => {
   assert.equal(resolvePostLoginRoute(null), ROUTES.completeProfile);
   assert.equal(resolvePostLoginRoute({ role: 'patient', username: '' }), ROUTES.completeProfile);
-  assert.equal(resolvePostLoginRoute({ role: 'admin', username: 'drquack' }), ROUTES.admin);
+  assert.equal(resolvePostLoginRoute({ role: 'admin', username: 'robi' }), ROUTES.admin);
   assert.equal(resolvePostLoginRoute({ role: 'patient', username: 'juan_d' }), ROUTES.book);
 });
 

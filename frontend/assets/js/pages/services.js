@@ -1,7 +1,7 @@
 // Services page (pages/services.html):
 // - Hydrates all active services via clinic-data.js (with static HTML fallback)
 // - Sort controls (Popular, Duration) + keyword filter
-// - Deep link to Dr. Quack ("Not sure? Ask Dr. Quack")
+// - Deep link to Robi ("Not sure? Ask Robi")
 // - Editorial treatment entries: plate, Marcellus title + duration, description,
 //   "View details" (opens #serviceModal through the plate button) and "Book"
 import { getClinicData } from '../core/clinic-data.js';
@@ -24,7 +24,7 @@ const grid = document.getElementById('servicesGrid');
 const sortSelect = document.getElementById('serviceSort');
 const searchInput = document.getElementById('serviceSearch');
 const countLabel = document.getElementById('serviceCount');
-const askDrQuackBtn = document.getElementById('askDrQuackServicesBtn');
+const askRobiBtn = document.getElementById('askRobiServicesBtn');
 
 let allServices = [];
 
@@ -86,12 +86,12 @@ function renderServices() {
     const source = document.createElement('source');
     source.type = 'image/webp';
     source.srcset = `assets/images/photos/${key}-480.webp 480w, assets/images/photos/${key}-960.webp 960w`;
-    source.sizes = '(max-width: 900px) 92vw, 44vw';
+    source.sizes = '(max-width: 600px) 104px, (max-width: 820px) 46vw, (max-width: 1100px) 30vw, 22vw';
 
     const img = document.createElement('img');
     img.src = `assets/images/photos/${key}-480.jpg`;
     img.srcset = `assets/images/photos/${key}-480.jpg 480w, assets/images/photos/${key}-960.jpg 960w`;
-    img.sizes = '(max-width: 900px) 92vw, 44vw';
+    img.sizes = '(max-width: 600px) 104px, (max-width: 820px) 46vw, (max-width: 1100px) 30vw, 22vw';
     img.alt = svc.name;
     img.width = 480;
     img.height = 360;
@@ -148,9 +148,9 @@ async function initServicesPage() {
 
   sortSelect?.addEventListener('change', renderServices);
   searchInput?.addEventListener('input', renderServices);
-  askDrQuackBtn?.addEventListener('click', () => {
+  askRobiBtn?.addEventListener('click', () => {
     window.dispatchEvent(
-      new CustomEvent('dentacare:open-dr-quack', {
+      new CustomEvent('dentacare:open-robi', {
         detail: {
           context: 'Services catalog',
           prompt: 'I am not sure which dental treatment fits my needs. Can you help me choose?',

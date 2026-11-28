@@ -15,7 +15,9 @@
     <link rel="stylesheet" href="assets/css/layout.css" />
     <link rel="stylesheet" href="assets/css/components.css" />
     <link rel="stylesheet" href="assets/css/pages/admin.css" />
-    <link rel="stylesheet" href="assets/css/components/dr-quack.css" />
+    <link rel="stylesheet" href="assets/css/components/robi.css" />
+    <!-- Robi moved the person here: his light covers the first frame, then draws back (base.css "Robi page move"). -->
+    <script src="assets/js/core/robi-arrival.js"></script>
 
     <script type="importmap">
       { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
@@ -51,7 +53,6 @@
             <button type="button" class="desk-link" data-view="bills" aria-controls="view-bills">Bills</button>
             <button type="button" class="desk-link" data-view="stock" aria-controls="view-stock">Stock<span class="desk-badge" id="navStockCount" hidden></span></button>
             <button type="button" class="desk-link" data-view="analytics" aria-controls="view-analytics">Analytics</button>
-            <button type="button" class="desk-link" data-view="dr-quack" aria-controls="view-dr-quack">Dr. Quack</button>
           </nav>
           <div class="desk-tools">
             <label class="desk-search">
@@ -72,9 +73,6 @@
             <button type="button" class="desk-icon" id="adminRefreshBtn" title="Refresh data (shortcut R)">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36" /><polyline points="21 3 21 9 15 9" /></svg>
               <span class="sr-only">Refresh</span>
-            </button>
-            <button type="button" class="desk-icon desk-quack" id="askDrQuackBtn" aria-label="Toggle Dr. Quack assistant (shortcut Q)" title="Ask Dr. Quack (shortcut Q)">
-              <span class="quack-avatar" id="quackBtnIcon"></span>
             </button>
             <details class="desk-profile">
               <summary class="desk-avatar" title="Your account">
@@ -127,8 +125,8 @@
             </div>
             <p class="view-note" id="statsNote"></p>
 
-            <!-- The last seven days against the seven before (admin-desk.js weekTrends) -->
-            <div class="trend-grid" id="trendCards" role="list" aria-label="Last 7 days against the 7 before"></div>
+            <!-- The last seven Manila days (today included) against the seven before (admin-desk.js weekTrends) -->
+            <div class="trend-grid" id="trendCards" role="list" aria-label="Last 7 days, today included, against the 7 days before"></div>
 
             <div class="desk-grid">
               <!-- How the day is going: money in, visits done, and the week's takings -->
@@ -170,18 +168,21 @@
                 </ol>
               </section>
 
-              <!-- Dr. Quack, one tap away: a suggested question, chat or voice -->
-              <section class="desk-card quack-card" aria-labelledby="quackCardTitle">
-                <div class="quack-card-head">
-                  <h3 id="quackCardTitle">Dr. Quack</h3>
-                  <span class="quack-card-state" id="quackCardState">Ready to help</span>
+              <!-- Robi, one tap away: a suggested question, chat or voice. Called by
+                   name ("Hi Robi") or with the mic here, Robi answers in this card. -->
+              <section class="desk-card robi-card" aria-labelledby="robiCardTitle">
+                <div class="robi-card-head">
+                  <h3 id="robiCardTitle">Robi</h3>
+                  <span class="robi-card-state" id="robiCardState">Ready to help</span>
                 </div>
-                <div class="quack-orb"><span class="quack-orb-duck" id="quackCardDuck"></span></div>
-                <button type="button" class="quack-card-prompt" id="quackCardPrompt">Show me today's schedule and who hasn't confirmed yet.</button>
-                <div class="quack-card-actions">
-                  <button type="button" class="quack-card-btn" id="quackCardChat" title="Open the chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" /></svg><span class="sr-only">Open the chat</span></button>
-                  <button type="button" class="quack-card-btn quack-card-btn--main" id="quackCardVoice" title="Talk to Dr. Quack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg><span class="sr-only">Talk to Dr. Quack</span></button>
-                  <button type="button" class="quack-card-btn" id="quackCardNext" title="Suggest another question"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36" /><polyline points="21 3 21 9 15 9" /></svg><span class="sr-only">Suggest another question</span></button>
+                <div class="robi-orb"><span class="robi-orb-face" id="robiCardOrb"></span></div>
+                <button type="button" class="robi-card-prompt" id="robiCardPrompt" data-robi-open>Show me today's schedule and who hasn't confirmed yet.</button>
+                <!-- In a voice conversation: what was heard, then what Robi says, word by word -->
+                <p class="robi-card-caption" id="robiCardCaption" hidden><span class="robi-card-caption-text" id="robiCardCaptionText"></span></p>
+                <div class="robi-card-actions">
+                  <button type="button" class="robi-card-btn" id="robiCardChat" title="Open the chat" data-robi-open><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" /></svg><span class="sr-only">Open the chat</span></button>
+                  <button type="button" class="robi-card-btn robi-card-btn--main" id="robiCardVoice" title="Talk to Robi"><svg class="robi-icon-talk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg><svg class="robi-icon-end" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" /></svg><span class="sr-only" id="robiCardVoiceLabel">Talk to Robi</span></button>
+                  <button type="button" class="robi-card-btn" id="robiCardNext" title="Suggest another question"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36" /><polyline points="21 3 21 9 15 9" /></svg><span class="sr-only">Suggest another question</span></button>
                 </div>
               </section>
 
@@ -266,7 +267,7 @@
                 <section class="card chart-card">
                   <div class="chart-card-head">
                     <h4>Peak clinic hours</h4>
-                    <span class="note">Manila hours (8 AM – 6 PM)</span>
+                    <span class="note">Bookings by start time, Manila</span>
                   </div>
                   <div class="ichart-host" id="chPeakHours"></div>
                 </section>
@@ -552,7 +553,21 @@
               <button type="button" class="btn btn-solid" id="addStockItemBtn">Add stock item</button>
             </div>
 
-            <section class="card table-card">
+            <section class="card table-card" aria-label="Stock list">
+              <div class="card-toolbar">
+                <input type="search" id="stockSearch" placeholder="Search item, category or supplier (/)" aria-label="Search stock items" />
+                <label class="filter">
+                  <span>Show</span>
+                  <select id="stockFilter">
+                    <option value="">All items</option>
+                    <option value="low">Low stock</option>
+                    <option value="out">Out of stock</option>
+                    <option value="expiring">Expiring or expired</option>
+                  </select>
+                </label>
+                <!-- How many rows the search and filter leave, read beside the controls that set them -->
+                <p class="toolbar-note" id="stockTotals" aria-live="polite"></p>
+              </div>
               <div class="table-wrap">
                 <table class="grid table-stock table-end">
                   <caption class="sr-only">Stock items</caption>
@@ -580,18 +595,6 @@
               <h2 id="inquiriesTitle">Inquiries</h2>
             </div>
             <div class="x-list" id="inqList"></div>
-          </section>
-
-          <!-- Dr. Quack full view -->
-          <section class="admin-view" id="view-dr-quack" aria-labelledby="drQuackTitle" hidden>
-            <div class="view-head">
-              <h2 id="drQuackTitle">Dr. Quack</h2>
-              <p class="view-sub">Clinic operations assistant</p>
-            </div>
-            <section class="card card--pad">
-              <!-- The site-wide Dr. Quack panel docks here while this view is open. -->
-              <div id="drQuackFullHost"></div>
-            </section>
           </section>
         </div>
       </div>

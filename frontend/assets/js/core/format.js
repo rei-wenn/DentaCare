@@ -1,4 +1,4 @@
-// Date / time / money formatting (Philippine English).
+// Date / time / money / dentist name formatting (Philippine English).
 // All dates and times are shown in Asia/Manila time, regardless of the
 // browser's own time zone, so the clinic schedule never shifts for staff or
 // patients travelling or using a device set to another region.
@@ -41,3 +41,36 @@ export const dayOfWeek = (yyyyMmDd) =>
 
 // 1500 -> "₱1,500"
 export const peso = (n) => (n == null ? '—' : '₱' + Number(n).toLocaleString('en-PH'));
+
+// ---------- Dentist names: always shown with "Dr." ----------
+const DR_TITLE = /^(?:dr|dra|doctor)\.?\s+/i;
+// Words that belong to the surname after them: "De Guzman", "Dela Cruz", "De Los Santos".
+const SURNAME_PARTICLES = new Set([
+  'de', 'del', 'dela', 'delos', 'los', 'la', 'las', 'san', 'santa', 'santo', 'sta', 'sto', 'van', 'von', 'da', 'di', 'dos',
+]);
+
+const nameWords = (fullName) => String(fullName ?? '').trim().replace(DR_TITLE, '').split(/\s+/).filter(Boolean);
+
+// "Rheywen M. De Guzman" or "Dr. Rheywen M. De Guzman" -> "Dr. Rheywen M. De Guzman"
+export const dentistName = (fullName) => {
+  const words = nameWords(fullName);
+  return words.length ? `Dr. ${words.join(' ')}` : '';
+};
+
+// "Dr. Rheywen M. De Guzman" -> "De Guzman" (everything after the middle
+// initial; without one, the last word plus any particles before it).
+export const dentistSurname = (fullName) => {
+  const words = nameWords(fullName);
+  if (words.length < 2) return words.join(' ');
+  const initial = words.map((w) => /^[a-z]\.$/i.test(w)).lastIndexOf(true);
+  if (initial >= 0 && initial < words.length - 1) return words.slice(initial + 1).join(' ');
+  let start = words.length - 1;
+  while (start > 1 && SURNAME_PARTICLES.has(words[start - 1].toLowerCase().replace(/\.$/, ''))) start -= 1;
+  return words.slice(start).join(' ');
+};
+
+// "Dr. Rheywen M. De Guzman" -> "Dr. De Guzman"
+export const dentistShortName = (fullName) => {
+  const surname = dentistSurname(fullName);
+  return surname ? `Dr. ${surname}` : '';
+};

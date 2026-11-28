@@ -19,10 +19,10 @@ test('Database migrations: all Plan 04 & alignment migrations exist in supabase/
     '20261123000000_operational_rpcs.sql',
     '20261124000000_notifications.sql',
     '20261125000000_den_ai.sql',
-    '20261126000000_dr_quack.sql',
+    '20261126000000_robi.sql',
     '20261127000000_cross_plan_alignment.sql',
     '20261128000000_dashboard_rpc_fixes.sql',
-    '20261129000000_unified_dr_quack.sql',
+    '20261129000000_unified_robi.sql',
   ];
   for (const name of expected) {
     assert.ok(files.includes(name), `Missing migration ${name}`);

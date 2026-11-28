@@ -4,17 +4,18 @@
 // - Powers a keyboard-navigable & swipe-friendly gallery lightbox (Left/Right arrows + image counter)
 import { getClinicData } from '../core/clinic-data.js';
 import { ROUTES, route } from '../core/routes.js';
+import { dentistName, dentistSurname, dentistShortName } from '../core/format.js';
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Same roster rules as the home page's "Choose your dentist": portraits are matched by
 // surname, never by list position, and dentists are shown in photo order
 // (De Guzman, Montalbo, Casalme, then anyone else in the order the data returns them).
 const DENTIST_PHOTOS = ['dentist1', 'dentist2', 'dentist3'];
-const PHOTO_BY_SURNAME = { 'dr. de guzman': 'dentist1', 'dr. montalbo': 'dentist2', 'dr. casalme': 'dentist3' };
+const PHOTO_BY_SURNAME = { 'de guzman': 'dentist1', montalbo: 'dentist2', casalme: 'dentist3' };
 const DISPLAY_ORDER = Object.keys(PHOTO_BY_SURNAME);
 
 function displayRank(dentist) {
-  const rank = DISPLAY_ORDER.indexOf(shortSurname(dentist.full_name).toLowerCase());
+  const rank = DISPLAY_ORDER.indexOf(dentistSurname(dentist.full_name).toLowerCase());
   return rank === -1 ? DISPLAY_ORDER.length : rank;
 }
 
@@ -25,33 +26,13 @@ function formatScheduleBadge(schedules = []) {
   return days.map((d) => DAY_NAMES[d] || '').filter(Boolean).join(' · ');
 }
 
-// Surname particles stay with the surname: "Rheywen M. De Guzman" -> "Dr. De Guzman".
-const SURNAME_PARTICLES = new Set(['de', 'del', 'dela', 'delos', 'san', 'santa', 'sta', 'van', 'von', 'la']);
-
-function shortSurname(fullName) {
-  const parts = String(fullName || '').replace(/^Dr\.?\s+/i, '').trim().split(/\s+/);
-  if (parts.length < 2) return fullName;
-  let start = parts.length - 1;
-  while (start > 1 && SURNAME_PARTICLES.has(parts[start - 1].toLowerCase())) start -= 1;
-  return `Dr. ${parts.slice(start).join(' ')}`;
-}
-
-// Qualifications are not stored in the database yet. These are sample values for the
-// sample profiles (the section is labelled "Sample dentist profiles"), keyed by surname.
-const SAMPLE_CREDENTIALS = {
-  'Dr. De Guzman': { school: 'Batangas State University', license_no: '0048213' },
-  'Dr. Montalbo': { school: 'Batangas State University', license_no: '0051764' },
-  'Dr. Casalme': { school: 'Batangas State University', license_no: '0056390' },
-};
-
 function buildCredentials(dentist) {
-  const sample = SAMPLE_CREDENTIALS[shortSurname(dentist.full_name)] || {};
-  const license = dentist.license_no || sample.license_no;
+  // Only real values are shown: rows with no data in the database are left out.
   const rows = [
     ['Degree', dentist.degree || 'Doctor of Dental Medicine'],
-    ['School', dentist.school || sample.school || null],
-    ['PRC license', license ? `No. ${license}` : null],
-  ];
+    ['School', dentist.school || null],
+    ['PRC license', dentist.license_no ? `No. ${dentist.license_no}` : null],
+  ].filter(([, value]) => value);
   const list = document.createElement('dl');
   list.className = 'dentist-creds';
   rows.forEach(([label, value]) => {
@@ -59,8 +40,7 @@ function buildCredentials(dentist) {
     const dt = document.createElement('dt');
     dt.textContent = label;
     const dd = document.createElement('dd');
-    dd.textContent = value || 'To be added';
-    if (!value) dd.className = 'is-pending';
+    dd.textContent = value;
     row.append(dt, dd);
     list.append(row);
   });
@@ -72,14 +52,21 @@ async function hydrateDentists() {
   if (!grid) return;
 
   const { dentists } = await getClinicData();
-  if (!dentists?.length) return;
+  if (!dentists?.length) {
+    grid.textContent = '';
+    const empty = document.createElement('p');
+    empty.className = 'team-empty';
+    empty.textContent = 'Our dentist profiles are being updated. Please check back soon.';
+    grid.append(empty);
+    return;
+  }
 
   const ordered = [...dentists].sort((a, b) => displayRank(a) - displayRank(b));
 
   grid.textContent = '';
   ordered.forEach((dentist, index) => {
     const photoKey =
-      PHOTO_BY_SURNAME[shortSurname(dentist.full_name).toLowerCase()] || DENTIST_PHOTOS[index % DENTIST_PHOTOS.length];
+      PHOTO_BY_SURNAME[dentistSurname(dentist.full_name).toLowerCase()] || DENTIST_PHOTOS[index % DENTIST_PHOTOS.length];
     const card = document.createElement('article');
     card.className = 'dentist';
 
@@ -94,7 +81,7 @@ async function hydrateDentists() {
     word.className = 'dentist-word';
     word.setAttribute('aria-hidden', 'true');
     const wordText = document.createElement('span');
-    wordText.textContent = shortSurname(dentist.full_name).replace(/^Dr\.\s*/, '');
+    wordText.textContent = dentistShortName(dentist.full_name);
     word.append(wordText);
 
     // Background-free cutouts (transparent WebP, PNG fallback).
@@ -109,7 +96,7 @@ async function hydrateDentists() {
     img.src = `${cut}-480.png`;
     img.srcset = `${cut}-480.png 480w, ${cut}-960.png 960w`;
     img.sizes = '(max-width: 760px) 90vw, 40vw';
-    img.alt = dentist.full_name;
+    img.alt = dentistName(dentist.full_name);
     img.width = 480;
     img.height = 626;
     img.loading = 'lazy';
@@ -124,7 +111,7 @@ async function hydrateDentists() {
     num.textContent = String(index + 1).padStart(2, '0');
 
     const name = document.createElement('h3');
-    name.textContent = dentist.full_name;
+    name.textContent = dentistName(dentist.full_name);
 
     const tags = document.createElement('div');
     tags.className = 'dentist-tags';
@@ -148,7 +135,7 @@ async function hydrateDentists() {
     const cta = document.createElement('a');
     cta.className = 'ap-link';
     cta.href = route(ROUTES.book, { dentist: dentist.id });
-    cta.textContent = `Book with ${shortSurname(dentist.full_name)}`;
+    cta.textContent = `Book with ${dentistShortName(dentist.full_name)}`;
 
     const body = document.createElement('div');
     body.className = 'dentist-body';
@@ -199,7 +186,7 @@ function createTeamSequence() {
       btn.setAttribute('aria-label', `Show ${name}`);
       const label = document.createElement('span');
       label.className = 'team-rail-label';
-      label.textContent = shortSurname(name);
+      label.textContent = dentistShortName(name);
       const bar = document.createElement('span');
       bar.className = 'team-rail-bar';
       bar.setAttribute('aria-hidden', 'true');

@@ -16,6 +16,8 @@
     <link rel="stylesheet" href="assets/css/components.css" />
     <link rel="stylesheet" href="assets/css/editorial.css" />
     <link rel="stylesheet" href="assets/css/pages/contact.css" />
+    <!-- Robi moved the person here: his light covers the first frame, then draws back (base.css "Robi page move"). -->
+    <script src="assets/js/core/robi-arrival.js"></script>
 
     <script type="importmap">
       { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
@@ -46,19 +48,19 @@
             <h2 class="ap-h3" id="clinicInfoTitle">Clinic details</h2>
             <dl class="ap-ledger contact-ledger">
               <div class="ap-ledger-row">
-                <dt>Address <span class="sample-badge">Sample details</span></dt>
-                <dd id="clinicAddress">Batangas, Philippines</dd>
+                <dt>Address</dt>
+                <dd id="clinicAddress">Alangilan, Batangas, Philippines</dd>
               </div>
               <div class="ap-ledger-row">
                 <dt>Phone</dt>
-                <dd><a id="clinicPhone" href="tel:+639000000000">+63 900 000 0000</a></dd>
+                <dd><a id="clinicPhone" href="tel:09108791234">0910 879 1234</a></dd>
               </div>
               <div class="ap-ledger-row">
                 <dt>Email</dt>
-                <dd><a id="clinicEmail" href="mailto:hello@dentacare.example">hello@dentacare.example</a></dd>
+                <dd><a id="clinicEmail" href="mailto:dentacare.clinic01@gmail.com">dentacare.clinic01@gmail.com</a></dd>
               </div>
               <div class="ap-ledger-row">
-                <dt>Follow us <span class="sample-badge">Sample links</span></dt>
+                <dt>Follow us</dt>
                 <dd>
                   <ul class="contact-social" id="clinicSocial">
                     <li><a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer">Facebook<span class="sr-only"> (opens in a new tab)</span></a></li>
@@ -67,7 +69,7 @@
                 </dd>
               </div>
               <div class="ap-ledger-row">
-                <dt>Clinic hours <span class="sample-badge">Sample clinic hours</span></dt>
+                <dt>Clinic hours</dt>
                 <dd id="clinicHoursList">
                   <div>Mon-Sat: 9:00 AM - 5:00 PM</div>
                   <div>Sun: Closed</div>
@@ -89,16 +91,23 @@
 
           <figure class="map contact-map-plate">
             <div class="contact-map-frame">
-              <iframe
-                id="clinicMap"
-                title="Clinic location map"
-                src="https://www.google.com/maps?q=13.7565,121.0583&amp;z=16&amp;output=embed"
-                loading="lazy"
-              ></iframe>
+              <!-- Filled by components/clinic-map.js: a Leaflet map, or the Google Maps embed if Leaflet cannot load. -->
+              <div class="contact-map-canvas" id="clinicMap" role="region" aria-label="Map of DentaCare Clinic in Alangilan, Batangas">
+                <p class="contact-map-loading">Loading the map…</p>
+              </div>
             </div>
+            <div class="contact-map-actions">
+              <button type="button" class="ap-btn ap-btn--primary contact-locate" id="locateBtn" aria-busy="false" aria-controls="clinicMap">
+                <svg class="contact-locate-icon" width="18" height="18" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" aria-hidden="true"><circle cx="128" cy="128" r="72" /><circle cx="128" cy="128" r="22" fill="currentColor" stroke="none" /><line x1="128" y1="24" x2="128" y2="56" /><line x1="128" y1="200" x2="128" y2="232" /><line x1="24" y1="128" x2="56" y2="128" /><line x1="200" y1="128" x2="232" y2="128" /></svg>
+                <span class="contact-locate-spinner" aria-hidden="true"></span>
+                <span class="contact-locate-label">Locate me</span>
+              </button>
+              <p class="contact-route" id="routeSummary" aria-live="polite">See the route from where you are to the clinic.</p>
+            </div>
+            <p class="contact-map-alert" id="mapAlert" role="alert"></p>
             <figcaption>
-              <span>Map pinned in Batangas, Philippines. A sample location until the clinic address is confirmed.</span>
-              <a class="ap-link contact-directions" id="clinicDirections" href="https://www.google.com/maps/dir/?api=1&amp;destination=13.7565,121.0583" target="_blank" rel="noopener noreferrer">Get directions<span class="sr-only"> in Google Maps (opens in a new tab)</span></a>
+              <span>DentaCare Clinic, Alangilan, Batangas, Philippines.</span>
+              <a class="ap-link contact-directions" id="clinicDirections" href="https://www.google.com/maps/dir/?api=1&amp;destination=13.78408,121.07439" target="_blank" rel="noopener noreferrer">Get directions<span class="sr-only"> in Google Maps (opens in a new tab)</span></a>
             </figcaption>
           </figure>
         </div>
@@ -116,7 +125,7 @@
             <li>
               <h3>During clinic hours</h3>
               <p>Call the front desk and say it is urgent. They will find the earliest time a dentist can see you.</p>
-              <a class="urgent-call" id="urgentPhone" href="tel:+639000000000">Call +63 900 000 0000</a>
+              <a class="urgent-call" id="urgentPhone" href="tel:09108791234">Call 0910 879 1234</a>
             </li>
             <li>
               <h3>After hours and on Sundays</h3>

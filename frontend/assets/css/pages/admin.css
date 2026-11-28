@@ -681,6 +681,77 @@ table.grid tbody tr:hover td {
   color: #b3261e;
 }
 
+/* ---------- Peak clinic hours: one labelled column per starting hour ---------- */
+.hours-summary {
+  margin: 0 0 1rem;
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+.hours-summary strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.hours-cols {
+  display: grid;
+  grid-template-columns: repeat(var(--hours, 11), minmax(0, 1fr));
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hours-col {
+  display: grid;
+  grid-template-rows: auto 9rem auto;
+  justify-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.hours-count {
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.hours-col.is-empty .hours-count {
+  color: var(--muted);
+  font-weight: 500;
+}
+.hours-bar {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 1.75rem;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--bg-tinted);
+}
+.hours-bar i {
+  display: block;
+  width: 100%;
+  border-radius: 6px;
+  background: var(--teal);
+  transform-origin: bottom center;
+}
+.hours-col.is-peak .hours-bar i {
+  background: var(--navy);
+}
+.hours-label {
+  display: grid;
+  justify-items: center;
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.hours-label small {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
 /* ---------- Appointments ---------- */
 .filter {
   display: inline-flex;
@@ -1331,6 +1402,11 @@ button.email-status--failed:hover {
   background: var(--bg-canvas) !important;
   padding: 0.85rem 1rem !important;
 }
+/* The log row's one cell is also its "last" cell, which .table-end pins and right-aligns. */
+.table-end .stock-log-row td:last-child {
+  position: static;
+  text-align: left;
+}
 .movement-log-list {
   margin: 0;
   padding-left: 1.2rem;
@@ -1461,23 +1537,14 @@ button.email-status--failed:hover {
   box-shadow: 0 4px 12px -4px rgba(15, 38, 41, 0.5);
 }
 
-/* ---------- Lollipop bars ---------- */
+/* ---------- Grouped bars ---------- */
 .ichart-bar {
-  opacity: 0.55;
+  opacity: 0.92;
 }
 .ichart-bar.is-active {
-  opacity: 0.9;
+  opacity: 1;
   transform: none;
-}
-.ichart-lolli-head {
-  stroke: #FFFFFF;
-  stroke-width: 2;
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: transform var(--dur-hover) var(--ease-base);
-}
-.ichart-lolli-head.is-active {
-  transform: scale(1.35);
+  filter: brightness(1.08);
 }
 
 /* ---------- Entrance and chart draw-in ---------- */
@@ -1491,23 +1558,12 @@ button.email-status--failed:hover {
     transform: translateY(16px) scale(0.985);
   }
 }
-:is(.is-entering, .is-charting) .ichart-bar {
+:is(.is-entering, .is-charting) :is(.ichart-bar, .hours-bar i) {
   animation: bar-grow 760ms var(--ease-base) both;
   animation-delay: calc(240ms + var(--bar-i, 0) * 35ms);
 }
 @keyframes bar-grow {
   from { transform: scaleY(0); }
-}
-:is(.is-entering, .is-charting) .ichart-lolli-head {
-  animation: head-ride 760ms var(--ease-base) both;
-  animation-delay: calc(240ms + var(--bar-i, 0) * 35ms);
-}
-@keyframes head-ride {
-  from {
-    opacity: 0;
-    transform: translateY(var(--bar-h, 0)) scale(0.4);
-  }
-  30% { opacity: 1; }
 }
 :is(.is-entering, .is-charting) .ichart-line {
   stroke-dasharray: 1;
@@ -1550,14 +1606,13 @@ button.email-status--failed:hover {
 /* ---------- Responsive ---------- */
 
 @media (prefers-reduced-motion: reduce) {
-  .gooey-pill,
-.ichart-lolli-head {
+  .gooey-pill {
     transition: none;
   }
   .live-dot::after,
   .admin-view [data-enter],
   .ichart-bar,
-  .ichart-lolli-head,
+  .hours-bar i,
   .ichart-line,
   .ichart-area,
   .ichart-dot,
@@ -1708,7 +1763,7 @@ button.email-status--failed:hover {
    Clinic desk: the shell and Today.
    Top bar = brand, every section as a pill (teal when current), tools.
    Today = greeting with what needs you, four week figures, then the
-   desk grid: Day so far, Today's visits, Dr. Quack, chair time,
+   desk grid: Day so far, Today's visits, Robi, chair time,
    treatments, stock alerts. White cards on pale blue, shadow only.
    ===================================================================== */
 body.staff-app ::selection {
@@ -1913,18 +1968,14 @@ body.staff-app textarea {
 .desk-search-btn {
   display: none;
 }
-.desk-quack .quack-avatar {
-  width: 2rem;
-  height: 2rem;
-}
 .desk-link:focus-visible,
 .desk-brand:focus-visible,
 .desk-icon:focus-visible,
 .desk-avatar:focus-visible,
 .desk-menu-link:focus-visible,
 .glance-item:focus-visible,
-.quack-card-prompt:focus-visible,
-.quack-card-btn:focus-visible {
+.robi-card-prompt:focus-visible,
+.robi-card-btn:focus-visible {
   outline: 2px solid var(--needs);
   outline-offset: 2px;
 }
@@ -2216,6 +2267,14 @@ body.staff-app textarea {
   width: 0.95rem;
   height: 0.95rem;
 }
+/* "Collected (last 7 days)": the period reads as part of the label, one weight lighter. */
+.trend-name {
+  min-width: 0;
+}
+.trend-period {
+  font-weight: 500;
+  white-space: nowrap; /* "(last 7 days)" moves to the next line whole, never split */
+}
 .spark {
   grid-area: spark;
   align-self: start;
@@ -2268,7 +2327,7 @@ body.staff-app textarea {
 }
 .snap-card { grid-column: span 4; }
 .board-card { grid-column: span 5; }
-.quack-card { grid-column: span 3; }
+.robi-card { grid-column: span 3; }
 .chairs-card { grid-column: span 6; }
 .mix-card { grid-column: span 3; }
 .stock-card { grid-column: span 3; }
@@ -2655,68 +2714,72 @@ body.staff-app textarea {
   padding: 0.75rem 0.5rem;
 }
 
-/* Dr. Quack card: deep teal, the duck glowing in its orb */
-.quack-card {
+/* Robi card: a starry night sky, the tooth orb glowing at its heart */
+.robi-card {
   position: relative;
   align-items: center;
   justify-content: space-between;
   gap: 1.1rem;
   overflow: hidden;
   border-radius: var(--desk-radius);
-  background:
-    radial-gradient(85% 55% at 50% 36%, rgba(124, 214, 222, 0.38) 0%, rgba(34, 166, 179, 0) 70%),
-    linear-gradient(165deg, #138A92 0%, #0D6E75 52%, #0A5960 100%);
-  box-shadow: 0 18px 36px -18px rgba(9, 93, 98, 0.75);
+  background-color: #04081A;
+  background-image: url("../../images/photos/robi-night-sky.jpg");
+  background-image: image-set(
+    url("../../images/photos/robi-night-sky.webp") type("image/webp"),
+    url("../../images/photos/robi-night-sky.jpg") type("image/jpeg")
+  );
+  background-position: center;
+  background-size: cover;
+  box-shadow: 0 18px 36px -18px rgba(4, 10, 34, 0.85);
   color: #FFFFFF;
   text-align: center;
 }
-.quack-card-head {
+.robi-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
   width: 100%;
 }
-.quack-card-head h3 {
+.robi-card-head h3 {
   margin: 0;
   color: #FFFFFF;
   font-size: 1rem;
   font-weight: 700;
 }
-.quack-card-state {
+.robi-card-state {
   color: #CDEFF2;
   font-size: 0.75rem;
   font-weight: 600;
 }
-.quack-orb {
+/* Robi's tooth orb (robi-orb.js), glowing on the night sky. Its
+   light turns, speeds up and breathes in robi.css. */
+.robi-orb {
   margin-top: auto;
   display: grid;
   place-items: center;
-  width: 8.5rem;
+  width: 10rem;
   aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 42%, #F2FDFE 0%, #BDEEF2 30%, #5CC6CF 58%, rgba(34, 166, 179, 0.35) 70%, rgba(34, 166, 179, 0) 72%);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 20px 40px -14px rgba(4, 44, 48, 0.55);
 }
-.quack-orb-duck {
+.robi-orb-face {
   display: grid;
   place-items: center;
-  width: 4.5rem;
-  height: 4.5rem;
-}
-.quack-orb-duck > svg {
   width: 100%;
   height: 100%;
 }
-.quack-card[data-voice="listening"] .quack-orb,
-.quack-card[data-voice="speaking"] .quack-orb {
+.robi-orb-face > svg {
+  width: 100%;
+  height: 100%;
+}
+.robi-card[data-voice="listening"] .robi-orb,
+.robi-card[data-voice="speaking"] .robi-orb {
   animation: orb-breathe 1.8s var(--ease-base) infinite alternate;
 }
 @keyframes orb-breathe {
-  from { transform: scale(1); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 20px 40px -14px rgba(4, 44, 48, 0.55); }
-  to { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(205, 239, 242, 0.12), 0 24px 48px -14px rgba(4, 44, 48, 0.55); }
+  from { transform: scale(1); }
+  to { transform: scale(1.05); }
 }
-.quack-card-prompt {
+.robi-card-prompt {
   max-width: 24ch;
   margin: 0 0 auto;
   padding: 0.25rem;
@@ -2732,17 +2795,57 @@ body.staff-app textarea {
   text-wrap: balance;
   cursor: pointer;
 }
-.quack-card-prompt:hover {
+.robi-card-prompt:hover {
   text-decoration: underline;
   text-decoration-color: rgba(255, 255, 255, 0.5);
   text-underline-offset: 4px;
 }
-.quack-card-actions {
+/* Robi answering in the card: what was heard, then what he says, word by
+   word. Same place and size as the suggested question it replaces; the
+   newest words stay at the bottom and older lines fade out at the top. */
+.robi-card-caption {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100%;
+  max-width: 28ch;
+  max-height: calc(1.4em * 5);
+  margin: 0 0 auto;
+  overflow: hidden;
+  color: #FFFFFF;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
+}
+.robi-card-caption-text {
+  flex: none;
+}
+.robi-card-caption.is-long {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 1.4em);
+  mask-image: linear-gradient(to bottom, transparent, #000 1.4em);
+}
+.robi-card-caption[data-who="user"],
+.robi-card-caption[data-who=""] {
+  color: #CDEFF2;
+  font-style: italic;
+  font-weight: 500;
+}
+/* The mic turns into End while the conversation is on. */
+.robi-icon-end,
+.robi-card.is-live .robi-icon-talk {
+  display: none;
+}
+.robi-card.is-live .robi-icon-end {
+  display: block;
+}
+.robi-card-actions {
   display: flex;
   align-items: center;
   gap: 0.85rem;
 }
-.quack-card-btn {
+.robi-card-btn {
   display: grid;
   place-items: center;
   width: 2.75rem;
@@ -2755,17 +2858,17 @@ body.staff-app textarea {
   cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-base), transform var(--dur-fast) var(--ease-base);
 }
-.quack-card-btn:hover {
+.robi-card-btn:hover {
   background: rgba(255, 255, 255, 0.22);
 }
-.quack-card-btn:active {
+.robi-card-btn:active {
   transform: scale(0.95);
 }
-.quack-card-btn svg {
+.robi-card-btn svg {
   width: 1.1rem;
   height: 1.1rem;
 }
-.quack-card-btn--main {
+.robi-card-btn--main {
   width: 3.5rem;
   height: 3.5rem;
   border: 0;
@@ -2773,10 +2876,10 @@ body.staff-app textarea {
   color: var(--color-accent-deep, #095D62);
   box-shadow: 0 10px 22px -10px rgba(4, 44, 48, 0.7);
 }
-.quack-card-btn--main:hover {
+.robi-card-btn--main:hover {
   background: #E9FAFB;
 }
-.quack-card-btn--main svg {
+.robi-card-btn--main svg {
   width: 1.35rem;
   height: 1.35rem;
 }
@@ -2996,7 +3099,7 @@ body.staff-app textarea {
     grid-column: 1 / -1;
   }
   .snap-card,
-  .quack-card,
+  .robi-card,
   .mix-card,
   .stock-card {
     grid-column: span 1;
@@ -3025,7 +3128,7 @@ body.staff-app textarea {
     grid-template-columns: minmax(0, 1fr);
   }
   .snap-card,
-  .quack-card,
+  .robi-card,
   .mix-card,
   .stock-card,
   .chairs-card,
@@ -3118,11 +3221,11 @@ body.staff-app textarea {
   .desk-icon,
   .desk-avatar,
   .visit,
-  .quack-card-btn {
+  .robi-card-btn {
     transition: none;
   }
   .admin-view.is-entering .snap-bar,
-  .quack-card[data-voice] .quack-orb {
+  .robi-card[data-voice] .robi-orb {
     animation: none !important;
   }
 }

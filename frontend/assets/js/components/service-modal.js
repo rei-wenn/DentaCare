@@ -1,12 +1,12 @@
 // Enriched Service details modal (index.html, pages/services.html).
 // Shows semantic photo, duration, live next 3 open slots across active
-// dentists via get_available_slots, and an "Ask Dr. Quack" CTA.
+// dentists via get_available_slots, and an "Ask Robi" CTA.
 // With #modalDetails (services page) it also shows what the treatment is for,
 // what happens, its benefits and general information; with only #modalSteps
 // (home page) it shows the steps alone.
 import { supabase } from '../core/supabase.js';
 import { getClinicData } from '../core/clinic-data.js';
-import { fmtDate, fmtTime, todayInManila, dayOfWeek } from '../core/format.js';
+import { fmtDate, fmtTime, todayInManila, dayOfWeek, dentistShortName } from '../core/format.js';
 import { ROUTES, route } from '../core/routes.js';
 
 // General patient information, not a diagnosis: the dentist confirms what
@@ -242,7 +242,7 @@ async function fetchNextSlotsForService(serviceName, serviceId) {
     data.services.find((s) => s.name.toLowerCase() === String(serviceName || '').toLowerCase());
   if (!svc || String(svc.id).startsWith('sample-')) return [];
 
-  const dentists = data.dentists.filter((d) => !String(d.id).startsWith('sample-'));
+  const dentists = data.dentists;
   if (!dentists.length) return [];
 
   const days = nextBookableDays(4);
@@ -288,7 +288,7 @@ if (modal) {
   const detailsEl = document.getElementById('modalDetails');
   const slotsEl = document.getElementById('modalSlots');
   const bookBtn = document.getElementById('modalBookBtn');
-  const askDrQuackBtn = document.getElementById('modalAskDrQuackBtn');
+  const askRobiBtn = document.getElementById('modalAskRobiBtn');
 
   let currentServiceTitle = '';
 
@@ -374,7 +374,7 @@ if (modal) {
             service: slot.service.id,
             date: slot.date,
           });
-          a.textContent = `${fmtDate(slot.date, 'short')} · ${fmtTime(slot.startsAt)} (${slot.dentist.full_name.split(' ').slice(-1)[0]})`;
+          a.textContent = `${fmtDate(slot.date, 'short')} · ${fmtTime(slot.startsAt)} (${dentistShortName(slot.dentist.full_name)})`;
           slotsEl.append(a);
         });
       } catch {
@@ -394,10 +394,10 @@ if (modal) {
     openServiceModal(btn);
   });
 
-  askDrQuackBtn?.addEventListener('click', () => {
+  askRobiBtn?.addEventListener('click', () => {
     modal.close();
     window.dispatchEvent(
-      new CustomEvent('dentacare:open-dr-quack', {
+      new CustomEvent('dentacare:open-robi', {
         detail: {
           context: currentServiceTitle,
           prompt: `Tell me what to expect for ${currentServiceTitle} and how to prepare.`,

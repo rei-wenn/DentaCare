@@ -16,6 +16,8 @@
     <link rel="stylesheet" href="assets/css/components.css" />
     <link rel="stylesheet" href="assets/css/editorial.css" />
     <link rel="stylesheet" href="assets/css/pages/services.css" />
+    <!-- Robi moved the person here: his light covers the first frame, then draws back (base.css "Robi page move"). -->
+    <script src="assets/js/core/robi-arrival.js"></script>
 
     <script type="importmap">
       { "imports": { "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3" } }
@@ -76,8 +78,8 @@
             </div>
             <div class="services-toolbar-actions">
               <p class="services-count" id="serviceCount" aria-live="polite">Showing 8 treatments</p>
-              <button type="button" class="ap-btn ap-btn--outline" id="askDrQuackServicesBtn" data-dr-quack-open>
-                Not sure? Ask Dr. Quack
+              <button type="button" class="ap-btn ap-btn--outline" id="askRobiServicesBtn" data-robi-open>
+                Not sure? Ask Robi
               </button>
             </div>
           </div>
@@ -86,8 +88,8 @@
             <article class="service">
               <button type="button" class="media" data-photo="checkup" data-title="Check-up and Cleaning" data-duration="30" data-desc="Routine exams and professional cleaning to keep problems from starting." aria-label="View details: Check-up and Cleaning">
                 <picture>
-                  <source type="image/webp" srcset="assets/images/photos/checkup-480.webp 480w, assets/images/photos/checkup-960.webp 960w" sizes="(max-width: 900px) 92vw, 44vw" />
-                  <img src="assets/images/photos/checkup-480.jpg" srcset="assets/images/photos/checkup-480.jpg 480w, assets/images/photos/checkup-960.jpg 960w" sizes="(max-width: 900px) 92vw, 44vw" width="480" height="360" loading="lazy" decoding="async" alt="Check-up and Cleaning" />
+                  <source type="image/webp" srcset="assets/images/photos/checkup-480.webp 480w, assets/images/photos/checkup-960.webp 960w" sizes="(max-width: 600px) 104px, (max-width: 820px) 46vw, (max-width: 1100px) 30vw, 22vw" />
+                  <img src="assets/images/photos/checkup-480.jpg" srcset="assets/images/photos/checkup-480.jpg 480w, assets/images/photos/checkup-960.jpg 960w" sizes="(max-width: 600px) 104px, (max-width: 820px) 46vw, (max-width: 1100px) 30vw, 22vw" width="480" height="360" loading="lazy" decoding="async" alt="Check-up and Cleaning" />
                 </picture>
               </button>
               <div class="service-head">
@@ -103,8 +105,8 @@
             <article class="service">
               <button type="button" class="media" data-photo="fillings" data-title="Fillings and Restoration" data-duration="45" data-desc="Repair cavities and damaged teeth so you can chew and smile comfortably." aria-label="View details: Fillings and Restoration">
                 <picture>
-                  <source type="image/webp" srcset="assets/images/photos/fillings-480.webp 480w, assets/images/photos/fillings-960.webp 960w" sizes="(max-width: 900px) 92vw, 44vw" />
-                  <img src="assets/images/photos/fillings-480.jpg" srcset="assets/images/photos/fillings-480.jpg 480w, assets/images/photos/fillings-960.jpg 960w" sizes="(max-width: 900px) 92vw, 44vw" width="480" height="360" loading="lazy" decoding="async" alt="Fillings and Restoration" />
+                  <source type="image/webp" srcset="assets/images/photos/fillings-480.webp 480w, assets/images/photos/fillings-960.webp 960w" sizes="(max-width: 600px) 104px, (max-width: 820px) 46vw, (max-width: 1100px) 30vw, 22vw" />
+                  <img src="assets/images/photos/fillings-480.jpg" srcset="assets/images/photos/fillings-480.jpg 480w, assets/images/photos/fillings-960.jpg 960w" sizes="(max-width: 600px) 104px, (max-width: 820px) 46vw, (max-width: 1100px) 30vw, 22vw" width="480" height="360" loading="lazy" decoding="async" alt="Fillings and Restoration" />
                 </picture>
               </button>
               <div class="service-head">
@@ -120,8 +122,8 @@
             <article class="service">
               <button type="button" class="media" data-photo="braces" data-title="Braces and Alignment" data-duration="30" data-desc="Straighten your teeth with a plan that fits your age and schedule." aria-label="View details: Braces and Alignment">
                 <picture>
-                  <source type="image/webp" srcset="assets/images/photos/braces-480.webp 480w, assets/images/photos/braces-960.webp 960w" sizes="(max-width: 900px) 92vw, 44vw" />
-                  <img src="assets/images/photos/braces-480.jpg" srcset="assets/images/photos/braces-480.jpg 480w, assets/images/photos/braces-960.jpg 960w" sizes="(max-width: 900px) 92vw, 44vw" width="480" height="360" loading="lazy" decoding="async" alt="Braces and Alignment" />
+                  <source type="image/webp" srcset="assets/images/photos/braces-480.webp 480w, assets/images/photos/braces-960.webp 960w" sizes="(max-width: 600px) 104px, (max-width: 820px) 46vw, (max-width: 1100px) 30vw, 22vw" />
+                  <img src="assets/images/photos/braces-480.jpg" srcset="assets/images/photos/braces-480.jpg 480w, assets/images/photos/braces-960.jpg 960w" sizes="(max-width: 600px) 104px, (max-width: 820px) 46vw, (max-width: 1100px) 30vw, 22vw" width="480" height="360" loading="lazy" decoding="async" alt="Braces and Alignment" />
                 </picture>
               </button>
               <div class="service-head">
@@ -137,8 +139,8 @@
             <article class="service">
               <button type="button" class="media" data-photo="whitening" data-title="Teeth Whitening" data-duration="60" data-desc="Brighten your smile safely with treatment done by our dentists." aria-label="View details: Teeth Whitening">
                 <picture>
-                  <source type="image/webp" srcset="assets/images/photos/whitening-480.webp 480w, assets/images/photos/whitening-960.webp 960w" sizes="(max-width: 900px) 92vw, 44vw" />
-                  <img src="assets/images/photos/whitening-480.jpg" srcset="assets/images/photos/whitening-480.jpg 480w, assets/images/photos/whitening-960.jpg 960w" sizes="(max-width: 900px) 92vw, 44vw" width="480" height="360" loading="lazy" decoding="async" alt="Teeth Whitening" />
+                  <source type="image/webp" srcset="assets/images/photos/whitening-480.webp 480w, assets/images/photos/whitening-960.webp 960w" sizes="(max-width: 600px) 104px, (max-width: 820px) 46vw, (max-width: 1100px) 30vw, 22vw" />
+                  <img src="assets/images/photos/whitening-480.jpg" srcset="assets/images/photos/whitening-480.jpg 480w, assets/images/photos/whitening-960.jpg 960w" sizes="(max-width: 600px) 104px, (max-width: 820px) 46vw, (max-width: 1100px) 30vw, 22vw" width="480" height="360" loading="lazy" decoding="async" alt="Teeth Whitening" />
                 </picture>
               </button>
               <div class="service-head">
@@ -154,8 +156,8 @@
             <article class="service">
               <button type="button" class="media" data-photo="extraction" data-title="Tooth Extraction" data-duration="45" data-desc="Gentle removal of teeth that are damaged, decayed or crowded." aria-label="View details: Tooth Extraction">
                 <picture>
-                  <source type="image/webp" srcset="assets/images/photos/extraction-480.webp 480w, assets/images/photos/extraction-960.webp 960w" sizes="(max-width: 900px) 92vw, 44vw" />
-                  <img src="assets/images/photos/extraction-480.jpg" srcset="assets/images/photos/extraction-480.jpg 480w, assets/images/photos/extraction-960.jpg 960w" sizes="(max-width: 900px) 92vw, 44vw" width="480" height="360" loading="lazy" decoding="async" alt="Tooth Extraction" />
+                  <source type="image/webp" srcset="assets/images/photos/extraction-480.webp 480w, assets/images/photos/extraction-960.webp 960w" sizes="(max-width: 600px) 104px, (max-width: 820px) 46vw, (max-width: 1100px) 30vw, 22vw" />
+                  <img src="assets/images/photos/extraction-480.jpg" srcset="assets/images/photos/extraction-480.jpg 480w, assets/images/photos/extraction-960.jpg 960w" sizes="(max-width: 600px) 104px, (max-width: 820px) 46vw, (max-width: 1100px) 30vw, 22vw" width="480" height="360" loading="lazy" decoding="async" alt="Tooth Extraction" />
                 </picture>
               </button>
               <div class="service-head">
@@ -171,8 +173,8 @@
             <article class="service">
               <button type="button" class="media" data-photo="xray" data-title="Dental X-ray" data-duration="30" data-desc="Clear images that show what cannot be seen during an exam." aria-label="View details: Dental X-ray">
                 <picture>
-                  <source type="image/webp" srcset="assets/images/photos/xray-480.webp 480w, assets/images/photos/xray-960.webp 960w" sizes="(max-width: 900px) 92vw, 44vw" />
-                  <img src="assets/images/photos/xray-480.jpg" srcset="assets/images/photos/xray-480.jpg 480w, assets/images/photos/xray-960.jpg 960w" sizes="(max-width: 900px) 92vw, 44vw" width="480" height="360" loading="lazy" decoding="async" alt="Dental X-ray" />
+                  <source type="image/webp" srcset="assets/images/photos/xray-480.webp 480w, assets/images/photos/xray-960.webp 960w" sizes="(max-width: 600px) 104px, (max-width: 820px) 46vw, (max-width: 1100px) 30vw, 22vw" />
+                  <img src="assets/images/photos/xray-480.jpg" srcset="assets/images/photos/xray-480.jpg 480w, assets/images/photos/xray-960.jpg 960w" sizes="(max-width: 600px) 104px, (max-width: 820px) 46vw, (max-width: 1100px) 30vw, 22vw" width="480" height="360" loading="lazy" decoding="async" alt="Dental X-ray" />
                 </picture>
               </button>
               <div class="service-head">
@@ -188,8 +190,8 @@
             <article class="service">
               <button type="button" class="media" data-photo="rootcanal" data-title="Root Canal Treatment" data-duration="60" data-desc="Relieve pain and save a tooth with an infected or damaged nerve." aria-label="View details: Root Canal Treatment">
                 <picture>
-                  <source type="image/webp" srcset="assets/images/photos/rootcanal-480.webp 480w, assets/images/photos/rootcanal-960.webp 960w" sizes="(max-width: 900px) 92vw, 44vw" />
-                  <img src="assets/images/photos/rootcanal-480.jpg" srcset="assets/images/photos/rootcanal-480.jpg 480w, assets/images/photos/rootcanal-960.jpg 960w" sizes="(max-width: 900px) 92vw, 44vw" width="480" height="360" loading="lazy" decoding="async" alt="Root Canal Treatment" />
+                  <source type="image/webp" srcset="assets/images/photos/rootcanal-480.webp 480w, assets/images/photos/rootcanal-960.webp 960w" sizes="(max-width: 600px) 104px, (max-width: 820px) 46vw, (max-width: 1100px) 30vw, 22vw" />
+                  <img src="assets/images/photos/rootcanal-480.jpg" srcset="assets/images/photos/rootcanal-480.jpg 480w, assets/images/photos/rootcanal-960.jpg 960w" sizes="(max-width: 600px) 104px, (max-width: 820px) 46vw, (max-width: 1100px) 30vw, 22vw" width="480" height="360" loading="lazy" decoding="async" alt="Root Canal Treatment" />
                 </picture>
               </button>
               <div class="service-head">
@@ -205,8 +207,8 @@
             <article class="service">
               <button type="button" class="media" data-photo="dentures" data-title="Dentures and Crowns" data-duration="60" data-desc="Replace or protect teeth to restore your bite and your smile." aria-label="View details: Dentures and Crowns">
                 <picture>
-                  <source type="image/webp" srcset="assets/images/photos/dentures-480.webp 480w, assets/images/photos/dentures-960.webp 960w" sizes="(max-width: 900px) 92vw, 44vw" />
-                  <img src="assets/images/photos/dentures-480.jpg" srcset="assets/images/photos/dentures-480.jpg 480w, assets/images/photos/dentures-960.jpg 960w" sizes="(max-width: 900px) 92vw, 44vw" width="480" height="360" loading="lazy" decoding="async" alt="Dentures and Crowns" />
+                  <source type="image/webp" srcset="assets/images/photos/dentures-480.webp 480w, assets/images/photos/dentures-960.webp 960w" sizes="(max-width: 600px) 104px, (max-width: 820px) 46vw, (max-width: 1100px) 30vw, 22vw" />
+                  <img src="assets/images/photos/dentures-480.jpg" srcset="assets/images/photos/dentures-480.jpg 480w, assets/images/photos/dentures-960.jpg 960w" sizes="(max-width: 600px) 104px, (max-width: 820px) 46vw, (max-width: 1100px) 30vw, 22vw" width="480" height="360" loading="lazy" decoding="async" alt="Dentures and Crowns" />
                 </picture>
               </button>
               <div class="service-head">
@@ -279,7 +281,7 @@
           </div>
           <div class="modal-actions">
             <a class="btn btn-solid" id="modalBookBtn" href="pages/appointment.html" data-close>Book an appointment</a>
-            <button class="btn btn-ghost" id="modalAskDrQuackBtn" type="button" data-dr-quack-open>Ask Dr. Quack</button>
+            <button class="btn btn-ghost" id="modalAskRobiBtn" type="button" data-robi-open>Ask Robi</button>
           </div>
         </div>
       </div>

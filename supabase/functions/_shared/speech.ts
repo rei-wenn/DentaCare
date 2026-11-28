@@ -1,16 +1,15 @@
-// Server-side speech for Dr. Quack: speech-to-text and text-to-speech through
+// Server-side speech for Robi: speech-to-text and text-to-speech through
 // the same model provider (and key) as the chat.
 //
-// Why on the server: the browser's built-in recogniser (Web Speech API) only
-// works in some browsers. Brave, Opera, Electron apps and Chromium builds
-// without Google's keys fail with a "network" error, and built-in voices vary
-// from device to device. These routes give every browser the same mic and
-// the same voice. The browser still uses its own engines when these are not
-// configured (no key), so voice never breaks outright.
-//
+// Uses Gemini Interactions API (`gemini-3.5-transcribe` / `gemini-3.5-flash-lite`
+// for in-memory transcription with clinic custom vocabulary, and
+// `gemini-3.8-flash-tts` / `gemini-3.8-flash-lite-tts` for speech synthesis).
 // Audio is processed in memory and never stored.
 import { LlmUnavailableError } from './llm.ts';
 import { getEnv } from './supabase.ts';
+
+/** Robi's voice settings: ROBI_* first, then the old DR_QUACK_* names so secrets already set keep working. */
+const voiceEnv = (name: string) => getEnv(`ROBI_${name}`) ?? getEnv(`DR_QUACK_${name}`);
 
 export type SpeechStyle = 'cheerful' | 'briefing';
 
@@ -31,7 +30,8 @@ export const TRANSCRIBE_MIME_TYPES = [
 export const MAX_AUDIO_BASE64_CHARS = 2_800_000;
 export const MAX_TTS_CHARS = 700;
 
-const DEFAULT_TIMEOUT_MS = 25_000;
+const DEFAULT_TIMEOUT_MS = 20_000;
+const GEMINI_API_REVISION = '2026-05-20';
 
 /**
  * The assistant's voice: a refined AI butler. Male, received-pronunciation
@@ -122,7 +122,7 @@ async function request(
     if (!res.ok) {
       const detail = await res.text().catch(() => '');
       console.error(`[speech] ${label} failed (${res.status}): ${detail.slice(0, 500)}`);
-      throw new LlmUnavailableError(`${label} failed (${res.status})`, res.status);
+      throw new LlmUnavailableError(`${label} failed (${res.status})`, res.status, detail.slice(0, 500));
     }
     return res;
   } catch (err) {
@@ -138,7 +138,7 @@ async function request(
 const TRANSCRIBE_PROMPT =
   'Transcribe this short voice message to a dental clinic assistant exactly as spoken. ' +
   'It is usually English, sometimes Filipino or Taglish; keep the language used. ' +
-  'The assistant is called Dr. Quack: write "doctor quack" (or anything close, like "doc quack") as "Dr. Quack". ' +
+  'The assistant is called Robi: write "robbie", "roby" or anything close as "Robi". ' +
   'Write the spoken title "doctor" before a name as "Dr." (Dr. Casalme, Dr. De Guzman) and the plain word as "doctor". ' +
   'Expect dental words: dentist, appointment, cleaning, braces, root canal, extraction, filling, whitening, check-up. ' +
   'Use normal capitalisation and punctuation. ' +
@@ -152,6 +152,28 @@ const TRANSCRIBE_PROMPT =
 export function vocabularyHint(terms: unknown[] = []): string {
   const words = [...new Set(terms.map((t) => String(t ?? '').trim()).filter(Boolean))].slice(0, 40);
   return words.length ? `Names and terms that may be said: ${words.join(', ')}.` : '';
+}
+
+function extractInteractionText(data: any): string {
+  if (typeof data?.output_text === 'string' && data.output_text.trim()) {
+    return data.output_text;
+  }
+  if (Array.isArray(data?.steps)) {
+    const texts: string[] = [];
+    for (const step of data.steps) {
+      if (step?.type === 'model_output' && Array.isArray(step.content)) {
+        for (const c of step.content) {
+          if (c?.type === 'text' && typeof c.text === 'string') texts.push(c.text);
+        }
+      }
+    }
+    if (texts.length) return texts.join(' ');
+  }
+  const parts: any[] = data?.candidates?.[0]?.content?.parts ?? [];
+  return parts
+    .filter((p) => typeof p.text === 'string' && !p.thought)
+    .map((p) => p.text)
+    .join(' ');
 }
 
 /** Speech-to-text. Returns '' when nothing intelligible was said. */
@@ -179,7 +201,7 @@ export async function transcribeAudio({
     const ext = mimeType.split('/')[1]?.replace('mpeg', 'mp3') || 'webm';
     const form = new FormData();
     form.append('file', new Blob([base64ToBytes(audioBase64)], { type: mimeType }), `voice.${ext}`);
-    form.append('model', getEnv('DR_QUACK_STT_MODEL') ?? 'gpt-4o-mini-transcribe');
+    form.append('model', voiceEnv('STT_MODEL') ?? 'gpt-4o-mini-transcribe');
     const language = String(lang).slice(0, 2).toLowerCase();
     if (/^[a-z]{2}$/.test(language)) form.append('language', language);
     if (hint) form.append('prompt', hint);
@@ -193,31 +215,91 @@ export async function transcribeAudio({
     return cleanTranscript(data?.text);
   }
 
-  const model = getEnv('DR_QUACK_STT_MODEL') ?? getEnv('LLM_MODEL') ?? 'gemini-3.8-flash';
-  const res = await request(
-    fetchImpl,
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.key },
-      body: JSON.stringify({
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              { text: hint ? `${TRANSCRIBE_PROMPT} ${hint} Spell these exactly when they are said.` : TRANSCRIBE_PROMPT },
-              { inlineData: { mimeType, data: audioBase64 } },
-            ],
-          },
-        ],
-        generationConfig: { temperature: 0 },
-      }),
-    },
-    'Gemini transcription'
-  );
-  const data = await res.json().catch(() => ({}));
-  const parts: any[] = data?.candidates?.[0]?.content?.parts ?? [];
-  return cleanTranscript(parts.filter((p) => typeof p.text === 'string' && !p.thought).map((p) => p.text).join(' '));
+  const customVocab = [
+    'DentaCare',
+    'Robi',
+    ...new Set(vocabulary.map((t) => String(t ?? '').trim()).filter(Boolean)),
+  ].slice(0, 80);
+  const sttModel = voiceEnv('STT_MODEL') ?? 'gemini-3.5-transcribe';
+  const headers = {
+    'Content-Type': 'application/json',
+    'x-goog-api-key': config.key,
+    'Api-Revision': GEMINI_API_REVISION,
+  };
+  const promptText = hint ? `${TRANSCRIBE_PROMPT} ${hint} Spell these exactly when they are said.` : TRANSCRIBE_PROMPT;
+
+  try {
+    // Dedicated Gemini 3.5 Transcribe via Interactions API with custom clinic vocabulary.
+    const res = await request(
+      fetchImpl,
+      'https://generativelanguage.googleapis.com/v1beta/interactions',
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          model: sttModel,
+          store: false,
+          input:
+            sttModel === 'gemini-3.5-transcribe'
+              ? [{ type: 'audio', data: audioBase64, mime_type: mimeType }]
+              : [
+                  {
+                    type: 'user_input',
+                    content: [
+                      { type: 'text', text: promptText },
+                      { type: 'audio', data: audioBase64, mime_type: mimeType },
+                    ],
+                  },
+                ],
+          ...(sttModel === 'gemini-3.5-transcribe'
+            ? {
+                generation_config: {
+                  transcription_config: {
+                    custom_vocabulary: customVocab,
+                    ...(lang ? { language_codes: [lang, 'en-PH', 'fil-PH'] } : {}),
+                  },
+                },
+              }
+            : {
+                system_instruction: promptText,
+                generation_config: { thinking_level: 'minimal' },
+              }),
+        }),
+      },
+      'Gemini transcription'
+    );
+    const data = await res.json().catch(() => ({}));
+    return cleanTranscript(extractInteractionText(data));
+  } catch (err) {
+    if (!(err instanceof LlmUnavailableError) || ![400, 404].includes(err.status)) throw err;
+    // Inline audio fallback using fast multimodal Gemini 3.5 Flash-Lite via Interactions API.
+    const fallbackModel = getEnv('LLM_MODEL') ?? 'gemini-3.5-flash-lite';
+    const res = await request(
+      fetchImpl,
+      'https://generativelanguage.googleapis.com/v1/interactions',
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          model: fallbackModel,
+          store: false,
+          input: [
+            {
+              type: 'user_input',
+              content: [
+                { type: 'text', text: promptText },
+                { type: 'audio', data: audioBase64, mime_type: mimeType },
+              ],
+            },
+          ],
+          generation_config: { thinking_level: 'minimal' },
+        }),
+      },
+      'Gemini transcription (multimodal fallback)'
+    );
+    const data = await res.json().catch(() => ({}));
+    return cleanTranscript(extractInteractionText(data));
+  }
 }
 
 export function cleanTranscript(raw: unknown): string {
@@ -233,9 +315,9 @@ export function cleanTranscript(raw: unknown): string {
 type SpokenAudio = { audioBase64: string; mimeType: string };
 
 /**
- * Finds the base64 audio in a provider response. Gemini has returned audio
- * in a few shapes across API versions (Interactions steps, output_audio,
- * generateContent inlineData), so look for any audio-typed data field.
+ * Finds the base64 audio in a provider response. Gemini returns audio in
+ * Interactions steps (`content: [{ type: 'audio', data, mime_type }]`),
+ * `output_audio`, or `inlineData`.
  */
 export function findAudioPayload(data: unknown): SpokenAudio | null {
   const seen = new Set<unknown>();
@@ -289,8 +371,8 @@ export async function synthesizeSpeech({
         method: 'POST',
         headers: { Authorization: `Bearer ${config.key}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          model: getEnv('DR_QUACK_TTS_MODEL') ?? 'gpt-4o-mini-tts',
-          voice: getEnv('DR_QUACK_TTS_VOICE') ?? 'onyx',
+          model: voiceEnv('TTS_MODEL') ?? 'gpt-4o-mini-tts',
+          voice: voiceEnv('TTS_VOICE') ?? 'onyx',
           input: text,
           instructions: delivery,
           response_format: 'mp3',
@@ -302,9 +384,13 @@ export async function synthesizeSpeech({
     return { audioBase64: bytesToBase64(bytes), mimeType: 'audio/mpeg' };
   }
 
-  const model = getEnv('DR_QUACK_TTS_MODEL') ?? 'gemini-3.8-flash-tts';
-  const voice = getEnv('DR_QUACK_TTS_VOICE') ?? 'Charon';
-  const headers = { 'Content-Type': 'application/json', 'x-goog-api-key': config.key };
+  const model = voiceEnv('TTS_MODEL') ?? 'gemini-3.8-flash-tts';
+  const voice = voiceEnv('TTS_VOICE') ?? 'Charon';
+  const headers = {
+    'Content-Type': 'application/json',
+    'x-goog-api-key': config.key,
+    'Api-Revision': GEMINI_API_REVISION,
+  };
 
   let data: unknown;
   try {
@@ -318,6 +404,7 @@ export async function synthesizeSpeech({
         headers,
         body: JSON.stringify({
           model,
+          store: false,
           input: [
             {
               type: 'user_input',
@@ -333,13 +420,13 @@ export async function synthesizeSpeech({
     data = await res.json();
   } catch (err) {
     if (!(err instanceof LlmUnavailableError) || ![400, 404].includes(err.status)) throw err;
-    // Older TTS models only speak generateContent.
+    // Compatibility fallback for older TTS endpoints or mocks.
     const res = await request(
       fetchImpl,
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {
         method: 'POST',
-        headers,
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.key },
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: `Say in this voice (${delivery}): ${text}` }] }],
           generationConfig: {
@@ -348,7 +435,7 @@ export async function synthesizeSpeech({
           },
         }),
       },
-      'Gemini speech (generateContent)'
+      'Gemini speech (fallback)'
     );
     data = await res.json();
   }

@@ -1,5 +1,5 @@
 -- =====================================================================
--- Dr. Quack: hybrid voice + text
+-- Robi: hybrid voice + text
 --
 -- Tags each assistant message with the channel it travelled on:
 --   'text'  typed by the user / shown as text

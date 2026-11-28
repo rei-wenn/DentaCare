@@ -3,9 +3,12 @@
 // atomic quantity adjustments with reason/action (stock_in, stock_out, waste, adjustment),
 // expandable Stock Movement Log (inventory_logs), and accessible confirmation dialogs.
 import { supabase } from '../core/supabase.js';
-import { fmtDate } from '../core/format.js';
+import { fmtDate, todayInManila } from '../core/format.js';
 import { createDrawer } from '../components/drawer.js';
 import { showToast } from '../components/toast.js';
+import { itemAlertState, filterStock, movementLabel, movementLine, movementLogError } from './admin-stock-filter.js';
+
+export { itemAlertState, stockLevel, filterStock } from './admin-stock-filter.js';
 
 const el = (tag, props = {}, ...kids) => {
   const node = document.createElement(tag);
@@ -36,17 +39,11 @@ function ensureStockDrawers() {
   }
 }
 
-export function itemAlertState(item, todayStr) {
-  if (item.expiry_date && item.expiry_date <= todayStr) return 'expired';
-  if (item.qty <= 0) return 'out of stock';
-  if (item.expiry_date) {
-    const limit = new Date();
-    limit.setDate(limit.getDate() + 30);
-    if (item.expiry_date <= limit.toISOString().slice(0, 10)) return 'near expiration';
-  }
-  if ((item.min ?? 0) > 0 && item.qty <= item.min) return 'low stock';
-  return null;
-}
+const EMPTY_FILTER_TEXT = {
+  low: 'No items are low on stock.',
+  out: 'No items are out of stock.',
+  expiring: 'No items are expired or expiring in the next 30 days.',
+};
 
 export function openStockItemDrawer({ item = null, onSaved }) {
   ensureStockDrawers();
@@ -214,7 +211,7 @@ export function openStockAdjustDrawer({ item, onSaved }) {
 
     apply.disabled = false;
     adjustDrawer.close();
-    showToast({ message: `${item.name} updated (${action.replace('_', ' ')}).`, tone: 'success' });
+    showToast({ message: `${item.name} updated (${movementLabel(action).toLowerCase()}).`, tone: 'success' });
     await onSaved?.();
   });
 
@@ -238,27 +235,24 @@ async function toggleMovementLogRow(item, anchorRow) {
 
   const { data, error } = await supabase
     .from('inventory_logs')
-    .select('created_at, action, change_amount, notes')
+    .select('created_at, action, change_amount, old_quantity, new_quantity, notes')
     .eq('item_id', item.id)
     .order('created_at', { ascending: false })
     .limit(10);
 
   cell.textContent = '';
-  if (error || !data?.length) {
-    cell.textContent = error ? 'Movement log unavailable.' : 'No stock movements logged yet.';
+  if (error) {
+    console.error('[admin] stock movement log query failed:', error);
+    cell.textContent = movementLogError(error);
+    return;
+  }
+  if (!data?.length) {
+    cell.textContent = 'No stock movements logged yet.';
     return;
   }
 
   const ul = el('ul', { className: 'movement-log-list' });
-  data.forEach((entry) => {
-    const rawChange = entry.change_amount ?? entry.quantity_changed ?? entry.quantity_change ?? 0;
-    const sign = Number(rawChange) > 0 ? `+${rawChange}` : String(rawChange);
-    ul.append(
-      el('li', {
-        textContent: `${fmtDate(entry.created_at, 'short')} · ${entry.action} (${sign})${entry.notes ? ` — ${entry.notes}` : ''}`,
-      })
-    );
-  });
+  data.forEach((entry) => ul.append(el('li', { textContent: movementLine(entry, fmtDate(entry.created_at, 'short')) })));
   cell.append(ul);
 }
 
@@ -266,6 +260,8 @@ export function renderStockView({ store, onRefresh, onConfirmDelete }) {
   const body = document.getElementById('stockBody');
   if (!body) return;
   body.textContent = '';
+  const totalsEl = document.getElementById('stockTotals');
+  if (totalsEl) totalsEl.textContent = '';
 
   if (!store.stock.length) {
     body.append(
@@ -274,9 +270,21 @@ export function renderStockView({ store, onRefresh, onConfirmDelete }) {
     return;
   }
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = todayInManila();
+  const query = (document.getElementById('stockSearch')?.value || '').trim();
+  const show = document.getElementById('stockFilter')?.value || '';
+  const rows = filterStock(store.stock, { query, show }, todayStr);
 
-  store.stock.forEach((item) => {
+  if (totalsEl && (query || show)) {
+    totalsEl.textContent = `Showing ${rows.length} of ${store.stock.length} item${store.stock.length === 1 ? '' : 's'}`;
+  }
+  if (!rows.length) {
+    const text = query ? `No items match “${query}”${show ? ' with this filter' : ''}.` : EMPTY_FILTER_TEXT[show] || 'No items to show.';
+    body.append(el('tr', {}, el('td', { colSpan: 8, className: 'empty-line', textContent: text })));
+    return;
+  }
+
+  rows.forEach((item) => {
     const alert = itemAlertState(item, todayStr);
     const pillClass =
       alert === 'expired' || alert === 'out of stock'

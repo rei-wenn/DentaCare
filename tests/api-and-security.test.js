@@ -46,12 +46,14 @@ test('Security: zero .innerHTML = in admin, AI, booking, portal, toast, and draw
     'frontend/assets/js/pages/portal.js',
     'frontend/assets/js/components/toast.js',
     'frontend/assets/js/components/drawer.js',
-    'frontend/assets/js/components/dr-quack.js',
-    'frontend/assets/js/components/dr-quack-client.js',
-    'frontend/assets/js/components/dr-quack-patient.js',
-    'frontend/assets/js/components/dr-quack-staff.js',
-    'frontend/assets/js/components/dr-quack-avatar.js',
-    'frontend/assets/js/components/dr-quack-voice.js',
+    'frontend/assets/js/components/robi.js',
+    'frontend/assets/js/components/robi-client.js',
+    'frontend/assets/js/components/robi-patient.js',
+    'frontend/assets/js/components/robi-staff.js',
+    'frontend/assets/js/components/robi-avatar.js',
+    'frontend/assets/js/components/robi-orb.js',
+    'frontend/assets/js/components/robi-voice.js',
+    'frontend/assets/js/components/robi-instant.js',
   ];
   for (const rel of strictFiles) {
     const src = fs.readFileSync(path.resolve(rel), 'utf8');

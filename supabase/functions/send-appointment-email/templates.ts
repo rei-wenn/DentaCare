@@ -217,7 +217,7 @@ export function renderEmailTemplate(
     </tr>
     <tr>
       <td style="padding:16px 24px;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;">
-        DentaCare Clinic · Batangas, Philippines
+        DentaCare Clinic · Alangilan, Batangas, Philippines
       </td>
     </tr>
   </table>
@@ -244,7 +244,7 @@ export function renderEmailTemplate(
   const patientName = String(payload.patient_name ?? payload.recipient_name ?? 'Valued Patient');
   const serviceName = String(payload.service_name ?? 'Dental Consultation');
   const dentistName = String(payload.dentist_name ?? 'DentaCare Dentist');
-  const clinicLocation = String(payload.clinic_address ?? 'DentaCare Clinic, Batangas, Philippines');
+  const clinicLocation = String(payload.clinic_address ?? 'DentaCare Clinic, Alangilan, Batangas, Philippines');
   const reason = payload.status_reason ? String(payload.status_reason) : '';
   const notes = payload.notes ? String(payload.notes) : '';
   const { dateLabel, timeLabel, fullLabel } = formatManilaDateTime(payload.starts_at);

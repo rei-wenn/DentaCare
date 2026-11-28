@@ -25,7 +25,7 @@ export function getAllowedOrigins(envOverride?: string): string[] {
  * A local dev server opened from another device or a VM adapter
  * (http://192.168.56.1:8080, http://10.0.0.5:8090): plain http on a
  * private-network address and one of the dev ports. Without this the browser
- * blocked every Dr. Quack message from such an address and the widget fell
+ * blocked every Robi message from such an address and the widget fell
  * back to its offline answers. Auth is by JWT header, not cookies, so this
  * opens no session to another site. ALLOWED_ORIGINS_PRIVATE_DEV=false turns it off.
  */

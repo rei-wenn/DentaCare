@@ -1,9 +1,9 @@
 // Cached public database loader (clinic_info, active services, active dentists + schedules).
-// Uses sessionStorage with a 5-minute TTL and falls back cleanly to static sample
-// data if Supabase is unreachable so public marketing pages never break offline.
+// Uses sessionStorage with a 5-minute TTL. Clinic info and services fall back to static
+// copies if Supabase is unreachable; dentists come ONLY from the dentists table.
 import { supabase } from './supabase.js';
 
-const CACHE_KEY = 'dentacare:clinic-data:v1';
+const CACHE_KEY = 'dentacare:clinic-data:v3';
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 export const STATIC_FALLBACK = {
@@ -11,16 +11,15 @@ export const STATIC_FALLBACK = {
     id: 1,
     name: 'DentaCare Clinic',
     tagline: 'Better Care for Healthier Smiles',
-    address: 'Batangas, Philippines',
-    phone: '+63 900 000 0000',
-    email: 'hello@dentacare.example',
+    address: 'Alangilan, Batangas, Philippines',
+    phone: '0910 879 1234',
+    email: 'dentacare.clinic01@gmail.com',
     clinic_hours: [
       { days: 'Mon-Sat', hours: '9:00 AM - 5:00 PM' },
       { days: 'Sun', hours: 'Closed' },
     ],
-    map_lat: 13.7565,
-    map_lng: 121.0583,
-    is_sample: true,
+    map_lat: 13.78408,
+    map_lng: 121.07439,
   },
   services: [
     {
@@ -96,36 +95,8 @@ export const STATIC_FALLBACK = {
       photo_key: 'dentures',
     },
   ],
-  dentists: [
-    {
-      id: 'sample-d1',
-      full_name: 'Dr. Rheywen M. De Guzman',
-      specialization: 'General Dentist',
-      bio: 'Leads our check-ups, cleanings and fillings with a calm, patient approach that puts nervous patients at ease.',
-      schedules: [
-        { day_of_week: 1, start_time: '09:00', end_time: '17:00' },
-        { day_of_week: 3, start_time: '09:00', end_time: '17:00' },
-        { day_of_week: 5, start_time: '09:00', end_time: '17:00' },
-      ],
-    },
-    {
-      id: 'sample-d2',
-      full_name: 'Dr. Bianca A. Montalbo',
-      specialization: 'Orthodontist',
-      bio: 'Plans and monitors braces and teeth alignment for children, teens and adults.',
-      schedules: [
-        { day_of_week: 2, start_time: '10:00', end_time: '18:00' },
-        { day_of_week: 4, start_time: '10:00', end_time: '18:00' },
-      ],
-    },
-    {
-      id: 'sample-d3',
-      full_name: 'Dr. Jade Jagger M. Casalme',
-      specialization: 'Prosthodontist',
-      bio: 'Focuses on whitening, crowns and restorations that look natural and last.',
-      schedules: [{ day_of_week: 6, start_time: '09:00', end_time: '12:00' }],
-    },
-  ],
+  // No hardcoded dentists: the list comes only from the Supabase dentists table.
+  dentists: [],
 };
 
 let inflight = null;
@@ -216,7 +187,7 @@ async function fetchFromSupabase() {
           ...d,
           schedules: schedulesByDentist.get(d.id) ?? [],
         }))
-      : STATIC_FALLBACK.dentists;
+      : [];
 
   const payload = {
     clinicInfo: !infoRes.error && infoRes.data ? infoRes.data : STATIC_FALLBACK.clinicInfo,

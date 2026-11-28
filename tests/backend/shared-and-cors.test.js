@@ -113,7 +113,7 @@ test('Auth: webhook secret, guest handling, and admin guard enforce access contr
   await assert.rejects(
     async () =>
       requireAdmin(
-        new Request('https://fn.local/quack', {
+        new Request('https://fn.local/robi', {
           headers: { Authorization: 'Bearer patient-jwt-token' },
         }),
         patientClient
@@ -169,14 +169,14 @@ test('Rate limit: hashes identifiers cleanly and enforces sliding window cap', a
   assert.equal(rAfterWindow.count, 1);
 });
 
-test('CORS: every header the Dr. Quack client sends is allowed by the preflight', async () => {
+test('CORS: every header the Robi client sends is allowed by the preflight', async () => {
   const { getCorsHeaders } = await import('../../supabase/functions/_shared/cors.ts');
   const clientSrc = await import('node:fs').then((fs) =>
-    fs.readFileSync(new URL('../../frontend/assets/js/components/dr-quack-client.js', import.meta.url), 'utf8')
+    fs.readFileSync(new URL('../../frontend/assets/js/components/robi-client.js', import.meta.url), 'utf8')
   );
   const headersBlock = clientSrc.match(/const headers = \{([\s\S]*?)\};/)[1];
   const sent = [...headersBlock.matchAll(/^\s*'?([A-Za-z-]+)'?\s*:/gm)].map((m) => m[1].toLowerCase());
-  const req = new Request('https://fn.local/dr-quack', { headers: { Origin: 'http://localhost:8080' } });
+  const req = new Request('https://fn.local/robi', { headers: { Origin: 'http://localhost:8080' } });
   const allowed = getCorsHeaders(req, ['http://localhost:8080'])['Access-Control-Allow-Headers']
     .split(',')
     .map((h) => h.trim().toLowerCase());

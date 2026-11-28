@@ -532,37 +532,36 @@ export function renderInteractiveTrendChart(
         });
       });
     } else {
-      // Lollipop bars: a slim stem with a round head, one per series in each slot
-      const groupW = Math.min(34, stepX * 0.7);
-      const slotW = groupW / visibleSeries.length;
-      const headR = Math.max(3, Math.min(6, slotW / 2 - 1));
+      // Grouped bars: one solid bar per series in each slot, square at the
+      // baseline and rounded on top. Zero values draw nothing.
+      const n = visibleSeries.length;
+      const gap = n > 1 ? 3 : 0;
+      const barW = Math.max(4, Math.min(22, (stepX * 0.72 - gap * (n - 1)) / n));
+      const groupW = barW * n + gap * (n - 1);
       const baseY = pad.top + plotH;
       visibleSeries.forEach((s, sIdx) => {
         labels.forEach((_, idx) => {
           const val = Number(s.values[idx] || 0);
+          if (val <= 0) return;
           const y = Math.min(yFor(val), baseY - 2);
-          const cx = xFor(idx) - groupW / 2 + slotW * (sIdx + 0.5);
-          const color = s.color || '#2C7A80';
-          const stem = svgEl('rect', {
+          const h = baseY - y;
+          const x = xFor(idx) - groupW / 2 + (barW + gap) * sIdx;
+          const r = Math.min(4, barW / 2, h);
+          const d =
+            `M ${x.toFixed(1)} ${baseY.toFixed(1)}` +
+            ` V ${(y + r).toFixed(1)}` +
+            ` Q ${x.toFixed(1)} ${y.toFixed(1)} ${(x + r).toFixed(1)} ${y.toFixed(1)}` +
+            ` H ${(x + barW - r).toFixed(1)}` +
+            ` Q ${(x + barW).toFixed(1)} ${y.toFixed(1)} ${(x + barW).toFixed(1)} ${(y + r).toFixed(1)}` +
+            ` V ${baseY.toFixed(1)} Z`;
+          const bar = svgEl('path', {
             class: 'ichart-bar',
-            x: (cx - 1.5).toFixed(1),
-            y: y.toFixed(1),
-            width: '3',
-            height: (baseY - y).toFixed(1),
-            rx: '1.5',
-            fill: color,
+            d,
+            fill: s.color || '#2C7A80',
             style: `--bar-i:${idx}`,
           });
-          const head = svgEl('circle', {
-            class: 'ichart-lolli-head',
-            cx: cx.toFixed(1),
-            cy: y.toFixed(1),
-            r: headR.toFixed(1),
-            fill: color,
-            style: `--bar-i:${idx};--bar-h:${(baseY - y).toFixed(1)}px`,
-          });
-          svg.append(stem, head);
-          barRefs[idx].push(stem, head);
+          svg.append(bar);
+          barRefs[idx].push(bar);
         });
       });
     }
@@ -801,6 +800,60 @@ function renderHorizontalBars(host, rows, emptyMsg = 'No data yet.') {
   });
 }
 
+/** 9 -> "9 AM", 12 -> "12 PM", 15 -> "3 PM" */
+const hourName = (hr) => `${hr % 12 || 12} ${hr < 12 ? 'AM' : 'PM'}`;
+const bookingCount = (n) => `${n} booking${n === 1 ? '' : 's'}`;
+const joinAnd = (items) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : items[0]);
+
+/**
+ * Bookings per starting hour as labelled columns: every hour is named, its
+ * count sits on its column, empty hours are an empty track (not a dot), and
+ * the busiest hour is called out in words above.
+ */
+function renderPeakHours(host, hours, counts, emptyMsg) {
+  if (!host) return;
+  host.textContent = '';
+  const total = counts.reduce((sum, n) => sum + n, 0);
+  if (!total) {
+    host.append(el('p', { className: 'x-empty', textContent: emptyMsg }));
+    return;
+  }
+
+  const max = Math.max(...counts);
+  const peaks = hours.filter((_, i) => counts[i] === max).map(hourName);
+  host.append(
+    el(
+      'p',
+      { className: 'hours-summary' },
+      'Busiest at ',
+      el('strong', { textContent: joinAnd(peaks) }),
+      ` with ${bookingCount(max)}${peaks.length > 1 ? ' each' : ''}. ${bookingCount(total)} in this range.`
+    )
+  );
+
+  const cols = el('ol', { className: 'hours-cols', ariaLabel: 'Bookings by start time' });
+  cols.style.setProperty('--hours', hours.length);
+  hours.forEach((hr, i) => {
+    const n = counts[i];
+    const [num, half] = hourName(hr).split(' ');
+    const fill = el('i');
+    fill.style.height = n ? `${Math.max((n / max) * 100, 4)}%` : '0';
+    fill.style.setProperty('--bar-i', i);
+    const state = n === max ? ' is-peak' : n ? '' : ' is-empty';
+    cols.append(
+      el(
+        'li',
+        { className: `hours-col${state}` },
+        el('span', { className: 'sr-only', textContent: `${hourName(hr)}: ${bookingCount(n)}` }),
+        el('span', { className: 'hours-count', ariaHidden: 'true', textContent: String(n) }),
+        el('span', { className: 'hours-bar', ariaHidden: 'true' }, fill),
+        el('span', { className: 'hours-label', ariaHidden: 'true' }, num, el('small', { textContent: half }))
+      )
+    );
+  });
+  host.append(cols);
+}
+
 function renderDeltaPill(delta) {
   if (!delta || delta.direction === 'none') {
     return el('span', { className: 'delta-pill delta-pill--flat', textContent: 'No prior data' });
@@ -910,15 +963,7 @@ export function renderAnalyticsView({ store, unit = 'month', chartType = 'area' 
       return h === hr;
     }).length
   );
-  const hourLabels = hours.map((hr) => (hr === 12 ? '12p' : hr > 12 ? `${hr - 12}p` : `${hr}a`));
-  renderInteractiveTrendChart(document.getElementById('chPeakHours'), {
-    labels: hourLabels,
-    mode: 'bars',
-    valueFormatter: (v) => `${v} bookings`,
-    tickFormatter: compactCount,
-    series: [{ name: 'Clinic Demand', values: hourCounts, color: '#2C7A80' }],
-    emptyMessage: 'No active hourly bookings yet.',
-  });
+  renderPeakHours(document.getElementById('chPeakHours'), hours, hourCounts, 'No active hourly bookings yet.');
 
   // Top treatments
   const treatCount = {};

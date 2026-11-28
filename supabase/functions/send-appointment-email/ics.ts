@@ -49,7 +49,7 @@ export function generateAppointmentIcs({
   appointmentId,
   summary = 'DentaCare Clinic Appointment',
   description = '',
-  location = 'DentaCare Clinic, Batangas, Philippines',
+  location = 'DentaCare Clinic, Alangilan, Batangas, Philippines',
   startsAt,
   endsAt,
   durationMinutes = 30,

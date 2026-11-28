@@ -9,8 +9,8 @@ const PAGES = [
   ['index.html', ['header-slot', 'footer-slot', 'main-content', 'homeServiceGrid', 'firstVisitTimeline', 'serviceModal']],
   ['404.html', ['header-slot', 'footer-slot', 'main-content']],
   ['pages/about.html', ['header-slot', 'footer-slot', 'main-content', 'teamGrid', 'galleryLightbox', 'lightboxImg', 'lightboxCounter']],
-  ['pages/services.html', ['header-slot', 'footer-slot', 'main-content', 'serviceSort', 'serviceSearch', 'askDrQuackServicesBtn', 'servicesGrid', 'serviceModal']],
-  ['pages/contact.html', ['header-slot', 'footer-slot', 'main-content', 'clinicOpenStatus', 'clinicHoursList', 'inquiryForm', 'inquiryReceipt', 'receiptRef']],
+  ['pages/services.html', ['header-slot', 'footer-slot', 'main-content', 'serviceSort', 'serviceSearch', 'askRobiServicesBtn', 'servicesGrid', 'serviceModal']],
+  ['pages/contact.html', ['header-slot', 'footer-slot', 'main-content', 'clinicOpenStatus', 'clinicHoursList', 'clinicMap', 'locateBtn', 'routeSummary', 'mapAlert', 'clinicDirections', 'inquiryForm', 'inquiryReceipt', 'receiptRef']],
   ['pages/appointment.html', ['header-slot', 'footer-slot', 'main-content', 'bookingStepper', 'dateStrip', 'slotGroups', 'slotEndBadge', 'rescheduleBanner', 'gcalBtn', 'icsBtn', 'cancelApptDialog']],
   ['account/login.html', ['header-slot', 'footer-slot', 'loginForm', 'forgotPasswordLink']],
   ['account/signup.html', ['header-slot', 'footer-slot', 'signupForm', 'checkEmailCard']],
@@ -18,7 +18,7 @@ const PAGES = [
   ['account/welcome.html', ['header-slot', 'footer-slot', 'welcomeCard', 'waitCard']],
   ['account/reset-password.html', ['header-slot', 'footer-slot', 'main-content', 'requestResetForm', 'updatePasswordForm']],
   ['account/portal.html', ['header-slot', 'footer-slot', 'main-content', 'portalApp', 'panel-appointments', 'panel-records', 'panel-bills', 'panel-profile', 'portalCancelDialog', 'profilePrefsForm']],
-  ['admin/index.html', ['header-slot', 'footer-slot', 'main-content', 'dashboard', 'askDrQuackBtn', 'registerWalkinBtn', 'bulkBar', 'apptLoadMore', 'createBillBtn', 'addStockItemBtn', 'exportAnalyticsCsv', 'view-revenue', 'revKpis', 'revTrendChart', 'revMethodsChart', 'revLedgerBody', 'exportRevenueCsv', 'chStatusDonut', 'chPeakHours', 'view-dr-quack', 'drQuackFullHost', 'confirmDialog', 'confirmReasonInput', 'rescheduleDialog']],
+  ['admin/index.html', ['header-slot', 'footer-slot', 'main-content', 'dashboard', 'registerWalkinBtn', 'bulkBar', 'apptLoadMore', 'createBillBtn', 'addStockItemBtn', 'exportAnalyticsCsv', 'view-revenue', 'revKpis', 'revTrendChart', 'revMethodsChart', 'revLedgerBody', 'exportRevenueCsv', 'chStatusDonut', 'chPeakHours', 'confirmDialog', 'confirmReasonInput', 'rescheduleDialog']],
   ['admin/patient.html', ['header-slot', 'footer-slot', 'main-content', 'profilePage', 'xProfile']],
 ];
 

@@ -2,17 +2,17 @@
 // Architecture:
 //  - Single-fetch shared `adminStore` consumed by Overview, Appointments, Patients,
 //    Bills (admin-billing.js), Stock (admin-stock.js), Records (admin-records.js),
-//    Analytics, and Dr. Quack staff mode (dr-quack.js, the shared assistant).
+//    Analytics, and Robi staff mode (robi.js, the shared assistant).
 //  - Uses accessible dialogs/toasts and strict DOM construction (textContent/createElement only).
 import { supabase } from '../core/supabase.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../core/config.js';
 import { getSession, signOut } from '../core/auth.js';
-import { fmtDate as formatDate, fmtTime, todayInManila, peso } from '../core/format.js';
+import { fmtDate as formatDate, fmtTime, todayInManila, peso, dentistName } from '../core/format.js';
 import { ROUTES, route } from '../core/routes.js';
 import { subscribeAdminWorkspace } from '../core/realtime.js';
 import { showToast, createRetryBanner } from '../components/toast.js';
 import { createDrawer } from '../components/drawer.js';
-import { attachStaffWorkspace } from '../components/dr-quack.js';
+import { attachStaffWorkspace } from '../components/robi.js';
 import { initGooeyPill, countTo, playEntrance, replayCharts } from '../components/admin-motion.js';
 import { renderBillsView, openCreateBillDrawer, openRecordPaymentDrawer } from './admin-billing.js';
 import { renderStockView, openStockItemDrawer, itemAlertState } from './admin-stock.js';
@@ -115,7 +115,7 @@ let analyticsChartMode = 'area';
 let revUnit = 'month';
 let revChartMode = 'area';
 const selectedPendingIds = new Set();
-let quackApi = null;
+let robiApi = null;
 let walkinDrawer = null;
 let adminFirstName = '';
 
@@ -281,7 +281,7 @@ async function fetchAdminStore() {
       email_outbox: outboxByAppt.get(r.id) ?? null,
       date: start ? start.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }) : '',
       time: start ? fmtTime(r.starts_at) : '',
-      dentist: r.dentist?.full_name || '—',
+      dentist: dentistName(r.dentist?.full_name) || '—',
       service: r.service?.name || 'Dental Visit',
       duration: r.service?.duration_minutes ?? 30,
       status: String(r.status || 'pending').toLowerCase().replace(/[\s-]/g, '_'),
@@ -732,7 +732,7 @@ function openRegisterWalkinDrawer(presetPatient = null) {
   const contactIn = el('input', { type: 'tel', value: presetPatient?.phone ?? '', placeholder: '+63 9XX XXX XXXX' });
 
   const dentistSel = el('select', {});
-  adminStore.dentists.forEach((d) => dentistSel.append(el('option', { value: d.id, textContent: d.full_name })));
+  adminStore.dentists.forEach((d) => dentistSel.append(el('option', { value: d.id, textContent: dentistName(d.full_name) })));
 
   const serviceSel = el('select', {});
   adminStore.services.forEach((s) =>
@@ -889,7 +889,7 @@ async function openAdminRescheduleModal(appt) {
   const dSel = $('reschedDentist');
   dSel.textContent = '';
   adminStore.dentists.forEach((d) => {
-    const opt = el('option', { value: d.id, textContent: d.full_name });
+    const opt = el('option', { value: d.id, textContent: dentistName(d.full_name) });
     if (d.id === appt.dentist_id) opt.selected = true;
     dSel.append(opt);
   });
@@ -1379,38 +1379,98 @@ function exportRevenueCsv() {
   );
 }
 
-// ---------- Today: the Dr. Quack card ----------
+// ---------- Today: the Robi card ----------
 // Questions the staff assistant answers from the dashboard's own data.
-const QUACK_SUGGESTIONS = [
+const ROBI_SUGGESTIONS = [
   "Show me today's schedule and who hasn't confirmed yet.",
   'Which walk-ins are waiting, and for how long?',
   'What is running low in stock?',
   'How much have we collected this week?',
   'Which bills are still unpaid?',
 ];
-let quackSuggestion = 0;
+let robiSuggestion = 0;
 
-function wireQuackCard() {
-  if (!quackApi || !$('quackCardPrompt')) return;
-  const prompt = $('quackCardPrompt');
-  const state = $('quackCardState');
-  quackApi.mountDuck($('quackCardDuck'), 72);
-  const card = prompt.closest('.quack-card');
-  quackApi.onVoiceChange?.((voice) => {
-    if (card) card.dataset.voice = voice || '';
-    if (state) state.textContent = voice === 'listening' ? 'Listening…' : voice === 'speaking' ? 'Speaking…' : 'Ready to help';
+/**
+ * The Today card is where Robi answers on this view: called by name ("Hi
+ * Robi") or with the card's mic, the conversation plays out here, the chat
+ * left closed. What was heard, then what Robi says, shows in place of the
+ * suggested question, word by word as he speaks.
+ */
+function wireRobiCard() {
+  if (!robiApi || !$('robiCardPrompt')) return;
+  const prompt = $('robiCardPrompt');
+  const state = $('robiCardState');
+  const caption = $('robiCardCaption');
+  const captionText = $('robiCardCaptionText');
+  const voiceBtn = $('robiCardVoice');
+  const voiceLabel = $('robiCardVoiceLabel');
+  const next = $('robiCardNext');
+  robiApi.mountOrb($('robiCardOrb'));
+  const card = prompt.closest('.robi-card');
+  const now = { live: false, voice: '', mood: 'idle', line: null };
+
+  const render = () => {
+    if (card) {
+      card.dataset.voice = now.voice || '';
+      card.classList.toggle('is-live', now.live);
+    }
+    const thinking = now.mood === 'thinking' || now.mood === 'working';
+    if (state) {
+      state.textContent =
+        now.voice === 'listening'
+          ? 'Listening…'
+          : now.voice === 'speaking'
+          ? 'Speaking…'
+          : thinking
+          ? 'Thinking…'
+          : now.live
+          ? 'Voice chat on'
+          : 'Ready to help';
+    }
+    prompt.hidden = now.live;
+    if (next) next.hidden = now.live;
+    if (caption && captionText) {
+      caption.hidden = !now.live;
+      const line = now.line;
+      captionText.textContent = line ? (line.who === 'user' ? `“${line.text}”` : line.text) : 'I’m listening. Ask me anything.';
+      caption.dataset.who = line?.who || '';
+      // The newest words sit at the bottom; the top fades once older ones scroll away.
+      caption.classList.toggle('is-long', captionText.offsetHeight > caption.clientHeight + 1);
+    }
+    const label = now.live ? 'End the voice chat' : 'Talk to Robi';
+    if (voiceBtn) voiceBtn.title = label;
+    if (voiceLabel) voiceLabel.textContent = label;
+  };
+
+  robiApi.onLiveChange?.((live) => {
+    now.live = !!live;
+    render();
   });
-  prompt.addEventListener('click', () => quackApi.ask(prompt.textContent));
-  $('quackCardChat')?.addEventListener('click', () => quackApi.openIn('text'));
-  $('quackCardVoice')?.addEventListener('click', () => quackApi.openIn('voice'));
-  $('quackCardNext')?.addEventListener('click', () => {
-    quackSuggestion = (quackSuggestion + 1) % QUACK_SUGGESTIONS.length;
-    prompt.textContent = QUACK_SUGGESTIONS[quackSuggestion];
+  robiApi.onVoiceChange?.((voice) => {
+    now.voice = voice || '';
+    render();
+  });
+  robiApi.onMoodChange?.((mood) => {
+    now.mood = mood || 'idle';
+    render();
+  });
+  robiApi.onCaption?.((line) => {
+    now.line = line;
+    render();
+  });
+
+  prompt.addEventListener('click', () => robiApi.ask(prompt.textContent));
+  // Mid-conversation the chat opens with the voice still on (the whole reply, and Approve, are there).
+  $('robiCardChat')?.addEventListener('click', () => robiApi.openIn(now.live ? 'voice' : 'text'));
+  voiceBtn?.addEventListener('click', () => (now.live ? robiApi.endTalk() : robiApi.talk()));
+  next?.addEventListener('click', () => {
+    robiSuggestion = (robiSuggestion + 1) % ROBI_SUGGESTIONS.length;
+    prompt.textContent = ROBI_SUGGESTIONS[robiSuggestion];
   });
 }
 
 // ---------- Top bar badges & view switching ----------
-const VIEWS = ['overview', 'analytics', 'revenue', 'appointments', 'patients', 'bills', 'stock', 'inquiries', 'dr-quack'];
+const VIEWS = ['overview', 'analytics', 'revenue', 'appointments', 'patients', 'bills', 'stock', 'inquiries'];
 
 function setNavBadge(id, count) {
   const node = $(id);
@@ -1466,8 +1526,9 @@ function showView(name) {
     // Keep the path: the page's <base href="../"> would resolve a bare "#name" to the site root.
     history.replaceState(null, '', location.pathname + location.search + '#' + name);
   }
-  // The Dr. Quack view hosts the same assistant panel, docked.
-  quackApi?.dockInto(name === 'dr-quack' ? $('drQuackFullHost') : null);
+  // Today has Robi's own card; every other view gets the floating orb, as on the public pages.
+  // Called by name ("Hi Robi"), Robi answers on whichever of the two is showing.
+  robiApi?.setLauncherHidden(name === 'overview');
 }
 
 function renderAll() {
@@ -1477,9 +1538,14 @@ function renderAll() {
   renderAppointments();
   renderPatients();
   renderBillsView({ store: adminStore, onRefresh: refreshAll });
-  renderStockView({ store: adminStore, onRefresh: refreshAll, onConfirmDelete: openConfirmDialog });
+  renderStock();
   renderInquiries();
   updateNavCounts();
+}
+
+// Stock tab: re-drawn on refresh and whenever its search or "Show" filter changes.
+function renderStock() {
+  renderStockView({ store: adminStore, onRefresh: refreshAll, onConfirmDelete: openConfirmDialog });
 }
 
 let firstRenderDone = false;
@@ -1590,6 +1656,8 @@ function wireControls() {
   $('fltStatus')?.addEventListener('change', renderAppointments);
   $('apptSearch')?.addEventListener('input', renderAppointments);
   $('xPatSearch')?.addEventListener('input', renderPatients);
+  $('stockSearch')?.addEventListener('input', renderStock);
+  $('stockFilter')?.addEventListener('change', renderStock);
 
   $('apptLoadMore')?.addEventListener('click', () => {
     apptLimit += 25;
@@ -1691,7 +1759,7 @@ function wireControls() {
   );
   $('exportRevenueCsv')?.addEventListener('click', exportRevenueCsv);
 
-  // Power-user keyboard shortcuts: / to search, R to refresh, Q to toggle Dr. Quack
+  // Power-user keyboard shortcuts: / to search, R to refresh, Q to toggle Robi
   document.addEventListener('keydown', (event) => {
     const tag = (document.activeElement?.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select' || event.metaKey || event.ctrlKey || event.altKey) {
@@ -1699,7 +1767,13 @@ function wireControls() {
     }
     if (event.key === '/') {
       event.preventDefault();
-      const local = !$('view-patients')?.hidden ? $('xPatSearch') : !$('view-appointments')?.hidden ? $('apptSearch') : null;
+      const local = !$('view-patients')?.hidden
+        ? $('xPatSearch')
+        : !$('view-appointments')?.hidden
+        ? $('apptSearch')
+        : !$('view-stock')?.hidden
+        ? $('stockSearch')
+        : null;
       const search = local && local.offsetParent !== null ? local : $('topSearch');
       if (search && search.offsetParent !== null) {
         search.focus();
@@ -1715,7 +1789,7 @@ function wireControls() {
       refreshAll().then(() => showToast({ message: 'Refreshed clinic data.', tone: 'info', duration: 2000 }));
     } else if (event.key.toLowerCase() === 'q') {
       event.preventDefault();
-      quackApi?.toggleDrawer();
+      robiApi?.toggleDrawer();
     }
   });
 
@@ -1731,10 +1805,10 @@ function wireControls() {
     });
   }
 
-  // Dr. Quack is mounted site-wide; the dashboard lends it live data, its trigger and a dock.
-  quackApi = attachStaffWorkspace({ getStore: getAdminStore, onNavigate: showView, onRefresh: refreshAll });
-  if (!$('view-dr-quack')?.hidden) quackApi.dockInto($('drQuackFullHost'));
-  wireQuackCard();
+  // Robi is mounted site-wide; the dashboard lends it live data.
+  robiApi = attachStaffWorkspace({ getStore: getAdminStore, onNavigate: showView, onRefresh: refreshAll });
+  robiApi.setLauncherHidden($('view-overview')?.hidden === false);
+  wireRobiCard();
 
   // Refresh walk-in wait timers every 60s and tear down on pagehide
   const walkinTimer = setInterval(() => {

@@ -7,7 +7,7 @@
 import { supabase } from '../core/supabase.js';
 import { getProfile } from '../core/auth.js';
 import { MSG, friendlyError, errorCode } from '../core/errors.js';
-import { fmtDate, fmtTime, todayInManila, dayOfWeek } from '../core/format.js';
+import { fmtDate, fmtTime, todayInManila, dayOfWeek, dentistName } from '../core/format.js';
 import { $, setBusy } from '../core/form.js';
 import { ROUTES, route } from '../core/routes.js';
 import { showToast } from '../components/toast.js';
@@ -145,7 +145,7 @@ async function initBooking() {
   dentists.forEach((d) => dentistsById.set(d.id, d));
   services.forEach((s) => servicesById.set(s.id, s));
 
-  fillOptions(dentistSel, dentists, (d) => `${d.full_name}${d.specialization ? ` (${d.specialization})` : ''}`);
+  fillOptions(dentistSel, dentists, (d) => `${dentistName(d.full_name)}${d.specialization ? ` (${d.specialization})` : ''}`);
   fillOptions(serviceSel, services, (s) => `${s.name} (${s.duration_minutes ?? 30}m)`);
 
   // Parse URL params (?dentist=, ?service=, ?date=, ?reschedule=)
@@ -382,7 +382,7 @@ async function initBooking() {
     const service = servicesById.get(serviceSel.value);
     draft = {
       dentistId: dentistSel.value,
-      dentistName: dentist?.full_name ?? 'Dentist',
+      dentistName: dentistName(dentist?.full_name) || 'Dentist',
       serviceId: serviceSel.value,
       serviceName: service?.name ?? 'Dental Visit',
       durationMinutes: service?.duration_minutes ?? 30,
@@ -519,7 +519,7 @@ async function initBooking() {
             const b = document.createElement('button');
             b.type = 'button';
             b.className = 'btn btn-ghost';
-            b.textContent = 'Book with ' + d.full_name;
+            b.textContent = 'Book with ' + dentistName(d.full_name);
             b.addEventListener('click', async () => {
               dentistsById.set(d.id, d);
               dentistSel.value = d.id;
@@ -590,7 +590,7 @@ async function initBooking() {
 
       const desc = document.createElement('p');
       desc.className = 'appt-desc';
-      desc.textContent = `${a.service?.name ?? 'Visit'} with ${a.dentist?.full_name ?? 'Dentist'}`;
+      desc.textContent = `${a.service?.name ?? 'Visit'} with ${dentistName(a.dentist?.full_name) || 'Dentist'}`;
 
       const aside = document.createElement('div');
       aside.className = 'appt-aside';

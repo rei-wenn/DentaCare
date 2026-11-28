@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import {
+  ROBI_MOODS,
+  ROBI_VOICE_STATES,
+  pokeAvatar,
+  setAvatarVoiceState,
+} from '../frontend/assets/js/components/robi-avatar.js';
+
+test('Robi avatar: exports the six moods and two voice states, frozen', () => {
+  assert.deepEqual(ROBI_MOODS, ['idle', 'thinking', 'working', 'awaiting_approval', 'celebrating', 'alert']);
+  assert.deepEqual(ROBI_VOICE_STATES, ['listening', 'speaking']);
+  assert.ok(Object.isFrozen(ROBI_MOODS));
+  assert.ok(Object.isFrozen(ROBI_VOICE_STATES));
+});
+
+test('Robi avatar: setAvatarVoiceState sets the slot and clears anything unknown', () => {
+  const slot = { dataset: {} };
+  setAvatarVoiceState(slot, 'speaking');
+  assert.equal(slot.dataset.voice, 'speaking');
+  setAvatarVoiceState(slot, 'listening');
+  assert.equal(slot.dataset.voice, 'listening');
+  setAvatarVoiceState(slot, 'shouting');
+  assert.equal(slot.dataset.voice, '');
+  setAvatarVoiceState(slot, '');
+  assert.equal(slot.dataset.voice, '');
+  assert.doesNotThrow(() => setAvatarVoiceState(null, 'speaking'));
+});
+
+test('Robi avatar: pokeAvatar plays once and clears itself', async () => {
+  const classes = new Set();
+  const slot = {
+    offsetWidth: 40,
+    classList: {
+      add: (c) => classes.add(c),
+      remove: (c) => classes.delete(c),
+    },
+  };
+  pokeAvatar(slot);
+  assert.ok(classes.has('is-poked'));
+  await new Promise((resolve) => setTimeout(resolve, 750));
+  assert.ok(!classes.has('is-poked'));
+  assert.doesNotThrow(() => pokeAvatar(null));
+});
+
+test('Robi avatar: stylesheet keeps the poke and amber ring, and stills them under reduced motion', () => {
+  const css = fs.readFileSync(path.resolve('frontend/assets/css/components/robi.css'), 'utf8');
+  for (const keyframes of ['dqPokeMark', 'dqPokeRipple', 'dqRingPulse', 'dqDotPulse']) {
+    assert.ok(css.includes(`@keyframes ${keyframes} `), `robi.css is missing @keyframes ${keyframes}`);
+  }
+  // The duck is gone: no rig, no poses.
+  assert.doesNotMatch(css, /quack-duck|dq-duck-/);
+
+  // Amber only when the person is needed.
+  assert.match(css, /\[data-mood='awaiting_approval'\], \[data-mood='alert'\]\)::after/);
+
+  const blocks = css.split('@media (prefers-reduced-motion: reduce)').slice(1);
+  const faceBlock = blocks.find((b) => b.includes('.dq-orb *'));
+  assert.ok(faceBlock, 'no reduced-motion block covers the orb');
+  assert.match(faceBlock, /animation:\s*none !important/);
+  assert.match(faceBlock, /\.dq-fab-mark::after/);
+});

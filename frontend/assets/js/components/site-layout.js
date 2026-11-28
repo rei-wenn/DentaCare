@@ -52,6 +52,7 @@ function renderLayout() {
       `<nav aria-label="Main">${links}</nav>` +
       '<div class="auth">' +
       `<a class="btn btn-ghost" href="${ROUTES.login}">Log in</a>` +
+      `<a class="btn btn-ghost" href="${ROUTES.signup}">Sign up</a>` +
       `<a class="btn btn-solid" href="${ROUTES.book}">Book an appointment</a>` +
       '</div></div>' +
       '<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="siteNavPanel" aria-label="Open menu">' +
@@ -86,9 +87,9 @@ function renderLayout() {
       ]) +
       '</nav>' +
       '<div class="footer-info">' +
-      '<div class="footer-info-head"><h2>Visit and hours</h2><span class="footer-sample">Sample details</span></div>' +
+      '<div class="footer-info-head"><h2>Visit and hours</h2></div>' +
       '<dl>' +
-      '<div><dt>Location</dt><dd>Batangas, Philippines</dd></div>' +
+      '<div><dt>Location</dt><dd>Alangilan, Batangas, Philippines</dd></div>' +
       `<div><dt>Phone</dt><dd><a href="${telHref(CLINIC_PHONE)}">${CLINIC_PHONE}</a></dd></div>` +
       `<div><dt>Email</dt><dd><a href="${mailHref(CLINIC_EMAIL)}">${CLINIC_EMAIL}</a></dd></div>` +
       '<div><dt>Hours</dt><dd>Mon to Sat, 9:00 AM to 5:00 PM · Sun and public holidays closed</dd></div>' +
@@ -607,10 +608,10 @@ export function announcePolite(message) {
 
 renderLayout();
 
-// Auto-mount Dr. Quack, the one assistant, on every page. It picks patient or
+// Auto-mount Robi, the one assistant, on every page. It picks patient or
 // staff mode from the signed-in user's Supabase role.
 if (typeof document !== 'undefined') {
-  import('./dr-quack.js')
-    .then((m) => m.mountDrQuack())
+  import('./robi.js')
+    .then((m) => m.mountRobi())
     .catch(() => {});
 }
