@@ -3,20 +3,27 @@
 ## Overview
 
 ```text
-Browser ── HTML pages (frontend/)
-             │  assets/js/core/supabase.js
-             ▼
-        Supabase ── Auth (email + Google)
-                 ── Postgres: tables, row-level security, functions
-                    (supabase/migrations/)
-                 ── Edge Functions (supabase/functions/)
+Browser ──► Express server (backend/server.js)
+              ├── /        static website (frontend/)
+              └── /api/*   REST API (backend/routes/) ─────┐
+Browser ──► Supabase Auth (email + Google)                  ▼
+Browser ──► Supabase (staff dashboard, account RPCs) ──► Postgres: tables,
+                                                         row-level security,
+                                                         functions (supabase/migrations/)
+            Edge Functions (supabase/functions/): Robi, emails, reminders
 ```
 
-The website talks to Supabase directly with the publishable key. Security is
-enforced in the database: row-level security decides what each user can
-read, and every write that matters (booking, cancelling, choosing a
-username, staff actions) goes through a database function that checks the
-caller first.
+The Node.js/Express server does two jobs on one port: it serves the
+website and it answers the JSON API used for public clinic data, open
+times, booking and the contact form. The API checks every request's input,
+calls Supabase with the publishable key and answers in JSON.
+
+Security is still enforced in the database: row-level security decides
+what each user can read, and every write that matters (booking, cancelling,
+choosing a username, staff actions) goes through a database function that
+checks the caller first. For booking, the API forwards the patient's own
+login token, so the database sees the real patient. Staff dashboard and
+account pages call Supabase directly under the same rules.
 
 ## Pages
 
@@ -63,11 +70,43 @@ Pages inside `pages/`, `account/` and `admin/` start with
 the site root on every page (`assets/css/base.css`, `pages/about.html`). To
 move or rename a page, move the file and update `routes.js`.
 
+## Backend (`backend/`)
+
+| File | Responsibility |
+|---|---|
+| `server.js` | Reads `.env`, starts the app on `PORT` (default 8080), stops cleanly |
+| `app.js` | `createApp()`: middleware, `/api` routes, static website, 404s, error handler |
+| `routes/health.js` | `GET /api/health`: server + database status |
+| `routes/clinic.js` | `GET /api/clinic`, `/api/clinic/info`, `/api/services`, `/api/dentists` |
+| `routes/appointments.js` | `GET /api/slots` (open times), `POST /api/appointments` (login required) |
+| `routes/inquiries.js` | `POST /api/inquiries` (contact form, rate limited) |
+| `middleware/index.js` | Request log, security headers, rate limit, `requireAuth`, 404s, JSON error handler |
+| `lib/validate.js` | Input rules (ids, dates, email, phone, message length) |
+| `lib/http-error.js` | `HttpError` and translation of Supabase errors to HTTP status codes |
+| `lib/supabase.js` | Public client and per-user client (forwards the login token) |
+
+Request flow: `request → logger → security headers → JSON body parser →
+route (validate → Supabase → JSON) → error handler`. Every error is
+`{ "error": { "code", "message", "details"? } }` with a matching status
+(400 bad input, 401 not logged in, 404 unknown route, 429 too many
+requests, 503 database unreachable, 500 unexpected; internals are never
+sent to the browser). Database rule errors such as `DENTIST_UNAVAILABLE`
+pass through, and `core/errors.js` turns them into plain sentences.
+
+On the website, `core/api.js` is the API client. Its helpers return
+`{ data, error }` like the Supabase client, and if the site is opened
+without the Express server (a plain static host), they fall back to calling
+Supabase directly so the pages keep working.
+
+Tests: `tests/backend/express-api.test.js` runs the app on a random port
+with a fake database and covers every route and error path.
+
 ## Frontend code (`frontend/assets/js/`)
 
 | Folder / file | Responsibility |
 |---|---|
 | `core/config.js` | Supabase project URL and publishable key |
+| `core/api.js` | Client for the Express API (`/api/*`), with direct-Supabase fallback |
 | `core/supabase.js` | The one shared Supabase client |
 | `core/routes.js` | Page addresses |
 | `core/auth.js` | Session, profile, where to go after login |

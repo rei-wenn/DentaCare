@@ -2,10 +2,11 @@
   "name": "dentacare",
   "version": "1.0.0",
   "private": true,
-  "description": "DentaCare Clinic: patient website and Supabase backend.",
+  "description": "DentaCare Clinic: patient website, Node.js/Express API and Supabase database.",
   "type": "module",
   "scripts": {
-    "dev": "npx --yes serve frontend -l 8080",
+    "start": "node backend/server.js",
+    "dev": "node --watch-path=backend backend/server.js",
     "test": "node --test tests/*.test.js tests/backend/*.test.js",
     "verify": "node backend/scripts/verify-connection.mjs",
     "db:link": "npx --yes supabase link --project-ref czlqntzkjtwgysfbyogr",
@@ -15,6 +16,11 @@
     "fn:deploy": "npx --yes supabase functions deploy"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.117.3"
+    "@supabase/supabase-js": "^2.117.3",
+    "express": "^5.3.0"
+  },
+  "main": "backend/server.js",
+  "engines": {
+    "node": ">=20.12"
   }
 }

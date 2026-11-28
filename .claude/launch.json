@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "dentacare-web",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": ["--yes", "serve", "frontend", "-l", "8080"],
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["backend/server.js"],
       "port": 8080
     }
   ]

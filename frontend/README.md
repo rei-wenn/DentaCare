@@ -5,8 +5,7 @@ Static site with no build step. Serve the folder over HTTP and open it.
 ## Run it
 
 ```powershell
-npm run dev          # from the repo root (serves this folder on port 8080)
-# or: cd frontend; python -m http.server 8080
+npm run dev          # from the repo root: Express serves this folder + /api on port 8080
 # open http://localhost:8080
 ```
 

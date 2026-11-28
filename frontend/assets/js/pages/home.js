@@ -10,8 +10,8 @@
 // 7. The once-a-session intro that flies a tooth into the hero niche.
 import { runHomeIntro } from '../components/home-intro.js';
 import { getClinicData } from '../core/clinic-data.js';
-import { supabase } from '../core/supabase.js';
 import { fmtDate, fmtTime, todayInManila, dayOfWeek, dentistName, dentistSurname, dentistShortName } from '../core/format.js';
+import { getAvailableSlots } from '../core/api.js';
 
 // ---------- PART 1: Hero tooth (WebGL) ----------
 // The 3D molar loads on its own, after the page is usable. If WebGL or the
@@ -99,8 +99,7 @@ async function showNextOpenTime(data) {
     if (dayOfWeek(day) === 0) continue;
     const results = await Promise.all(
       dentists.map((dentist) =>
-        supabase
-          .rpc('get_available_slots', { p_dentist_id: dentist.id, p_date: day, p_service_id: service.id })
+        getAvailableSlots({ dentistId: dentist.id, date: day, serviceId: service.id })
           .then((res) => (res.error ? [] : res.data ?? []).map((s) => ({ startsAt: s.slot_start, dentist })))
           .catch(() => [])
       )

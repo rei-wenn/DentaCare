@@ -109,6 +109,8 @@ export function friendlyError(error, fallback = MSG.GENERIC) {
     return MSG.SETUP;
   }
   if (error.code && AUTH_CODES[error.code]) return AUTH_CODES[error.code];
+  // Express API errors carry their own code (e.g. NOT_AUTHENTICATED).
+  if (error.code && MSG[error.code]) return MSG[error.code];
   if (error.status === 429) return MSG.RATE_LIMIT;
 
   const text = error.message ?? '';

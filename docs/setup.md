@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Node.js 22 or newer (for `npm` scripts and the health check)
+- Node.js 22 or newer (runs the Express server, `npm` scripts and tests)
 - A Supabase project (current project ref: `czlqntzkjtwgysfbyogr`)
 
 ## 1. Install and run the website
@@ -11,7 +11,12 @@
 npm install
 npm run dev
 # open http://localhost:8080
+# API check: http://localhost:8080/api/health
 ```
+
+`npm run dev` starts the Node.js/Express server (`backend/server.js`),
+which serves the website and the `/api` routes on one port. To use another
+port or Supabase project, copy `.env.example` to `.env` and fill it in.
 
 Always open the site through `http://localhost:…`, not by double-clicking
 an HTML file: JavaScript modules and Google sign-in do not work from `file://`.

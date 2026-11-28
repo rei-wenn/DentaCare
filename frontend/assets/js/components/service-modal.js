@@ -4,10 +4,10 @@
 // With #modalDetails (services page) it also shows what the treatment is for,
 // what happens, its benefits and general information; with only #modalSteps
 // (home page) it shows the steps alone.
-import { supabase } from '../core/supabase.js';
 import { getClinicData } from '../core/clinic-data.js';
 import { fmtDate, fmtTime, todayInManila, dayOfWeek, dentistShortName } from '../core/format.js';
 import { ROUTES, route } from '../core/routes.js';
+import { getAvailableSlots } from '../core/api.js';
 
 // General patient information, not a diagnosis: the dentist confirms what
 // applies after an exam (the modal says so under the details).
@@ -251,12 +251,7 @@ async function fetchNextSlotsForService(serviceName, serviceId) {
   for (const day of days) {
     if (found.length >= 3) break;
     const calls = dentists.map((dentist) =>
-      supabase
-        .rpc('get_available_slots', {
-          p_dentist_id: dentist.id,
-          p_date: day,
-          p_service_id: svc.id,
-        })
+      getAvailableSlots({ dentistId: dentist.id, date: day, serviceId: svc.id })
         .then((res) => ({ dentist, day, slots: res.error ? [] : res.data ?? [] }))
         .catch(() => ({ dentist, day, slots: [] }))
     );

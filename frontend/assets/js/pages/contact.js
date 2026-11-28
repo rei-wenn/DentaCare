@@ -5,7 +5,8 @@
 // - Computes live Open / Closed status in Asia/Manila from clinic_info.clinic_hours
 // - Saves inquiries (with optional phone and a subject) to public.inquiries
 //   and displays a "Message received" receipt card
-import { supabase } from '../core/supabase.js';
+import { sendInquiry } from '../core/api.js';
+import { MSG } from '../core/errors.js';
 import { getProfile } from '../core/auth.js';
 import { getClinicInfo, STATIC_FALLBACK } from '../core/clinic-data.js';
 import { mountClinicMap } from '../components/clinic-map.js';
@@ -212,34 +213,23 @@ if (form) {
     submit.disabled = true;
     say('Sending…');
 
-    // The id is made here, not read back: only staff may read inquiries, so asking
-    // the database to return the new row makes it reject the whole insert.
-    const inquiryId = globalThis.crypto?.randomUUID?.() || null;
-    const row = { name: from, email: address, message: text };
-    if (inquiryId) row.id = inquiryId;
-    if (tel) row.phone = tel;
-    if (topic) row.subject = topic;
-
-    let { error } = await supabase.from('inquiries').insert(row);
-
-    // Database not migrated yet (no phone/subject columns): keep the details
-    // by folding them into the message, so no inquiry is ever lost.
-    if (error && (tel || topic) && /column|schema cache|PGRST204|42703/i.test(`${error.code} ${error.message}`)) {
-      const header = [topic && `Subject: ${topic}`, tel && `Phone: ${tel}`].filter(Boolean).join('\n');
-      const fallback = { name: from, email: address, message: `${header}\n\n${text}` };
-      if (inquiryId) fallback.id = inquiryId;
-      ({ error } = await supabase.from('inquiries').insert(fallback));
-    }
+    // POST /api/inquiries: the Express API checks the message and saves it.
+    const { data: sent, error } = await sendInquiry({
+      name: from,
+      email: address,
+      phone: tel || undefined,
+      subject: topic || undefined,
+      message: text,
+    });
 
     submit.disabled = false;
     if (error) {
-      say('We could not send your message just now. Please try again, or call the clinic.');
+      say(error.status === 429 ? MSG.RATE_LIMIT : 'We could not send your message just now. Please try again, or call the clinic.');
       return;
     }
 
-    const shortRef = inquiryId
-      ? `INQ-${inquiryId.slice(0, 8).toUpperCase()}`
-      : `INQ-${todayInManila().replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`;
+    const shortRef =
+      sent?.reference || `INQ-${todayInManila().replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`;
 
     form.reset();
     say('');

@@ -22,6 +22,7 @@ import { actionFromServer } from './robi-actions.js';
 import { dentistNameInQuestion, findDentistsByName, unknownDentistReply } from './robi-names.js';
 import { navigationFromServer } from './robi-navigator.js';
 import { siteGuideReply } from './robi-site-guide.js';
+import { getAvailableSlots } from '../core/api.js';
 
 const MAX_MESSAGE_CHARS = 1000;
 
@@ -48,11 +49,7 @@ async function fetchLiveSlotsForPreview(service, dentists) {
     const checkDate = addDaysManila(baseDate, offset);
     for (const dentist of dentists) {
       try {
-        const res = await supabase.rpc('get_available_slots', {
-          p_dentist_id: dentist.id,
-          p_date: checkDate,
-          p_service_id: service.id,
-        });
+        const res = await getAvailableSlots({ dentistId: dentist.id, date: checkDate, serviceId: service.id });
         const available = (Array.isArray(res?.data) ? res.data : []).filter(
           (s) => s && s.is_available !== false && (s.slot_start || s.starts_at)
         );

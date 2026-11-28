@@ -1,7 +1,10 @@
 // Cached public database loader (clinic_info, active services, active dentists + schedules).
-// Uses sessionStorage with a 5-minute TTL. Clinic info and services fall back to static
-// copies if Supabase is unreachable; dentists come ONLY from the dentists table.
+// Loads from the Express API (GET /api/clinic); if the API is not running, reads
+// Supabase directly. Uses sessionStorage with a 5-minute TTL. Clinic info and services
+// fall back to static copies if both are unreachable; dentists come ONLY from the
+// dentists table.
 import { supabase } from './supabase.js';
+import { fetchClinic } from './api.js';
 
 const CACHE_KEY = 'dentacare:clinic-data:v3';
 const CACHE_TTL_MS = 5 * 60 * 1000;
@@ -200,6 +203,18 @@ async function fetchFromSupabase() {
   return { ...payload, source: 'live' };
 }
 
+// Preferred path: one call to the Express API, which reads the same tables.
+async function fetchFromApi() {
+  const data = await fetchClinic();
+  const payload = {
+    clinicInfo: data?.clinicInfo ?? STATIC_FALLBACK.clinicInfo,
+    services: data?.services?.length ? data.services : STATIC_FALLBACK.services,
+    dentists: Array.isArray(data?.dentists) ? data.dentists : [],
+  };
+  writeCache(payload);
+  return { ...payload, source: 'api' };
+}
+
 export async function getClinicData({ force = false } = {}) {
   if (!force) {
     const cached = readCache();
@@ -207,7 +222,8 @@ export async function getClinicData({ force = false } = {}) {
   }
   if (inflight) return inflight;
 
-  inflight = fetchFromSupabase()
+  inflight = fetchFromApi()
+    .catch(() => fetchFromSupabase())
     .catch(() => ({ ...STATIC_FALLBACK, source: 'fallback' }))
     .finally(() => {
       inflight = null;

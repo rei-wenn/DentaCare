@@ -5,6 +5,7 @@
 // - Confirmation step with email indicator, Google Calendar link, .ics download, and Portal CTA
 // - Accessible <dialog> cancel confirmation + global Toast feedback (zero native confirm/alert)
 import { supabase } from '../core/supabase.js';
+import { getDentistsList, getServicesList, getAvailableSlots, bookAppointment } from '../core/api.js';
 import { getProfile } from '../core/auth.js';
 import { MSG, friendlyError, errorCode } from '../core/errors.js';
 import { fmtDate, fmtTime, todayInManila, dayOfWeek, dentistName } from '../core/format.js';
@@ -128,11 +129,12 @@ async function initBooking() {
   const dentistsById = new Map();
   const servicesById = new Map();
 
-  // Load dentists + services live
-  const [{ data: dentists, error: dErr }, { data: services, error: sErr }] = await Promise.all([
-    supabase.from('dentists').select('id, full_name, specialization').eq('is_active', true).order('full_name'),
-    supabase.from('services').select('id, name, duration_minutes').eq('is_active', true).order('name'),
+  // Load dentists + services live from the Express API (GET /api/dentists, /api/services)
+  const [{ data: dentists, error: dErr }, { data: serviceRows, error: sErr }] = await Promise.all([
+    getDentistsList(),
+    getServicesList(),
   ]);
+  const services = serviceRows ? [...serviceRows].sort((a, b) => a.name.localeCompare(b.name)) : serviceRows;
 
   if (dErr || sErr || !dentists?.length || !services?.length) {
     say(dErr || sErr ? friendlyError(dErr || sErr, MSG.SCHEDULE_LOAD) : MSG.SCHEDULE_LOAD);
@@ -294,10 +296,10 @@ async function initBooking() {
 
     renderSlotSkeletons();
 
-    const { data: slots, error } = await supabase.rpc('get_available_slots', {
-      p_dentist_id: dentistSel.value,
-      p_date: dateInput.value,
-      p_service_id: serviceSel.value,
+    const { data: slots, error } = await getAvailableSlots({
+      dentistId: dentistSel.value,
+      date: dateInput.value,
+      serviceId: serviceSel.value,
     });
 
     slotGroups.textContent = '';
@@ -450,11 +452,12 @@ async function initBooking() {
         });
         if (error) throw error;
       } else {
-        const { error } = await supabase.rpc('book_appointment', {
-          p_dentist_id: draft.dentistId,
-          p_service_id: draft.serviceId,
-          p_starts_at: draft.startsAt,
-          p_notes: draft.notes || null,
+        // POST /api/appointments (Express forwards the patient's login token)
+        const { error } = await bookAppointment({
+          dentistId: draft.dentistId,
+          serviceId: draft.serviceId,
+          startsAt: draft.startsAt,
+          notes: draft.notes || null,
         });
         if (error) throw error;
       }
