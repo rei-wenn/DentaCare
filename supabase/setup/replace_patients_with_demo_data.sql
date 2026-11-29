@@ -25,6 +25,36 @@
 BEGIN;
 
 -- ---------------------------------------------------------------------
+-- 0. Make sure inquiries has phone + subject (migration 20261132, which
+--    the live DB may be missing). Idempotent; same as that migration.
+-- ---------------------------------------------------------------------
+ALTER TABLE public.inquiries
+  ADD COLUMN IF NOT EXISTS phone text,
+  ADD COLUMN IF NOT EXISTS subject text;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.inquiries'::regclass
+      AND conname = 'inquiries_phone_length'
+  ) THEN
+    ALTER TABLE public.inquiries
+      ADD CONSTRAINT inquiries_phone_length CHECK (phone IS NULL OR char_length(phone) <= 32);
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.inquiries'::regclass
+      AND conname = 'inquiries_subject_length'
+  ) THEN
+    ALTER TABLE public.inquiries
+      ADD CONSTRAINT inquiries_subject_length CHECK (subject IS NULL OR char_length(subject) <= 80);
+  END IF;
+END
+$$;
+
+-- ---------------------------------------------------------------------
 -- 1. Remove existing patient & transactional data (keep admins/staff)
 -- ---------------------------------------------------------------------
 DO $$
