@@ -275,6 +275,21 @@ table.grid tbody tr:hover td {
   font-size: 0.8rem;
   font-weight: 500;
 }
+/* The label, with the change badge pinned top right */
+.stat-head {
+  display: flex;
+  /* baseline: when a narrow card wraps the label, the badge stays on its first line */
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 1.5rem;
+}
+.stat-head .lbl {
+  min-width: 0;
+}
+.stat-head .delta-pill {
+  flex: none;
+}
 #xKpis .num,
 #revKpis .num {
   color: var(--ink);
@@ -314,6 +329,14 @@ table.grid tbody tr:hover td {
 .delta-pill--flat {
   background: var(--bg-tinted);
   color: var(--muted);
+}
+/* "New": the desk's New tag in amber, the staff app's colour for change.
+   Amber paper and ink by day, their night tints in dark (body.staff-app). */
+.delta-pill--new {
+  border: 1px solid var(--needs, #F0A23B);
+  background: var(--needs-bg, #FFF4E2);
+  color: var(--needs-ink, #7A4A06);
+  font-weight: 700;
 }
 
 .range-tabs {

@@ -884,23 +884,23 @@ function renderDeltaPill(delta) {
   if (!delta || delta.direction === 'none') {
     return el('span', { className: 'delta-pill delta-pill--flat', textContent: 'No prior data' });
   }
+  // "New" (nothing in the period before) wears the desk's New tag: amber, the colour of change.
+  const kind = delta.label === 'New' ? 'new' : delta.direction;
   return el('span', {
-    className: `delta-pill delta-pill--${delta.direction}`,
+    className: `delta-pill delta-pill--${kind}`,
     textContent: delta.label,
   });
 }
 
+// A KPI card: the label with its change badge on one line (badge top right),
+// the figure, then a caption.
 function buildModernKpi(label, value, delta = null, subText = '') {
   const card = el('div', { className: 'stat stat--modern' });
-  card.append(
-    el('div', { className: 'lbl', textContent: label }),
-    el('div', { className: 'num', textContent: String(value) })
-  );
-  if (delta || subText) {
-    const meta = el('div', { className: 'stat-meta' });
-    if (delta) meta.append(renderDeltaPill(delta));
-    if (subText) meta.append(el('span', { className: 'stat-sub', textContent: subText }));
-    card.append(meta);
+  const head = el('div', { className: 'stat-head' }, el('div', { className: 'lbl', textContent: label }));
+  if (delta) head.append(renderDeltaPill(delta));
+  card.append(head, el('div', { className: 'num', textContent: String(value) }));
+  if (subText) {
+    card.append(el('div', { className: 'stat-meta' }, el('span', { className: 'stat-sub', textContent: subText })));
   }
   return card;
 }

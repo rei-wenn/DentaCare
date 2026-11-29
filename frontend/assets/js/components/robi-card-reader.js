@@ -92,11 +92,14 @@ export function readCardElement(card, { exclude = null } = {}) {
 
   if (card.matches?.('.stat')) {
     const value = clean(card.querySelector('.num')?.textContent, 40);
-    // The change badge and the caption are separate words: "New · Billed: ₱42,500".
+    // The change badge (top right, beside the label) and the caption are
+    // separate words: "New · Billed: ₱42,500".
+    const badge = clean(card.querySelector('.delta-pill')?.textContent, 40);
     const metaEl = card.querySelector('.stat-meta');
-    const meta = metaEl
+    const caption = metaEl
       ? [...metaEl.children].map((c) => clean(c.textContent, 80)).filter(Boolean).join(' · ') || clean(metaEl.textContent, 120)
       : '';
+    const meta = [badge, caption].filter(Boolean).join(' · ');
     return { title, note: '', summary: [value, meta].filter(Boolean), rows: [], more: 0 };
   }
 
