@@ -66,8 +66,8 @@ body.home-ap.hero-under .site-header:not(.is-open) .auth .btn-solid:hover {
   color: #0F2629;
 }
 
-/* Dark theme (portal and staff patient record only): the bar keeps its
-   flat ground, now spruce, with porcelain ink and lighter hairlines. */
+/* Dark theme (core/theme.js): the bar keeps its flat ground, now spruce,
+   with porcelain ink and lighter hairlines. */
 :root[data-theme="dark"] .site-header {
   --hdr-ink-2: #B5CBC6;
   --hdr-on-ink: #0E1C1E;
@@ -78,6 +78,12 @@ body.home-ap.hero-under .site-header:not(.is-open) .auth .btn-solid:hover {
 
 :root[data-theme="dark"] .site-header .brand .care {
   color: #4FBFC8;
+}
+
+/* Editorial pages: the bar takes the night stone of their ground. */
+:root[data-theme="dark"] body.ap-page .site-header {
+  --hdr-ground: #0E1C1E;
+  --hdr-rule: #2C474A;
 }
 
 .brand {
@@ -237,35 +243,21 @@ body.home-ap.hero-under .site-header:not(.is-open) .brand .care {
   color: var(--hdr-on-ink);
 }
 
-.site-header .user-pill {
-  gap: var(--space-75);
-  padding: 0 var(--space-50) 0 0;
-  border-color: transparent;
-  background: transparent;
-  color: var(--hdr-ink);
-}
-
-.site-header .user-pill:hover {
-  border-color: transparent;
-  background: transparent;
-}
-
 /* The signed-in person: a solid disc in the header's own ink, so the
    initials read at a glance on every ground (stone, porcelain, the film's
    veil, dark). Teal stays the page's primary action, so the disc is ink. */
 .site-header .user-avatar {
   background: var(--hdr-ink);
   color: var(--hdr-on-ink);
-  box-shadow: 0 1px 2px rgba(19, 46, 49, 0.18);
 }
 
-body.home-ap.hero-under .site-header:not(.is-open) .user-avatar {
+body.home-ap.hero-under .site-header:not(.is-open) .acct-btn .user-avatar {
   color: #0F2629;
 }
 
-/* Light / dark switch (signed in on the portal and the staff patient
-   record; core/theme.js flips it). A round hairline control in the
-   header's ink; in the phone menu it becomes a labelled row. */
+/* Light / dark switch (every page, signed in or not; core/theme.js flips
+   it). A round hairline control in the header's ink; in the phone menu it
+   becomes a labelled row. */
 .site-header .theme-toggle {
   position: relative;
   display: inline-grid;
@@ -305,18 +297,152 @@ body.home-ap.hero-under .site-header:not(.is-open) .user-avatar {
   white-space: nowrap;
 }
 
-.site-header .hello {
-  color: var(--hdr-ink);
-  font-size: 0.875rem;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-decoration-color: transparent;
-  text-underline-offset: 6px;
-  transition: text-decoration-color var(--dur-hover) var(--ease-base);
+/* ---------- Account ----------
+   Signed in, the person is the last thing in the bar: initials disc, name
+   and a chevron, opening a small card (who is signed in, as what, and Log
+   out). The trigger wears the header's ink; the card is its own surface
+   (card, hairline, lift), so it reads the same over stone, the film's veil
+   or dark. */
+.site-header .acct {
+  position: relative;
+  flex: none;
 }
 
-.site-header .user-pill:hover .hello {
-  text-decoration-color: currentColor;
+.site-header .acct-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-75);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-100) 0 var(--space-50);
+  border: 1px solid transparent;
+  border-radius: var(--rounded-full);
+  background: transparent;
+  color: var(--hdr-ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-hover) var(--ease-base),
+    border-color var(--dur-hover) var(--ease-base);
+}
+
+.site-header .acct-btn:hover,
+.site-header .acct.is-open .acct-btn {
+  border-color: var(--hdr-rule-strong);
+  background: var(--hdr-plate);
+}
+
+.site-header .acct-btn .hello {
+  max-width: 12rem;
+  overflow: hidden;
+  color: inherit;
+  font-size: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.site-header .acct-chevron {
+  flex: none;
+  transition: transform var(--dur-hover) var(--ease-base);
+}
+
+.site-header .acct.is-open .acct-chevron {
+  transform: rotate(180deg);
+}
+
+.site-header .acct-menu {
+  position: absolute;
+  top: calc(100% + var(--space-75));
+  right: 0;
+  z-index: 40;
+  display: grid;
+  min-width: 15rem;
+  padding: var(--space-75);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rounded-2xl);
+  background: var(--bg-elevated);
+  color: var(--ink);
+  box-shadow: var(--shadow-md);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition:
+    opacity var(--dur-fast) var(--ease-base),
+    transform var(--dur-fast) var(--ease-base),
+    visibility 0s linear var(--dur-fast);
+}
+
+.site-header .acct.is-open .acct-menu {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity var(--dur-fast) var(--ease-base),
+    transform var(--dur-fast) var(--ease-base);
+}
+
+.site-header .acct-who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+  margin: 0 0 var(--space-50);
+  padding: var(--space-75) var(--space-75) var(--space-100);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.site-header .acct-who .user-avatar {
+  width: 2.5rem;
+  height: 2.5rem;
+  background: var(--ink);
+  color: var(--bg-elevated);
+  font-size: 0.875rem;
+  box-shadow: none;
+}
+
+.site-header .acct-who-text {
+  display: grid;
+  min-width: 0;
+}
+
+.site-header .acct-name {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.site-header .acct-role {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.site-header .acct-out {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-100);
+  border: 0;
+  border-radius: var(--rounded-xl);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-base);
+}
+
+.site-header .acct-out:hover {
+  background: var(--bg-tinted);
+}
+
+.site-header .acct-out:disabled {
+  opacity: 0.6;
+  cursor: progress;
 }
 
 /* Menu toggle (phones): two bars that rotate into a cross */
@@ -959,8 +1085,54 @@ body.has-drawer-open {
     color: var(--hdr-on-ink);
   }
 
-  .nav-panel .user-pill {
+  /* Account in the phone menu: no dropdown, the card itself, flat on the
+     menu ground, with Log out as a full-width row like the buttons above. */
+  .nav-panel .acct-btn {
+    display: none;
+  }
+
+  .nav-panel .acct-menu {
+    position: static;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--hdr-ink);
+    box-shadow: none;
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: none;
+  }
+
+  .nav-panel .acct-who {
     justify-content: center;
+    margin-bottom: var(--space-100);
+    padding: var(--space-75) 0 var(--space-100);
+    border-bottom-color: var(--hdr-rule);
+  }
+
+  .nav-panel .acct-who .user-avatar {
+    background: var(--hdr-ink);
+    color: var(--hdr-on-ink);
+  }
+
+  .nav-panel .acct-name {
+    color: var(--hdr-ink);
+  }
+
+  .nav-panel .acct-role {
+    color: var(--hdr-ink-2);
+  }
+
+  .nav-panel .acct-out {
+    justify-content: center;
+    width: 100%;
+    min-height: var(--space-600);
+    border: 1px solid var(--hdr-rule-strong);
+    border-radius: var(--rounded-full);
+    color: var(--hdr-ink);
+    font-size: 0.85rem;
   }
 
   .nav-panel .theme-toggle {
@@ -1036,6 +1208,10 @@ body.has-drawer-open {
   .portal-tab,
   .user-pill,
   .site-header .theme-toggle,
+  .site-header .acct-btn,
+  .site-header .acct-chevron,
+  .site-header .acct-menu,
+  .site-header .acct-out,
   .footer-col a,
   .footer-legal a,
   .footer-cta,

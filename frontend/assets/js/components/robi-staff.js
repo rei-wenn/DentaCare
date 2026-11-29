@@ -663,8 +663,8 @@ export function createStaffMode(ui) {
   return {
     key: 'staff',
     copy: {
-      fabSub: 'Online · AI analytics partner',
-      subtitle: 'AI analytics partner & staff copilot',
+      fabSub: 'Online · clinic assistant',
+      subtitle: 'Works from your live clinic data',
       placeholder: 'Ask about revenue, trends, forecasts, stock, or clinic actions…',
       maxChars: MAX_GOAL_CHARS,
       // Voice mode: brisk and friendly. A change runs only on the staff member's own yes.

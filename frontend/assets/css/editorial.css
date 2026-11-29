@@ -79,6 +79,29 @@ body.ap-page :focus-visible,
   outline-offset: 3px;
 }
 
+/* ---------- Dark theme (core/theme.js) ----------
+   The same world at night: the stone ground and white plates turn to the
+   spruce family, ink to porcelain; spruce bands stay bands, a step above
+   the ground. Teal still fills what acts. Deep teal is accent text here, so
+   the primary button's hover keeps its own dark fill below. */
+:root[data-theme="dark"] body.ap-page,
+:root[data-theme="dark"] .ap-scope {
+  --ap-stone: #0E1C1E;
+  --ap-white: #15282B;
+  --ap-mist: #1C3437;
+  --ap-rule: #2C474A;
+  --ap-field: #5E7B77;
+  --ap-ink: #E2EDEB;
+  --ap-ink-2: #A9C0BC;
+  --ap-spruce: #132E31;
+  --ap-teal-deep: #6FCDD4;
+  scrollbar-color: #36565A var(--ap-stone);
+}
+:root[data-theme="dark"] body.ap-page ::selection,
+:root[data-theme="dark"] .ap-scope ::selection {
+  color: var(--ap-stone);
+}
+
 .ap-wrap {
   width: 100%;
   max-width: 1360px;
@@ -201,7 +224,7 @@ body.ap-page p {
   color: #FFFFFF;
 }
 .ap-btn--primary:hover {
-  background: var(--ap-teal-deep);
+  background: var(--color-accent-deep-fill, #095D62);
 }
 .ap-btn--outline {
   background: transparent;
@@ -211,6 +234,10 @@ body.ap-page p {
 .ap-btn--outline:hover {
   background: var(--ap-ink);
   color: var(--ap-on-dark);
+}
+/* Ink is porcelain at night, so the filled outline takes the ground's dark. */
+:root[data-theme="dark"] .ap-btn--outline:hover {
+  color: var(--ap-stone);
 }
 .ap-btn:disabled,
 .ap-btn[aria-busy="true"] {
@@ -504,8 +531,8 @@ body.ap-page textarea:focus-visible {
 body.ap-page input[aria-invalid="true"],
 body.ap-page select[aria-invalid="true"],
 body.ap-page textarea[aria-invalid="true"] {
-  border-color: #B3261E;
-  background: #FFF8F7;
+  border-color: var(--danger, #B3261E);
+  background: var(--danger-field, #FFF8F7);
 }
 body.ap-page label {
   font-size: 0.9375rem;

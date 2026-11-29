@@ -114,6 +114,41 @@ body.home-ap :focus-visible {
   outline-offset: 4px;
 }
 
+/* ---------- Dark theme (core/theme.js) ----------
+   The porcelain sections go to night: stone, mist and lifted porcelain
+   become three spruce-blue depths, ink turns to porcelain, the sage accent
+   brightens to mint. The spruce fields (hero, first visit, close) keep
+   their own values, so they stay the page's lit fields; teal still fills
+   what acts and keeps its dark hover fill (--hp-teal-deep). */
+:root[data-theme="dark"] body.home-ap {
+  --hp-stone: #0D1B1E;
+  --hp-mist: #162A2E;
+  --hp-porcelain: #122529;
+  --hp-ink: #E6F0F2;
+  --hp-ink-2: #B0C7CB;
+  --hp-ink-3: #93AFB3;
+  --hp-accent: #7FD9B5;
+  --hp-accent-display: #8FE0BF;
+  --hp-rule: #233C40;
+  --hp-rule-strong: #4A676C;
+  --hp-wash: rgba(13, 27, 30, 0.72);
+  color-scheme: dark;
+}
+:root[data-theme="dark"] body.home-ap .site-header.is-scrolled::before,
+:root[data-theme="dark"] body.home-ap .site-header.is-open::before {
+  background: rgba(13, 27, 30, 0.94);
+}
+:root[data-theme="dark"] body.home-ap .site-header .brand .care {
+  color: #4FBFC8;
+}
+:root[data-theme="dark"] body.home-ap .ap-link:hover,
+:root[data-theme="dark"] body.home-ap .faq-item summary:hover {
+  color: #6FCDD4;
+}
+:root[data-theme="dark"] body.home-ap .tagline-key {
+  background-image: linear-gradient(rgba(127, 217, 181, 0.2), rgba(127, 217, 181, 0.2));
+}
+
 .ap-wrap {
   width: 100%;
   max-width: 1280px;
@@ -1692,6 +1727,9 @@ body.home-ap .site-footer {
     background: rgba(235, 241, 243, 0.97);
     backdrop-filter: blur(24px);
     -webkit-backdrop-filter: blur(24px);
+  }
+  :root[data-theme="dark"] body.home-ap .site-header .nav-panel {
+    background: rgba(13, 27, 30, 0.97);
   }
 }
 @media (max-width: 900px) {

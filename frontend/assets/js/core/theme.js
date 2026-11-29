@@ -1,6 +1,6 @@
-// Light / dark theme for the signed-in app pages: the staff dashboard, the
-// staff patient record and the patient portal. The public pages stay light,
-// so only those three pages load this file.
+// Light / dark theme for the whole site: every page loads this file, and
+// the switch sits in the site header (site-layout.js) and in the staff
+// dashboard's top bar.
 //
 // A classic script loaded in <head> before the stylesheets paint, so a
 // stored "dark" never flashes light first. Every button carrying

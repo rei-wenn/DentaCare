@@ -132,6 +132,11 @@
   font: 600 0.75rem/1.3 var(--ap-sans);
   box-shadow: var(--shadow-sm);
 }
+/* The map stays a daylight map in dark; its label stays a spruce pill on it. */
+:root[data-theme="dark"] .leaflet-tooltip.map-label {
+  background: #132E31;
+  color: #E9F1EE;
+}
 .leaflet-tooltip-top.map-label::before {
   border-top-color: var(--ap-ink);
 }

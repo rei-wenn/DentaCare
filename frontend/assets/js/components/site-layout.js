@@ -19,6 +19,14 @@ const TOOTH_WHITE =
   '<path d="M16 5c-2-2-6-2.5-8.5 0C5 7.5 5.5 11 6.5 14c1 3 1.5 5 2 8 .4 2.5 1.4 5 3 5s2-3 2.5-5c.3-1.2 1-2 2-2s1.7.8 2 2c.5 2 1 5 2.5 5s2.6-2.5 3-5c.5-3 1-5 2-8 1-3 1.5-6.5-1-9-2.5-2.5-6.5-2-8.5 0z" fill="#ffffff" />' +
   '</svg>';
 
+// Light / dark switch: moon offers dark, sun offers light. core/theme.js
+// (in every page's <head>) handles the click and writes the label.
+const THEME_TOGGLE =
+  '<button class="theme-toggle" type="button" data-theme-toggle title="Switch to dark theme">' +
+  '<svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>' +
+  '<svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4" /></svg>' +
+  '<span class="theme-toggle-label">Switch to dark theme</span></button>';
+
 // ---------- PART 2: Nav links (edit labels/order here) ----------
 const NAV = [
   [ROUTES.home, 'Home'],
@@ -54,6 +62,7 @@ function renderLayout() {
       `<a class="btn btn-ghost" href="${ROUTES.login}">Log in</a>` +
       `<a class="btn btn-ghost" href="${ROUTES.signup}">Sign up</a>` +
       `<a class="btn btn-solid" href="${ROUTES.book}">Book an appointment</a>` +
+      THEME_TOGGLE +
       '</div></div>' +
       '<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="siteNavPanel" aria-label="Open menu">' +
       '<span class="nav-toggle-bar" aria-hidden="true"></span><span class="nav-toggle-bar" aria-hidden="true"></span>' +
@@ -61,6 +70,7 @@ function renderLayout() {
 
     const header = headerSlot.querySelector('.site-header');
     if (header) {
+      header.querySelectorAll('[data-theme-toggle]').forEach((button) => window.dcTheme?.sync(button));
       wireHeaderElevation(header);
       wireMobileMenu(header);
     }

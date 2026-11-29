@@ -900,7 +900,7 @@ export function tryInstantStaffReply(prompt, store, { history = [] } = {}) {
     const greet = greeting;
     return {
       mood: 'idle',
-      text: `${greet}! Your dashboard is loaded. What can I do for you?`,
+      text: `${greet}! What do you need? I can brief you on today, check stock or sort the inquiries.`,
       proposedSteps: [],
       stepperSteps: [],
       suggestions: [

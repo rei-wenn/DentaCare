@@ -16,6 +16,8 @@
     <link rel="stylesheet" href="assets/css/components.css" />
     <link rel="stylesheet" href="assets/css/editorial.css" />
     <link rel="stylesheet" href="assets/css/pages/contact.css" />
+    <!-- Light / dark, set before first paint so a stored dark never flashes light -->
+    <script src="assets/js/core/theme.js"></script>
     <!-- Robi moved the person here: his light covers the first frame, then draws back (base.css "Robi page move"). -->
     <script src="assets/js/core/robi-arrival.js"></script>
 
@@ -26,7 +28,7 @@
   <body class="ap-page contact-page">
     <div id="header-slot"></div>
     <main id="main-content">
-      <!-- 1. Page head with the live Asia/Manila open status -->
+      <!-- 1. Page head with the live open status (clinic time) -->
       <section class="ap-page-head" aria-labelledby="contactTitle" data-reveal>
         <div class="ap-wrap">
           <div class="ap-page-head-inner">

@@ -452,6 +452,9 @@
   color: var(--ap-on-dark);
   transform: none;
 }
+:root[data-theme="dark"] #alts .btn:hover {
+  color: var(--ap-stone);
+}
 .booking-submit {
   min-width: 16rem;
 }

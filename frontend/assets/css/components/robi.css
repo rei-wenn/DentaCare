@@ -2713,6 +2713,20 @@ ul.robi-stepper {
   background: rgba(8, 20, 22, 0.55);
 }
 
+:root[data-theme="dark"] .dq-bubble--user,
+:root[data-theme="dark"] .dq-bubble--user::selection {
+  color: #0F1F22;
+}
+
+:root[data-theme="dark"] .dq-bubble--user::selection {
+  background: rgba(15, 31, 34, 0.2);
+}
+
+/* The open mic is a light disc in dark mode, so its glyph goes dark. */
+:root[data-theme="dark"] .dq-mic[aria-pressed='true'] {
+  color: #0F1F22;
+}
+
 :root[data-theme="dark"] .dq-form input::placeholder {
   color: #8DA6A2;
 }

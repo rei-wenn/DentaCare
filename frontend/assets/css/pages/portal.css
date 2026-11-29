@@ -321,17 +321,13 @@
 body:has(#portalGate:not([hidden])) {
   background: #EEF2F0;
 }
-/* Signed out, the gate keeps its light editorial ground even if the person
-   last chose dark (core/theme.js): the header's ink is pinned light too. */
-:root[data-theme="dark"] body:has(#portalGate:not([hidden])) .site-header {
-  --hdr-ink: #132E31;
-  --hdr-ink-2: #3D5654;
-  --hdr-on-ink: #E9F1EE;
-  --hdr-rule-strong: rgba(19, 46, 49, 0.36);
-  --hdr-plate: #E1EAE6;
+/* Dark theme: the gate's ground and bar at night (editorial.css dark). */
+:root[data-theme="dark"] body:has(#portalGate:not([hidden])) {
+  background: #0E1C1E;
 }
-:root[data-theme="dark"] body:has(#portalGate:not([hidden])) .site-header .brand .care {
-  color: var(--teal);
+:root[data-theme="dark"] body:has(#portalGate:not([hidden])) .site-header {
+  --hdr-ground: #0E1C1E;
+  --hdr-rule: #2C474A;
 }
 body:has(#portalGate:not([hidden])) .site-header {
   --hdr-ground: #EEF2F0;

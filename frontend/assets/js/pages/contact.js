@@ -14,6 +14,7 @@ import { telHref, mailHref } from '../core/clinic-contact.js';
 import { todayInManila } from '../core/format.js';
 
 const DAY_INDEX = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 function parseTimeToMinutes(label) {
   const m = String(label || '').trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)$/i);
@@ -59,28 +60,39 @@ function computeManilaOpenState(clinicHours = []) {
   const minute = Number(parts.find((p) => p.type === 'minute')?.value || 0);
   const nowMins = hour * 60 + minute;
 
-  for (const row of clinicHours) {
-    const days = daysFromRange(row.days);
-    if (!days.includes(dow)) continue;
-    if (/closed/i.test(String(row.hours || ''))) {
-      return { open: false, detail: 'Closed today (Asia/Manila)' };
-    }
-    const span = String(row.hours || '').split(/[-–]/);
-    if (span.length >= 2) {
+  // Opening span for a weekday, or null when the clinic is closed that day.
+  const spanFor = (d) => {
+    for (const row of clinicHours) {
+      if (!daysFromRange(row.days).includes(d)) continue;
+      const span = String(row.hours || '').split(/[-–]/).map((s) => s.trim());
+      if (/closed/i.test(String(row.hours || '')) || span.length < 2) return null;
       const start = parseTimeToMinutes(span[0]);
       const end = parseTimeToMinutes(span[1]);
-      if (start != null && end != null) {
-        if (nowMins >= start && nowMins < end) {
-          return { open: true, detail: `Open now · Closes ${span[1].trim()} (Manila)` };
-        }
-        if (nowMins < start) {
-          return { open: false, detail: `Closed · Opens today at ${span[0].trim()} (Manila)` };
-        }
-        return { open: false, detail: `Closed for the day · Reopens next clinic day` };
-      }
+      return start != null && end != null ? { start, end, opens: span[0], closes: span[1] } : null;
     }
+    return null;
+  };
+  // "Opens tomorrow at 9:00 AM" / "Opens Monday at 9:00 AM" for the next clinic day.
+  const nextOpening = () => {
+    for (let i = 1; i <= 7; i++) {
+      const d = (dow + i) % 7;
+      const span = spanFor(d);
+      if (!span) continue;
+      const day = i === 1 ? 'tomorrow' : DAY_NAMES[d];
+      return `Opens ${day} at ${span.opens}`;
+    }
+    return 'See clinic hours below';
+  };
+
+  const today = spanFor(dow);
+  if (today && nowMins >= today.start && nowMins < today.end) {
+    return { open: true, detail: `Open now · Closes at ${today.closes}` };
   }
-  return { open: false, detail: 'See clinic hours below' };
+  if (today && nowMins < today.start) {
+    return { open: false, detail: `Closed · Opens today at ${today.opens}` };
+  }
+  if (!clinicHours.length) return { open: false, detail: 'See clinic hours below' };
+  return { open: false, detail: `Closed · ${nextOpening()}` };
 }
 
 const clinicInfoReady = getClinicInfo().catch(() => STATIC_FALLBACK.clinicInfo);

@@ -1,7 +1,8 @@
 // Header sign-in state (every page). Signed out: Log in / Sign up / Book an
 // appointment (drawn by components/site-layout.js).
-// Signed in: avatar pill, My Portal (for patients), Book, Dashboard (for admins),
-// "Finish sign-up" (for Google users without a username), and Log Out.
+// Signed in: My Portal (for patients), Book, Dashboard (for admins),
+// "Finish sign-up" (for Google users without a username), the light / dark
+// switch, and last the account menu (initials, name, Log out).
 import {
   getProfile,
   displayName,
@@ -90,6 +91,8 @@ async function showSignedIn() {
   }
   if (!profile || !authBox) return;
 
+  // The light / dark switch (drawn by site-layout.js) survives the swap.
+  const themeButton = authBox.querySelector('[data-theme-toggle]');
   authBox.textContent = '';
 
   if (profile.role === 'admin') {
@@ -104,54 +107,90 @@ async function showSignedIn() {
     authBox.append(link('Finish sign-up', ROUTES.completeProfile, 'btn btn-ghost'));
   }
 
+  if (themeButton) authBox.append(themeButton);
+  authBox.append(accountMenu(profile));
+}
+
+// The signed-in person, last in the bar: the initials disc and name open a
+// small menu saying who is signed in, with Log out. In the phone menu the
+// trigger steps aside and the card shows as it is (layout.css "Account").
+function accountMenu(profile) {
   const name = displayName(profile);
-  const pill = document.createElement('a');
-  pill.className = 'user-pill';
-  pill.href = profile.role === 'admin' ? ROUTES.admin : ROUTES.portal;
-  pill.setAttribute('aria-label', `Signed in as ${name}`);
+  const initials = initialsFor(profile.full_name || name);
+  const role = profile.role === 'admin' ? 'Clinic staff' : 'Patient';
 
-  const avatar = document.createElement('span');
-  avatar.className = 'user-avatar';
-  avatar.setAttribute('aria-hidden', 'true');
-  avatar.textContent = initialsFor(profile.full_name || name);
+  const wrap = document.createElement('div');
+  wrap.className = 'acct';
 
-  const label = document.createElement('span');
-  label.className = 'hello';
-  label.textContent = name;
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.className = 'acct-btn';
+  trigger.id = 'acctBtn';
+  trigger.setAttribute('aria-expanded', 'false');
+  trigger.setAttribute('aria-controls', 'acctMenu');
+  trigger.setAttribute('aria-label', `Account: ${name}`);
+  trigger.append(avatarDisc(initials), textSpan('hello', name));
+  trigger.insertAdjacentHTML(
+    'beforeend',
+    '<svg class="acct-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>'
+  );
 
-  pill.append(avatar, label);
+  const menu = document.createElement('div');
+  menu.className = 'acct-menu';
+  menu.id = 'acctMenu';
+  menu.setAttribute('role', 'group');
+  menu.setAttribute('aria-labelledby', 'acctBtn');
+
+  const who = document.createElement('p');
+  who.className = 'acct-who';
+  const whoText = document.createElement('span');
+  whoText.className = 'acct-who-text';
+  whoText.append(textSpan('acct-name', name), textSpan('acct-role', role));
+  who.append(avatarDisc(initials), whoText);
 
   const out = document.createElement('button');
   out.type = 'button';
-  out.className = 'btn btn-ghost';
-  out.textContent = 'Log Out';
+  out.className = 'acct-out';
+  out.textContent = 'Log out';
   out.addEventListener('click', async () => {
     out.disabled = true;
     await signOut();
     location.href = ROUTES.home;
   });
 
-  // The portal and the staff patient record load core/theme.js; there the
-  // header carries the light / dark switch. Public pages stay light.
-  if (window.dcTheme) authBox.append(themeToggle());
+  menu.append(who, out);
+  wrap.append(trigger, menu);
 
-  authBox.append(pill, out);
+  const setOpen = (open) => {
+    wrap.classList.toggle('is-open', open);
+    trigger.setAttribute('aria-expanded', String(open));
+  };
+  trigger.addEventListener('click', () => setOpen(!wrap.classList.contains('is-open')));
+  document.addEventListener('click', (event) => {
+    if (wrap.classList.contains('is-open') && !wrap.contains(event.target)) setOpen(false);
+  });
+  // Escape closes the menu first (before the phone menu's own Escape).
+  wrap.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && wrap.classList.contains('is-open')) {
+      event.stopPropagation();
+      setOpen(false);
+      trigger.focus();
+    }
+  });
+  return wrap;
 }
 
-const MOON_ICON =
-  '<svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>';
-const SUN_ICON =
-  '<svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4" /></svg>';
+function avatarDisc(initials) {
+  const disc = textSpan('user-avatar', initials);
+  disc.setAttribute('aria-hidden', 'true');
+  return disc;
+}
 
-// core/theme.js handles the click (delegated) and keeps the label current.
-function themeToggle() {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'theme-toggle';
-  button.setAttribute('data-theme-toggle', '');
-  button.innerHTML = `${MOON_ICON}${SUN_ICON}<span class="theme-toggle-label"></span>`;
-  window.dcTheme.sync(button);
-  return button;
+function textSpan(className, text) {
+  const span = document.createElement('span');
+  span.className = className;
+  span.textContent = text;
+  return span;
 }
 
 function link(label, href, className = 'btn btn-ghost') {

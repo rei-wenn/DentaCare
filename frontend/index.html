@@ -35,6 +35,8 @@
     <link rel="stylesheet" href="assets/css/layout.css" />
     <link rel="stylesheet" href="assets/css/components.css" />
     <link rel="stylesheet" href="assets/css/pages/home.css" />
+    <!-- Light / dark, set before first paint so a stored dark never flashes light -->
+    <script src="assets/js/core/theme.js"></script>
     <!-- Robi moved the person here: his light covers the first frame, then draws back (base.css "Robi page move"). -->
     <script src="assets/js/core/robi-arrival.js"></script>
     <!-- Intro gate: arm the cinematic hero sequence before first paint unless
@@ -506,9 +508,9 @@
       <section class="ap-section ap-section--band" id="faq" aria-labelledby="faqTitle" data-reveal>
         <div class="ap-wrap faq">
           <div class="faq-head">
-            <h2 class="ap-h2" id="faqTitle">Before you book</h2>
-            <p class="ap-lead">Booking, cancelling and what to expect at your visit.</p>
-            <a class="ap-link" href="pages/contact.html">Contact the clinic desk</a>
+            <h2 class="ap-h2" id="faqTitle">Frequently asked questions</h2>
+            <p class="ap-lead">Booking, cancelling, costs and what happens at your visit.</p>
+            <a class="ap-link" href="pages/contact.html">Ask the front desk something else</a>
           </div>
           <div class="faq-list">
             <details class="faq-item"><summary><span>How do I book an appointment online?</span><span class="faq-mark" aria-hidden="true"></span></summary><p>Choose your treatment, dentist, date and an open time on the booking page, then log in with your patient account to send the request. It takes about a minute.</p></details>
