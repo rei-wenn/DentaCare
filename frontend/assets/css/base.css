@@ -319,6 +319,25 @@ html {
   animation-timing-function: var(--ease-base);
 }
 
+/* ---------- Theme change ----------
+   While html.theme-swap is set (core/theme.js), the new theme grows as a
+   circle from the switch over a still picture of the old one, so the two
+   aren't cross-faded or blended. The header joins the page's picture for
+   the moment, so the circle passes over it too. */
+html.theme-swap::view-transition-old(root),
+html.theme-swap::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.theme-swap::view-transition-new(root) {
+  z-index: 1;
+}
+
+html.theme-swap .site-header {
+  view-transition-name: none;
+}
+
 /* ---------- Robi page move ----------
    When Robi takes the person to another page, a wave of his blue light
    spreads out from him and covers the page (html.dq-warp-out, set by

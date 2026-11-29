@@ -41,7 +41,13 @@
     for (var i = 0; i < buttons.length; i++) sync(buttons[i]);
   }
 
-  function set(theme) {
+  // The new theme spreads out as a circle from the switch that was pressed
+  // (or the middle of the screen when set() is called without one) until it
+  // covers the page. Drawn with a view transition: the old page is a still
+  // snapshot, the new one is clipped to a growing circle over it
+  // (html.theme-swap in base.css turns off the usual cross-fade). Without
+  // view transitions, or under reduced motion, the theme simply changes.
+  function set(theme, origin) {
     theme = theme === 'dark' ? 'dark' : 'light';
     try {
       localStorage.setItem(KEY, theme);
@@ -49,14 +55,52 @@
       /* private mode: the theme still changes for this page */
     }
     var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // Same cross-fade as a page change (base.css ::view-transition-*), where supported.
-    if (!still && typeof document.startViewTransition === 'function') {
-      document.startViewTransition(function () {
-        paint(theme);
-      });
-    } else {
+    if (still || typeof document.startViewTransition !== 'function') {
       paint(theme);
+      return;
     }
+
+    var w = window.innerWidth;
+    var h = window.innerHeight;
+    var x = w / 2;
+    var y = h / 2;
+    if (origin && origin.getBoundingClientRect) {
+      var box = origin.getBoundingClientRect();
+      if (box.width || box.height) {
+        x = box.left + box.width / 2;
+        y = box.top + box.height / 2;
+      }
+    }
+    // Far enough to reach the farthest corner of the screen.
+    var end = Math.hypot(Math.max(x, w - x), Math.max(y, h - y));
+
+    root.classList.add('theme-swap');
+    var swap = document.startViewTransition(function () {
+      paint(theme);
+    });
+    swap.ready
+      .then(function () {
+        root.animate(
+          {
+            clipPath: [
+              'circle(0px at ' + x + 'px ' + y + 'px)',
+              'circle(' + end + 'px at ' + x + 'px ' + y + 'px)',
+            ],
+          },
+          {
+            duration: 650,
+            easing: 'cubic-bezier(0.65, 0, 0.35, 1)',
+            pseudoElement: '::view-transition-new(root)',
+          }
+        );
+      })
+      .catch(function () {
+        /* transition skipped: the theme is already painted */
+      });
+    function settle() {
+      root.classList.remove('theme-swap');
+    }
+    swap.finished.then(settle, settle);
   }
 
   paint(stored());
@@ -64,7 +108,7 @@
   document.addEventListener('click', function (event) {
     var button = event.target.closest ? event.target.closest('[data-theme-toggle]') : null;
     if (!button) return;
-    set(current() === 'dark' ? 'light' : 'dark');
+    set(current() === 'dark' ? 'light' : 'dark', button);
   });
 
   // Another tab changed it: follow along without a cross-fade.
