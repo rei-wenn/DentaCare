@@ -53,7 +53,7 @@ body.ap-page .site-header {
 
 /* Homepage: while the film has opened under it, the bar turns to spruce ink
    on the veil instead of laying a pale strip across the picture. */
-body.home-ap.hero-under .site-header:not(.is-open) {
+:root[data-theme="dark"] body.home-ap.hero-under .site-header:not(.is-open) {
   --hdr-ink: var(--hdr-on-ink);
   --hdr-ink-2: #B5CBC6;
   --hdr-rule: rgba(233, 241, 238, 0.18);
@@ -62,7 +62,7 @@ body.home-ap.hero-under .site-header:not(.is-open) {
   background: rgba(15, 38, 41, 0.42);
 }
 
-body.home-ap.hero-under .site-header:not(.is-open) .auth .btn-solid:hover {
+:root[data-theme="dark"] body.home-ap.hero-under .site-header:not(.is-open) .auth .btn-solid:hover {
   color: #0F2629;
 }
 
@@ -134,7 +134,7 @@ body.home-ap.hero-under .site-header:not(.is-open) .auth .btn-solid:hover {
   fill: currentColor;
 }
 
-body.home-ap.hero-under .site-header:not(.is-open) .brand .care {
+:root[data-theme="dark"] body.home-ap.hero-under .site-header:not(.is-open) .brand .care {
   color: #B5CBC6;
 }
 
@@ -251,7 +251,7 @@ body.home-ap.hero-under .site-header:not(.is-open) .brand .care {
   color: var(--hdr-on-ink);
 }
 
-body.home-ap.hero-under .site-header:not(.is-open) .acct-btn .user-avatar {
+:root[data-theme="dark"] body.home-ap.hero-under .site-header:not(.is-open) .acct-btn .user-avatar {
   color: #0F2629;
 }
 

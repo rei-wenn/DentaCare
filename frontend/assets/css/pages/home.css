@@ -156,7 +156,8 @@ body.home-ap :focus-visible {
   padding-inline: var(--ap-gutter);
 }
 
-/* ---------- Header: dark translucent bar over the nocturnal hero (.hero-under),
+/* ---------- Header: dark translucent bar over the nocturnal hero (.hero-under,
+   dark theme only: over the light theme's daylight hero it stays the light bar),
    transitioning smoothly to translucent stone once scrolled past the hero ---------- */
 body.home-ap .site-header {
   --hdr-ground: transparent;
@@ -189,7 +190,7 @@ body.home-ap .site-header.is-scrolled::before,
 body.home-ap .site-header.is-open::before {
   background: rgba(235, 241, 243, 0.94);
 }
-body.home-ap.hero-under .site-header:not(.is-open) {
+:root[data-theme="dark"] body.home-ap.hero-under .site-header:not(.is-open) {
   --hdr-ink: #EEF5F7;
   --hdr-ink-2: #BFD6DA;
   --hdr-on-ink: #08181B;
@@ -197,22 +198,22 @@ body.home-ap.hero-under .site-header:not(.is-open) {
   --hdr-rule-strong: rgba(238, 245, 247, 0.46);
   --hdr-plate: rgba(238, 245, 247, 0.14);
 }
-body.home-ap.hero-under .site-header:not(.is-open)::before {
+:root[data-theme="dark"] body.home-ap.hero-under .site-header:not(.is-open)::before {
   background: rgba(8, 24, 27, 0.42);
 }
-body.home-ap.hero-under .site-header.is-scrolled:not(.is-open)::before {
+:root[data-theme="dark"] body.home-ap.hero-under .site-header.is-scrolled:not(.is-open)::before {
   background: rgba(8, 24, 27, 0.78);
 }
 body.home-ap .site-header .brand .care {
   color: var(--hp-teal);
 }
-body.home-ap.hero-under .site-header:not(.is-open) .brand .care {
+:root[data-theme="dark"] body.home-ap.hero-under .site-header:not(.is-open) .brand .care {
   color: #9EE6C8;
 }
 body.home-ap .site-header nav a[aria-current="page"] {
   text-decoration-color: var(--hp-teal);
 }
-body.home-ap.hero-under .site-header:not(.is-open) nav a[aria-current="page"] {
+:root[data-theme="dark"] body.home-ap.hero-under .site-header:not(.is-open) nav a[aria-current="page"] {
   text-decoration-color: #9EE6C8;
 }
 /* Hold the top bar invisible during Beat 1 until the centered brand lockup docks. */
@@ -921,6 +922,138 @@ html.is-intro:not(.is-intro-settling) .hero-skip {
   border-color: #9EE6C8;
   background: rgba(14, 42, 46, 0.88);
   color: #EEF5F7;
+}
+
+/* ---------- Light theme hero (core/theme.js) ----------
+   The night hero above is the dark theme's. In the light theme the hero
+   turns to daylight: porcelain stone ground, a stone veil over the photo,
+   spruce ink, teal and sage for what acts and marks. The header over it
+   stays the ordinary light bar (.hero-under only darkens it in dark). */
+:root[data-theme="light"] body.home-ap .hero {
+  --hp-ground: var(--hp-stone);
+  --hp-card: var(--hp-porcelain);
+  --hp-raise: var(--hp-mist);
+  --hp-ink: #122C33;
+  --hp-ink-2: #3A5459;
+  --hp-ink-3: #476469;
+  --hp-accent: #1E7A5C;
+  --hp-accent-display: #2A8C68;
+  --hp-rule: #C3D1D6;
+  --hp-rule-strong: #98AFB5;
+  --hp-wash: rgba(235, 241, 243, 0.72);
+  background: #CFDDE2;
+}
+:root[data-theme="light"] body.home-ap .hero ::selection {
+  background: var(--hp-ink);
+  color: var(--hp-stone);
+}
+:root[data-theme="light"] .hero-sky-glow {
+  background: radial-gradient(closest-side, rgba(34, 166, 179, 0.14), rgba(158, 230, 200, 0.1) 55%, rgba(235, 241, 243, 0) 100%);
+}
+:root[data-theme="light"] .hero-horizon-glow {
+  background: radial-gradient(closest-side, rgba(158, 230, 200, 0.2), rgba(14, 124, 130, 0.06) 55%, rgba(235, 241, 243, 0) 100%);
+}
+:root[data-theme="light"] .hero-brand-lockup,
+:root[data-theme="light"] .hero-brand-mark {
+  color: #122C33;
+}
+:root[data-theme="light"] .hero-brand-word .care {
+  color: var(--hp-teal);
+}
+:root[data-theme="light"] .hero-monument-name {
+  color: #122C33;
+  text-shadow: 0 8px 32px rgba(235, 241, 243, 0.8);
+}
+:root[data-theme="light"] .hero-building-wrap::after {
+  background: linear-gradient(180deg, rgba(207, 221, 226, 0.5) 0%, rgba(207, 221, 226, 0.18) 26%, rgba(207, 221, 226, 0) 56%, rgba(207, 221, 226, 0) 100%);
+}
+/* The daylight photo itself is toned down a step, so the entrance reads as
+   a picture behind the tooth rather than a bright, milky window. */
+:root[data-theme="light"] .hero-building-img {
+  filter: brightness(0.72) saturate(1.05);
+}
+:root[data-theme="light"] .hero-bg-veil {
+  background:
+    linear-gradient(98deg, rgba(207, 221, 226, 0.98) 0%, rgba(207, 221, 226, 0.96) 46%, rgba(207, 221, 226, 0.3) 54%, rgba(207, 221, 226, 0) 62%),
+    linear-gradient(180deg, rgba(207, 221, 226, 0) 0%, rgba(207, 221, 226, 0) 62%, rgba(207, 221, 226, 0.6) 72%, rgba(207, 221, 226, 0.94) 79%, rgba(207, 221, 226, 0.97) 100%);
+}
+/* A soft spruce shade instead of a light glow, so the white tooth stands
+   off the daylight photo rather than melting into it. */
+:root[data-theme="light"] .tooth-glow {
+  background: radial-gradient(closest-side, rgba(18, 44, 51, 0.22), rgba(18, 44, 51, 0.08) 60%, rgba(18, 44, 51, 0) 100%);
+}
+:root[data-theme="light"] .tooth-hotspot-dot {
+  background: var(--hp-teal);
+}
+:root[data-theme="light"] .tooth-hotspot-ring {
+  border-color: rgba(14, 124, 130, 0.55);
+}
+:root[data-theme="light"] .tooth-hotspot-line {
+  border-top-color: rgba(18, 44, 51, 0.4);
+}
+:root[data-theme="light"] .tooth-callout {
+  border-color: var(--hp-rule);
+  background: rgba(247, 250, 251, 0.84);
+  color: #122C33;
+}
+:root[data-theme="light"] .tooth-callout:hover {
+  border-color: rgba(14, 124, 130, 0.5);
+  background: rgba(247, 250, 251, 0.96);
+}
+:root[data-theme="light"] .tooth-callout-title {
+  color: #122C33;
+}
+:root[data-theme="light"] .tooth-callout-meta {
+  color: #3A5459;
+}
+:root[data-theme="light"] .tooth-callout-arrow {
+  border-color: var(--hp-rule-strong);
+  background: rgba(18, 44, 51, 0.04);
+  color: var(--hp-teal);
+}
+:root[data-theme="light"] .hero-line--ink {
+  color: #122C33;
+}
+:root[data-theme="light"] .hero-line--gold {
+  color: var(--hp-teal);
+}
+:root[data-theme="light"] body.home-ap .hero .ap-btn--primary {
+  border-color: var(--hp-teal);
+}
+:root[data-theme="light"] body.home-ap .hero .ap-btn--primary:hover {
+  border-color: var(--hp-teal-deep);
+}
+:root[data-theme="light"] body.home-ap .hero .ap-btn--primary:focus-visible {
+  outline-color: var(--hp-teal);
+}
+:root[data-theme="light"] .hero-link-light {
+  color: #122C33;
+}
+:root[data-theme="light"] .hero-link-light:hover {
+  color: var(--hp-teal);
+}
+:root[data-theme="light"] .hero-ledger-row--live dt::before {
+  background: var(--hp-accent);
+}
+:root[data-theme="light"] .film-toggle,
+:root[data-theme="light"] .hero-replay {
+  background: rgba(247, 250, 251, 0.72);
+}
+:root[data-theme="light"] .film-toggle:hover,
+:root[data-theme="light"] .hero-replay:hover {
+  border-color: var(--hp-teal);
+  background: rgba(220, 231, 235, 0.92);
+  color: #122C33;
+}
+:root[data-theme="light"] .hero-skip {
+  border-color: var(--hp-rule-strong);
+  background: rgba(247, 250, 251, 0.78);
+  color: #3A5459;
+}
+:root[data-theme="light"] .hero-skip:hover {
+  border-color: var(--hp-teal);
+  background: rgba(247, 250, 251, 0.94);
+  color: #122C33;
 }
 
 /* =====================================================================
@@ -1741,6 +1874,10 @@ body.home-ap .site-footer {
   .hero-bg-veil {
     background:
       linear-gradient(180deg, rgba(7, 22, 25, 0.9) 0%, rgba(7, 22, 25, 0.85) 44%, rgba(7, 22, 25, 0.5) 70%, rgba(7, 22, 25, 0.92) 100%);
+  }
+  :root[data-theme="light"] .hero-bg-veil {
+    background:
+      linear-gradient(180deg, rgba(207, 221, 226, 0.94) 0%, rgba(207, 221, 226, 0.9) 44%, rgba(207, 221, 226, 0.4) 70%, rgba(207, 221, 226, 0.9) 100%);
   }
   .split {
     gap: 40px;
