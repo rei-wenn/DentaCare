@@ -2281,6 +2281,24 @@ body.staff-app textarea {
   width: 1.15rem;
   height: 1.15rem;
 }
+/* Refresh: the arrow turns while the data loads (admin.js refreshFromButton) */
+.desk-icon[aria-busy="true"] {
+  cursor: progress;
+}
+.desk-icon[aria-busy="true"] svg {
+  animation: desk-refresh-turn 0.9s linear infinite;
+}
+@keyframes desk-refresh-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk-icon[aria-busy="true"] svg {
+    animation: none;
+    opacity: 0.45;
+  }
+}
 .desk-search-btn {
   display: none;
 }

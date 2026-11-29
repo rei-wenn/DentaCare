@@ -174,9 +174,16 @@ function openConfirmDialog({ title, message, confirmLabel = 'Confirm', showReaso
 }
 
 // ---------- Single-Fetch Data Loader ----------
+// A query that fails keeps what was already on screen (a dropped connection must
+// never blank the desk) and the banner says so. Resolves true when every main
+// table (appointments, patients, bills, stock, inquiries) loaded.
+const manilaClock = (date) =>
+  date.toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' });
+
 async function fetchAdminStore() {
   const errHost = $('adminErrorBanner');
   if (errHost) errHost.textContent = '';
+  const previousLoad = adminStore.loadedAt;
 
   const [
     statsRes,
@@ -240,32 +247,41 @@ async function fetchAdminStore() {
 
   // Raw response for the Appointments tab, so a failing query can't hide as an empty table.
   console.log('[admin] appointments query', { data: apptsRes.data, error: apptsRes.error });
-  if (apptsRes.error) console.error('[admin] appointments query failed:', apptsRes.error);
 
-  const anyFatal = apptsRes.error && patientsRes.error && billsRes.error;
-  if (anyFatal && errHost) {
+  const mainTables = [
+    ['appointments', apptsRes],
+    ['patients', patientsRes],
+    ['bills', billsRes],
+    ['stock', stockRes],
+    ['inquiries', inqRes],
+  ];
+  const failures = mainTables.filter(([, res]) => res.error);
+  failures.forEach(([name, res]) => console.error(`[admin] ${name} query failed:`, res.error));
+  const failed = failures.map(([name]) => name);
+  if (failed.length && errHost) {
+    const kept = previousLoad ? ` Showing what was loaded at ${manilaClock(previousLoad)}.` : '';
+    const what =
+      apptsRes.error && patientsRes.error && billsRes.error
+        ? 'clinic data'
+        : failed.length > 1
+          ? `${failed.slice(0, -1).join(', ')} and ${failed[failed.length - 1]}`
+          : failed[0];
     errHost.append(
       createRetryBanner({
-        message: 'Could not refresh clinic data. Check your connection and try again.',
-        onRetry: refreshAll,
-      })
-    );
-  } else if (apptsRes.error && errHost) {
-    errHost.append(
-      createRetryBanner({
-        message: `Could not load appointments: ${apptsRes.error.message || 'unknown error'}`,
+        message: `Could not refresh ${what}.${kept} Check your connection and try again.`,
         onRetry: refreshAll,
       })
     );
   }
 
-  adminStore.stats = !statsRes.error ? statsRes.data : null;
-  adminStore.dentists = !dentistsRes.error && dentistsRes.data ? dentistsRes.data : [];
-  adminStore.services = !servicesRes.error && servicesRes.data ? servicesRes.data : [];
-  adminStore.reports = !reportsRes.error ? reportsRes.data : null;
-  adminStore.payments = !paymentsRes.error && Array.isArray(paymentsRes.data) ? paymentsRes.data : [];
-  adminStore.inventoryLogs = !invLogsRes.error && Array.isArray(invLogsRes.data) ? invLogsRes.data : [];
+  if (!statsRes.error) adminStore.stats = statsRes.data;
+  if (!dentistsRes.error) adminStore.dentists = dentistsRes.data || [];
+  if (!servicesRes.error) adminStore.services = servicesRes.data || [];
+  if (!reportsRes.error) adminStore.reports = reportsRes.data;
+  if (!paymentsRes.error && Array.isArray(paymentsRes.data)) adminStore.payments = paymentsRes.data;
+  if (!invLogsRes.error && Array.isArray(invLogsRes.data)) adminStore.inventoryLogs = invLogsRes.data;
 
+  // Email status per appointment; if the outbox query fails, each visit keeps its last known one.
   const outboxByAppt = new Map();
   if (!outboxRes.error && Array.isArray(outboxRes.data)) {
     for (const row of outboxRes.data) {
@@ -273,9 +289,11 @@ async function fetchAdminStore() {
         outboxByAppt.set(row.appointment_id, row);
       }
     }
+  } else {
+    adminStore.appts.forEach((a) => a.email_outbox && outboxByAppt.set(a.id, a.email_outbox));
   }
 
-  adminStore.appts = (!apptsRes.error && apptsRes.data ? apptsRes.data : []).map((r) => {
+  if (!apptsRes.error) adminStore.appts = (apptsRes.data || []).map((r) => {
     const start = r.starts_at ? new Date(r.starts_at) : null;
     return {
       id: r.id,
@@ -316,7 +334,7 @@ async function fetchAdminStore() {
       }));
   }
 
-  adminStore.patients = (!patientsRes.error && patientsRes.data ? patientsRes.data : []).map((r) => ({
+  if (!patientsRes.error) adminStore.patients = (patientsRes.data || []).map((r) => ({
     id: r.id,
     name: r.full_name || r.username || r.email || 'Patient',
     email: r.email || '',
@@ -325,13 +343,13 @@ async function fetchAdminStore() {
     created_at: r.created_at,
   }));
 
-  adminStore.bills = (!billsRes.error && billsRes.data ? billsRes.data : []).map((b) => ({
+  if (!billsRes.error) adminStore.bills = (billsRes.data || []).map((b) => ({
     ...b,
     status: String(b.status || 'unpaid').toLowerCase(),
     patientName: b.patient?.full_name || 'Patient',
   }));
 
-  adminStore.stock = (!stockRes.error && stockRes.data ? stockRes.data : []).map((s) => ({
+  if (!stockRes.error) adminStore.stock = (stockRes.data || []).map((s) => ({
     id: s.id,
     name: s.item_name || 'Item',
     category: s.category || '',
@@ -342,7 +360,7 @@ async function fetchAdminStore() {
     expiry_date: s.expiry_date || '',
   }));
 
-  adminStore.inquiries = (!inqRes.error && inqRes.data ? inqRes.data : []).map((q) => ({
+  if (!inqRes.error) adminStore.inquiries = (inqRes.data || []).map((q) => ({
     id: q.id,
     name: q.name,
     email: q.email,
@@ -353,7 +371,9 @@ async function fetchAdminStore() {
     status: String(q.status || 'new').toLowerCase(),
   }));
 
-  adminStore.loadedAt = new Date();
+  // "Updated" keeps the time of the last load that brought anything back.
+  if (failed.length < mainTables.length) adminStore.loadedAt = new Date();
+  return failed.length === 0;
 }
 
 // ---------- Today: "needs you" counts, the day's board, numbers & stock alerts ----------
@@ -1563,17 +1583,64 @@ function renderStock() {
 }
 
 let firstRenderDone = false;
-async function refreshAll() {
-  await fetchAdminStore();
+async function refreshOnce() {
+  const ok = await fetchAdminStore();
   if ($('profilePage')) {
     setNavCounts();
     await openPatientProfile();
-    return;
+    return ok;
   }
   renderAll();
   if (!firstRenderDone) {
     firstRenderDone = true;
     playEntrance(document.querySelector('.admin-view:not([hidden])'));
+  }
+  return ok;
+}
+
+// One refresh at a time. A call that lands mid-refresh (Refresh pressed again, a
+// live update, a saved form) waits for it and gets one more pass afterwards, so
+// nothing it changed is missed and an older load never paints over a newer one.
+// Resolves true when the last pass loaded everything.
+let refreshRun = null;
+let refreshAgain = false;
+function refreshAll() {
+  if (refreshRun) {
+    refreshAgain = true;
+    return refreshRun;
+  }
+  refreshRun = (async () => {
+    try {
+      let ok;
+      do {
+        refreshAgain = false;
+        ok = await refreshOnce();
+      } while (refreshAgain);
+      return ok;
+    } finally {
+      refreshRun = null;
+    }
+  })();
+  return refreshRun;
+}
+
+// The top bar's Refresh (and the R shortcut): the arrow turns while the data
+// loads, and "refreshed" is only said when it worked; a failure leaves the
+// banner, with Retry, instead.
+async function refreshFromButton() {
+  const btn = $('adminRefreshBtn');
+  if (btn?.getAttribute('aria-busy') === 'true') return;
+  const label = btn?.querySelector('.sr-only');
+  btn?.setAttribute('aria-busy', 'true');
+  if (label) label.textContent = 'Refreshing';
+  try {
+    if (await refreshAll()) showToast({ message: 'Dashboard refreshed.', tone: 'info', duration: 2200 });
+  } catch (error) {
+    console.error('[admin] refresh failed:', error);
+    showToast({ message: 'Could not refresh the dashboard. Try again.', tone: 'error' });
+  } finally {
+    btn?.removeAttribute('aria-busy');
+    if (label) label.textContent = 'Refresh';
   }
 }
 
@@ -1678,10 +1745,7 @@ function wireControls() {
     renderBillsView({ store: adminStore, onRefresh: refreshAll })
   );
   $('exportAnalyticsCsv')?.addEventListener('click', exportAnalyticsCsv);
-  $('adminRefreshBtn')?.addEventListener('click', async () => {
-    await refreshAll();
-    showToast({ message: 'Dashboard refreshed.', tone: 'info', duration: 2200 });
-  });
+  $('adminRefreshBtn')?.addEventListener('click', refreshFromButton);
 
   $('fltStatus')?.addEventListener('change', renderAppointments);
   $('apptSearch')?.addEventListener('input', renderAppointments);
@@ -1816,7 +1880,7 @@ function wireControls() {
       openRegisterWalkinDrawer();
     } else if (event.key.toLowerCase() === 'r') {
       event.preventDefault();
-      refreshAll().then(() => showToast({ message: 'Refreshed clinic data.', tone: 'info', duration: 2000 }));
+      refreshFromButton();
     } else if (event.key.toLowerCase() === 'q') {
       event.preventDefault();
       robiApi?.toggleDrawer();
