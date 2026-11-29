@@ -814,12 +814,16 @@ const bookingCount = (n) => `${n} booking${n === 1 ? '' : 's'}`;
 const joinAnd = (items) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : items[0]);
 
 /**
- * Bookings per starting hour as labelled columns: every hour is named, its
- * count sits on its column, empty hours are an empty track (not a dot), and
- * the busiest hour is called out in words above.
+ * Bookings per starting hour, the busiest hour called out in words above.
+ * Bars: labelled columns — every hour is named, its count sits on its
+ * column, empty hours are an empty track (not a dot).
+ * Area: the same interactive area chart as the other trend cards, following
+ * the view's "Show as" switch.
  */
-function renderPeakHours(host, hours, counts, emptyMsg) {
+function renderPeakHours(host, hours, counts, emptyMsg, mode = 'bars') {
   if (!host) return;
+  host._peakChart?._ichartResize?.disconnect();
+  host._peakChart = null;
   host.textContent = '';
   const total = counts.reduce((sum, n) => sum + n, 0);
   if (!total) {
@@ -838,6 +842,20 @@ function renderPeakHours(host, hours, counts, emptyMsg) {
       ` with ${bookingCount(max)}${peaks.length > 1 ? ' each' : ''}. ${bookingCount(total)} in this range.`
     )
   );
+
+  if (mode === 'area') {
+    const chart = el('div', { className: 'ichart-host' });
+    host.append(chart);
+    host._peakChart = chart;
+    renderInteractiveTrendChart(chart, {
+      labels: hours.map(hourName),
+      mode: 'area',
+      valueFormatter: bookingCount,
+      tickFormatter: compactCount,
+      series: [{ name: 'Bookings', values: counts, color: '#2C7A80', fill: 'rgba(44, 122, 128, 0.16)' }],
+    });
+    return;
+  }
 
   const cols = el('ol', { className: 'hours-cols', ariaLabel: 'Bookings by start time' });
   cols.style.setProperty('--hours', hours.length);
@@ -971,7 +989,7 @@ export function renderAnalyticsView({ store, unit = 'month', chartType = 'area' 
       return h === hr;
     }).length
   );
-  renderPeakHours(document.getElementById('chPeakHours'), hours, hourCounts, 'No active hourly bookings yet.');
+  renderPeakHours(document.getElementById('chPeakHours'), hours, hourCounts, 'No active hourly bookings yet.', chartType);
 
   // Top treatments
   const treatCount = {};
