@@ -7,18 +7,20 @@ const TZ = 'Asia/Manila';
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 // "2026-10-20" -> "Tuesday, October 20, 2026"
+// style 'short'  -> "Tue, Oct 20" (this week's schedule)
+// style 'record' -> "Oct 20, 2026" (a history that spans years)
 // An ISO timestamp -> the Manila calendar date of that instant.
+const DATE_STYLES = {
+  long: { timeZone: TZ, weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' },
+  short: { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' },
+  record: { timeZone: TZ, year: 'numeric', month: 'short', day: 'numeric' },
+};
 export const fmtDate = (value, style = 'long') => {
   if (!value) return '';
   const d = DATE_ONLY.test(value)
     ? new Date(`${value}T00:00:00+08:00`)
     : new Date(value);
-  return d.toLocaleDateString(
-    'en-PH',
-    style === 'short'
-      ? { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' }
-      : { timeZone: TZ, weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }
-  );
+  return d.toLocaleDateString('en-PH', DATE_STYLES[style] || DATE_STYLES.long);
 };
 
 // ISO timestamp -> "9:00 AM" in Manila time.

@@ -1503,10 +1503,15 @@ function wireProfileMenu() {
   });
 }
 
-function updateNavCounts() {
+// The count pills in the top bar: on the dashboard and on a patient's record.
+function setNavCounts() {
   setNavBadge('navApptCount', adminStore.appts.filter((a) => a.status === 'pending').length);
   setNavBadge('navStockCount', adminStore.stock.filter((i) => i.qty <= i.min).length);
   setNavBadge('navInqCount', adminStore.inquiries.filter((q) => q.status === 'new').length);
+}
+
+function updateNavCounts() {
+  setNavCounts();
   renderOverview();
 }
 
@@ -1561,6 +1566,7 @@ let firstRenderDone = false;
 async function refreshAll() {
   await fetchAdminStore();
   if ($('profilePage')) {
+    setNavCounts();
     await openPatientProfile();
     return;
   }
@@ -1578,7 +1584,12 @@ async function openPatientProfile() {
   if (!box) return;
   if (!patient) {
     box.textContent = '';
-    box.append(el('p', { className: 'x-empty', textContent: 'Patient not found, or you do not have access.' }));
+    box.removeAttribute('aria-busy');
+    box.append(
+      el('h1', { className: 'record-name', textContent: 'Patient not found' }),
+      el('p', { className: 'record-missing', textContent: 'This record may have been removed, or your account cannot open it.' }),
+      el('a', { className: 'btn btn-ghost', href: 'admin/index.html#patients', textContent: 'Back to Patients' })
+    );
     return;
   }
   await renderPatientProfilePage({
@@ -1587,6 +1598,23 @@ async function openPatientProfile() {
     onRefresh: refreshAll,
     onAddWalkin: (p) => openRegisterWalkinDrawer(p),
   });
+}
+
+function wireLogout() {
+  $('adminLogoutBtn')?.addEventListener('click', async () => {
+    try {
+      await signOut();
+    } finally {
+      location.href = ROUTES.home;
+    }
+  });
+}
+
+// A patient's record (admin/patient.html): its top bar links back into the
+// dashboard, so only the account menu and the light / dark switch need wiring.
+function wireRecordChrome() {
+  wireProfileMenu();
+  wireLogout();
 }
 
 // ---------- Wiring & Keyboard Shortcuts ('/', 'R', 'Q') ----------
@@ -1641,13 +1669,7 @@ function wireControls() {
     button.addEventListener('click', () => goToView(button.dataset.go, button.dataset.filter))
   );
   $('boardSeenBtn')?.addEventListener('click', markBoardSeen);
-  $('adminLogoutBtn')?.addEventListener('click', async () => {
-    try {
-      await signOut();
-    } finally {
-      location.href = ROUTES.home;
-    }
-  });
+  wireLogout();
   $('createBillBtn')?.addEventListener('click', () =>
     openCreateBillDrawer({ store: adminStore, onSaved: refreshAll })
   );
@@ -1858,6 +1880,7 @@ export const adminReady = (async () => {
   }
 
   if ($('dashboard')) wireControls();
+  else if ($('profilePage')) wireRecordChrome();
   await refreshAll();
 
   subscribeAdminWorkspace({

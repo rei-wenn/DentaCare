@@ -1,9 +1,9 @@
 // Admin Patient Profile & Medical Records module (extracted from admin.js).
-// Powers admin/patient.html with 3 tabs: Overview & Visits, Clinical Notes / Medical Records,
-// and real Patient Billing Ledger (using billing + payments tables), plus "Book / Add Walk-in".
+// Powers admin/patient.html: the patient's name, contact and four facts (age,
+// next visit, billed, balance), the one action (register a walk-in), then three
+// tabs: Visits, Clinical notes, and the patient's Bills (billing + payments tables).
 import { supabase } from '../core/supabase.js';
 import { fmtDate, peso, todayInManila, dentistName } from '../core/format.js';
-import { ROUTES, route } from '../core/routes.js';
 import { showToast } from '../components/toast.js';
 import { renderPatientBillingLedger } from './admin-billing.js';
 
@@ -14,6 +14,16 @@ const el = (tag, props = {}, ...kids) => {
   return node;
 };
 
+const PLUS_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>';
+
+// A visit that is over, or will not happen, is not a "next visit".
+const CLOSED_VISITS = ['completed', 'cancelled', 'no_show'];
+
+// Survives a redraw (a realtime refresh, a bill saved): the open tab and a
+// clinical note half written. Reset when another patient's record opens.
+const view = { patientId: null, tab: 'visits', draft: {} };
+
 function statusPill(status) {
   const key = String(status || '').toLowerCase().replace(/[\s-]/g, '_');
   const label = key.replace('_', '-');
@@ -23,28 +33,50 @@ function statusPill(status) {
   });
 }
 
-async function renderMedicalRecordsTab({ host, patient, store, onRefresh }) {
-  host.textContent = '';
-  const form = el('form', { className: 'record-add-form', noValidate: true });
+// Tag a control so a redraw can hand focus (and a half-typed value) back to it.
+function keyed(node, key) {
+  node.dataset.key = key;
+  return node;
+}
+
+function visitWhen(a) {
+  const day = a.date ? fmtDate(a.date, 'record') : '—';
+  return a.time ? `${day} · ${a.time}` : day;
+}
+
+// ---------- Clinical notes: the history, and a form to add one ----------
+async function renderNotesPanel({ host, patient, store, onCount }) {
+  const draft = view.draft;
+  const field = (node, key) => {
+    keyed(node, key);
+    node.name = key;
+    if (draft[key] != null) node.value = draft[key];
+    node.addEventListener('input', () => (draft[key] = node.value));
+    return node;
+  };
 
   const dentistSel = el('select', {});
   dentistSel.append(el('option', { value: '', textContent: 'Select dentist (optional)' }));
   store.dentists.forEach((d) => dentistSel.append(el('option', { value: d.id, textContent: dentistName(d.full_name) })));
+  field(dentistSel, 'note-dentist');
+  dentistSel.addEventListener('change', () => (draft['note-dentist'] = dentistSel.value));
 
-  const diagIn = el('input', { type: 'text', placeholder: 'Diagnosis (e.g. Mild gingivitis, Caries #14)' });
-  const treatIn = el('input', { type: 'text', placeholder: 'Treatment performed (e.g. Oral prophylaxis)' });
-  const notesIn = el('textarea', { rows: 3, placeholder: 'Clinical findings, anesthesia, follow-up instructions…' });
+  const diagIn = field(el('input', { type: 'text', placeholder: 'e.g. Mild gingivitis, caries #14' }), 'note-diagnosis');
+  const treatIn = field(el('input', { type: 'text', placeholder: 'e.g. Oral prophylaxis' }), 'note-treatment');
+  const notesIn = field(el('textarea', { rows: 4, placeholder: 'Findings, anesthesia, follow-up instructions' }), 'note-notes');
   const msg = el('p', { className: 'form-msg', role: 'alert' });
-  const addBtn = el('button', { type: 'submit', className: 'btn btn-solid', textContent: '+ Add clinical note' });
+  const saveBtn = el('button', { type: 'submit', className: 'btn btn-solid', textContent: 'Save note' });
 
-  form.append(
-    el('h3', { textContent: 'Add clinical note' }),
+  const form = el(
+    'form',
+    { className: 'record-add-form', noValidate: true },
+    el('h3', { textContent: 'Add a clinical note' }),
     el('label', { textContent: 'Attending dentist' }, dentistSel),
     el('label', { textContent: 'Diagnosis' }, diagIn),
     el('label', { textContent: 'Treatment' }, treatIn),
     el('label', { textContent: 'Clinical notes' }, notesIn),
     msg,
-    addBtn
+    saveBtn
   );
 
   form.addEventListener('submit', async (e) => {
@@ -52,10 +84,12 @@ async function renderMedicalRecordsTab({ host, patient, store, onRefresh }) {
     const diagnosis = diagIn.value.trim();
     const treatment = treatIn.value.trim();
     if (!diagnosis && !treatment) {
-      msg.textContent = 'Enter a diagnosis or treatment performed.';
+      msg.textContent = 'Enter a diagnosis or the treatment performed.';
+      diagIn.focus();
       return;
     }
-    addBtn.disabled = true;
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving…';
     msg.textContent = '';
 
     const { error } = await supabase.from('medical_records').insert({
@@ -67,150 +101,240 @@ async function renderMedicalRecordsTab({ host, patient, store, onRefresh }) {
       record_date: todayInManila(),
     });
 
-    addBtn.disabled = false;
     if (error) {
-      msg.textContent = error.message || 'Could not save clinical note.';
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Save note';
+      msg.textContent = error.message || 'Could not save the clinical note. Try again.';
       return;
     }
-    form.reset();
+    view.draft = {};
     showToast({ message: 'Clinical note saved.', tone: 'success' });
-    await onRefresh?.();
+    // Only this tab changed: reload its history, keep everything else in place.
+    await renderNotesPanel({ host, patient, store, onCount });
+    host.querySelector('[data-key="note-diagnosis"]')?.focus();
   });
 
-  const listWrap = el('div', { className: 'x-list', style: 'margin-top: 1.25rem;' });
   const { data: records, error } = await supabase
     .from('medical_records')
     .select('id, record_date, diagnosis, treatment, notes, dentist:dentists(full_name)')
     .eq('patient_id', patient.id)
     .order('record_date', { ascending: false });
 
+  let history;
   if (error) {
-    listWrap.append(el('p', { className: 'x-empty', textContent: 'Could not load clinical records.' }));
+    history = el('p', { className: 'x-empty', textContent: 'Could not load clinical notes. Refresh the page to try again.' });
   } else if (!records?.length) {
-    listWrap.append(el('p', { className: 'x-empty', textContent: 'No clinical notes recorded for this patient yet.' }));
+    history = el('p', { className: 'x-empty', textContent: 'No clinical notes recorded for this patient yet.' });
   } else {
-    records.forEach((r) => {
-      listWrap.append(
+    history = el(
+      'ol',
+      { className: 'note-list' },
+      ...records.map((r) =>
         el(
-          'article',
-          { className: 'x-card' },
+          'li',
+          { className: 'note-item' },
           el(
             'p',
-            { className: 'x-meta' },
-            el('strong', { textContent: fmtDate(r.record_date, 'short') }),
+            { className: 'note-meta' },
+            el('time', { dateTime: r.record_date || '', textContent: fmtDate(r.record_date, 'record') }),
             r.dentist?.full_name ? ` · ${dentistName(r.dentist.full_name)}` : ''
           ),
-          el('h4', { textContent: `${r.treatment || 'Visit'} — ${r.diagnosis || ''}` }),
-          el('p', { textContent: r.notes || 'No extra notes.' })
+          el('h4', { className: 'note-title', textContent: [r.treatment, r.diagnosis].filter(Boolean).join(' — ') || 'Visit' }),
+          r.notes ? el('p', { className: 'note-body', textContent: r.notes }) : ''
         )
-      );
-    });
+      )
+    );
   }
+  onCount?.(error ? null : records?.length ?? 0);
 
-  host.append(form, listWrap);
+  host.replaceChildren(el('div', { className: 'notes-layout' }, form, el('div', { className: 'notes-history' }, history)));
 }
 
+// ---------- The record ----------
 export async function renderPatientProfilePage({ patient, store, onRefresh, onAddWalkin }) {
   const box = document.getElementById('xProfile');
   if (!box) return;
 
+  if (view.patientId !== patient.id) {
+    view.patientId = patient.id;
+    view.tab = 'visits';
+    view.draft = {};
+  }
+
+  // A refresh redraws the record under the person: remember where they were.
+  const active = box.contains(document.activeElement) ? document.activeElement : null;
+  const resume = active?.dataset.key
+    ? {
+        key: active.dataset.key,
+        value: 'value' in active && active.tagName !== 'BUTTON' ? active.value : null,
+        start: typeof active.selectionStart === 'number' ? active.selectionStart : null,
+        end: typeof active.selectionEnd === 'number' ? active.selectionEnd : null,
+      }
+    : null;
+
   const mine = store.appts
     .filter((a) => (a.patient && a.patient === patient.id) || (!a.patient && a.name === patient.name))
-    .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+    .sort((a, b) => String(b.starts_at || '').localeCompare(String(a.starts_at || '')));
+
+  const today = todayInManila();
+  const nextVisit = mine.filter((a) => a.date >= today && !CLOSED_VISITS.includes(a.status)).at(-1);
 
   const realBills = store.bills.filter((b) => String(b.patient_id) === String(patient.id));
   const totalBilled = realBills.reduce((s, b) => s + Number(b.total_amount ?? 0), 0);
   const outstanding = realBills.reduce((s, b) => s + Number(b.balance ?? 0), 0);
 
-  const ageIn = el('input', { type: 'number', min: '0', max: '120', value: patient.age ?? '', ariaLabel: 'Age' });
-  const saveAgeBtn = el('button', {
+  document.title = `${patient.name} - Patient Profile - DentaCare Clinic`;
+  const crumb = document.getElementById('profileCrumb');
+  if (crumb) crumb.textContent = patient.name;
+
+  // ----- Who, how to reach them, and the one thing to do -----
+  const contact = el('p', { className: 'record-contact' });
+  if (patient.email) contact.append(el('a', { href: `mailto:${patient.email}`, textContent: patient.email }));
+  if (patient.phone) contact.append(el('a', { href: `tel:${patient.phone.replace(/[^\d+]/g, '')}`, textContent: patient.phone }));
+  if (!contact.childElementCount) contact.append(el('span', { textContent: 'No contact details on file' }));
+
+  const walkinBtn = el('button', {
     type: 'button',
-    className: 'btn btn-ghost',
-    textContent: 'Save age',
-    onclick: async () => {
-      const v = ageIn.value === '' ? null : Number(ageIn.value);
-      const { error } = await supabase.from('profiles').update({ age: v }).eq('id', patient.id);
-      if (error) {
-        showToast({ message: error.message || 'Could not update age.', tone: 'error' });
-        return;
-      }
-      patient.age = v;
-      showToast({ message: 'Patient age updated.', tone: 'success' });
-      await onRefresh?.();
-    },
+    className: 'btn btn-solid',
+    title: 'Add this patient to today’s walk-in queue',
+    onclick: () => onAddWalkin?.(patient),
   });
+  walkinBtn.insertAdjacentHTML('afterbegin', PLUS_ICON);
+  walkinBtn.append('Register walk-in');
 
   const head = el(
     'div',
-    { className: 'view-head view-head--split' },
-    el('h2', { textContent: patient.name }),
-    el(
-      'div',
-      { className: 'row' },
-      el('button', {
-        type: 'button',
-        className: 'btn btn-solid',
-        textContent: '+ Book / Add Walk-in for Patient',
-        onclick: () => onAddWalkin?.(patient),
-      }),
-      el('a', {
-        className: 'btn btn-ghost',
-        href: route(ROUTES.book),
-        textContent: 'Open Booking Calendar',
-      })
+    { className: 'record-head' },
+    el('div', { className: 'record-id' }, el('h1', { className: 'record-name', textContent: patient.name }), contact),
+    walkinBtn
+  );
+
+  // ----- Facts. Age edits in place and saves on Enter or on leaving the field. -----
+  const ageIn = keyed(
+    el('input', {
+      type: 'text',
+      inputMode: 'numeric',
+      id: 'recordAge',
+      autocomplete: 'off',
+      maxLength: 3,
+      className: 'record-age',
+      value: patient.age ?? '',
+      title: 'Press Enter or leave the field to save',
+    }),
+    'age'
+  );
+  const restoreAge = () => (ageIn.value = patient.age ?? '');
+  ageIn.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      ageIn.blur();
+    } else if (event.key === 'Escape') {
+      restoreAge();
+      ageIn.blur();
+    }
+  });
+  ageIn.addEventListener('change', async () => {
+    const raw = ageIn.value.trim();
+    const age = raw === '' ? null : Number(raw);
+    if (raw !== '' && (!/^\d{1,3}$/.test(raw) || age > 120)) {
+      showToast({ message: 'Enter an age from 0 to 120.', tone: 'error' });
+      restoreAge();
+      return;
+    }
+    if (age === (patient.age ?? null)) return;
+    ageIn.setAttribute('aria-busy', 'true');
+    const { error } = await supabase.from('profiles').update({ age }).eq('id', patient.id);
+    ageIn.removeAttribute('aria-busy');
+    if (error) {
+      showToast({ message: error.message || 'Could not save the age. Try again.', tone: 'error' });
+      restoreAge();
+      return;
+    }
+    patient.age = age;
+    showToast({ message: 'Age saved.', tone: 'success' });
+  });
+
+  const fact = (term, ...value) => el('div', { className: 'record-fact' }, el('dt', {}, term), el('dd', {}, ...value));
+  const facts = el(
+    'dl',
+    { className: 'record-facts' },
+    fact(el('label', { htmlFor: 'recordAge', textContent: 'Age' }), ageIn),
+    fact(
+      'Next visit',
+      nextVisit
+        ? el('span', { className: 'num', textContent: visitWhen(nextVisit) })
+        : el('span', { className: 'record-none', textContent: 'None booked' })
+    ),
+    fact('Total billed', el('span', { className: 'num', textContent: peso(totalBilled) })),
+    fact(
+      'Balance due',
+      el('span', { className: 'num' + (outstanding > 0 ? ' is-due' : ''), textContent: peso(outstanding) })
     )
   );
 
-  const item = (k, ...v) => el('div', {}, el('dt', { textContent: k }), el('dd', {}, ...v));
-  const dl = el(
-    'dl',
-    { className: 'x-dl' },
-    item('Email', patient.email || '—'),
-    item('Age', ageIn, saveAgeBtn),
-    item('Total billed (real)', peso(totalBilled)),
-    item('Outstanding balance', peso(outstanding))
-  );
-
-  // Tabs: Visits | Clinical Notes | Billing Ledger
-  const tabsBar = el('div', { className: 'portal-tabs', role: 'tablist' });
-  const panelVisits = el('div', { className: 'portal-panel', role: 'tabpanel' });
-  const panelNotes = el('div', { className: 'portal-panel', role: 'tabpanel', hidden: true });
-  const panelBills = el('div', { className: 'portal-panel', role: 'tabpanel', hidden: true });
-
+  // ----- Tabs: Visits | Clinical notes | Bills -----
+  const panelVisits = el('div', {});
+  const panelNotes = el('div', {});
+  const panelBills = el('div', {});
   const tabDefs = [
-    ['visits', `Visits (${mine.length})`, panelVisits],
-    ['records', 'Clinical Notes / Medical Records', panelNotes],
-    ['billing', `Billing Ledger (${realBills.length})`, panelBills],
+    { key: 'visits', label: 'Visits', count: mine.length, panel: panelVisits },
+    { key: 'notes', label: 'Clinical notes', count: null, panel: panelNotes },
+    { key: 'bills', label: 'Bills', count: realBills.length, panel: panelBills },
   ];
+  if (!tabDefs.some((t) => t.key === view.tab)) view.tab = 'visits';
 
-  const tabButtons = tabDefs.map(([key, label, panel], idx) => {
-    const btn = el('button', {
-      type: 'button',
-      className: 'portal-tab',
-      role: 'tab',
-      textContent: label,
-    });
-    btn.setAttribute('aria-selected', String(idx === 0));
-    btn.addEventListener('click', () => {
-      tabButtons.forEach((b, i) => b.setAttribute('aria-selected', String(i === idx)));
-      tabDefs.forEach(([, , p], i) => {
-        p.hidden = i !== idx;
-      });
-    });
-    return btn;
+  const tabsBar = el('div', { className: 'portal-tabs record-tabs', role: 'tablist', ariaLabel: 'Patient record' });
+  const tabs = tabDefs.map((t) => {
+    const count = el('span', { className: 'record-tab-count num', ariaHidden: 'true' });
+    const tab = keyed(
+      el('button', { type: 'button', className: 'portal-tab', role: 'tab', id: `recordTab-${t.key}` }, t.label, count),
+      `tab-${t.key}`
+    );
+    tab.setAttribute('aria-controls', `recordPanel-${t.key}`);
+    Object.assign(t.panel, { id: `recordPanel-${t.key}`, className: 'portal-panel record-panel', role: 'tabpanel' });
+    t.panel.setAttribute('aria-labelledby', tab.id);
+    // The count pill is drawn for the eye; the tab's name says it in words ("Visits, 3").
+    t.setCount = (n) => {
+      count.textContent = n == null ? '' : String(n);
+      if (n == null) tab.removeAttribute('aria-label');
+      else tab.setAttribute('aria-label', `${t.label}, ${n}`);
+    };
+    t.setCount(t.count);
+    return tab;
   });
-  tabsBar.append(...tabButtons);
 
-  // Panel 1: Visits table
+  const select = (key, focus = false) => {
+    view.tab = key;
+    tabDefs.forEach((t, i) => {
+      const on = t.key === key;
+      tabs[i].setAttribute('aria-selected', String(on));
+      tabs[i].tabIndex = on ? 0 : -1;
+      t.panel.hidden = !on;
+      if (on && focus) tabs[i].focus();
+    });
+  };
+  tabs.forEach((tab, i) => tab.addEventListener('click', () => select(tabDefs[i].key)));
+  tabsBar.addEventListener('keydown', (event) => {
+    const at = tabs.indexOf(document.activeElement);
+    if (at < 0) return;
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    select(tabDefs[(to + tabs.length) % tabs.length].key, true);
+  });
+  tabsBar.append(...tabs);
+  select(view.tab);
+
+  // Panel 1: Visits, newest first
   const rows = mine.map((a) =>
     el(
       'tr',
       {},
-      el('td', { textContent: `${a.date ? fmtDate(a.date, 'short') : '—'}${a.time ? ', ' + a.time : ''}` }),
+      el('td', { className: 'num', textContent: visitWhen(a) }),
       el('td', { textContent: a.service }),
       el('td', { textContent: a.dentist || '—' }),
       el('td', {}, statusPill(a.status)),
-      el('td', { textContent: a.notes || '—' })
+      el('td', { className: 'record-visit-notes', textContent: a.notes || '—' })
     )
   );
   panelVisits.append(
@@ -223,23 +347,38 @@ export async function renderPatientProfilePage({ patient, store, onRefresh, onAd
         el(
           'thead',
           {},
-          el('tr', {}, ...['Date & Time', 'Treatment', 'Dentist', 'Status', 'Notes'].map((h) => el('th', { textContent: h })))
+          el('tr', {}, ...['Date & time', 'Treatment', 'Dentist', 'Status', 'Notes'].map((h) => el('th', { scope: 'col', textContent: h })))
         ),
         el(
           'tbody',
           {},
-          ...(rows.length ? rows : [el('tr', {}, el('td', { colSpan: 5, className: 'empty-line', textContent: 'No appointments yet.' }))])
+          ...(rows.length ? rows : [el('tr', {}, el('td', { colSpan: 5, className: 'empty-line', textContent: 'No visits yet.' }))])
         )
       )
     )
   );
 
-  // Panel 2: Clinical Notes
-  await renderMedicalRecordsTab({ host: panelNotes, patient, store, onRefresh });
+  // Panel 2: Clinical notes (its count fills in once the history loads)
+  await renderNotesPanel({ host: panelNotes, patient, store, onCount: tabDefs[1].setCount });
 
-  // Panel 3: Real Billing Ledger
+  // Panel 3: Bills
   renderPatientBillingLedger({ host: panelBills, patientId: patient.id, store, onRefresh });
 
-  box.textContent = '';
-  box.append(head, dl, tabsBar, panelVisits, panelNotes, panelBills);
+  box.replaceChildren(head, facts, tabsBar, panelVisits, panelNotes, panelBills);
+  box.removeAttribute('aria-busy');
+
+  if (resume) {
+    const back = box.querySelector(`[data-key="${resume.key}"]`);
+    if (back) {
+      if (resume.value != null && back.value !== resume.value) back.value = resume.value;
+      back.focus({ preventScroll: true });
+      if (resume.start != null && typeof back.setSelectionRange === 'function') {
+        try {
+          back.setSelectionRange(resume.start, resume.end);
+        } catch {
+          // not a text field
+        }
+      }
+    }
+  }
 }

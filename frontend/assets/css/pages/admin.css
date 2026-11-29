@@ -1170,21 +1170,6 @@ th[aria-sort="descending"] .sort-icon path {
   color: var(--status-pending-fg);
 }
 
-/* =====================================================================
-   Patient profile (admin/patient.html)
-   ===================================================================== */
-.profile-page,
-.x-page {
-  max-width: 68rem;
-  margin: 0 auto;
-  padding: 2rem 5vw 4rem;
-}
-.profile-page h1,
-.x-page h1 {
-  margin-top: 0.35rem;
-  color: var(--ink);
-  font-size: clamp(1.6rem, 3vw, 1.95rem);
-}
 .x-card {
   padding: 1.25rem 1.4rem;
   border: 1px solid var(--border-subtle);
@@ -1192,55 +1177,294 @@ th[aria-sort="descending"] .sort-icon path {
   background: var(--bg-card);
   box-shadow: var(--shadow-sm);
 }
-.x-back {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch-min);
-  margin-bottom: 0.5rem;
-  color: var(--teal-dark);
-  font-size: 0.875rem;
-  font-weight: 600;
+
+/* =====================================================================
+   Patient record (admin/patient.html)
+   The dashboard's top bar, a breadcrumb, then one desk card: the
+   patient's name with the one action, four facts, and three tabs.
+   ===================================================================== */
+/* The top bar's sections are links here, back into the dashboard */
+a.desk-link {
   text-decoration: none;
 }
-.x-back:hover {
-  text-decoration: underline;
+.desk-link[aria-current="true"] {
+  background: var(--teal);
+  color: #FFFFFF;
 }
-#xProfile > h3:first-child {
-  font-size: 1.4rem;
-}
-#xProfile h3 {
-  color: var(--ink);
-}
-#xProfile .table-wrap {
-  margin-top: 0.75rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-}
-.x-dl {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1rem;
-  margin: 0 0 1.25rem;
-}
-.x-dl dt {
-  color: var(--muted);
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-.x-dl dd {
+
+.record-crumbs {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.45rem;
-  margin: 0.2rem 0 0;
+  gap: 0.35rem;
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.record-crumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  color: var(--teal-dark);
+  text-decoration: none;
+  text-underline-offset: 0.2em;
+}
+.record-crumbs a:hover {
+  text-decoration: underline;
+}
+.record-crumbs svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex: none;
+}
+.record-crumbs [aria-current] {
   color: var(--ink);
 }
-.x-dl input {
-  width: 5.5rem;
+
+.record {
+  padding: clamp(1.25rem, 2.4vw, 2rem);
+  border-radius: var(--desk-radius);
+  background: var(--desk-card);
+  box-shadow: var(--desk-shadow);
+}
+.record > .skeleton--card {
+  height: 20rem;
+}
+.record .num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Who, how to reach them, and the one thing to do */
+.record-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+}
+.record-id {
+  min-width: 0;
+}
+.record-name {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(1.75rem, 1.2rem + 1.5vw, 2.25rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.record-contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 1.25rem;
+  margin: 0.45rem 0 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.record-contact a {
+  color: var(--teal-dark);
+  text-decoration: none;
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+}
+.record-contact a:hover {
+  text-decoration: underline;
+}
+.record-missing {
+  margin: 0.5rem 0 1.25rem;
+  color: var(--muted);
+}
+
+/* Four facts on one ruled line */
+.record-facts {
+  display: grid;
+  grid-template-columns: repeat(4, max-content);
+  gap: 1rem clamp(2rem, 5vw, 4.5rem);
+  margin: 1.5rem 0 0;
+  padding-top: 1.15rem;
+  border-top: 1px solid var(--desk-line);
+}
+.record-fact dt {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.record-fact dt label {
+  margin: 0;
+  color: inherit;
+  font-weight: inherit;
+}
+.record-fact dd {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  margin: 0.2rem 0 0;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.record-none {
+  color: var(--muted);
+  font-weight: 500;
+}
+.record-fact .is-due {
+  color: var(--needs-ink);
+}
+.record-age {
+  width: 4.25rem;
   min-height: var(--touch-min);
   margin: 0;
-  padding: 0.35rem 0.55rem;
-  font-size: 0.85rem;
+  padding: 0 0.7rem;
+  border: 1.5px solid var(--desk-line);
+  border-radius: 10px;
+  background: var(--desk-card);
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.record-age:hover {
+  border-color: var(--desk-hatch);
+}
+.record-age[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+/* Visits | Clinical notes | Bills */
+.record-tabs {
+  gap: 0.25rem;
+  margin: 1.75rem 0 1.25rem;
+  padding-bottom: 0;
+  border-bottom-color: var(--desk-line);
+  scrollbar-width: none;
+}
+.record-tabs .portal-tab {
+  margin-bottom: -1px;
+  padding: 0.55rem 0.9rem;
+  border-radius: 10px 10px 0 0;
+  font-size: 0.875rem;
+}
+.record-tabs .portal-tab:hover {
+  background: var(--desk-pale);
+}
+.record-tabs .portal-tab[aria-selected="true"] {
+  background: transparent;
+}
+.record-tabs .portal-tab:focus-visible {
+  outline: 2px solid var(--needs);
+  outline-offset: -2px;
+}
+.record-tab-count {
+  min-width: 1.35rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--desk-pale);
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.35rem;
+  text-align: center;
+}
+.record-tab-count:empty {
+  display: none;
+}
+.portal-tab[aria-selected="true"] .record-tab-count {
+  color: var(--ink);
+}
+.record .table-wrap {
+  border: 1px solid var(--desk-line);
+  border-radius: 12px;
+}
+/* On a phone the table scrolls sideways rather than stacking a name three lines deep */
+.record table.grid {
+  min-width: 42rem;
+}
+.record table.grid td {
+  white-space: nowrap;
+}
+.record table.grid td.record-visit-notes {
+  min-width: 12rem;
+  max-width: 32ch;
+  color: var(--muted);
+  white-space: normal;
+}
+.record-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.85rem;
+}
+/* A ghost button sits on white here, not on the canvas: give it the pale fill
+   (outranks the desk's ".admin-shell .btn" further down) */
+.record .btn.btn-ghost {
+  background: var(--desk-pale);
+  box-shadow: none;
+}
+.record .btn.btn-ghost:hover {
+  background: var(--desk-pale-2);
+}
+
+/* Clinical notes: the history reads first, the form waits beside it */
+.notes-layout {
+  display: grid;
+  gap: 1.5rem;
+}
+.note-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.note-item {
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--desk-line);
+}
+.note-item:first-child {
+  padding-top: 0.25rem;
+}
+.note-item:last-child {
+  border-bottom: 0;
+}
+.note-meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.note-meta time {
+  color: var(--ink);
+  font-weight: 600;
+}
+.note-title {
+  margin: 0.3rem 0 0;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.note-body {
+  max-width: 70ch;
+  margin: 0.35rem 0 0;
+  color: var(--text);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+@media (min-width: 900px) {
+  .notes-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 23rem);
+    grid-template-areas: "history add";
+    align-items: start;
+    gap: 2rem;
+  }
+  .notes-layout > .notes-history {
+    grid-area: history;
+  }
+  .notes-layout > .record-add-form {
+    grid-area: add;
+    position: sticky;
+    top: 5.5rem;
+  }
 }
 
 /* =====================================================================
@@ -1262,7 +1486,7 @@ th[aria-sort="descending"] .sort-icon path {
   .admin-main {
     padding: 1rem 1rem 2.5rem;
   }
-  .x-dl {
+  .record-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -1438,15 +1662,38 @@ button.email-status--failed:hover {
   font-size: 0.82rem;
   color: var(--muted);
 }
+/* A pale well inside the record card, not a card of its own */
 .record-add-form {
-  padding: 1rem 1.15rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--bg-canvas);
+  padding: 1.15rem 1.25rem 1.25rem;
+  border-radius: 12px;
+  background: var(--desk-pale);
 }
 .record-add-form h3 {
-  margin-bottom: 0.85rem;
+  margin: 0 0 0.85rem;
+  color: var(--ink);
   font-size: 1rem;
+  font-weight: 700;
+}
+.record-add-form label {
+  margin-bottom: 0.85rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.record-add-form input,
+.record-add-form select,
+.record-add-form textarea {
+  margin-top: 0.3rem;
+  border-color: var(--desk-line);
+  background: var(--desk-card);
+  font-size: 0.9375rem;
+}
+.record-add-form .form-msg:empty {
+  min-height: 0;
+  margin: 0;
+}
+.record-add-form .btn {
+  width: 100%;
+  justify-content: center;
 }
 
 /* ---------- Row actions stay on one line; secondary ones are quieter ---------- */

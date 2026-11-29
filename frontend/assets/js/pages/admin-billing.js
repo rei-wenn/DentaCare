@@ -364,26 +364,20 @@ export function renderPatientBillingLedger({ host, patientId, store, onRefresh }
   host.textContent = '';
 
   const bills = store.bills.filter((b) => String(b.patient_id) === String(patientId));
-  const total = bills.reduce((s, b) => s + Number(b.total_amount ?? 0), 0);
-  const paid = bills.reduce((s, b) => s + Number(b.amount_paid ?? 0), 0);
-  const balance = bills.reduce((s, b) => s + Number(b.balance ?? 0), 0);
 
-  const headRow = el(
-    'div',
-    { className: 'view-head' },
-    el('p', {
-      className: 'note',
-      textContent: `Total billed: ${peso(total)} · Paid: ${peso(paid)} · Balance: ${peso(balance)}`,
-    }),
-    el('button', {
-      type: 'button',
-      className: 'btn btn-solid',
-      textContent: '+ Create Bill',
-      onclick: () => openCreateBillDrawer({ store, presetPatientId: patientId, onSaved: onRefresh }),
-    })
+  // Billed and balance already head the record; this tab only adds the bill itself.
+  host.append(
+    el(
+      'div',
+      { className: 'record-toolbar' },
+      el('button', {
+        type: 'button',
+        className: 'btn btn-ghost',
+        textContent: 'Create bill',
+        onclick: () => openCreateBillDrawer({ store, presetPatientId: patientId, onSaved: onRefresh }),
+      })
+    )
   );
-
-  host.append(headRow);
 
   if (!bills.length) {
     host.append(el('p', { className: 'x-empty', textContent: 'No billing records for this patient yet.' }));
@@ -416,7 +410,7 @@ export function renderPatientBillingLedger({ host, patientId, store, onRefresh }
       el(
         'tr',
         {},
-        el('td', { textContent: fmtDate(b.created_at, 'short') }),
+        el('td', { className: 'num', textContent: fmtDate(b.created_at, 'record') }),
         el('td', { textContent: b.description }),
         el('td', { textContent: peso(b.total_amount) }),
         el('td', { textContent: peso(b.amount_paid) }),
