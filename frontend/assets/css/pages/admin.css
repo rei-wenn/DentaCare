@@ -1700,11 +1700,16 @@ button.email-status--failed:hover {
 .row-actions {
   flex-wrap: nowrap;
 }
+/* Secondary actions (Receipt, Edit, Log) sit in a pale filled container:
+   plainly a button at rest, still quieter than the teal-outlined primary */
 .row-action--muted {
   border-color: transparent;
+  background: var(--desk-pale, var(--bg-tinted));
+  color: var(--text);
 }
 .row-action--muted:hover {
-  border-color: var(--border-subtle);
+  border-color: transparent;
+  background: var(--desk-pale-2, var(--bg-canvas));
 }
 
 /* ---------- Finish review fixes ---------- */
