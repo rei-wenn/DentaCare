@@ -91,11 +91,9 @@
 .booking {
   padding-block: clamp(40px, 5vw, 72px) clamp(72px, 9vw, 144px);
 }
-.booking-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.85fr);
-  align-items: start;
-  gap: clamp(28px, 4vw, 64px);
+.booking-main {
+  max-width: 56rem;
+  margin-inline: auto;
 }
 
 .booking-card {
@@ -542,120 +540,9 @@
   line-height: 1.6;
 }
 
-/* ---------- Your appointments: a ruled list on stone, no card ---------- */
-.booking-aside {
-  position: sticky;
-  top: calc(var(--header-h, 68px) + 24px);
-}
-.aside-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--ap-ink);
-}
-.aside-head h2 {
-  font: 400 clamp(1.5rem, 1.3rem + 0.6vw, 1.875rem)/1.15 var(--ap-serif);
-  color: var(--ap-ink);
-}
-.aside-head .ap-link {
-  font-size: 0.9375rem;
-}
-.booking .appt-list {
-  display: block;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: inherit;
-}
-.booking .appt-list > li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.2rem 1rem;
-  padding: 1.1rem 0;
-  border-bottom: 1px solid var(--ap-rule);
-  border-radius: 0;
-  background: transparent;
-}
-.appt-when {
-  color: var(--ap-ink);
-  font-size: 1rem;
-  font-weight: 600;
-}
-.appt-desc {
-  color: var(--ap-ink-2);
-  font-size: 0.9375rem;
-  line-height: 1.5;
-}
-.appt-aside {
-  display: flex;
-  grid-row: 1 / span 2;
-  grid-column: 2;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.25rem;
-}
-.appt-links {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-.appt-resched,
-.appt-cancel {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  margin: 0 !important;
-  padding: 0 0.45rem !important;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  font: 600 0.875rem/1 var(--ap-sans);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.3em;
-  cursor: pointer;
-  transition:
-    color 200ms var(--ap-ease),
-    background-color 200ms var(--ap-ease),
-    text-underline-offset 200ms var(--ap-ease);
-}
-.appt-resched {
-  color: var(--ap-ink);
-}
-.appt-resched:hover {
-  color: var(--ap-teal-deep);
-  text-underline-offset: 0.18em;
-}
-.appt-cancel {
-  color: #B3261E;
-}
-.appt-cancel:hover {
-  background: #FDECEB;
-}
-.booking .appt-list > li.appt-empty {
-  display: block;
-  padding: 1.25rem 0;
-  color: var(--ap-ink-2);
-  font-size: 0.9375rem;
-}
-.appt-note {
-  grid-column: 1 / -1;
-  margin: 0.25rem 0 0;
-}
-
 /* =====================================================================
    Responsive
    ===================================================================== */
-@media (max-width: 1000px) {
-  .booking-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .booking-aside {
-    position: static;
-  }
-}
 @media (max-width: 900px) {
   .gate-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -700,9 +587,7 @@
   .stepper-step,
   .stepper-num,
   .stepper-fill,
-  .gate-alt a,
-  .appt-resched,
-  .appt-cancel {
+  .gate-alt a {
     transition: none;
   }
   .booking-page .slot-pill.is-selected,

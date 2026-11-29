@@ -102,7 +102,7 @@
       </section>
 
       <section class="booking" id="bookingArea" aria-label="Book a visit" hidden>
-        <div class="ap-wrap booking-grid">
+        <div class="ap-wrap">
           <div class="booking-card booking-main">
             <!-- 3-step progress -->
             <div class="stepper" id="bookingStepper" aria-label="Booking progress">
@@ -207,26 +207,9 @@
               </div>
             </div>
           </div>
-
-          <aside class="booking-aside" aria-labelledby="myApptsTitle">
-            <div class="aside-head">
-              <h2 id="myApptsTitle">Your appointments</h2>
-              <a class="ap-link" href="account/portal.html">Open Portal</a>
-            </div>
-            <ul class="appt-list" id="myAppts" aria-live="polite"></ul>
-          </aside>
         </div>
       </section>
     </main>
-
-    <dialog class="confirm-dialog" id="cancelApptDialog" aria-labelledby="cancelApptTitle">
-      <h3 id="cancelApptTitle">Cancel this appointment?</h3>
-      <p id="cancelApptDesc">This frees the time slot so another patient can book it.</p>
-      <div class="confirm-dialog__actions">
-        <button type="button" class="btn btn-ghost" id="cancelApptKeep">Keep appointment</button>
-        <button type="button" class="btn btn-danger" id="cancelApptConfirm">Yes, cancel</button>
-      </div>
-    </dialog>
 
     <div id="footer-slot"></div>
 

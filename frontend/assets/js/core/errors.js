@@ -44,7 +44,6 @@ export const MSG = {
   APPOINTMENT_NOT_FOUND_OR_NOT_PENDING: 'This appointment is no longer pending.',
   SCHEDULE_LOAD: 'The clinic schedule could not be loaded. Please refresh the page.',
   SLOTS_LOAD: 'Open times could not be loaded. Please try again.',
-  APPTS_LOAD: 'Your appointments could not be loaded. Please refresh the page.',
 };
 
 // ---------- PART 2: Supabase Auth error codes -> messages ----------

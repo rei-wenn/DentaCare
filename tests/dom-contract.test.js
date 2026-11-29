@@ -11,7 +11,7 @@ const PAGES = [
   ['pages/about.html', ['header-slot', 'footer-slot', 'main-content', 'teamGrid', 'galleryLightbox', 'lightboxImg', 'lightboxCounter']],
   ['pages/services.html', ['header-slot', 'footer-slot', 'main-content', 'serviceSort', 'serviceSearch', 'askRobiServicesBtn', 'servicesGrid', 'serviceModal']],
   ['pages/contact.html', ['header-slot', 'footer-slot', 'main-content', 'clinicOpenStatus', 'clinicHoursList', 'clinicMap', 'locateBtn', 'routeSummary', 'mapAlert', 'clinicDirections', 'inquiryForm', 'inquiryReceipt', 'receiptRef']],
-  ['pages/appointment.html', ['header-slot', 'footer-slot', 'main-content', 'bookingStepper', 'dateStrip', 'slotGroups', 'slotEndBadge', 'rescheduleBanner', 'gcalBtn', 'icsBtn', 'cancelApptDialog']],
+  ['pages/appointment.html', ['header-slot', 'footer-slot', 'main-content', 'bookingStepper', 'dateStrip', 'slotGroups', 'slotEndBadge', 'rescheduleBanner', 'gcalBtn', 'icsBtn']],
   ['account/login.html', ['header-slot', 'footer-slot', 'loginForm', 'forgotPasswordLink']],
   ['account/signup.html', ['header-slot', 'footer-slot', 'signupForm', 'checkEmailCard']],
   ['account/complete-profile.html', ['header-slot', 'footer-slot', 'profileForm', 'waitCard']],

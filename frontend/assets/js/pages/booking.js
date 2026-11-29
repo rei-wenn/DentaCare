@@ -3,7 +3,7 @@
 // - Grouped Morning / Afternoon interactive time-slot pills + shimmer skeletons + duration end badge
 // - 1-click Reschedule mode (?reschedule=<appointment_id>) with old vs. new comparison
 // - Confirmation step with email indicator, Google Calendar link, .ics download, and Portal CTA
-// - Accessible <dialog> cancel confirmation + global Toast feedback (zero native confirm/alert)
+// - Global Toast feedback (zero native confirm/alert)
 import { supabase } from '../core/supabase.js';
 import { getDentistsList, getServicesList, getAvailableSlots, bookAppointment } from '../core/api.js';
 import { getProfile } from '../core/auth.js';
@@ -35,29 +35,6 @@ function fillSummary(dl, rows) {
     dd.textContent = v;
     dl.append(dt, dd);
   });
-}
-
-function addNotice(list, text) {
-  const li = document.createElement('li');
-  li.className = 'appt-empty';
-  li.textContent = text;
-  list.append(li);
-}
-
-const APPT_STATUS = {
-  pending: 'Pending',
-  confirmed: 'Confirmed',
-  completed: 'Completed',
-  cancelled: 'Cancelled',
-  no_show: 'No-show',
-};
-
-function apptStatusChip(status) {
-  const key = String(status || '').toLowerCase().replace(/[\s-]/g, '_');
-  const chip = document.createElement('span');
-  chip.className = 'status-pill status-pill--' + key;
-  chip.textContent = APPT_STATUS[key] || status || '—';
-  return chip;
 }
 
 function setStepperStep(stepNum) {
@@ -493,7 +470,6 @@ async function initBooking() {
         message: rescheduleSource ? 'Appointment rescheduled!' : 'Appointment requested!',
         tone: 'success',
       });
-      await showList();
     } catch (error) {
       $('review').hidden = true;
       form.hidden = false;
@@ -539,91 +515,4 @@ async function initBooking() {
       setBusy($('confirmBtn'), false);
     }
   });
-
-  // Accessible cancel confirmation dialog
-  const cancelDialog = $('cancelApptDialog');
-  let pendingCancelId = null;
-
-  $('cancelApptKeep')?.addEventListener('click', () => {
-    pendingCancelId = null;
-    cancelDialog?.close();
-  });
-
-  $('cancelApptConfirm')?.addEventListener('click', async () => {
-    if (!pendingCancelId) return;
-    const id = pendingCancelId;
-    pendingCancelId = null;
-    cancelDialog?.close();
-    const { error: cancelError } = await supabase.rpc('cancel_appointment', {
-      p_appointment_id: id,
-    });
-    if (cancelError) {
-      showToast({ message: friendlyError(cancelError), tone: 'error' });
-      return;
-    }
-    showToast({ message: 'Appointment cancelled.', tone: 'info' });
-    await showList();
-  });
-
-  // "Your appointments" sidebar
-  await showList();
-
-  async function showList() {
-    const list = $('myAppts');
-    list.textContent = '';
-    const { data: mine, error } = await supabase
-      .from('appointments')
-      .select('id, starts_at, status, dentist:dentists!appointments_dentist_id_fkey(full_name), service:services(name)')
-      .order('starts_at', { ascending: false })
-      .limit(20);
-    if (error) {
-      addNotice(list, friendlyError(error, MSG.APPTS_LOAD));
-      return;
-    }
-    if (!mine.length) {
-      addNotice(list, 'No appointments yet.');
-      return;
-    }
-    mine.forEach((a) => {
-      const li = document.createElement('li');
-
-      const when = document.createElement('p');
-      when.className = 'appt-when';
-      when.textContent = `${fmtDate(a.starts_at, 'short')}, ${fmtTime(a.starts_at)}`;
-
-      const desc = document.createElement('p');
-      desc.className = 'appt-desc';
-      desc.textContent = `${a.service?.name ?? 'Visit'} with ${dentistName(a.dentist?.full_name) || 'Dentist'}`;
-
-      const aside = document.createElement('div');
-      aside.className = 'appt-aside';
-      aside.append(apptStatusChip(a.status));
-
-      if (a.status === 'pending' || a.status === 'confirmed') {
-        const links = document.createElement('div');
-        links.className = 'appt-links';
-
-        const resched = document.createElement('a');
-        resched.className = 'appt-resched';
-        resched.href = route(ROUTES.book, { reschedule: a.id });
-        resched.textContent = 'Reschedule';
-
-        const cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.className = 'appt-cancel';
-        cancel.textContent = 'Cancel';
-        cancel.addEventListener('click', () => {
-          pendingCancelId = a.id;
-          $('cancelApptDesc').textContent = `Cancel ${a.service?.name ?? 'your visit'} on ${fmtDate(a.starts_at, 'short')} at ${fmtTime(a.starts_at)}?`;
-          cancelDialog?.showModal();
-        });
-
-        links.append(resched, cancel);
-        aside.append(links);
-      }
-
-      li.append(when, desc, aside);
-      list.append(li);
-    });
-  }
 }
