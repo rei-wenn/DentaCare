@@ -288,9 +288,44 @@ test('voice: a zero in a phone number or email is read as "zero", never the lett
     'Call zero nine one seven, one two three, four five six seven.'
   );
   assert.equal(toSpeakable('You have 0 unpaid bills.'), 'You have zero unpaid bills.');
+  // Decimals, minutes after the hour and codes: each zero is said as "zero" too.
+  for (const [shown, said] of [
+    ['Balance: ₱1,234.05 left.', 'Balance: 1234 point zero five pesos left.'],
+    ['Collection rate is 87.05%.', 'Collection rate is 87 point zero five%.'],
+    ['Rated 4.0 by patients.', 'Rated 4 point zero by patients.'],
+    ['It is 0.5 mm.', 'It is zero point five mm.'],
+    ['Your appointment is at 10:05 AM.', 'Your appointment is at 10 zero 5 AM.'],
+    ['Go to Room B205.', 'Go to Room B two zero five.'],
+    ['Php1,050 is due.', '1050 pesos is due.'],
+  ]) {
+    assert.equal(toSpeakable(shown), said, shown);
+    assert.equal(toSpeechText(shown), said, shown);
+  }
   // Amounts, times and dates keep reading as numbers.
-  for (const same of ['Cleaning is 800 pesos.', 'We open at 9:00 AM to 5:00 PM.', 'On 2026-01-05 at 10:30 AM.']) {
+  for (const same of [
+    'Cleaning is 800 pesos.',
+    'We open at 9:00 AM to 5:00 PM.',
+    'On 2026-01-05 at 10:30 AM.',
+    'Revenue grew 10.5% to 12000 pesos.',
+    'Room 105 is free.',
+  ]) {
     assert.equal(toSpeakable(same), same);
     assert.equal(toSpeechText(same), same);
   }
+  // Already-spoken text (the server's `speech`) comes through the browser unchanged.
+  const once = toSpeechText('Pay ₱1,234.05 by 10:05 AM. Email dentacare.clinic01@gmail.com.');
+  assert.equal(toSpeakable(once), once);
+});
+
+test('voice: a decimal point or a dot inside an email never ends a sentence', () => {
+  assert.deepEqual(splitForSpeech('Balance: 1234.05 pesos left. Anything else?', 1), [
+    'Balance: 1234.05 pesos left.',
+    'Anything else?',
+  ]);
+  assert.deepEqual(splitForSpeech('Revenue grew 10.5% this month.', 1), ['Revenue grew 10.5% this month.']);
+  assert.deepEqual(splitForSpeech('Email us at clinic@gmail.com. Thanks!', 1), [
+    'Email us at clinic@gmail.com.',
+    'Thanks!',
+  ]);
+  assert.deepEqual(splitForSpeech('Wait... really? Yes!', 1), ['Wait...', 'really?', 'Yes!']);
 });

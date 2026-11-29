@@ -85,11 +85,16 @@ const DIGIT_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seve
 const sayDigits = (digits: string) => [...digits].map((d) => DIGIT_WORDS[Number(d)]).join(' ');
 
 /**
- * Speech engines read a 0 in a phone number or code as the letter "oh".
- * Phone numbers (10 or more digits) are read digit by digit with "zero",
- * group by group, and any other number that starts with 0 ("0", "0917", the
- * "01" in clinic01@gmail.com) is
- * spelled out the same way. Amounts and times ("800 pesos", "9:00 AM") are left alone.
+ * Speech engines, British voices most of all, read a 0 as the letter "oh"
+ * wherever they say digits one at a time. Each of those zeros is written as
+ * the word "zero" so it can't be heard as O:
+ * - phone numbers (10 or more digits), digit by digit, group by group;
+ * - digits after a decimal point: "1.05" is "1 point zero five", "0.5" is "zero point five";
+ * - minutes after the hour: "10:05" is "10 zero 5";
+ * - digits joined to letters, as in codes and emails: "B205", "clinic01@gmail.com";
+ * - any other number that starts with 0: "0", "0917".
+ * Whole amounts, times on the hour and dates ("800 pesos", "9:00 AM",
+ * "2026-01-05") are left as they are.
  */
 export function speakZeros(input: unknown): string {
   return String(input ?? '')
@@ -98,9 +103,17 @@ export function speakZeros(input: unknown): string {
       if (groups.join('').length < 10) return match;
       return `${match.startsWith('+') ? 'plus ' : ''}${groups.map(sayDigits).join(', ')}`;
     })
-    .replace(/(?<![\d.:,/-])0\d*(?![\d:/]|[.-]\d)/g, (digits: string, at: number, text: string) =>
-      `${/[a-z]/i.test(text[at - 1] ?? '') ? ' ' : ''}${sayDigits(digits)}`
-    );
+    // Decimals, but not dates or versions with more than one dot ("29.11.2026", "1.2.3").
+    .replace(/(?<![\d.])(\d+)\.(\d+)(?!\.?\d)/g, (match: string, whole: string, fraction: string) =>
+      whole.startsWith('0') || fraction.includes('0')
+        ? `${whole.startsWith('0') ? sayDigits(whole) : whole} point ${sayDigits(fraction)}`
+        : match
+    )
+    .replace(/(?<![\d:])(\d{1,2}):0([1-9])(?![\d:])/g, (_m: string, hour: string, minute: string) => `${hour} zero ${minute}`)
+    .replace(/(?<=\p{L})\d+/gu, (digits: string, at: number, text: string) =>
+      digits.includes('0') ? ` ${sayDigits(digits)}${/\p{L}/u.test(text[at + digits.length] ?? '') ? ' ' : ''}` : digits
+    )
+    .replace(/(?<![\d.:,/-])0\d*(?![\d:/]|[.-]\d)/g, (digits: string) => sayDigits(digits));
 }
 
 /**
@@ -117,7 +130,7 @@ export function toSpeechText(input: unknown, maxChars = MAX_SPEECH_CHARS): strin
     .replace(/[*_`#>~|]+/g, '')
     .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '')
     .replace(/₱\s?([\d,]+(?:\.\d+)?)/g, (_m, n) => `${n} pesos`)
-    .replace(/\bPHP\s?([\d,]+(?:\.\d+)?)/g, (_m, n) => `${n} pesos`)
+    .replace(/\bP(?:HP|hp)\s?([\d,]+(?:\.\d+)?)/g, (_m, n) => `${n} pesos`)
     .replace(/(\d),(\d{3})/g, '$1$2')
     .replace(/(\d|[AP]M)\s*–\s*(\d)/g, '$1 to $2')
     .replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s*[–-]\s*(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/g, '$1 to $2')
