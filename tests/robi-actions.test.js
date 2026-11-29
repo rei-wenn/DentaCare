@@ -314,3 +314,24 @@ test('speechAround: what he is saying around now, in whole words', () => {
   assert.ok(!mid.includes('One') && !mid.includes('ten'), mid);
   assert.equal(speechAround('', 0.5), '');
 });
+
+test('misheard inflections and homophones of Robi’s own words never self-interrupt', () => {
+  const visits =
+    '46 visits in November so far (cancelled left out), up 411% on 9 for the same days of October: 30 completed, 7 no-show. 3 more are booked for the rest of the month.';
+  // Exact screenshot repro: "cancelled left out" heard through speakers as "cancel left out" or lone "cancel".
+  assert.equal(matchInterrupt('46 visits in November so far cancel left out', visits), null);
+  assert.equal(matchInterrupt('cancel left out', visits), null);
+  assert.equal(matchInterrupt('cancel', visits, { now: '46 visits in November so far (cancelled left out), up 411%' }), null);
+  // Other common clinic words whose inflections/homophones match interrupt commands.
+  assert.equal(matchInterrupt('that have been wait over 2 days', '10 pending bookings that have been waiting over 2 days.'), null);
+  assert.equal(matchInterrupt('wait', '10 pending bookings that have been waiting over 2 days.'), null);
+  assert.equal(matchInterrupt('broken down bye day', 'Cancellations broken down by day on Mondays.'), null);
+  assert.equal(matchInterrupt('bye', 'Cancellations broken down by day on Mondays.'), null);
+  assert.equal(matchInterrupt('3 items are low stop', '3 items are low stock right now.'), null);
+  assert.equal(matchInterrupt('by appointment type', 'Filtered by appointment types.'), null);
+  assert.equal(matchInterrupt('at the stop of the list', 'Dental cleaning is at the top of the list.'), null);
+  // Real user interruptions still cut in immediately.
+  assert.deepEqual(matchInterrupt('stop', visits), { kind: 'stop' });
+  assert.deepEqual(matchInterrupt('cancelled left out stop', visits), { kind: 'stop' });
+  assert.deepEqual(matchInterrupt('cancel', visits, { now: '3 more are booked for the rest of the month.' }), { kind: 'cancel' });
+});

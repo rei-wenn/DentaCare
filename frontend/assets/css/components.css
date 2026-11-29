@@ -297,6 +297,9 @@
     border-color var(--dur-hover) var(--ease-base),
     transform var(--dur-hover) var(--ease-base);
 }
+:root[data-theme="dark"] .modal-close {
+  background: rgba(21, 40, 43, 0.94);
+}
 .modal-close:hover {
   background: var(--mint);
   border-color: var(--border-strong);
@@ -595,10 +598,10 @@ body:has(.confirm-dialog[open]) {
   transform: translateX(2px);
 }
 .overflow-item--danger {
-  color: #b3261e;
+  color: var(--danger);
 }
 .overflow-item--danger:hover {
-  background: #fdeceb;
+  background: var(--danger-bg);
 }
 
 /* ---------- Global Toast + Undo Stack ---------- */
@@ -633,7 +636,7 @@ body:has(.confirm-dialog[open]) {
 }
 .toast--success { border-left-color: #16a34a; }
 .toast--warning { border-left-color: #d97706; }
-.toast--error { border-left-color: #b3261e; }
+.toast--error { border-left-color: var(--danger); }
 .toast--info { border-left-color: var(--teal); }
 .toast.is-leaving {
   animation: toast-out var(--dur-fast) var(--ease-base) forwards;
@@ -718,10 +721,10 @@ body:has(.confirm-dialog[open]) {
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.85rem 1rem;
-  border: 1px solid #f5c6c2;
+  border: 1px solid var(--danger-line);
   border-radius: var(--radius-md);
-  background: #fdeceb;
-  color: #8c1d18;
+  background: var(--danger-bg);
+  color: var(--danger-strong);
   font-size: 0.9rem;
 }
 .retry-banner__text {
@@ -731,10 +734,10 @@ body:has(.confirm-dialog[open]) {
 .retry-banner__btn {
   min-height: var(--touch-min);
   padding: 0.45rem 0.95rem;
-  border: 1.5px solid #8c1d18;
+  border: 1.5px solid var(--danger-strong);
   border-radius: var(--radius-sm);
-  background: var(--white);
-  color: #8c1d18;
+  background: var(--bg-card);
+  color: var(--danger-strong);
   font: inherit;
   font-size: 0.85rem;
   font-weight: 600;
@@ -744,7 +747,8 @@ body:has(.confirm-dialog[open]) {
     color var(--dur-fast) var(--ease-base);
 }
 .retry-banner__btn:hover {
-  background: #8c1d18;
+  border-color: var(--danger-fill-deep);
+  background: var(--danger-fill-deep);
   color: var(--white);
 }
 
@@ -762,7 +766,7 @@ body:has(.confirm-dialog[open]) {
   font-size: 0.9rem;
   line-height: 1.35rem;
   font-weight: 500;
-  color: #b3261e;
+  color: var(--danger);
 }
 .field-msg.ok { color: var(--teal-dark); }
 .form-status:empty { display: none; }
@@ -773,7 +777,7 @@ body:has(.confirm-dialog[open]) {
   font-size: 0.95rem;
   line-height: 1.45;
 }
-.form-status.error { background: #fdeceb; color: #8c1d18; border: 1px solid #f5c6c2; }
+.form-status.error { background: var(--danger-bg); color: var(--danger-strong); border: 1px solid var(--danger-line); }
 .form-status.info { background: var(--sky); color: var(--ink); border: 1px solid var(--mint); }
 .form-status.success { background: var(--mint); color: var(--ink); border: 1px solid var(--border-subtle); }
 .form-status a,

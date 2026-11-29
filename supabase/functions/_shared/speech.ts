@@ -28,7 +28,7 @@ export const TRANSCRIBE_MIME_TYPES = [
 
 /** ~60 s of Opus; anything longer is almost certainly an open mic. */
 export const MAX_AUDIO_BASE64_CHARS = 2_800_000;
-export const MAX_TTS_CHARS = 700;
+export const MAX_TTS_CHARS = 1000;
 
 const DEFAULT_TIMEOUT_MS = 20_000;
 const GEMINI_API_REVISION = '2026-05-20';

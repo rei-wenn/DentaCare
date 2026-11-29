@@ -8,8 +8,9 @@ export type SuggestionChip = {
 };
 
 // Room for the scan of the person's screen plus the live data snapshot.
-// A staff member's whole dashboard view (every row and button) plus the live numbers.
-export const MAX_PAGE_CONTEXT_CHARS = 7200;
+// A staff member's whole dashboard view (every row and button), the live
+// numbers and the clinic analytics digest.
+export const MAX_PAGE_CONTEXT_CHARS = 11000;
 
 const TOOL_STATUS_LABELS: Record<string, string> = {
   list_services: 'Checking treatments…',
@@ -39,6 +40,9 @@ const TOOL_STATUS_LABELS: Record<string, string> = {
   get_outstanding_bills: 'Checking open bills…',
   list_new_inquiries: 'Checking unread inquiries…',
   get_revenue_report: 'Calculating revenue…',
+  get_inventory_usage: 'Analyzing stock consumption…',
+  get_clinic_analytics: 'Analyzing clinic data…',
+  render_chart: 'Building chart…',
   adjust_inventory: 'Queueing stock change…',
   add_inventory_item: 'Queueing new stock item…',
   create_walk_in: 'Queueing walk-in visit…',

@@ -12,11 +12,19 @@ const el = (tag, props = {}, ...kids) => {
   return node;
 };
 
+// A themed colour ('var(--chart-ink, #1F3B3D)') can't live in an SVG
+// presentation attribute, so fill and stroke given as var() go in as style:
+// the chart then repaints itself when the light / dark theme changes.
 const svgEl = (tag, attrs = {}, ...kids) => {
   const node = document.createElementNS(SVG_NS, tag);
+  const themed = [];
   for (const [k, v] of Object.entries(attrs)) {
-    if (v != null) node.setAttribute(k, String(v));
+    if (v == null) continue;
+    if ((k === 'fill' || k === 'stroke') && String(v).startsWith('var(')) themed.push([k, String(v)]);
+    else node.setAttribute(k, String(v));
   }
+  // After the attributes, so a `style` attribute can't wipe them out.
+  for (const [k, v] of themed) node.style.setProperty(k, v);
   node.append(...kids);
   return node;
 };
@@ -523,7 +531,7 @@ export function renderInteractiveTrendChart(
             cx: pt.x.toFixed(1),
             cy: pt.y.toFixed(1),
             r: '4',
-            fill: '#FFFFFF',
+            fill: 'var(--desk-card, var(--bg-card, #FFFFFF))',
             stroke: s.color || '#2C7A80',
             style: `--bar-i:${idx}`,
           });
@@ -925,7 +933,7 @@ export function renderAnalyticsView({ store, unit = 'month', chartType = 'area' 
     valueFormatter: (v) => `${Math.round(Number(v || 0))} visits`,
     tickFormatter: compactCount,
     series: [
-      { name: 'Appointments', values: data.appointments, color: '#1F3B3D', fill: 'rgba(31, 59, 61, 0.14)' },
+      { name: 'Appointments', values: data.appointments, color: 'var(--chart-ink, #1F3B3D)', fill: 'var(--chart-ink-wash, rgba(31, 59, 61, 0.14))' },
       { name: 'Unique Patients', values: data.uniquePatients, color: '#4FB3BE', fill: 'rgba(79, 179, 190, 0.14)' },
     ],
   });
@@ -999,7 +1007,7 @@ export function renderAnalyticsView({ store, unit = 'month', chartType = 'area' 
 const METHOD_COLORS = {
   GCash: '#2C7A80',
   Cash: '#16A34A',
-  Card: '#1F3B3D',
+  Card: 'var(--chart-ink, #1F3B3D)',
   'Bank Transfer': '#4FB3BE',
   'Recorded payment': '#4FB3BE',
 };

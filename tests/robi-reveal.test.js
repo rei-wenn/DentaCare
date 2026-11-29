@@ -14,6 +14,12 @@ test('speech chunks: one sentence each, but never split after Dr. or a.m.', () =
   );
   // The default still groups short sentences into longer utterances.
   assert.equal(splitForSpeech('One. Two. Three.').length, 1);
+  // Very long single sentences split at clause boundaries so Chrome's ~15s utterance cap never cuts them off.
+  const longSentence =
+    'Cancellations are highest on Mondays at 14%, concentrated in morning slots between 9 AM and 11 AM, led by Dental Cleaning and Orthodontic Adjustment, with a median booking lead time of 6 days compared with 2 days for completed visits, and 10 pending bookings still waiting confirmation.';
+  const parts = splitForSpeech(longSentence, 1);
+  assert.ok(parts.length >= 2, 'long single sentence splits into multiple utterances');
+  assert.ok(parts.every((p) => p.length <= 220), 'each utterance stays under Chrome’s 15s cutoff');
 });
 
 test('the screen shows exactly the words the voice has reached, not a share of characters', () => {

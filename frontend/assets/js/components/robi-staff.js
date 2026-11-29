@@ -8,17 +8,42 @@
 // (`robi`, staff mode) and RLS (is_admin()) decide who may do any of it.
 // When the assistant is unreachable on the dashboard, answers come from the
 // dashboard's live store and approved steps run through the same admin RPCs.
+// Robi is also the admin's analyst (robi-analytics.js): business reviews,
+// trends, forecasts and every dashboard number explained, from the same data.
+// Staff mode runs on the dashboard only; on the public website an admin gets
+// the front desk, like any visitor (robi.js).
 import { getSession } from '../core/auth.js';
 import { peso, todayInManila } from '../core/format.js';
 import { ROUTES } from '../core/routes.js';
 import { supabase } from '../core/supabase.js';
+import { friendlyError } from '../core/errors.js';
 import { actionFromServer } from './robi-actions.js';
+import { isReadable, robiErrorReply, robiErrorText } from './robi-errors.js';
+import { renderVisuals } from './robi-charts.js';
+import { cardReply, isCardReadQuestion, matchCardQuestion } from './robi-card-reader.js';
+import { insightsReply, isInsightQuestion } from './robi-insights.js';
 import { GO_AHEAD_QUESTION, asksSomething, withGoAhead } from './robi-consent.js';
-import { buildStaffPageContext, tryInstantStaffReply } from './robi-instant.js';
+import {
+  buildStaffPageContext,
+  isWalkInQuestion,
+  staffScopeRefusal,
+  tryInstantStaffReply,
+  walkInsTodayReply,
+} from './robi-instant.js';
 import { STAFF_VIEW_KEYS } from './robi-navigator.js';
 import { showToast } from './toast.js';
 
 const MAX_GOAL_CHARS = 600;
+/**
+ * An analysis question this short is answered at once from the dashboard's
+ * data; a longer one ("compare revenue by dentist and tell me which service
+ * drove it") goes to the AI first, with the same analysis attached.
+ */
+const LOCAL_ANALYSIS_WORDS = 16;
+
+// The analyst (robi-analytics.js) loads only when staff mode first needs it.
+let analyticsModule = null;
+const loadAnalytics = () => (analyticsModule ??= import('./robi-analytics.js').catch(() => null));
 
 function getStepDetails(step) {
   const tool = step.tool_name || step.toolName || 'action';
@@ -95,6 +120,9 @@ function answerFromStore(prompt, store) {
   const unpaidBills = store.bills.filter((b) => b.status === 'unpaid' || b.status === 'partial');
   const outstanding = unpaidBills.reduce((s, b) => s + Number(b.balance ?? 0), 0);
   const unreadInq = store.inquiries.filter((i) => i.status === 'new');
+
+  // Walk-ins get their own count, never the whole briefing.
+  if (isWalkInQuestion(q)) return walkInsTodayReply(store);
 
   if (/morning|briefing|pending|confirm|approve/.test(q)) {
     if (!pending.length) {
@@ -246,7 +274,7 @@ function answerFromStore(prompt, store) {
   if (!/\b(brief\w*|overview|summary|status|today|kpis?|dashboard|snapshot|numbers|how are we)\b/.test(q)) {
     return {
       mood: 'idle',
-      text: 'Sorry, I can’t answer that right now: I couldn’t reach the assistant, and offline I only know the dashboard numbers. Try again in a moment, or ask for the morning briefing.',
+      text: 'Sorry, I can’t answer that right now: I couldn’t reach my AI assistant. I can still give a business review, analyse revenue, patients, dentists or stock, forecast the month, explain any number (“what is collection rate?”), read any card on your screen, or give the morning briefing.',
       nav: '',
       stepperSteps: [],
       proposedSteps: [],
@@ -412,6 +440,8 @@ function buildStepEditor(step, onOverrideChange) {
 
 
 const PLAYBOOKS = [
+  { icon: 'chart', label: 'Business review', hint: 'How the clinic is doing, and what to do next', prompt: 'Business review' },
+  { icon: 'book', label: 'Explain the dashboard', hint: 'Every view and number in plain words', prompt: 'Explain the dashboard' },
   { icon: 'calendar', label: 'Morning briefing', hint: 'Today’s visits and pending confirmations', prompt: 'Morning Front-Desk Briefing' },
   { icon: 'clock', label: 'Conflict & reschedule', hint: 'Spot clashes across dentists', prompt: 'Conflict & Reschedule Helper' },
   { icon: 'box', label: 'Stock & expiry sweep', hint: 'Low and expired supplies', prompt: 'Stock & Expiry Sweep' },
@@ -531,7 +561,7 @@ export function createStaffMode(ui) {
             '/approve'
           );
           if (res.roleChanged) return card.remove();
-          if (!res.ok) throw new Error(res.error?.message || 'The approval could not be sent.');
+          if (!res.ok) throw new Error(robiErrorText(res, { staff: true, fallback: 'The approval could not be sent.' }));
           const failed = (res.data.stepOutcomes || []).filter((o) => o.status === 'failed');
           if (failed.length) throw new Error(`${failed.length} step(s) failed. Nothing else was changed.`);
         } else {
@@ -553,7 +583,8 @@ export function createStaffMode(ui) {
         [approveBtn, editBtn, cancelBtn].forEach((b) => {
           b.disabled = false;
         });
-        const why = err?.message || 'Could not run that plan step.';
+        // Robi's own words: a database or server message is for developers.
+        const why = isReadable(err?.message) ? err.message : friendlyError(err, 'Could not run that plan step.');
         showToast({ message: why, tone: 'error' });
         // Said too, for someone working hands-free: the plan is still there to try again.
         const text = `That didn’t go through: ${why.replace(/[.\s]+$/, '')}. The plan is still here if you want to try again.`;
@@ -600,7 +631,7 @@ export function createStaffMode(ui) {
     return text;
   }
 
-  function addStaffReply(text, { nav = '', plan = null, stepperSteps = [], suggestions = null } = {}) {
+  function addStaffReply(text, { nav = '', plan = null, stepperSteps = [], suggestions = null, visuals = null } = {}) {
     // A plan waiting for a go-ahead ends with the question, so a spoken yes can answer it.
     if (plan?.steps?.length && !asksSomething(text)) {
       ui.dropSpeech?.();
@@ -610,6 +641,10 @@ export function createStaffMode(ui) {
       'bot',
       text,
       (bubble) => {
+        if (Array.isArray(visuals) && visuals.length) {
+          const chartStack = renderVisuals(visuals);
+          if (chartStack) bubble.append(chartStack);
+        }
         if (stepperSteps.length) bubble.append(renderStepperList(stepperSteps));
         if (plan?.steps?.length) addApprovalCard(bubble, plan);
         if (nav) {
@@ -628,27 +663,54 @@ export function createStaffMode(ui) {
   return {
     key: 'staff',
     copy: {
-      fabSub: 'Online · staff copilot',
-      subtitle: 'Staff copilot',
-      placeholder: 'Ask for a briefing, a stock sweep or a triage plan…',
+      fabSub: 'Online · AI analytics partner',
+      subtitle: 'AI analytics partner & staff copilot',
+      placeholder: 'Ask about revenue, trends, forecasts, stock, or clinic actions…',
       maxChars: MAX_GOAL_CHARS,
       // Voice mode: brisk and friendly. A change runs only on the staff member's own yes.
       voiceStyle: 'briefing',
-      voicePlaceholder: 'Ask for a briefing out loud, or type…',
+      voicePlaceholder: 'Ask for an analysis or briefing out loud, or type…',
       voiceHint: 'Tap the mic and ask. I’ll keep listening until you tap End, and I ask before changing anything.',
       voiceGreeting: 'Robi online. I’m listening, so tell me what you need.',
-      welcomeTitle: 'What needs doing?',
+      welcomeTitle: 'How can we analyze or run the clinic today?',
       welcomeText:
-        'I’m Robi in staff mode. I check the schedule, stock, bills and inquiries, then propose changes for you to approve.',
-      welcomeNote: 'Nothing is written until you say yes or tap Approve. Every action is logged.',
-      disclaimer: ['Staff mode runs with your own permissions. Changes need your yes and are audited.'],
+        'I’m Robi, DentaCare’s AI Analytics Partner and staff copilot. Ask me to analyze revenue, appointments, patients, stock depletion, or inquiries—diagnose trends, forecast volume, generate charts, or prepare clinic actions for your approval.',
+      welcomeNote: 'Analytics are strictly read-only. Nothing is written until you say yes or tap Approve. Every action is logged.',
+      disclaimer: ['Staff mode runs with your own permissions (RLS). Changes need your yes and are audited.'],
     },
     getStarters: () => PLAYBOOKS,
     reaskConsent,
     async respond(text, { history }) {
       const store = ui.workspace.getStore?.();
+      const onView = ui.staffView?.() || '';
 
-      // 1. Zero-wait local answer when the live dashboard store already has the exact answer.
+      // 1. The analyst: a business review, an area analysed, a number explained,
+      //    a forecast or comparison, "how much did we collect last month?".
+      //    Worked out at once from the dashboard's live data, with its own formulas.
+      const analytics = store?.loadedAt ? await loadAnalytics() : null;
+      let analysed = null;
+      let analysis = '';
+      if (analytics && !staffScopeRefusal(text)) {
+        try {
+          analysed = analytics.analyticsReply(text, store, { view: onView });
+          analysis = analytics.analyticsDigest(analytics.analyzeClinic(store));
+        } catch (err) {
+          console.warn('[robi] analytics failed', err);
+        }
+      }
+      const addAnalysis = (a) => {
+        ui.setMood('idle');
+        // Talking hands-free: the headline is said, the full analysis is shown.
+        if (a.speech && ui.channel === 'voice') ui.speakAs?.(a.speech);
+        return addStaffReply(a.text, {
+          nav: a.nav || '',
+          suggestions: a.suggestions?.length ? a.suggestions : null,
+          visuals: Array.isArray(a.visuals) && a.visuals.length ? a.visuals : null,
+        });
+      };
+      if (analysed && String(text).trim().split(/\s+/).length <= LOCAL_ANALYSIS_WORDS) return addAnalysis(analysed);
+
+      // 2. Zero-wait local answer when the live dashboard store already has the exact answer.
       const instant = tryInstantStaffReply(text, store, { history });
       if (instant) {
         ui.setMood(instant.mood || 'idle');
@@ -662,9 +724,22 @@ export function createStaffMode(ui) {
         });
       }
 
-      // 2. Otherwise stream from Gemini Interactions API with the scan of the
-      //    view on screen and the live dashboard snapshot.
-      const pageContext = buildStaffPageContext(store, ui.screenContext?.() || '');
+      // 3. A plain question about a card on the screen ("what are our payment
+      //    methods?", "peak clinic hours?"): read the card, as the admin sees it.
+      const cards = isCardReadQuestion(text) ? ui.readCards?.() || [] : [];
+      const onScreen = matchCardQuestion(text, cards);
+      if (onScreen?.strength === 'strong') {
+        ui.setMood('idle');
+        return addStaffReply(cardReply(onScreen.card, { focus: onScreen.focus }));
+      }
+
+      // 4. Otherwise stream from Gemini Interactions API with the scan of the
+      //    view on screen, the live dashboard snapshot and the clinic analysis
+      //    (first, for an analysis question, so a size limit never cuts it).
+      const pageContext = buildStaffPageContext(store, ui.screenContext?.() || '', {
+        analysis,
+        analysisFirst: Boolean(analysed) || isInsightQuestion(text),
+      });
       const res = await ui.call({
         message: text,
         history,
@@ -716,6 +791,7 @@ export function createStaffMode(ui) {
             status: s.status === 'executed' ? 'done' : s.status === 'failed' ? 'failed' : 'waiting',
           })),
           suggestions: Array.isArray(res.data.suggestions) ? res.data.suggestions : null,
+          visuals: Array.isArray(res.data.visuals) ? res.data.visuals : null,
         });
       }
 
@@ -724,22 +800,43 @@ export function createStaffMode(ui) {
         ui.setMood('idle');
         addStaffReply(res.data.reply, {
           suggestions: Array.isArray(res.data.suggestions) ? res.data.suggestions : null,
+          visuals: Array.isArray(res.data.visuals) ? res.data.visuals : null,
         });
         return res.data.reply;
       }
 
-      if (!res.ok && res.status >= 400 && res.status < 500 && res.error?.message) {
-        ui.setMood('alert');
-        addStaffReply(res.error.message);
+      // Turned down: Robi's own words, never the server's ("Invalid or expired authentication token.").
+      if (!res.ok && res.status >= 400 && res.status < 500 && res.error) {
+        const refused = robiErrorReply(res, { staff: true });
+        ui.setMood(refused.signIn ? 'idle' : 'alert');
+        addStaffReply(refused.text);
         return null;
       }
 
-      // Assistant unreachable: answer from the dashboard's live data if we have it.
-      if (!store) {
+      // Assistant unreachable: the analyst's own answer, from the dashboard's data.
+      if (analysed) return addAnalysis(analysed);
+
+      // Otherwise Robi works it out from the cards on the screen.
+      const viewCards = isCardReadQuestion(text, { advice: true }) ? ui.readCards?.() || [] : [];
+      const shown = matchCardQuestion(text, viewCards);
+      // "Give me insights", "how are we doing?": what stands out, from the real numbers.
+      if (isInsightQuestion(text)) {
+        const insights = insightsReply(shown ? [shown.card] : viewCards, { viewLabel: shown ? '' : ui.staffViewLabel?.() || '' });
+        if (insights) {
+          ui.setMood('idle');
+          return addStaffReply(shown ? `${insights}\n\n${cardReply(shown.card)}` : insights);
+        }
+      }
+      if (shown) {
+        ui.setMood('idle');
+        return addStaffReply(cardReply(shown.card, { focus: shown.focus }));
+      }
+
+      // Otherwise answer from the dashboard's live data if we have it.
+      // Staff mode runs on the dashboard only; its data may still be loading.
+      if (!store?.loadedAt) {
         ui.setMood('alert');
-        addStaffReply('I can’t reach clinic data from this page right now. The staff dashboard has the live numbers.', {
-          nav: 'overview',
-        });
+        addStaffReply('The dashboard’s data hasn’t finished loading, so I can’t answer that yet. Give it a moment and ask again.');
         return null;
       }
       const reply = answerFromStore(text, store);

@@ -8,8 +8,18 @@
 const BULLET = /^\s*[*\-•]\s+(.*)$/;
 const NUMBERED = /^\s*(\d+)[.)]\s+(.*)$/;
 const HEADING = /^\s*#{1,6}\s+(.*)$/;
+const TABLE_ROW = /^\s*\|(.+)\|\s*$/;
+const TABLE_SEP = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/;
 // **bold** or __bold__, then *italic* (not "a * b" maths or a lone star).
 const INLINE = /\*\*(.+?)\*\*|__(.+?)__|\*(?!\s)([^*\n]+?)\*(?!\*)/g;
+
+const splitTableCells = (line) =>
+  String(line)
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map((c) => c.trim());
 
 /** Append text with **bold** and *italic* turned into <strong> / <em>. */
 export function appendInline(parent, text, doc = document) {
@@ -26,7 +36,7 @@ export function appendInline(parent, text, doc = document) {
   return parent;
 }
 
-/** Split a reply into paragraph and list blocks. Exported for tests. */
+/** Split a reply into paragraph, list, and table blocks. Exported for tests. */
 export function parseReply(text) {
   const blocks = [];
   let para = null;
@@ -34,11 +44,28 @@ export function parseReply(text) {
   const endPara = () => (para = null);
   const endList = () => (list = null);
 
-  for (const raw of String(text ?? '').replace(/\r\n?/g, '\n').split('\n')) {
+  const rawLines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
+  for (let i = 0; i < rawLines.length; i += 1) {
+    const raw = rawLines[i];
     const line = raw.trimEnd();
     if (!line.trim()) {
       endPara();
       endList();
+      continue;
+    }
+    // Markdown pipe table: header row followed by |---|---| separator row
+    if (TABLE_ROW.test(line) && i + 1 < rawLines.length && TABLE_SEP.test(rawLines[i + 1].trim())) {
+      endPara();
+      endList();
+      const headers = splitTableCells(line);
+      const rows = [];
+      i += 2;
+      while (i < rawLines.length && TABLE_ROW.test(rawLines[i].trimEnd())) {
+        rows.push(splitTableCells(rawLines[i]));
+        i += 1;
+      }
+      i -= 1;
+      blocks.push({ kind: 'table', headers, rows });
       continue;
     }
     const bullet = line.match(BULLET);
@@ -75,7 +102,7 @@ export function parseReply(text) {
   return blocks;
 }
 
-/** Build the reply as paragraphs and lists inside `container`. */
+/** Build the reply as paragraphs, lists, and tables inside `container`. */
 export function renderReply(container, text, doc = document) {
   for (const block of parseReply(text)) {
     if (block.kind === 'p') {
@@ -86,6 +113,29 @@ export function renderReply(container, text, doc = document) {
         appendInline(p, line, doc);
       });
       container.append(p);
+    } else if (block.kind === 'table') {
+      const wrap = doc.createElement('div');
+      wrap.className = 'robi-table-wrap';
+      const table = doc.createElement('table');
+      table.className = 'robi-chart-table';
+      const thead = doc.createElement('thead');
+      const headTr = doc.createElement('tr');
+      for (const h of block.headers) {
+        headTr.append(appendInline(doc.createElement('th'), h, doc));
+      }
+      thead.append(headTr);
+      table.append(thead);
+      const tbody = doc.createElement('tbody');
+      for (const row of block.rows) {
+        const tr = doc.createElement('tr');
+        for (const cell of row) {
+          tr.append(appendInline(doc.createElement('td'), cell, doc));
+        }
+        tbody.append(tr);
+      }
+      table.append(tbody);
+      wrap.append(table);
+      container.append(wrap);
     } else {
       const listEl = doc.createElement(block.kind);
       listEl.className = 'dq-md-list';

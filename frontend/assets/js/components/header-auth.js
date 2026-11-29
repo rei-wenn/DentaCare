@@ -131,7 +131,27 @@ async function showSignedIn() {
     location.href = ROUTES.home;
   });
 
+  // The portal and the staff patient record load core/theme.js; there the
+  // header carries the light / dark switch. Public pages stay light.
+  if (window.dcTheme) authBox.append(themeToggle());
+
   authBox.append(pill, out);
+}
+
+const MOON_ICON =
+  '<svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>';
+const SUN_ICON =
+  '<svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4" /></svg>';
+
+// core/theme.js handles the click (delegated) and keeps the label current.
+function themeToggle() {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'theme-toggle';
+  button.setAttribute('data-theme-toggle', '');
+  button.innerHTML = `${MOON_ICON}${SUN_ICON}<span class="theme-toggle-label"></span>`;
+  window.dcTheme.sync(button);
+  return button;
 }
 
 function link(label, href, className = 'btn btn-ghost') {

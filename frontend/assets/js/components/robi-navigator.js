@@ -620,6 +620,8 @@ export function formatScreenScan(scan, { maxChars = 1500 } = {}) {
     `Screen: ${where} page (${scan.path || '/'})${scan.title ? `, titled "${scan.title}"` : ''}`,
     scan.dialog ? `Open on top: the "${scan.dialog}" window (the visible text below is from it)` : '',
     scan.inView ? `In view now: "${scan.inView}"` : '',
+    // The cards come before the controls and the loose text, so a cut never loses a number.
+    scan.cards ? `Cards on this view, every number shown (one card per line):\n${scan.cards}` : '',
     scan.controls ? `Controls Robi can use: ${scan.controls}` : '',
     scan.headings?.length ? `Page sections: ${scan.headings.join(' · ')}` : '',
     scan.visibleText

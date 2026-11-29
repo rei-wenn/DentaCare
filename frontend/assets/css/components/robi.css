@@ -608,7 +608,7 @@
    drawn: a thin diagonal stroke in the text colour, inside the digit. */
 .dq-zero {
   position: relative;
-  display: inline-block;
+  display: inline;
 }
 
 .dq-zero::after {
@@ -2345,4 +2345,437 @@ ul.robi-stepper {
   .dq-streaming .dq-stream-body > *:last-child::after {
     animation: none;
   }
+}
+
+
+/* ---------- Inline Analytics Visualizations (Admin AI Analytics Partner) ---------- */
+.robi-charts-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  white-space: normal;
+}
+
+.robi-chart-card {
+  margin: 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--dq-surface, #ffffff);
+  border: 1px solid var(--dq-hair, rgba(19, 46, 49, 0.12));
+  box-shadow: 0 2px 8px -4px rgba(19, 46, 49, 0.1);
+}
+
+.robi-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.robi-chart-title {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--dq-ink, #132e31);
+}
+
+.robi-chart-range {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--dq-muted, #4f6a6d);
+}
+
+.robi-chart-caption {
+  margin-top: 8px;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--dq-muted, #4f6a6d);
+}
+
+/* KPI summary strip */
+.robi-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.robi-kpi-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(14, 124, 130, 0.05);
+  border: 1px solid rgba(14, 124, 130, 0.12);
+}
+
+.robi-kpi-tile--watch {
+  background: rgba(217, 119, 6, 0.07);
+  border-color: rgba(217, 119, 6, 0.22);
+}
+
+.robi-kpi-tile--good {
+  background: rgba(5, 150, 105, 0.06);
+  border-color: rgba(5, 150, 105, 0.18);
+}
+
+.robi-kpi-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--dq-muted, #4f6a6d);
+}
+
+.robi-kpi-value {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--dq-ink, #132e31);
+}
+
+.robi-kpi-delta {
+  font-size: 0.75rem;
+  color: var(--dq-muted, #4f6a6d);
+}
+
+/* Horizontal bar chart */
+.robi-bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.robi-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.robi-bar-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.75rem;
+}
+
+.robi-bar-label {
+  font-weight: 600;
+  color: var(--dq-ink, #132e31);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.robi-bar-val {
+  flex: none;
+  font-weight: 600;
+  color: var(--dq-teal-deep, #0b5d62);
+}
+
+.robi-bar-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(19, 46, 49, 0.08);
+  overflow: hidden;
+}
+
+.robi-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0e7c82, #14b8a6);
+}
+
+.robi-bar-fill--forecast {
+  background: repeating-linear-gradient(
+    -45deg,
+    #2563eb,
+    #2563eb 5px,
+    #60a5fa 5px,
+    #60a5fa 10px
+  );
+}
+
+/* Line & forecast SVG chart */
+.robi-line-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.robi-line-grid {
+  stroke: rgba(19, 46, 49, 0.1);
+  stroke-width: 1;
+}
+
+.robi-line-seg {
+  stroke: #0e7c82;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+}
+
+.robi-line-seg--forecast {
+  stroke: #2563eb;
+  stroke-dasharray: 4 3;
+}
+
+.robi-line-range {
+  stroke: rgba(37, 99, 235, 0.35);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.robi-line-dot {
+  fill: #0e7c82;
+  stroke: #ffffff;
+  stroke-width: 1.5;
+}
+
+.robi-line-dot--forecast {
+  fill: #ffffff;
+  stroke: #2563eb;
+  stroke-width: 2;
+}
+
+.robi-line-xlabel {
+  font-size: 9.5px;
+  fill: var(--dq-muted, #4f6a6d);
+}
+
+.robi-line-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.robi-line-pill {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(14, 124, 130, 0.1);
+  color: var(--dq-teal-deep, #0b5d62);
+}
+
+.robi-line-pill--forecast {
+  background: rgba(37, 99, 235, 0.1);
+  color: #1d4ed8;
+}
+
+/* Donut chart */
+.robi-donut-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.robi-donut-svg {
+  width: 84px;
+  height: 84px;
+  flex: none;
+}
+
+.robi-donut-track {
+  fill: none;
+  stroke: rgba(19, 46, 49, 0.08);
+  stroke-width: 13;
+}
+
+.robi-donut-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.robi-donut-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+}
+
+.robi-donut-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.robi-donut-name {
+  flex: 1;
+  color: var(--dq-ink, #132e31);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.robi-donut-val {
+  flex: none;
+  font-weight: 600;
+  color: var(--dq-muted, #4f6a6d);
+}
+
+/* Tables (both structured chart tables and Markdown pipe tables) */
+.robi-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 6px;
+}
+
+.robi-chart-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+  text-align: left;
+}
+
+.robi-chart-table th,
+.robi-chart-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--dq-hair, rgba(19, 46, 49, 0.1));
+}
+
+.robi-chart-table th {
+  font-weight: 700;
+  color: var(--dq-muted, #4f6a6d);
+  background: rgba(19, 46, 49, 0.03);
+}
+
+.robi-chart-table td {
+  color: var(--dq-ink, #132e31);
+}
+
+/* =====================================================================
+   Dark theme (core/theme.js sets html[data-theme="dark"] on the staff
+   dashboard, the staff patient record and the patient portal).
+   The same frosted glass at night: spruce-tinted glass under the orb's
+   blue side-light, translucent spruce surfaces, a softer top sheen. The
+   ink, muted and teal tokens follow the base dark tokens on their own;
+   these are the milky whites and the paper tints that need night values.
+   ===================================================================== */
+:root[data-theme="dark"] .dq-fab,
+:root[data-theme="dark"] .dq-panel {
+  --dq-surface: #1A3134;
+  --dq-field: #5E7B77;
+  --dq-amber-paper: #33280F;
+  --dq-amber-ink: #F2C06E;
+}
+
+:root[data-theme="dark"] .dq-panel {
+  --dq-glass: rgba(15, 31, 34, 0.8);
+  --dq-surface: rgba(38, 66, 70, 0.6);
+  --dq-canvas: rgba(38, 66, 70, 0.28);
+  --dq-mist: rgba(40, 72, 76, 0.78);
+  --dq-hair: rgba(226, 237, 235, 0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 0 0 1px rgba(var(--dq-glow), 0.28),
+    -12px 0 34px -16px rgba(var(--dq-glow), 0.45),
+    12px 0 34px -16px rgba(var(--dq-glow), 0.45),
+    0 24px 48px -12px rgba(0, 0, 0, 0.6);
+}
+
+:root[data-theme="dark"] .dq-panel.is-docked {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 0 0 1px rgba(var(--dq-glow), 0.28),
+    0 0 0 1px var(--dq-line),
+    0 0 28px -12px rgba(var(--dq-glow), 0.4);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root[data-theme="dark"] .dq-panel {
+    --dq-glass: rgba(15, 31, 34, 0.97);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-theme="dark"] .dq-panel {
+    --dq-glass: #0F1F22;
+    --dq-surface: #1A3134;
+    --dq-canvas: #132629;
+    --dq-mist: #1F393C;
+  }
+}
+
+:root[data-theme="dark"] .dq-head,
+:root[data-theme="dark"] .dq-form {
+  background: rgba(226, 237, 235, 0.03);
+}
+
+:root[data-theme="dark"] .dq-composer {
+  background: rgba(8, 20, 22, 0.55);
+}
+
+:root[data-theme="dark"] .dq-form input::placeholder {
+  color: #8DA6A2;
+}
+
+:root[data-theme="dark"] .dq-send:disabled {
+  color: #6E8985;
+}
+
+:root[data-theme="dark"] .dq-io-option[aria-checked='true'] {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 0 0 1px var(--dq-hair);
+}
+
+:root[data-theme="dark"] .dq-voice-end {
+  color: #8DBBFF;
+}
+
+:root[data-theme="dark"] .dq-voice-end:hover:not(:disabled) {
+  color: #B5D3FF;
+}
+
+:root[data-theme="dark"] .dq-voice-status[data-tone='error'] {
+  color: var(--danger);
+}
+
+:root[data-theme="dark"] .robi-stepper-badge--done {
+  background: var(--status-completed-bg);
+  color: var(--status-completed-fg);
+}
+
+:root[data-theme="dark"] .robi-stepper-badge--waiting {
+  background: var(--status-pending-bg);
+  color: var(--status-pending-fg);
+}
+
+:root[data-theme="dark"] .robi-stepper-badge--failed {
+  background: var(--status-cancelled-bg);
+  color: var(--status-cancelled-fg);
+}
+
+:root[data-theme="dark"] .robi-plan-card {
+  background: #2A2210;
+}
+
+:root[data-theme="dark"] .robi-plan-step {
+  background: var(--bg-card);
+}
+
+:root[data-theme="dark"] .robi-bar-track {
+  background: rgba(226, 237, 235, 0.1);
+}
+
+:root[data-theme="dark"] .robi-line-grid {
+  stroke: rgba(226, 237, 235, 0.1);
+}
+
+:root[data-theme="dark"] .robi-line-dot {
+  stroke: var(--bg-card);
+}
+
+:root[data-theme="dark"] .robi-line-pill--forecast {
+  color: #8DBBFF;
+}
+
+:root[data-theme="dark"] .robi-chart-table th {
+  background: rgba(226, 237, 235, 0.04);
 }

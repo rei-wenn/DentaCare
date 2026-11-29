@@ -143,6 +143,38 @@ export const ROBI_TOOLS: RobiToolDefinition[] = [
       properties: { days: { type: 'number' } },
     },
   },
+  {
+    name: 'get_inventory_usage',
+    tier: 'read',
+    targetTable: 'inventory_logs',
+    description:
+      'Analyze inventory movements, supply consumption velocity, daily burn rate, estimated days until stock-out, and reorder priorities from inventory and inventory_logs over N days (default 90). Use for "which supplies will run out soon?", consumption trends, or stock depletion forecasts.',
+    parameters: {
+      type: 'object',
+      properties: {
+        days: { type: 'number', description: 'Lookback window in days (default 90, max 365).' },
+        query: { type: 'string', description: 'Optional filter by item name or category.' },
+      },
+    },
+  },
+  {
+    name: 'get_clinic_analytics',
+    tier: 'read',
+    targetTable: 'appointments',
+    description:
+      'Run a deep, read-only, anonymized cross-module analytics query across appointments, services, dentists, patients, billing, payments, and inquiries over N days (default 180, max 365). Returns monthly series, cancellation/no-show breakdowns by day/hour/service, returning vs non-returning patient counts, payment methods, inquiry themes, and cross-module ratios.',
+    parameters: {
+      type: 'object',
+      properties: {
+        days: { type: 'number', description: 'Lookback window in days (default 180, max 365).' },
+        focus: {
+          type: 'string',
+          enum: ['overview', 'revenue', 'appointments', 'patients', 'services', 'inquiries', 'cross_module'],
+          description: 'Optional focus area; defaults to overview.',
+        },
+      },
+    },
+  },
 
   // Tier 1: Internal write tools (require admin approval)
   {
@@ -471,6 +503,149 @@ export const STAFF_PAGE_ACTION_TOOL: LlmToolSpec = {
   },
 };
 
+const VALID_CHART_TYPES = new Set(['bar', 'line', 'forecast', 'donut', 'table', 'kpi']);
+
+/** Validates and normalizes a chart specification from render_chart. Never mutates data. */
+export function validateChartSpec(args: Record<string, unknown>): Record<string, unknown> {
+  const type = String(args?.type ?? '').trim().toLowerCase();
+  if (!VALID_CHART_TYPES.has(type)) {
+    return {
+      ok: false,
+      error: `Invalid chart type "${type}". Use one of: ${Array.from(VALID_CHART_TYPES).join(', ')}.`,
+    };
+  }
+  const title = String(args?.title ?? '').trim().slice(0, 100);
+  if (!title) {
+    return { ok: false, error: 'Chart title is required.' };
+  }
+  const dateRange = String(args?.dateRange ?? '').trim().slice(0, 80);
+  const caption = String(args?.caption ?? '').trim().slice(0, 240);
+  const unit = String(args?.unit ?? '').trim().slice(0, 24);
+
+  if (type === 'table') {
+    const columns = Array.isArray(args?.columns)
+      ? args.columns.map((c) => String(c ?? '').trim().slice(0, 40)).filter(Boolean).slice(0, 6)
+      : [];
+    const rows = Array.isArray(args?.rows)
+      ? args.rows
+          .filter((r) => Array.isArray(r))
+          .slice(0, 12)
+          .map((r: unknown[]) => r.slice(0, columns.length || 6).map((cell) => String(cell ?? '').slice(0, 60)))
+      : [];
+    if (!columns.length || !rows.length) {
+      return { ok: false, error: 'Table charts require non-empty columns and rows.' };
+    }
+    return {
+      ok: true,
+      visual: { type, title, dateRange, caption, columns, rows },
+      note: 'Table queued for rendering in the admin chat bubble. Include your concise written interpretation.',
+    };
+  }
+
+  if (type === 'kpi') {
+    const items = Array.isArray(args?.items)
+      ? args.items
+          .filter((it) => it && typeof it === 'object')
+          .slice(0, 6)
+          .map((it: any) => ({
+            label: String(it.label ?? '').trim().slice(0, 48),
+            value: String(it.value ?? '').trim().slice(0, 32),
+            delta: it.delta != null ? String(it.delta).trim().slice(0, 32) : '',
+            tone: ['good', 'watch', 'info'].includes(String(it.tone)) ? String(it.tone) : 'info',
+          }))
+          .filter((it) => it.label && it.value)
+      : [];
+    if (!items.length) return { ok: false, error: 'KPI summary requires at least one item with label and value.' };
+    return {
+      ok: true,
+      visual: { type, title, dateRange, caption, items },
+      note: 'KPI summary queued for rendering in the admin chat bubble.',
+    };
+  }
+
+  // bar, line, forecast, donut
+  const data = Array.isArray(args?.data)
+    ? args.data
+        .filter((d) => d && typeof d === 'object')
+        .slice(0, 14)
+        .map((d: any) => ({
+          label: String(d.label ?? '').trim().slice(0, 40),
+          value: Number.isFinite(Number(d.value)) ? Number(d.value) : 0,
+          display: d.display != null ? String(d.display).trim().slice(0, 32) : '',
+          forecast: Boolean(d.forecast),
+          low: Number.isFinite(Number(d.low)) ? Number(d.low) : null,
+          high: Number.isFinite(Number(d.high)) ? Number(d.high) : null,
+        }))
+        .filter((d) => d.label)
+    : [];
+  if (!data.length) {
+    return { ok: false, error: `${type} chart requires a non-empty data array of { label, value }.` };
+  }
+  return {
+    ok: true,
+    visual: { type, title, dateRange, caption, unit, data },
+    note: 'Chart queued for rendering in the admin chat bubble. Include your written analysis and cite the same figures.',
+  };
+}
+
+/** Visual rendering tool: emits structured charts/tables inside the admin chat bubble. */
+export const RENDER_CHART_TOOL: LlmToolSpec = {
+  name: 'render_chart',
+  description:
+    'Render an inline analytical visualization in the admin chat bubble using actual retrieved data or clearly labeled forecast data. Types: bar (comparisons), line (trends over time), forecast (historical trend + forecast points with forecast: true and optional low/high), donut (distributions), table (detailed multi-column comparisons), kpi (key metric summary strip). Always include title, dateRange, and caption.',
+  parameters: {
+    type: 'object',
+    properties: {
+      type: { type: 'string', enum: ['bar', 'line', 'forecast', 'donut', 'table', 'kpi'] },
+      title: { type: 'string', description: 'Clear chart title.' },
+      dateRange: { type: 'string', description: 'Reporting or forecasting period label.' },
+      caption: { type: 'string', description: 'Brief explanation or method note.' },
+      unit: { type: 'string', description: 'Optional unit such as "PHP", "visits", "%", or "days".' },
+      data: {
+        type: 'array',
+        description: 'For bar, line, forecast, or donut: array of { label, value, display?, forecast?, low?, high? }.',
+        items: {
+          type: 'object',
+          properties: {
+            label: { type: 'string' },
+            value: { type: 'number' },
+            display: { type: 'string' },
+            forecast: { type: 'boolean' },
+            low: { type: 'number' },
+            high: { type: 'number' },
+          },
+          required: ['label', 'value'],
+        },
+      },
+      items: {
+        type: 'array',
+        description: 'For kpi: array of { label, value, delta?, tone? ("good"|"watch"|"info") }.',
+        items: {
+          type: 'object',
+          properties: {
+            label: { type: 'string' },
+            value: { type: 'string' },
+            delta: { type: 'string' },
+            tone: { type: 'string' },
+          },
+          required: ['label', 'value'],
+        },
+      },
+      columns: {
+        type: 'array',
+        description: 'For table: column headers.',
+        items: { type: 'string' },
+      },
+      rows: {
+        type: 'array',
+        description: 'For table: rows of string cells.',
+        items: { type: 'array', items: { type: 'string' } },
+      },
+    },
+    required: ['type', 'title'],
+  },
+};
+
 export const ROBI_TOOL_NAMES = [
   ...ROBI_TOOLS.map((t) => t.name),
   ...Object.keys(ROBI_TOOL_ALIASES),
@@ -702,6 +877,330 @@ export async function executeRobiTool({
       });
       if (error) throw new AppError('TOOL_EXECUTION_FAILED', error.message, 400);
       return { report: data };
+    }
+
+    case 'get_inventory_usage': {
+      const days = Math.min(365, Math.max(7, Number(normalizedArgs.days ?? 90) || 90));
+      const sinceIso = new Date(Date.now() - days * 86_400_000).toISOString();
+      const q = String(normalizedArgs.query ?? '').trim().toLowerCase();
+
+      const [invRes, logsRes] = await Promise.all([
+        userClient
+          .from('inventory')
+          .select('id, item_name, category, quantity, min_stock_level, unit, supplier, expiry_date')
+          .order('item_name', { ascending: true }),
+        userClient
+          .from('inventory_logs')
+          .select('id, item_id, action, change_amount, old_quantity, new_quantity, created_at')
+          .gte('created_at', sinceIso)
+          .order('created_at', { ascending: false })
+          .limit(1000),
+      ]);
+
+      if (invRes.error) throw new AppError('TOOL_EXECUTION_FAILED', invRes.error.message, 500);
+      const logsAvailable = !logsRes.error;
+      const logs: any[] = logsAvailable && Array.isArray(logsRes.data) ? logsRes.data : [];
+
+      const usageByItem = new Map<string, { consumed: number; restocked: number; events: number }>();
+      for (const l of logs) {
+        const cur = usageByItem.get(l.item_id) ?? { consumed: 0, restocked: 0, events: 0 };
+        const amt = Number(l.change_amount ?? 0);
+        if (amt < 0 || String(l.action ?? '').toLowerCase().includes('out')) {
+          cur.consumed += Math.abs(amt);
+        } else if (amt > 0) {
+          cur.restocked += amt;
+        }
+        cur.events += 1;
+        usageByItem.set(l.item_id, cur);
+      }
+
+      const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+      const items = (invRes.data ?? [])
+        .filter(
+          (i: any) =>
+            !q ||
+            String(i.item_name ?? '').toLowerCase().includes(q) ||
+            String(i.category ?? '').toLowerCase().includes(q)
+        )
+        .map((i: any) => {
+          const u = usageByItem.get(i.id) ?? { consumed: 0, restocked: 0, events: 0 };
+          const qty = Number(i.quantity ?? 0);
+          const min = Number(i.min_stock_level ?? 0);
+          const dailyBurn = u.consumed > 0 ? Number((u.consumed / days).toFixed(3)) : 0;
+          const estDaysLeft = dailyBurn > 0 ? Math.round(qty / dailyBurn) : null;
+          const status =
+            qty <= 0 ? 'out_of_stock' : min > 0 && qty <= min ? 'low_stock' : 'in_stock';
+          const expired = Boolean(i.expiry_date && i.expiry_date <= todayIso);
+          return {
+            item_name: i.item_name,
+            category: i.category ?? '',
+            unit: i.unit ?? 'pcs',
+            quantity: qty,
+            min_stock_level: min,
+            status,
+            expired,
+            expiry_date: i.expiry_date ?? null,
+            consumed_in_period: u.consumed,
+            restocked_in_period: u.restocked,
+            movement_events: u.events,
+            daily_burn_rate: dailyBurn,
+            estimated_days_until_stockout: estDaysLeft,
+          };
+        })
+        .sort((a: any, b: any) => {
+          const aScore = a.quantity <= 0 ? -1 : (a.estimated_days_until_stockout ?? 9999);
+          const bScore = b.quantity <= 0 ? -1 : (b.estimated_days_until_stockout ?? 9999);
+          return aScore - bScore || a.quantity - b.quantity;
+        });
+
+      const atRiskSoon = items.filter(
+        (i: any) =>
+          i.status !== 'in_stock' ||
+          (i.estimated_days_until_stockout != null && i.estimated_days_until_stockout <= 30)
+      );
+
+      return {
+        period_days: days,
+        logs_available: logsAvailable,
+        total_movement_events: logs.length,
+        total_items: items.length,
+        at_risk_count: atRiskSoon.length,
+        at_risk_items: atRiskSoon.slice(0, 15),
+        top_consumed: [...items]
+          .filter((i: any) => i.consumed_in_period > 0)
+          .sort((a: any, b: any) => b.consumed_in_period - a.consumed_in_period)
+          .slice(0, 10),
+        data_reliability: logsAvailable
+          ? logs.length > 0
+            ? `Based on ${logs.length} stock movement log(s) over the last ${days} days.`
+            : `No stock movement logs were recorded in the last ${days} days; depletion estimates fall back to current quantity vs minimum threshold.`
+          : 'Stock movement history could not be read; showing current stock levels vs minimum thresholds only.',
+      };
+    }
+
+    case 'get_clinic_analytics': {
+      const days = Math.min(365, Math.max(14, Number(normalizedArgs.days ?? 180) || 180));
+      const focus = String(normalizedArgs.focus ?? 'overview');
+      const sinceIso = new Date(Date.now() - days * 86_400_000).toISOString();
+      const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+
+      const [apptsRes, billsRes, paymentsRes, patientsRes, inqRes] = await Promise.all([
+        userClient
+          .from('appointments')
+          .select(
+            'id, patient_id, starts_at, created_at, status, type, service:services(name, price), dentist:dentists!appointments_dentist_id_fkey(full_name)'
+          )
+          .gte('starts_at', sinceIso)
+          .order('starts_at', { ascending: true })
+          .limit(1000),
+        userClient
+          .from('billing')
+          .select('id, appointment_id, total_amount, amount_paid, balance, status, created_at')
+          .gte('created_at', sinceIso)
+          .limit(1000),
+        userClient
+          .from('payments')
+          .select('id, billing_id, amount, payment_method, created_at')
+          .gte('created_at', sinceIso)
+          .limit(1000),
+        userClient
+          .from('profiles')
+          .select('id, age, created_at')
+          .eq('role', 'patient')
+          .limit(1000),
+        userClient
+          .from('inquiries')
+          .select('id, status, subject, message, created_at')
+          .gte('created_at', sinceIso)
+          .limit(500),
+      ]);
+
+      const appts: any[] = !apptsRes.error && Array.isArray(apptsRes.data) ? apptsRes.data : [];
+      const bills: any[] = !billsRes.error && Array.isArray(billsRes.data) ? billsRes.data : [];
+      const payments: any[] = !paymentsRes.error && Array.isArray(paymentsRes.data) ? paymentsRes.data : [];
+      const patients: any[] = !patientsRes.error && Array.isArray(patientsRes.data) ? patientsRes.data : [];
+      const inquiries: any[] = !inqRes.error && Array.isArray(inqRes.data) ? inqRes.data : [];
+
+      const toManilaDate = (v: unknown) => {
+        const d = new Date(String(v ?? ''));
+        return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+      };
+      const toManilaHour = (v: unknown) => {
+        const d = new Date(String(v ?? ''));
+        return Number.isNaN(d.getTime())
+          ? null
+          : Number(d.toLocaleString('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', hour12: false })) % 24;
+      };
+      const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+      // Appointments & cross-module breakdowns (anonymized — no patient PII)
+      const statusCounts: Record<string, number> = { completed: 0, confirmed: 0, pending: 0, cancelled: 0, no_show: 0 };
+      const monthlyVisits = new Map<string, { visits: number; completed: number; cancelled: number; no_show: number }>();
+      const byService = new Map<string, { requests: number; completed: number; cancelled: number; no_show: number; est_value: number }>();
+      const byWeekday = new Map<string, { total: number; cancelled: number; no_show: number }>();
+      const byHour = new Map<number, { total: number; cancelled: number; no_show: number }>();
+      const patientCompletedCounts = new Map<string, number>();
+      let unclosedPast = 0;
+
+      for (const a of appts) {
+        const st = String(a.status ?? 'pending').toLowerCase();
+        statusCounts[st] = (statusCounts[st] ?? 0) + 1;
+        const iso = toManilaDate(a.starts_at);
+        const mk = iso.slice(0, 7);
+        if (mk) {
+          const m = monthlyVisits.get(mk) ?? { visits: 0, completed: 0, cancelled: 0, no_show: 0 };
+          if (st !== 'cancelled') m.visits += 1;
+          if (st === 'completed') m.completed += 1;
+          if (st === 'cancelled') m.cancelled += 1;
+          if (st === 'no_show') m.no_show += 1;
+          monthlyVisits.set(mk, m);
+        }
+        const svcName = String(a.service?.name ?? 'Dental Visit');
+        const svcPrice = Number(a.service?.price ?? 0);
+        const sv = byService.get(svcName) ?? { requests: 0, completed: 0, cancelled: 0, no_show: 0, est_value: 0 };
+        if (st !== 'cancelled') {
+          sv.requests += 1;
+          sv.est_value += svcPrice;
+        }
+        if (st === 'completed') sv.completed += 1;
+        if (st === 'cancelled') sv.cancelled += 1;
+        if (st === 'no_show') sv.no_show += 1;
+        byService.set(svcName, sv);
+
+        if (iso) {
+          const wd = DAY_NAMES[new Date(`${iso}T12:00:00Z`).getUTCDay()];
+          const wdRow = byWeekday.get(wd) ?? { total: 0, cancelled: 0, no_show: 0 };
+          wdRow.total += 1;
+          if (st === 'cancelled') wdRow.cancelled += 1;
+          if (st === 'no_show') wdRow.no_show += 1;
+          byWeekday.set(wd, wdRow);
+          if (iso < todayIso && (st === 'pending' || st === 'confirmed')) unclosedPast += 1;
+        }
+
+        const hr = toManilaHour(a.starts_at);
+        if (hr != null) {
+          const hRow = byHour.get(hr) ?? { total: 0, cancelled: 0, no_show: 0 };
+          hRow.total += 1;
+          if (st === 'cancelled') hRow.cancelled += 1;
+          if (st === 'no_show') hRow.no_show += 1;
+          byHour.set(hr, hRow);
+        }
+
+        if (a.patient_id && st === 'completed') {
+          patientCompletedCounts.set(a.patient_id, (patientCompletedCounts.get(a.patient_id) ?? 0) + 1);
+        }
+      }
+
+      // Financial summary
+      const cancelledBillIds = new Set(bills.filter((b) => String(b.status).toLowerCase() === 'cancelled').map((b) => b.id));
+      const liveBills = bills.filter((b) => String(b.status).toLowerCase() !== 'cancelled');
+      const livePayments = payments.filter((p) => Number(p.amount ?? 0) > 0 && !cancelledBillIds.has(p.billing_id));
+      const grossBilled = liveBills.reduce((s, b) => s + Number(b.total_amount ?? 0), 0);
+      const collected = livePayments.reduce((s, p) => s + Number(p.amount ?? 0), 0);
+      const openBills = liveBills.filter((b) => ['unpaid', 'partial'].includes(String(b.status).toLowerCase()));
+      const outstanding = openBills.reduce((s, b) => s + Math.max(0, Number(b.balance ?? 0)), 0);
+
+      const monthlyRevenue = new Map<string, number>();
+      const paymentMethods = new Map<string, number>();
+      for (const p of livePayments) {
+        const mk = toManilaDate(p.created_at).slice(0, 7);
+        if (mk) monthlyRevenue.set(mk, (monthlyRevenue.get(mk) ?? 0) + Number(p.amount ?? 0));
+        const method = String(p.payment_method ?? 'Other');
+        paymentMethods.set(method, (paymentMethods.get(method) ?? 0) + Number(p.amount ?? 0));
+      }
+
+      // Patient retention (anonymized)
+      const treatedPatients = patientCompletedCounts.size;
+      const returningPatients = [...patientCompletedCounts.values()].filter((c) => c >= 2).length;
+      const oneTimePatients = treatedPatients - returningPatients;
+
+      // Cross-module: completed appointments vs billing
+      const billedApptIds = new Set(liveBills.map((b) => b.appointment_id).filter(Boolean));
+      const completedAppts = appts.filter((a) => String(a.status).toLowerCase() === 'completed');
+      const completedWithoutBill = completedAppts.filter((a) => !billedApptIds.has(a.id)).length;
+
+      // Inquiry themes (keyword grouping, anonymized)
+      const themeRules: Array<[string, RegExp]> = [
+        ['Pricing & Fees', /\b(price|cost|how much|fee|rate|payment|installment|promo)\b/i],
+        ['Scheduling & Hours', /\b(book|schedule|slot|available|open|hours|appointment|resched)\b/i],
+        ['Braces & Orthodontics', /\b(braces|ortho|retainer|aligner|adjustment)\b/i],
+        ['Cleaning & Check-up', /\b(clean|prophylaxis|check-?up|consult)\b/i],
+        ['Pain & Emergency', /\b(pain|ache|toothache|swollen|emergency|extract|wisdom)\b/i],
+      ];
+      const themeCounts: Record<string, number> = {};
+      for (const iq of inquiries) {
+        const txt = `${iq.subject ?? ''} ${iq.message ?? ''}`;
+        for (const [label, re] of themeRules) {
+          if (re.test(txt)) themeCounts[label] = (themeCounts[label] ?? 0) + 1;
+        }
+      }
+
+      const monthKeys = [...new Set([...monthlyVisits.keys(), ...monthlyRevenue.keys()])].sort();
+
+      return {
+        focus,
+        period_days: days,
+        as_of: todayIso,
+        timezone: 'Asia/Manila',
+        appointments: {
+          total_bookings: appts.length,
+          status_counts: statusCounts,
+          completion_rate_pct: appts.length ? Math.round((statusCounts.completed / appts.length) * 100) : 0,
+          cancellation_rate_pct: appts.length ? Math.round((statusCounts.cancelled / appts.length) * 100) : 0,
+          no_show_rate_pct:
+            statusCounts.completed + statusCounts.no_show
+              ? Math.round((statusCounts.no_show / (statusCounts.completed + statusCounts.no_show)) * 100)
+              : 0,
+          unclosed_past_appointments: unclosedPast,
+          by_weekday: [...byWeekday.entries()].map(([day, v]) => ({ day, ...v })),
+          by_hour: [...byHour.entries()]
+            .sort((a, b) => a[0] - b[0])
+            .map(([hour, v]) => ({ hour: `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`, ...v })),
+        },
+        services: [...byService.entries()]
+          .map(([name, v]) => ({ name, ...v }))
+          .sort((a, b) => b.requests - a.requests || b.est_value - a.est_value),
+        financials: {
+          gross_billed: grossBilled,
+          collected_revenue: collected,
+          collection_rate_pct: grossBilled > 0 ? Math.round((collected / grossBilled) * 100) : 0,
+          open_bills_count: openBills.length,
+          outstanding_balance: outstanding,
+          collected_per_completed_visit: statusCounts.completed ? Math.round(collected / statusCounts.completed) : 0,
+          payment_methods: [...paymentMethods.entries()]
+            .map(([method, amount]) => ({ method, amount }))
+            .sort((a, b) => b.amount - a.amount),
+        },
+        patients: {
+          total_registered: patients.length,
+          treated_in_period: treatedPatients,
+          returning_patients: returningPatients,
+          non_returning_one_time_patients: oneTimePatients,
+          returning_rate_pct: treatedPatients ? Math.round((returningPatients / treatedPatients) * 100) : 0,
+        },
+        inquiries: {
+          total_in_period: inquiries.length,
+          unread: inquiries.filter((q) => String(q.status).toLowerCase() === 'new').length,
+          replied: inquiries.filter((q) => String(q.status).toLowerCase() === 'replied').length,
+          common_themes: themeCounts,
+        },
+        cross_module: {
+          monthly_series: monthKeys.map((month) => ({
+            month,
+            visits: monthlyVisits.get(month)?.visits ?? 0,
+            completed: monthlyVisits.get(month)?.completed ?? 0,
+            cancelled: monthlyVisits.get(month)?.cancelled ?? 0,
+            no_show: monthlyVisits.get(month)?.no_show ?? 0,
+            collected_revenue: monthlyRevenue.get(month) ?? 0,
+          })),
+          completed_appointments_without_linked_bill: completedWithoutBill,
+        },
+        data_reliability: {
+          appointments_capped: appts.length >= 1000,
+          unclosed_past_appointments: unclosedPast,
+          note: 'Aggregated and anonymized for analytics; all timestamps normalized to Asia/Manila.',
+        },
+      };
     }
 
     case 'adjust_inventory': {

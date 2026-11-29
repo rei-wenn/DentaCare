@@ -95,6 +95,7 @@ export const adminStore = {
   bills: [],
   payments: [],
   stock: [],
+  inventoryLogs: [],
   inquiries: [],
   dentists: [],
   services: [],
@@ -190,6 +191,7 @@ async function fetchAdminStore() {
     servicesRes,
     reportsRes,
     outboxRes,
+    invLogsRes,
   ] = await Promise.all([
     supabase.rpc('admin_dashboard_stats').then((r) => r, (e) => ({ error: e })),
     supabase.rpc('admin_today_schedule').then((r) => r, (e) => ({ error: e })),
@@ -228,6 +230,12 @@ async function fetchAdminStore() {
       .order('created_at', { ascending: false })
       .limit(300)
       .then((r) => r, (e) => ({ error: e })),
+    supabase
+      .from('inventory_logs')
+      .select('id, item_id, action, change_amount, old_quantity, new_quantity, created_at')
+      .order('created_at', { ascending: false })
+      .limit(500)
+      .then((r) => r, (e) => ({ error: e })),
   ]);
 
   // Raw response for the Appointments tab, so a failing query can't hide as an empty table.
@@ -256,6 +264,7 @@ async function fetchAdminStore() {
   adminStore.services = !servicesRes.error && servicesRes.data ? servicesRes.data : [];
   adminStore.reports = !reportsRes.error ? reportsRes.data : null;
   adminStore.payments = !paymentsRes.error && Array.isArray(paymentsRes.data) ? paymentsRes.data : [];
+  adminStore.inventoryLogs = !invLogsRes.error && Array.isArray(invLogsRes.data) ? invLogsRes.data : [];
 
   const outboxByAppt = new Map();
   if (!outboxRes.error && Array.isArray(outboxRes.data)) {
@@ -1597,7 +1606,6 @@ function wireControls() {
   document.querySelectorAll('.admin-shell .range-tabs').forEach((group) =>
     initGooeyPill(group, { item: 'button', active: '[aria-pressed="true"]', attr: 'aria-pressed' })
   );
-  $('deskNewBtn')?.addEventListener('click', () => openRegisterWalkinDrawer());
   $('deskSearchBtn')?.addEventListener('click', () => {
     goToView('appointments');
     $('apptSearch')?.focus();

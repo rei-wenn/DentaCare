@@ -37,6 +37,7 @@ export const ASSISTANT_CHANNELS: readonly AssistantChannel[] = ['text', 'voice']
 /** Spoken transcripts are shorter than typed messages; long ones are usually mis-hears. */
 export const MAX_VOICE_TRANSCRIPT_CHARS = 500;
 export const MAX_SPEECH_CHARS = 600;
+export const MAX_ADMIN_SPEECH_CHARS = 900;
 
 /** Missing means text. Anything other than 'text' or 'voice' is refused. */
 export function resolveChannel(body: Record<string, unknown> | null | undefined): AssistantChannel {
@@ -58,8 +59,9 @@ Voice mode: the patient is speaking to you and will HEAR your reply read aloud.
 - Transcripts may contain mis-heard words. If a request is unclear, ask one short clarifying question.`,
   staff: `
 
-Voice mode: the staff member is speaking and will HEAR your summary read aloud.
-- Crisp, brisk and composed, like a refined British AI butler giving a status briefing, but natural and human, with contractions: lead with the answer, at most two short sentences (about 30 words). A dry, understated touch is fine; never chatty or stiff, and never "sir" or "ma'am".
+Voice mode: the staff member is speaking and will HEAR your reply read aloud, even if the chat window is closed.
+- Crisp, brisk and composed, like a refined British AI butler giving a status briefing, natural and human, with contractions. Never chatty or stiff, and never "sir" or "ma'am".
+- For quick lookups or confirmations, keep it to one or two short sentences (about 30 words). For analytical, diagnostic, forecast, or recommendation questions ("why...", "what factors...", "analyze...", "forecast..."), give a complete spoken explanation in 3 to 5 clear sentences: lead with the direct answer, explain the key numbers or contributing factors, and give the top recommendation. Never cut yourself off with "the rest is in the chat".
 - Plain sentences only: no markdown, lists, IDs, tables or URLs. Numbers stay as digits, never words: "12,000 pesos" (not "twelve thousand pesos", no ₱ sign).
 - Changes go through the plan: say in one short sentence exactly what you prepared, then ask "Shall I go ahead?". The app runs it when they say yes; never say a change is done before then.`,
 };
@@ -159,7 +161,8 @@ export function buildSpeech(
   payload: Record<string, unknown>,
   role: AssistantRole
 ): string {
-  const base = toSpeechText(payload.reply ?? '');
+  const limit = role === 'admin' ? MAX_ADMIN_SPEECH_CHARS : MAX_SPEECH_CHARS;
+  const base = toSpeechText(payload.reply ?? '', limit);
   const run = payload.run as { status?: string } | undefined;
   if (role === 'admin' && run?.status === 'awaiting_approval') {
     // Staff answer out loud: the question is asked unless the reply already asks it.

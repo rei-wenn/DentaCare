@@ -24,7 +24,10 @@ export function securityHeaders(req, res, next) {
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'SAMEORIGIN',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Permissions-Policy': 'geolocation=(), payment=()',
+    // geolocation=(self): the contact page's "Locate me" button needs it.
+    // An empty list "()" would block it before the browser even asks.
+    // Never add microphone=() here: Robi's voice and wake word use the mic.
+    'Permissions-Policy': 'geolocation=(self), payment=()',
   });
   next();
 }

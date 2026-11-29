@@ -3,7 +3,8 @@
 // (`event: status`, `event: delta`, `event: message`, `event: done`), firing
 // live callbacks as Gemini streams tokens and executes clinic tools.
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../core/config.js';
-import { getSession } from '../core/auth.js';
+import { getSession, renewSession } from '../core/auth.js';
+import { SESSION_EXPIRED } from './robi-errors.js';
 
 const FUNCTION_URL = `${SUPABASE_URL}/functions/v1/robi`;
 const TIMEOUT_MS = 35000;
@@ -100,20 +101,63 @@ async function consumeSseStream(res, { onDelta, onStatus }) {
  *   { ok: true, data }                    success payload (includes role & persona)
  *   { ok: false, status, error }          the server refused (error.code, error.message)
  *   { ok: false, status: 0, error: null } network failure or timeout
+ * A sign-in the server turns down is renewed and the call made once more, so
+ * the person never sees it; when it can't be renewed (the sign-in has ended),
+ * the refusal is `error.code === SESSION_EXPIRED` and the device is signed out.
  */
 export async function callRobi(
   payload = {},
-  { path = '', roleHint = null, onDelta = null, onStatus = null } = {}
+  { path = '', roleHint = null, onDelta = null, onStatus = null, asGuest = false } = {}
 ) {
+  // `asGuest`: the front desk for a signed-in admin on the public website.
+  // Sent without their sign-in, the server answers as it would any visitor
+  // (public clinic tools only), so no clinic records reach those pages.
+  const session = asGuest ? null : await getSession().catch(() => null);
+  const token = session?.access_token || null;
+  let streamed = false;
+  const options = {
+    path,
+    roleHint,
+    onStatus,
+    onDelta: onDelta
+      ? (chunk) => {
+          streamed = true;
+          onDelta(chunk);
+        }
+      : null,
+  };
+  const res = await requestRobi(payload, token, options);
+  if (!token || streamed || !signInTurnedDown(res)) return res;
+
+  // The stored sign-in was turned down: renew it and ask once more.
+  let renewed;
+  try {
+    renewed = await renewSession(token);
+  } catch {
+    return { ok: false, status: 0, error: null };
+  }
+  if (!renewed?.access_token) {
+    return { ok: false, status: 401, error: { code: SESSION_EXPIRED, message: 'The sign-in has ended.' } };
+  }
+  return requestRobi(payload, renewed.access_token, options);
+}
+
+/** The server said the sign-in token was no good (not "please sign in" for a visitor). */
+function signInTurnedDown(res) {
+  if (res?.ok || res?.status !== 401) return false;
+  const code = res.error?.code;
+  return !code || code === 'UNAUTHORIZED';
+}
+
+async function requestRobi(payload, token, { path, roleHint, onDelta, onStatus }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const session = await getSession().catch(() => null);
     const headers = {
       'Content-Type': 'application/json',
       Accept: 'text/event-stream, application/json',
       apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${session?.access_token || SUPABASE_ANON_KEY}`,
+      Authorization: `Bearer ${token || SUPABASE_ANON_KEY}`,
       'x-session-token': getGuestSessionToken(),
     };
     const isVoiceBinaryRoute = path === '/transcribe' || path === '/speak';

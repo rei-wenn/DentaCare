@@ -35,6 +35,7 @@ import {
   ROBI_TOOL_NAMES,
   MAX_TOOL_STEPS,
   OPEN_DASHBOARD_VIEW_TOOL,
+  RENDER_CHART_TOOL,
   STAFF_PAGE_ACTION_TOOL,
   STAFF_VIEW_LABELS,
   buildStepPreviewDiff,
@@ -42,6 +43,7 @@ import {
   getToolDefinition,
   getToolRiskTier,
   staffPageAction,
+  validateChartSpec,
   type RiskTier,
 } from './tools.ts';
 
@@ -307,6 +309,7 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
       withAnswer: false,
       pageAction: null,
     };
+    const visuals: Record<string, unknown>[] = [];
     if (explicitSteps && explicitSteps.length > 0) {
       assertStepLimit(explicitSteps.length);
       for (const spec of explicitSteps) await recordStep(spec);
@@ -331,7 +334,7 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
           ...normalizeConversationHistory(body?.history),
           { role: 'user' as const, content: goal },
         ].slice(-MAX_HISTORY_TURNS),
-        tools: [...ROBI_TOOLS, OPEN_DASHBOARD_VIEW_TOOL, STAFF_PAGE_ACTION_TOOL],
+        tools: [...ROBI_TOOLS, OPEN_DASHBOARD_VIEW_TOOL, STAFF_PAGE_ACTION_TOOL, RENDER_CHART_TOOL],
         parallelTools: true,
         onDelta: ctx.channel === 'voice' ? undefined : ctx.onStreamDelta,
         onToolStart: (names) => ctx.onStreamStatus?.(describeToolActivity(names)),
@@ -343,6 +346,16 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
             (r) => (r.name === OPEN_DASHBOARD_VIEW_TOOL.name || r.name === STAFF_PAGE_ACTION_TOOL.name) && (r.result as any)?.ok
           ),
         executeTool: async (call) => {
+          if (call.name === RENDER_CHART_TOOL.name) {
+            if (visuals.length >= 3) {
+              return { result: { ok: false, error: 'Maximum of 3 charts per reply reached. Proceed with your written analysis.' } };
+            }
+            const checked = validateChartSpec(call.args ?? {});
+            if (checked.ok && checked.visual) {
+              visuals.push(checked.visual as Record<string, unknown>);
+            }
+            return { result: checked };
+          }
           if (call.name === STAFF_PAGE_ACTION_TOOL.name) {
             // Screen only, like a view switch: never a plan step or an audit entry.
             const checked = staffPageAction(call.args ?? {});
@@ -399,7 +412,7 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
         owner: conversationOwner,
         userMessage: goal,
         assistantReply: reply,
-        richCards: [],
+        richCards: visuals.length ? visuals.map((v) => ({ type: 'chart', visual: v })) : [],
         channel: ctx.channel,
       });
       const suggestions = navigation || pageAction ? [] : buildFollowUpSuggestions({ role: 'admin', message: goal, toolNames: [] });
@@ -410,6 +423,7 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
           reply,
           suggestions,
           rateRemaining: rate.remaining,
+          ...(visuals.length ? { visuals } : {}),
           ...(navigation ? { navigation } : {}),
           ...(pageAction ? { pageAction } : {}),
         },
@@ -436,7 +450,10 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
       owner: conversationOwner,
       userMessage: runDraft.goal,
       assistantReply: reply,
-      richCards: [{ type: 'agent_run', runId: persistedRun.id, status: persistedRun.status }],
+      richCards: [
+        { type: 'agent_run', runId: persistedRun.id, status: persistedRun.status },
+        ...visuals.map((v) => ({ type: 'chart', visual: v })),
+      ],
       channel: ctx.channel,
     });
     const suggestions = buildFollowUpSuggestions({
@@ -453,6 +470,7 @@ export async function handleAdminRequest(ctx: AssistantContext): Promise<Assista
         run: persistedRun,
         suggestions,
         rateRemaining: rate.remaining,
+        ...(visuals.length ? { visuals } : {}),
         ...(navigation ? { navigation } : {}),
         ...(pageAction ? { pageAction } : {}),
       },

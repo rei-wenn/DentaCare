@@ -64,6 +64,8 @@ export function patientScopeRefusal(question, { role = 'guest' } = {}) {
   const q = String(question || '').trim().toLowerCase();
   if (!q) return null;
   if (STAFF_ONLY_RE.test(q) && !ASK_FOR_A_PERSON_RE.test(q)) {
+    // A signed-in admin browsing the website: the staff copilot is one tap away.
+    if (role === 'admin') return staffWorkOnDashboard();
     return {
       reply:
         "Sorry, I can't help with that. The admin dashboard and clinic management are for DentaCare staff only, and they have their own assistant. I'm the patient front desk assistant: I can help with our treatments and fees, dentists, clinic hours, booking a visit, and your own appointments and bills." +
@@ -87,6 +89,24 @@ export function patientScopeRefusal(question, { role = 'guest' } = {}) {
     };
   }
   return null;
+}
+
+/**
+ * An admin viewing the public website gets the same front desk as any visitor,
+ * and clinic records stay on the dashboard. Staff work asked for here is
+ * pointed there, where Robi is their staff copilot.
+ */
+export function staffWorkOnDashboard({ personal = false } = {}) {
+  return {
+    reply: personal
+      ? "You're signed in with a staff account, which has no patient visits or bills of its own. To look up a patient's, open the dashboard: there I'm your staff copilot with the clinic's live records."
+      : "That's staff work, so it's done on the dashboard, where I'm your staff copilot with the clinic's live numbers. Here on the website I'm the front desk, the same as your patients see, so I don't open clinic records on these pages.",
+    richCards: [{ type: 'cta', label: 'Open the dashboard', href: ROUTES.admin }],
+    suggestions: [
+      { label: 'Browse treatments & fees', prompt: 'What services do you offer?' },
+      { label: 'Meet our dentists', prompt: 'Who are your dentists?' },
+    ],
+  };
 }
 
 /**
@@ -565,6 +585,8 @@ function instantPatientAnswer(raw, clinicData, { role = 'guest', history = [], n
 
   // 3. Escalate anything personal (for signed-in patients), live-slot based, advisory, or multi-turn
   if (PERSONAL_PATIENT_RE.test(q)) {
+    // A staff account has no visits or bills of its own: a patient's are looked up on the dashboard.
+    if (role === 'admin' && /\b(my|mine|do i|i owe)\b/.test(q)) return staffWorkOnDashboard({ personal: true });
     if (role === 'guest' && /\b(my|mine|do i|i owe)\b/.test(q)) {
       return {
         reply:
@@ -801,6 +823,60 @@ function findScheduleClashes(appts = []) {
   return clashes;
 }
 
+// "How many walk-ins today?", "any walk ins waiting?" (speech often drops the hyphen).
+const WALK_IN_RE = /\bwalk[- ]?ins?\b/;
+// Asking to add one ("register a walk-in for Ana") is a write, not a question.
+const WALK_IN_WRITE_RE = /\b(add|register|book|create|queue|enter|put|record|sign up|check in)\b/;
+
+/** A question about today's walk-ins (not a request to add one, not another day). */
+export function isWalkInQuestion(text) {
+  const q = String(text || '').toLowerCase();
+  return WALK_IN_RE.test(q) && !WALK_IN_WRITE_RE.test(q) && !STAFF_OTHER_DATE_RE.test(q);
+}
+
+/**
+ * Today's walk-ins from the dashboard store. The count matches the
+ * dashboard's Walk-ins card (every walk-in today, whatever its status).
+ */
+export function walkInsTodayReply(store) {
+  const todayIso = todayInManila();
+  const appts = Array.isArray(store?.appts) ? store.appts : [];
+  const list = appts
+    .filter((a) => a.type === 'walk-in' && a.date === todayIso)
+    .sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)));
+  const fromStats = store?.stats?.walk_ins_today;
+  const count = fromStats != null && Number.isFinite(Number(fromStats)) ? Number(fromStats) : list.length;
+  const waiting = list.filter((a) => a.status === 'pending' || a.status === 'confirmed');
+  const suggestions = [
+    { label: 'Today’s schedule', prompt: 'What is on today’s schedule?' },
+    { label: 'Morning briefing', prompt: 'Morning Front-Desk Briefing' },
+  ];
+
+  if (!count) {
+    return {
+      mood: 'idle',
+      text: 'No walk-ins today yet.',
+      nav: 'overview',
+      stepperSteps: [{ label: 'Checked today’s walk-ins (0)', status: 'done' }],
+      proposedSteps: [],
+      suggestions,
+    };
+  }
+  const lines = list
+    .slice(0, 6)
+    .map((a) => `• ${a.time || fmtTime(a.starts_at)} — **${a.name || 'Walk-in'}** (${a.service || 'Visit'}) · ${String(a.status || '').replace(/_/g, ' ')}`)
+    .join('\n');
+  const waitingPart = waiting.length ? `, **${waiting.length}** still waiting` : ', none waiting';
+  return {
+    mood: waiting.length ? 'alert' : 'idle',
+    text: `**${count}** walk-in${count === 1 ? '' : 's'} today${waitingPart}.${lines ? `\n${lines}` : ''}`,
+    nav: 'overview',
+    stepperSteps: [{ label: `Counted ${count} walk-in(s) today`, status: 'done' }],
+    proposedSteps: [],
+    suggestions,
+  };
+}
+
 /**
  * Answers a staff operational playbook or single-intent dashboard lookup
  * straight from the live `adminStore` already loaded on the page (< 20 ms).
@@ -855,6 +931,9 @@ export function tryInstantStaffReply(prompt, store, { history = [] } = {}) {
     'inquiry triage',
     'eod bills & revenue',
   ]).has(q);
+
+  // "How many walk-ins today?" is a count the dashboard already has.
+  if (isWalkInQuestion(q) && !isMultiPartOrConversational(raw, hasHistory)) return walkInsTodayReply(store);
 
   if (!exactPlaybook) {
     if (STAFF_CUSTOM_WRITE_RE.test(q) || STAFF_OTHER_DATE_RE.test(q)) return null;
@@ -1217,16 +1296,19 @@ export function buildPatientPageContext(clinicData, screen = '') {
  * Compact live dashboard snapshot sent to Gemini when a staff prompt needs
  * complex reasoning, after the scan of the view on screen when given.
  */
-export function buildStaffPageContext(store, screen = '') {
+export function buildStaffPageContext(store, screen = '', { analysis = '', analysisFirst = false } = {}) {
   const snapshot = buildStaffStoreSnapshot(store);
   // The scan of the whole view (with the controls Robi can use) first; the live numbers fill the rest.
   const scan = screen ? String(screen).slice(0, STAFF_SCAN_CHARS) : '';
-  return [scan, snapshot].filter(Boolean).join('\n').slice(0, STAFF_CONTEXT_CHARS);
+  // `analysis`: the clinic analytics digest (robi-analytics.js). It leads for an
+  // analysis question, so it is never the part a size limit cuts.
+  const parts = analysisFirst ? [analysis, snapshot, scan] : [scan, snapshot, analysis];
+  return parts.filter(Boolean).join('\n').slice(0, STAFF_CONTEXT_CHARS);
 }
 
-/** The staff page context: the whole view's scan, then the dashboard numbers (the server keeps up to 7,200). */
+/** The staff page context: the whole view's scan, the dashboard numbers and the analysis (the server keeps up to 11,000). */
 const STAFF_SCAN_CHARS = 6000;
-const STAFF_CONTEXT_CHARS = 7000;
+const STAFF_CONTEXT_CHARS = 10800;
 
 function buildStaffStoreSnapshot(store) {
   if (!store || (!store.loadedAt && !Array.isArray(store.appts))) return '';

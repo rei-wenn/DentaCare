@@ -212,6 +212,50 @@ test('instant staff answers: playbooks and dashboard queries answer locally with
   assert.match(buildPatientPageContext(WEBSITE_CLINIC_DATA), /Dr\. Bianca A\. Montalbo/);
 });
 
+test('instant staff answers: "how many walk-ins today" gives the walk-in count, not the full briefing', async () => {
+  const { todayInManila } = await import('../frontend/assets/js/core/format.js');
+  const today = todayInManila();
+  const walkIn = (id, name, status, hour) => ({
+    id,
+    type: 'walk-in',
+    date: today,
+    starts_at: `${today}T0${hour}:00:00+08:00`,
+    time: `${hour}:00 AM`,
+    name,
+    service: 'Check-up and Cleaning',
+    status,
+  });
+  const store = {
+    ...ADMIN_DASHBOARD_STORE,
+    stats: { revenue_today: 0 },
+    appts: [
+      ...ADMIN_DASHBOARD_STORE.appts,
+      walkIn('w-1', 'Lito Ramos', 'completed', 8),
+      walkIn('w-2', 'Mia Santos', 'pending', 9),
+      { ...walkIn('w-old', 'Old Walk-in', 'completed', 9), date: '2020-01-01' },
+    ],
+  };
+
+  for (const ask of ['How many walk-ins today?', 'how many walk ins today', 'Any walk-ins waiting?']) {
+    const reply = tryInstantStaffReply(ask, store);
+    assert.ok(reply, `"${ask}" answered from the dashboard`);
+    assert.match(reply.text, /\*\*2\*\* walk-ins today, \*\*1\*\* still waiting/);
+    assert.match(reply.text, /Mia Santos/);
+    assert.doesNotMatch(reply.text, /Old Walk-in|briefing|Pending confirmations|Unpaid/i);
+  }
+
+  // Same count as the dashboard card when the stats RPC answered.
+  const fromStats = tryInstantStaffReply('How many walk-ins today?', { ...store, stats: { walk_ins_today: 3 } });
+  assert.match(fromStats.text, /\*\*3\*\* walk-ins today/);
+
+  const none = tryInstantStaffReply('How many walk-ins today?', ADMIN_DASHBOARD_STORE);
+  assert.equal(none.text, 'No walk-ins today yet.');
+
+  // Adding a walk-in, or another day, still goes to the assistant.
+  assert.equal(tryInstantStaffReply('Register a walk-in for Ana Reyes at 3 PM', store), null);
+  assert.equal(tryInstantStaffReply('How many walk-ins tomorrow?', store), null);
+});
+
 test('"Open the chat" opens the chat: an order to open or close something is never an hours question', async () => {
   const { isOpenCloseCommand } = await import('../frontend/assets/js/components/robi-instant.js');
   for (const ask of ['Open the chat', 'open the chat please', 'Robi, close the window', 'close it', 'can you open braces']) {

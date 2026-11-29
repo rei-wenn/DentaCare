@@ -239,9 +239,28 @@ export function splitForSpeech(text, maxLen = 180) {
       sentences.push(piece);
     }
   }
+  // Chrome's network voices silently stop if a single utterance runs past ~15s
+  // (~220+ characters). Break unusually long sentences at clause boundaries.
+  const clauses = [];
+  for (const s of sentences) {
+    if (s.length <= 220) {
+      clauses.push(s);
+      continue;
+    }
+    let rest = s;
+    while (rest.length > 220) {
+      const slice = rest.slice(0, 220);
+      const cut = Math.max(slice.lastIndexOf('; '), slice.lastIndexOf(': '), slice.lastIndexOf(', '));
+      const at = cut >= 60 ? cut + 2 : slice.lastIndexOf(' ') + 1;
+      if (at <= 0) break;
+      clauses.push(rest.slice(0, at));
+      rest = rest.slice(at);
+    }
+    if (rest) clauses.push(rest);
+  }
   const chunks = [];
   let current = '';
-  for (const s of sentences) {
+  for (const s of clauses) {
     if ((current + s).length > maxLen && current) {
       chunks.push(current.trim());
       current = '';
@@ -887,7 +906,7 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, onNo
    * it turns out nothing can be played), so the shell can show the reply's
    * text at the same time the voice begins.
    */
-  async function speak(text, style = 'cheerful', { onStart, onProgress } = {}) {
+  async function speak(text, style = 'cheerful', { onStart, onProgress, maxChars } = {}) {
     let startedOnce = false;
     const started = () => {
       if (startedOnce) return;
@@ -898,7 +917,7 @@ export function createVoiceIO({ lang, onInterim, onFinal, onState, onError, onNo
         // the caller's problem, never the voice's
       }
     };
-    const spoken = toSpeakable(text);
+    const spoken = toSpeakable(text, maxChars);
     if (!spoken) {
       started();
       return false;

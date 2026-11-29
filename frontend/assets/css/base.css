@@ -104,6 +104,24 @@
   --status-noshow-fg: #4F6B68;
   --status-noshow-dot: #7A8E8B;
 
+  /* Errors and destructive actions: text/rule, deep text, tint, hairline,
+     and the two fills that carry white text */
+  --danger: #B3261E;
+  --danger-strong: #8C1D18;
+  --danger-bg: #FDECEB;
+  --danger-line: #F5C6C2;
+  --danger-field: #FFF8F7;
+  --danger-fill: #B3261E;
+  --danger-fill-deep: #8C1D18;
+
+  /* Deep teal behind white text (hover of a solid button, filled chips).
+     Same as --color-accent-deep in light; in dark the two part ways. */
+  --color-accent-deep-fill: #095D62;
+
+  /* Skeleton shimmer */
+  --skeleton-a: #E6F1F0;
+  --skeleton-b: #F6FAF9;
+
   /* Motion tokens (base curve: weighted, decelerating; never browser defaults) */
   --ease-base: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-out-expo: var(--ease-base);
@@ -168,6 +186,113 @@
   --weight-medium: 500;
   --weight-semibold: 600;
   --weight-bold: 700;
+}
+
+/* =====================================================================
+   Dark theme
+   Only the signed-in app pages opt in: core/theme.js sets
+   html[data-theme="dark"] on the staff dashboard, the staff patient record
+   and the patient portal. The public site stays light.
+   The same 60 / 30 / accent tiers at night: canvas and cards in the
+   footer's own spruce, porcelain ink, teal still the one fill that acts,
+   amber still "needs you". Deep teal splits in two: --color-accent-deep is
+   accent text (lightened to read on spruce) and --color-accent-deep-fill
+   stays dark behind white text. Contrast: ink 12.8:1 and muted 7:1 on a
+   card, accent text 8.3:1, white on teal 5:1.
+   ===================================================================== */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  scrollbar-color: #36565A transparent;
+
+  --color-calm-canvas: #0E1C1E;
+  --color-calm-card: #15282B;
+  --color-calm-mist: #1A3033;
+
+  --color-support-surface: #1D3639;
+  --color-support-mid: #284A4D;
+  --color-support-deep: #E2EDEB;
+  --color-support-muted: #9AB2AF;
+  --color-support-border: #2C474A;
+
+  --color-accent-deep: #6FCDD4;
+  --color-accent-deep-fill: #0A6A70;
+  --color-accent-wash: #173E42;
+
+  --navy: #2F5A5E;
+
+  --border-strong: rgba(226, 237, 235, 0.26);
+  --glass-bg: rgba(21, 40, 43, 0.92);
+  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.2);
+  --shadow-md: 0 8px 22px rgba(0, 0, 0, 0.36), 0 2px 6px rgba(0, 0, 0, 0.22);
+  --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.3);
+
+  --status-pending-bg: #33280F;
+  --status-pending-border: #5A4518;
+  --status-pending-fg: #F2C06E;
+  --status-pending-dot: #E8A33A;
+
+  --status-confirmed-bg: #183337;
+  --status-confirmed-border: #2A5054;
+  --status-confirmed-fg: #A9DCE0;
+  --status-confirmed-dot: #7FC6CC;
+
+  --status-completed-bg: #15301F;
+  --status-completed-border: #285237;
+  --status-completed-fg: #8FD6A6;
+  --status-completed-dot: #3FBF6A;
+
+  --status-cancelled-bg: #3A1A18;
+  --status-cancelled-border: #5E2A26;
+  --status-cancelled-fg: #F4A39C;
+  --status-cancelled-dot: #EF5B52;
+
+  --status-noshow-bg: #1F2B2C;
+  --status-noshow-border: #34494A;
+  --status-noshow-fg: #A9BAB8;
+  --status-noshow-dot: #7F9593;
+
+  --danger: #F4A39C;
+  --danger-strong: #F7B8B2;
+  --danger-bg: #3A1A18;
+  --danger-line: #6A2E29;
+  --danger-field: #2A1716;
+
+  --skeleton-a: #1A3033;
+  --skeleton-b: #22393C;
+}
+
+/* The skip link sits on ink; in dark, ink is light, so its words turn dark. */
+:root[data-theme="dark"] .skip-link {
+  color: var(--bg-canvas);
+}
+
+/* Buttons that are white by nature (the CTA on a spruce band, Google's
+   sign-in) keep their own light face and dark words. */
+:root[data-theme="dark"] .btn-cta {
+  color: #132E31;
+}
+:root[data-theme="dark"] .btn-google {
+  background: var(--bg-card);
+}
+
+/* The theme switch's two icons share one cell: the moon offers dark, the
+   sun offers light, and they turn past each other on the change. */
+.theme-icon {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--dur-med) var(--ease-base),
+    transform var(--dur-slow) var(--ease-base);
+}
+
+.theme-icon--sun,
+:root[data-theme="dark"] .theme-icon--moon {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.5);
+}
+
+:root[data-theme="dark"] .theme-icon--sun {
+  opacity: 1;
+  transform: none;
 }
 
 *,
@@ -524,7 +649,7 @@ button:focus-visible,
   display: block;
   overflow: hidden;
   border-radius: var(--radius-sm);
-  background: linear-gradient(90deg, #E6F1F0 25%, #F6FAF9 50%, #E6F1F0 75%);
+  background: linear-gradient(90deg, var(--skeleton-a) 25%, var(--skeleton-b) 50%, var(--skeleton-a) 75%);
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.4s ease-in-out infinite;
 }
@@ -631,19 +756,19 @@ button:focus-visible,
 }
 
 .btn-solid:hover {
-  background: var(--teal-dark);
-  border-color: var(--teal-dark);
+  background: var(--color-accent-deep-fill);
+  border-color: var(--color-accent-deep-fill);
 }
 
 .btn-danger {
   color: var(--white);
-  background: #b3261e;
-  border-color: #b3261e;
+  background: var(--danger-fill);
+  border-color: var(--danger-fill);
 }
 
 .btn-danger:hover {
-  background: #8c1d18;
-  border-color: #8c1d18;
+  background: var(--danger-fill-deep);
+  border-color: var(--danger-fill-deep);
 }
 
 .btn-cta {
@@ -749,7 +874,7 @@ textarea:focus-visible {
 .form-msg {
   min-height: 1.4rem;
   margin-bottom: 0.75rem;
-  color: #b3261e;
+  color: var(--danger);
   font-size: 0.95rem;
 }
 
@@ -767,8 +892,8 @@ textarea:focus-visible {
 input[aria-invalid="true"],
 select[aria-invalid="true"],
 textarea[aria-invalid="true"] {
-  border-color: #b3261e;
-  background: #fff8f7;
+  border-color: var(--danger);
+  background: var(--danger-field);
 }
 
 .link-btn:focus-visible {
@@ -813,6 +938,7 @@ textarea[aria-invalid="true"] {
 
   .btn,
   .btn svg,
+  .theme-icon,
   .skip-link,
   .link-btn,
   input,
@@ -852,6 +978,6 @@ textarea[aria-invalid="true"] {
 
   .skeleton {
     animation: none;
-    background: #E6F1F0;
+    background: var(--skeleton-a);
   }
 }

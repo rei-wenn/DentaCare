@@ -21,7 +21,30 @@ body.staff-app {
   --desk-hatch: #C3D2E4;
   --desk-radius: 16px;
   --desk-shadow: 0 1px 2px rgba(25, 52, 82, 0.05), 0 10px 28px -16px rgba(25, 52, 82, 0.18);
+  --desk-menu-shadow: 0 18px 40px -12px rgba(25, 52, 82, 0.28), 0 2px 6px rgba(25, 52, 82, 0.06);
+  --desk-card: #FFFFFF;
+  --desk-row-hover: #F7FBFA;
+  --needs-flash: #FFE3B3;
   background: var(--desk-canvas);
+}
+
+/* Dark theme (core/theme.js): the desk at night. Spruce canvas with a
+   faint lift at the top, cards one step up, hairlines and hovers one more;
+   shadows deepen instead of tinting blue. Amber and teal keep their jobs. */
+:root[data-theme="dark"] body.staff-app {
+  --needs-bg: #3A2C14;
+  --needs-ink: #F5C27A;
+  --needs-flash: #5A4113;
+  --desk-canvas: #0D1A1C;
+  --desk-canvas-top: #112427;
+  --desk-card: #15282B;
+  --desk-pale: #1D3437;
+  --desk-pale-2: #243E41;
+  --desk-line: #253B3E;
+  --desk-hatch: #33504F;
+  --desk-row-hover: #1A2F32;
+  --desk-shadow: 0 1px 2px rgba(0, 0, 0, 0.32), 0 10px 28px -16px rgba(0, 0, 0, 0.6);
+  --desk-menu-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.65), 0 2px 6px rgba(0, 0, 0, 0.3);
 }
 body.staff-app #header-slot .site-header,
 body.staff-app #footer-slot {
@@ -134,7 +157,7 @@ table.grid tbody tr:last-child td {
   border-bottom: 0;
 }
 table.grid tbody tr:hover td {
-  background: #F7FBFA;
+  background: var(--desk-row-hover, #F7FBFA);
 }
 .empty-line {
   padding: 1rem !important;
@@ -174,7 +197,7 @@ table.grid tbody tr:hover td {
   font-weight: 700;
 }
 @keyframes board-lit {
-  from { background: #FFE3B3; }
+  from { background: var(--needs-flash, #FFE3B3); }
 }
 .change-tag {
   display: inline-flex;
@@ -184,7 +207,7 @@ table.grid tbody tr:hover td {
   padding: 0 0.55rem;
   border: 1px solid var(--needs);
   border-radius: 999px;
-  background: #FFFFFF;
+  background: var(--desk-card);
   color: var(--needs-ink);
   font: inherit;
   font-size: 0.75rem;
@@ -678,7 +701,7 @@ table.grid tbody tr:hover td {
   background: #c05247;
 }
 .hrow--out b {
-  color: #b3261e;
+  color: var(--danger);
 }
 
 /* ---------- Peak clinic hours: one labelled column per starting hour ---------- */
@@ -928,8 +951,8 @@ th[aria-sort="descending"] .sort-icon path {
   color: var(--white);
 }
 .admin-shell .btn-solid:hover {
-  border-color: var(--teal-dark);
-  background: var(--teal-dark);
+  border-color: var(--color-accent-deep-fill);
+  background: var(--color-accent-deep-fill);
 }
 .admin-shell .btn-ghost {
   border-color: var(--border-strong);
@@ -1794,7 +1817,7 @@ body.staff-app textarea {
   min-height: 2.75rem;
   padding: 0.3rem 1rem 0.3rem 0.35rem;
   border-radius: 999px;
-  background: #FFFFFF;
+  background: var(--desk-card);
   box-shadow: var(--desk-shadow);
   color: var(--ink);
   font-size: 1rem;
@@ -1821,7 +1844,7 @@ body.staff-app textarea {
   padding: 0.25rem;
   overflow-x: auto;
   border-radius: 999px;
-  background: #FFFFFF;
+  background: var(--desk-card);
   box-shadow: var(--desk-shadow);
   scrollbar-width: none;
 }
@@ -1894,7 +1917,7 @@ body.staff-app textarea {
   min-height: 2.75rem;
   padding: 0 0.75rem 0 0.9rem;
   border-radius: 999px;
-  background: #FFFFFF;
+  background: var(--desk-card);
   box-shadow: var(--desk-shadow);
   color: var(--muted);
 }
@@ -1948,7 +1971,7 @@ body.staff-app textarea {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: #FFFFFF;
+  background: var(--desk-card);
   box-shadow: var(--desk-shadow);
   color: var(--ink);
   cursor: pointer;
@@ -1982,12 +2005,23 @@ body.staff-app textarea {
 .desk-profile {
   position: relative;
 }
+/* You: a solid teal disc with white initials, set off from the canvas by a
+   ring in the card colour. It opens the account menu, so it may wear the
+   fill that acts; the old wash on pale blue measured 1.04:1 and vanished. */
 .desk-avatar {
   list-style: none;
-  background: var(--color-accent-wash, #C5EEF2);
-  color: var(--color-accent-deep, #095D62);
+  background: var(--teal);
+  box-shadow: 0 0 0 2px var(--desk-card), var(--desk-shadow);
+  color: #FFFFFF;
   font-size: 0.8125rem;
   font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.desk-avatar:hover {
+  background: var(--color-accent-deep-fill);
+}
+.desk-profile[open] > .desk-avatar {
+  box-shadow: 0 0 0 2px var(--desk-card), 0 0 0 4px var(--teal);
 }
 .desk-avatar::-webkit-details-marker {
   display: none;
@@ -2001,8 +2035,8 @@ body.staff-app textarea {
   min-width: 13rem;
   padding: 0.4rem;
   border-radius: 14px;
-  background: #FFFFFF;
-  box-shadow: 0 18px 40px -12px rgba(25, 52, 82, 0.28), 0 2px 6px rgba(25, 52, 82, 0.06);
+  background: var(--desk-card);
+  box-shadow: var(--desk-menu-shadow);
 }
 .desk-menu-who {
   display: grid;
@@ -2050,7 +2084,7 @@ body.staff-app textarea {
 .admin-view .stat {
   border: 0;
   border-radius: var(--desk-radius);
-  background: #FFFFFF;
+  background: var(--desk-card);
   box-shadow: var(--desk-shadow);
 }
 .admin-shell .btn {
@@ -2061,7 +2095,7 @@ body.staff-app textarea {
   padding: 0 1.1rem;
   border: 0;
   border-radius: 999px;
-  background: #FFFFFF;
+  background: var(--desk-card);
   box-shadow: var(--desk-shadow);
   color: var(--ink);
   font-size: 0.875rem;
@@ -2080,7 +2114,7 @@ body.staff-app textarea {
   box-shadow: 0 8px 18px -10px rgba(14, 124, 130, 0.7);
 }
 .admin-shell .btn-solid:hover {
-  background: var(--teal-dark);
+  background: var(--color-accent-deep-fill);
 }
 .card-title {
   font-size: 1rem;
@@ -2096,7 +2130,7 @@ body.staff-app textarea {
   padding: 0.25rem;
   border: 0;
   border-radius: 999px;
-  background: #FFFFFF;
+  background: var(--desk-card);
   box-shadow: var(--desk-shadow);
 }
 .range-tabs.has-gooey-pill button {
@@ -2215,7 +2249,7 @@ body.staff-app textarea {
   margin: 0;
   padding: 0 1rem;
   border-radius: 999px;
-  background: #FFFFFF;
+  background: var(--desk-card);
   box-shadow: var(--desk-shadow);
   color: var(--ink);
   font-size: 0.8125rem;
@@ -2248,7 +2282,7 @@ body.staff-app textarea {
   gap: 0.65rem 0.75rem;
   padding: 0.95rem 1.1rem 1rem;
   border-radius: var(--desk-radius);
-  background: #FFFFFF;
+  background: var(--desk-card);
   box-shadow: var(--desk-shadow);
 }
 .trend-label {
@@ -2309,7 +2343,7 @@ body.staff-app textarea {
   color: var(--color-accent-deep, #095D62);
 }
 .trend-delta--down {
-  color: #B3261E;
+  color: var(--danger);
 }
 
 /* ---------- Desk grid ---------- */
@@ -2506,7 +2540,7 @@ body.staff-app textarea {
   left: 50%;
   padding: 0.2rem 0.45rem;
   border-radius: 999px;
-  background: var(--color-accent-deep, #095D62);
+  background: var(--color-accent-deep-fill, #095D62);
   color: #FFFFFF;
   font-size: 0.75rem;
   font-weight: 700;
@@ -2646,7 +2680,7 @@ body.staff-app textarea {
   color: var(--ink);
 }
 .chair-tag {
-  background: var(--color-accent-deep, #095D62);
+  background: var(--color-accent-deep-fill, #095D62);
   color: #FFFFFF;
 }
 .visit--now {
@@ -2664,7 +2698,7 @@ body.staff-app textarea {
   color: var(--needs-ink);
 }
 .visit--now .desk-initials {
-  background: #FFFFFF;
+  background: var(--desk-card);
 }
 .visit--now .visit-meta,
 .visit--now .visit-meta .visit-time {
@@ -2873,7 +2907,7 @@ body.staff-app textarea {
   height: 3.5rem;
   border: 0;
   background: #FFFFFF;
-  color: var(--color-accent-deep, #095D62);
+  color: var(--color-accent-deep-fill, #095D62);
   box-shadow: 0 10px 22px -10px rgba(4, 44, 48, 0.7);
 }
 .robi-card-btn--main:hover {
@@ -2912,7 +2946,7 @@ body.staff-app textarea {
 .chair-key .num {
   color: var(--ink);
 }
-.chair-key--used::before { background: var(--color-accent-deep, #095D62); }
+.chair-key--used::before { background: var(--color-accent-deep-fill, #095D62); }
 .chair-key--ahead::before { background: var(--color-accent-bright, #22A6B3); }
 .chair-key--free::before {
   background: repeating-linear-gradient(135deg, var(--desk-hatch) 0 1.5px, transparent 1.5px 4px), var(--desk-pale);
@@ -2927,7 +2961,7 @@ body.staff-app textarea {
   min-width: 0.5rem;
   border-radius: 8px;
 }
-.chair-seg--used { background: var(--color-accent-deep, #095D62); }
+.chair-seg--used { background: var(--color-accent-deep-fill, #095D62); }
 .chair-seg--ahead { background: var(--color-accent-bright, #22A6B3); }
 .chair-seg--free {
   background: repeating-linear-gradient(135deg, var(--desk-hatch) 0 1.5px, transparent 1.5px 5px), var(--desk-pale);
@@ -3216,6 +3250,60 @@ body.staff-app textarea {
     white-space: normal;
   }
 }
+/* =====================================================================
+   Dark theme one-offs (core/theme.js). The desk tokens above carry most of
+   the change; these are the warm and red tints drawn for paper that need
+   their own night values, and the charts' spruce series, which would
+   sink into a spruce card.
+   ===================================================================== */
+body.staff-app,
+body.app-page {
+  --chart-ink: #1F3B3D;
+  --chart-ink-wash: rgba(31, 59, 61, 0.14);
+}
+:root[data-theme="dark"] body.staff-app,
+:root[data-theme="dark"] body.app-page {
+  --chart-ink: #A9CFCB;
+  --chart-ink-wash: rgba(169, 207, 203, 0.14);
+}
+:root[data-theme="dark"] .row-action--danger {
+  border-color: var(--danger-line);
+  color: var(--danger);
+}
+:root[data-theme="dark"] .row-action--danger:hover,
+:root[data-theme="dark"] button.email-status--failed {
+  border-color: var(--danger-line);
+  background: var(--danger-bg);
+}
+:root[data-theme="dark"] button.email-status--failed:hover {
+  background: #4A211E;
+}
+:root[data-theme="dark"] .email-status--failed {
+  color: var(--danger);
+}
+:root[data-theme="dark"] .hrow--low b {
+  color: #E8B465;
+}
+:root[data-theme="dark"] .visit--needs .desk-initials {
+  background: #5A4113;
+}
+:root[data-theme="dark"] .visit--now .visit-meta,
+:root[data-theme="dark"] .visit--now .visit-meta .visit-time {
+  color: #A9DCE0;
+}
+:root[data-theme="dark"] .visit--needs .visit-meta {
+  color: #E8C68E;
+}
+:root[data-theme="dark"] .glance-item--on .glance-label svg {
+  color: #E8A33A;
+}
+/* Spruce marks the strongest bar on paper; at night the strongest is the
+   lightest, so the peak hour and the treatment bars take the chart ink. */
+:root[data-theme="dark"] .hrow:not(.hrow--low, .hrow--out) .track i,
+:root[data-theme="dark"] .hours-col.is-peak .hours-bar i {
+  background: var(--chart-ink);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .desk-link,
   .desk-icon,

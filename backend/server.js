@@ -13,17 +13,19 @@ try {
 const PORT = Number(process.env.PORT) || 8080;
 const app = createApp();
 
-const server = app.listen(PORT, () => {
-  console.log(`DentaCare running at http://localhost:${PORT}`);
-  console.log(`API health check:  http://localhost:${PORT}/api/health`);
-});
-
-server.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') {
-    console.error(`Port ${PORT} is already in use. Stop the other server or set PORT in .env.`);
+// Express 5 calls this callback on failure too, so check the error first.
+const server = app.listen(PORT, (err) => {
+  if (err) {
+    if (err.code === 'EADDRINUSE') {
+      console.error(`Port ${PORT} is already in use (another DentaCare server is probably still running).`);
+      console.error('Stop it, or set a different PORT in .env, e.g. PORT=3000');
+    } else {
+      console.error('Could not start the server:', err.message);
+    }
     process.exit(1);
   }
-  throw err;
+  console.log(`DentaCare running at http://localhost:${PORT}`);
+  console.log(`API health check:  http://localhost:${PORT}/api/health`);
 });
 
 function shutdown() {

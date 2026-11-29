@@ -31,3 +31,13 @@ test('format: "* " and "1. " lines become lists, other lines paragraphs', () => 
   assert.equal(steps[0].kind, 'ol');
   assert.equal(steps[0].items.length, 2);
 });
+
+test('format: Markdown pipe tables parse into table blocks', () => {
+  const blocks = parseReply(
+    'Comparison:\n\n| Metric | Nov | Oct |\n| --- | --- | --- |\n| Revenue | ₱10,000 | ₱8,000 |\n| Visits | 25 | 20 |'
+  );
+  assert.deepEqual(blocks.map((b) => b.kind), ['p', 'table']);
+  assert.deepEqual(blocks[1].headers, ['Metric', 'Nov', 'Oct']);
+  assert.equal(blocks[1].rows.length, 2);
+  assert.deepEqual(blocks[1].rows[0], ['Revenue', '₱10,000', '₱8,000']);
+});

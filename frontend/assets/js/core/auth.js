@@ -2,7 +2,7 @@
 // "where does this user go next?" rules.
 import { supabase } from './supabase.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { MSG, friendlyError } from './errors.js';
+import { MSG, friendlyError, isNetworkError } from './errors.js';
 import { ROUTES } from './routes.js';
 import {
   waitForOAuthSession as waitOAuthCore,
@@ -61,6 +61,25 @@ function storeOAuthNext(value) {
 export async function getSession() {
   const { data } = await supabase.auth.getSession();
   return data.session ?? null;
+}
+
+/**
+ * A server turned this sign-in's token down (it ran out while the tab slept,
+ * or the sign-in was ended elsewhere). Resolves to a session with a new token,
+ * or null when the sign-in has truly ended: then it is cleared on this device
+ * too, so every page sees the person as signed out instead of failing on.
+ * Throws when the sign-in service can't be reached (nothing is cleared then).
+ */
+export async function renewSession(rejectedToken) {
+  const { data, error } = await supabase.auth.refreshSession();
+  const renewed = data?.session;
+  if (renewed?.access_token && renewed.access_token !== rejectedToken) return renewed;
+  if (isNetworkError(error)) throw error;
+  // Another tab may have renewed it meanwhile.
+  const stored = await getSession().catch(() => null);
+  if (stored?.access_token && stored.access_token !== rejectedToken) return stored;
+  await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+  return null;
 }
 
 export function waitForOAuthSession(opts = {}) {

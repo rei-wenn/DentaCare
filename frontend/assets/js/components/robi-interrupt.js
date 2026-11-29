@@ -135,8 +135,58 @@ function questionForRobi(heard) {
   return m ? m[1].trim().replace(/^./, (c) => c.toUpperCase()) : null;
 }
 
-/** True when `phrase` (normalised words) is said, word for word, somewhere in `spoken`. */
-const saysPhrase = (phrase, spoken) => ` ${words(spoken).join(' ')} `.includes(` ${phrase} `);
+/**
+ * Inflections and near-homophones of interrupt words that the browser's
+ * recogniser routinely hears as the interrupt word when Robi's own voice
+ * comes back through the speakers (e.g. "cancelled left out" -> "cancel left out",
+ * "waiting over 2 days" -> "wait", "by day" -> "bye", "low stock" -> "low stop").
+ */
+const ECHO_VARIANTS = {
+  cancel: /^(?:cancel(?:led|ed|ling|ing|s|lation|lations)?|counsel(?:led|ed|ing|s)?)$/,
+  stop: /^(?:stop(?:ped|ping|s)?|stock(?:ed|ing|s)?)$/,
+  wait: /^(?:wait(?:ed|ing|s|list)?|weight(?:ed|s)?)$/,
+  pause: /^(?:paus(?:ed|ing|es)?)$/,
+  bye: /^(?:bye|by|buy(?:ing|s)?)$/,
+  quiet: /^(?:quiet(?:ly|er|est)?|quite)$/,
+  mute: /^(?:mut(?:ed|ing|es)?|commut(?:e|ed|ing|s)?)$/,
+  type: /^(?:typ(?:e|ed|es|ing))$/,
+  typing: /^(?:typ(?:e|ed|es|ing))$/,
+  silence: /^(?:silen(?:ce|ced|cing|t|tly))$/,
+  end: /^(?:end(?:ed|ing|s)?)$/,
+};
+
+const wordEchoes = (spokenWord, targetWord) =>
+  spokenWord === targetWord || (ECHO_VARIANTS[targetWord]?.test(spokenWord) ?? false);
+
+/** True when `phraseWords` appear in order in `spokenWords` (allowing echo variants). */
+function saysEchoPhrase(phraseWords, spokenWords) {
+  const len = phraseWords.length;
+  if (!len || spokenWords.length < len) return false;
+  for (let i = 0; i <= spokenWords.length - len; i++) {
+    let ok = true;
+    for (let j = 0; j < len; j++) {
+      if (!wordEchoes(spokenWords[i + j], phraseWords[j])) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) return true;
+  }
+  return false;
+}
+
+/**
+ * True when `before` and `after` appear in `spokenWords` with exactly one word
+ * between them (`before <w> after`), meaning a single-word command heard in
+ * that slot is almost certainly the recogniser mishearing Robi's `<w>`.
+ */
+function hasSandwichedWord(before, after, spokenWords) {
+  if (!before || !after || spokenWords.length < 3) return false;
+  for (let i = 0; i <= spokenWords.length - 3; i++) {
+    if (spokenWords[i] === before && spokenWords[i + 2] === after) return true;
+  }
+  return false;
+}
 
 /**
  * What an interruption heard while Robi talks asks for: { kind: 'stop' |
@@ -148,7 +198,8 @@ const saysPhrase = (phrase, spoken) => ` ${words(spoken).join(' ')} `.includes(`
  * ("…the dashboard pages stop Today Appointments…"): the words before and
  * after a command may be his echo, and so may the person's own "no", "please"
  * or a second "stop". The command itself must not be his: "Stop by the front
- * desk" said by him is not the person telling him to stop.
+ * desk" said by him is not the person telling him to stop, nor is a misheard
+ * inflection of his own words ("cancelled left out" heard as "cancel left out").
  *
  * `now`: the part of `spoken` he is saying around now (speechAround()). A
  * "stop" heard on its own is his only if he is saying it now: a "Stop by the
@@ -158,11 +209,14 @@ const saysPhrase = (phrase, spoken) => ` ${words(spoken).join(' ')} `.includes(`
 export function matchInterrupt(heard, spoken = '', { now = spoken } = {}) {
   const said = words(heard);
   if (!said.length) return null;
+  const spokenWords = words(spoken);
+  const nowWords = now === spoken ? spokenWords : words(now);
   // The newest command first, the longest wording at each place ("stop listening" over "stop").
   for (let end = said.length; end >= 1; end--) {
     for (let take = Math.min(4, end); take >= 1; take--) {
       const start = end - take;
-      const phrase = said.slice(start, end).join(' ');
+      const phraseWords = said.slice(start, end);
+      const phrase = phraseWords.join(' ');
       const control = parseControlCommand(phrase);
       if (!control || !INTERRUPT_KINDS.has(control.kind)) continue;
       // His own words, with the word heard either side of them where there is one.
@@ -170,8 +224,10 @@ export function matchInterrupt(heard, spoken = '', { now = spoken } = {}) {
       const after = said[end];
       const his =
         before || after
-          ? (before && saysPhrase(`${before} ${phrase}`, spoken)) || (after && saysPhrase(`${phrase} ${after}`, spoken))
-          : saysPhrase(phrase, now);
+          ? (before && saysEchoPhrase([before, ...phraseWords], spokenWords)) ||
+            (after && saysEchoPhrase([...phraseWords, after], spokenWords)) ||
+            (take === 1 && hasSandwichedWord(before, after, spokenWords))
+          : saysEchoPhrase(phraseWords, nowWords);
       if (his) continue;
       if (fitsAroundCommand(said.slice(0, start), spoken) && fitsAroundCommand(said.slice(end), spoken)) return control;
     }

@@ -191,6 +191,8 @@ const STAFF_RE = {
   filterBy: /^filter(?: (?:it|this|them|the (?:list|table|rows)))?(?: (?:by|to|on))? (.+)$/,
   setTo: /^(?:set|change|switch|turn)(?: (?:the )?([a-z][a-z -]{1,30}?))? to (.+)$/,
   pick: /^(?:select|choose|pick)(?: the)?(?: option)? (.+?)(?: (?:from|in|on) (?:the )?(.+?)(?: menu| filter| list)?)?$/,
+  // "Show as bars", "show the charts by week", "display it monthly".
+  showAs: /^(?:show|display|view|draw|see|make)(?: (?:it|them|this|that|everything|the (?:charts?|graphs?|data|numbers|analytics)))? (?:as (?:a |an )?|in |by |per )?(bars?|bar charts?|bar graphs?|area|area charts?|lines?|line charts?|days?|daily|weeks?|weekly|months?|monthly|years?|yearly)(?: (?:view|chart|charts|graph|mode))?$/,
 };
 
 /**
@@ -211,6 +213,7 @@ function parseStaffAction(q) {
   }
   if ((m = q.match(STAFF_RE.searchIn))) return act('search', m[2].trim(), m[1] ? { within: m[1].trim() } : {});
   if ((m = q.match(STAFF_RE.search))) return act('search', m[1].trim());
+  if ((m = q.match(STAFF_RE.showAs))) return act('choose', m[1].trim(), { loose: true });
   if ((m = q.match(STAFF_RE.sort))) return act('sort_by', m[1].trim(), { loose: true });
   if ((m = q.match(STAFF_RE.filterBy))) return act('choose', m[1].trim(), { loose: true });
   if ((m = q.match(STAFF_RE.setTo))) return act('choose', m[2].trim(), { loose: true, ...(m[1] ? { within: m[1].trim() } : {}) });
@@ -609,6 +612,54 @@ const ROBI_OWN = '.dq-fab, [data-robi-open], [data-robi-trigger]';
 const shownControl = (el, exclude) =>
   isShown(el, exclude) && !el.disabled && el.getAttribute('aria-disabled') !== 'true' && !el.closest(ROBI_OWN);
 
+// ---------- Switches shown as a row of buttons (Period: Days · Weeks · Months · Years) ----------
+
+/** A switch's button: in a button group or tab list, or one that says whether it is on. */
+const isToggle = (el) =>
+  el.hasAttribute('aria-pressed') || el.getAttribute('role') === 'tab' || Boolean(el.closest('[role="group"], [role="tablist"], .range-tabs'));
+
+const TOGGLE_WORDS = {
+  daily: 'day',
+  weekly: 'week',
+  monthly: 'month',
+  yearly: 'year',
+  annual: 'year',
+  annually: 'year',
+  bar: 'bars',
+  line: 'area',
+  lines: 'area',
+};
+
+/**
+ * The words that name a switch's setting, normalised: "weekly view" -> "week",
+ * "a bar chart" -> "bars", "Months" -> "month". Plain data, so it is tested.
+ */
+export function toggleWant(text) {
+  const words = normalizeCommand(text)
+    .split(' ')
+    .filter((w) => w && !/^(?:the|a|an|by|per|in|as|to|view|mode|chart|charts|graph|graphs|period|style|format)$/.test(w))
+    .map((w) => TOGGLE_WORDS[w] || w);
+  return words.map((w) => (w.length > 3 && w.endsWith('s') && w !== 'bars' ? w.slice(0, -1) : w)).join(' ');
+}
+
+/** The name of the group a switch is in ("Period", "Show as"). */
+function toggleGroupName(el) {
+  const group = el.closest('[role="group"], [role="tablist"], .range-tabs');
+  const labelledBy = group?.getAttribute('aria-labelledby');
+  const label = labelledBy ? group.ownerDocument.getElementById(labelledBy.split(/\s+/)[0]) : null;
+  return cleanLabel(label?.textContent || group?.getAttribute('aria-label') || '');
+}
+
+/** The switch button the words name, or null (two groups with the same setting need saying which). */
+function findToggle(controls, text, within = '') {
+  const want = toggleWant(text);
+  if (!want) return null;
+  const hits = controls.filter((el) => isToggle(el) && toggleWant(shownLabel(el)) === want);
+  const named = within ? hits.filter((el) => normalizeCommand(toggleGroupName(el)).includes(normalizeCommand(within))) : [];
+  const pool = named.length ? named : hits;
+  return pool.length === 1 ? pool[0] : null;
+}
+
 /** The buttons and links Robi can see: inside the window on top when one is open. */
 function visibleControls(doc, exclude) {
   const root = openDialogEl(doc, exclude) || doc.body;
@@ -960,6 +1011,26 @@ export async function runSiteAction(action, env = {}) {
     return done(`Done. I pressed “${label}”${named}.${menu ? ` ${menu}` : ''}`);
   }
 
+  /**
+   * Turns a switch to one setting ("Weeks") and says what the view shows now,
+   * from the view's own note ("Showing November 2 to November 29…").
+   */
+  async function switchToggle(el) {
+    const label = shownLabel(el);
+    const group = toggleGroupName(el);
+    // "Period is now “Weeks”", but "Charts now show as “Bars”" for a "Show as" switch.
+    const showAs = /\bas:?$/i.test(group);
+    const is = (now) => (showAs ? `Charts ${now ? 'now show' : 'already show'} as` : `${group.replace(/:$/, '') || 'It'} is ${now ? 'now' : 'already set to'}`);
+    if (el.getAttribute('aria-pressed') === 'true' || el.getAttribute('aria-selected') === 'true') {
+      return done(`${is(false)} “${label}”.`);
+    }
+    scrollIntoView(el, behavior, 'center');
+    el.click();
+    await wait(250);
+    const note = textOf(el.closest('.admin-view')?.querySelector('.view-note'));
+    return done(`Done. ${is(true)} “${label}”.${note ? ` ${note}` : ''}`);
+  }
+
   /** The search box a staff member means: named, else the one on this view, else the top bar's. */
   async function searchBox(within) {
     const boxes = [...doc.querySelectorAll('input[type="search"]')].filter(
@@ -1192,10 +1263,9 @@ export async function runSiteAction(action, env = {}) {
       if (!staff) return null;
       const found = findOption(doc, exclude, target, action.within || '');
       if (!found || (found.view && typeof showView !== 'function')) {
-        // A switch shown as buttons ("Weeks", "Bars").
-        const toggles = visibleControls(doc, exclude).filter((el) => el.hasAttribute('aria-pressed') || el.getAttribute('role') === 'tab');
-        const toggle = findByLabel(toggles, normalizeCommand(target).replace(/^(?:the|a|an)\s+/, ''), 3, win);
-        if (toggle?.el) return press(toggle.el);
+        // A switch shown as buttons ("Weeks", "Bars"): "weekly", "bar chart" and "by week" name them too.
+        const toggle = findToggle(visibleControls(doc, exclude), target, action.within || '');
+        if (toggle) return switchToggle(toggle);
         return loose ? null : fail(`I couldn’t find “${target}” in a menu on your screen.`);
       }
       if (found.view) {
@@ -1260,6 +1330,9 @@ export async function runSiteAction(action, env = {}) {
             return runSiteAction({ kind: 'action', action: 'choose', target: words, loose: true }, env);
           }
         }
+        // "Weekly", "bars": a switch's setting said on its own.
+        const toggle = findToggle(visibleControls(doc, exclude), bare);
+        if (toggle) return switchToggle(toggle);
         if (action.step === 'option') return null;
       }
       const controls = visibleControls(doc, exclude);

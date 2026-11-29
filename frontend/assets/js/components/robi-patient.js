@@ -18,7 +18,9 @@ import {
   tryInstantPatientReply,
   withGreeting,
 } from './robi-instant.js';
+import { MSG, friendlyError } from '../core/errors.js';
 import { actionFromServer } from './robi-actions.js';
+import { robiErrorReply, robiErrorText } from './robi-errors.js';
 import { dentistNameInQuestion, findDentistsByName, unknownDentistReply } from './robi-names.js';
 import { navigationFromServer } from './robi-navigator.js';
 import { siteGuideReply } from './robi-site-guide.js';
@@ -299,6 +301,14 @@ async function fallbackAnswer(question, role, greeting = null) {
 }
 
 function getStarters({ role, path }) {
+  // A signed-in admin on the website: the visitor's front desk, plus the way back to the dashboard.
+  if (role === 'admin') {
+    return [
+      { icon: 'calendar', label: 'Find an open time', hint: 'See this week’s real slots', prompt: 'Check open slots this week' },
+      { icon: 'tooth', label: 'Browse treatments', hint: 'What each visit involves', prompt: 'Browse treatments' },
+      { icon: 'shield', label: 'Open the dashboard', hint: 'Your staff copilot and clinic numbers', prompt: 'Open the dashboard' },
+    ];
+  }
   if (role === 'patient') {
     return [
       { icon: 'calendar', label: 'My upcoming visits', hint: 'Check, reschedule or cancel', prompt: 'Show my upcoming visits' },
@@ -435,10 +445,8 @@ export function createPatientMode(ui) {
         box.remove();
         if (res.roleChanged) return;
         ui.setMood(res.ok ? 'celebrating' : 'alert');
-        addBotReply(
-          res.ok ? res.data.reply : res.error?.message || 'That change could not be completed. Please try again.',
-          res.ok ? res.data.richCards : []
-        );
+        const refused = res.ok ? null : robiErrorReply(res, { fallback: 'That change could not be completed. Please try again.' });
+        addBotReply(res.ok ? res.data.reply : refused.text, res.ok ? res.data.richCards : refused.cards);
       },
     });
   }
@@ -518,20 +526,22 @@ export function createPatientMode(ui) {
           box.remove();
           if (executed.roleChanged) return;
           ui.setMood(executed.ok ? 'celebrating' : 'alert');
+          const refused = executed.ok ? null : robiErrorReply(executed, { fallback: 'Could not confirm that time. Please try another one.' });
           addBotReply(
-            executed.ok
-              ? executed.data.reply
-              : executed.error?.message || 'Could not confirm that time. Please try another one.',
+            executed.ok ? executed.data.reply : refused.text,
             executed.ok
               ? executed.data.richCards
-              : [{ type: 'cta', label: 'Open your patient portal', href: ROUTES.portal }]
+              : refused.signIn
+                ? refused.cards
+                : [{ type: 'cta', label: 'Open your patient portal', href: ROUTES.portal }]
           );
           return;
         }
         if (proposed.status !== 0) {
           box.remove();
           ui.setMood('alert');
-          addBotReply(proposed.error?.message || 'Could not confirm that time. Please try another one.');
+          const refused = robiErrorReply(proposed, { fallback: 'Could not confirm that time. Please try another one.' });
+          addBotReply(refused.text, refused.cards);
           return;
         }
 
@@ -545,7 +555,7 @@ export function createPatientMode(ui) {
         box.remove();
         if (rpcRes?.error) {
           ui.setMood('alert');
-          addBotReply(rpcRes.error.message || 'Could not confirm that time. Please try another one.');
+          addBotReply(friendlyError(rpcRes.error, 'Could not confirm that time. Please try another one.'));
           return;
         }
         ui.setMood('celebrating');
@@ -693,10 +703,9 @@ export function createPatientMode(ui) {
 
       const code = res.error?.code;
       if (code === 'PROFILE_INCOMPLETE') {
-        addBotReply(res.error.message, [
-          { type: 'cta', label: 'Complete profile setup', href: ROUTES.completeProfile },
-        ]);
-        return res.error.message;
+        const said = robiErrorText(res, { fallback: MSG.PROFILE_INCOMPLETE });
+        addBotReply(said, [{ type: 'cta', label: 'Complete profile setup', href: ROUTES.completeProfile }]);
+        return said;
       }
       if (code === 'RATE_LIMITED') {
         // Busy minute: answer from the clinic's public data instead of refusing.
@@ -706,9 +715,11 @@ export function createPatientMode(ui) {
         addBotReply(offline.reply, offline.richCards);
         return offline.reply;
       }
-      if (res.status >= 400 && res.status < 500 && res.error?.message) {
-        ui.setMood('alert');
-        addBotReply(res.error.message);
+      // Turned down: Robi's own words, never the server's ("Invalid or expired authentication token.").
+      if (res.status >= 400 && res.status < 500 && res.error) {
+        const refused = robiErrorReply(res);
+        ui.setMood(refused.signIn ? 'idle' : 'alert');
+        addBotReply(refused.text, refused.cards);
         return null;
       }
 

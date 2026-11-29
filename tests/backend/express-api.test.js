@@ -303,6 +303,10 @@ test('Express serves the website: home page at /, pages, assets, 404 page, secur
     assert.match(await res.text(), /<title>DentaCare Clinic<\/title>/);
     assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(res.headers.get('x-powered-by'), null);
+    // The contact page's "Locate me" button must be allowed to ask for location.
+    assert.match(res.headers.get('permissions-policy'), /geolocation=\(self\)/);
+    // Robi's voice and wake word need the microphone.
+    assert.doesNotMatch(res.headers.get('permissions-policy'), /microphone=\(\)/);
 
     res = await fetch(`${srv.base}/pages/about.html`);
     assert.equal(res.status, 200);

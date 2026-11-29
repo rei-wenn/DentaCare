@@ -112,6 +112,20 @@ function describeRead(step: StepLike): string | null {
         ? `Revenue over the last ${step.tool_args?.days ?? 30} days: ${peso(rep.total_revenue)}.`
         : 'The revenue report came back without a total.';
     }
+    case 'get_inventory_usage': {
+      const atRisk: any[] = Array.isArray(r.at_risk_items) ? r.at_risk_items : [];
+      if (!atRisk.length) return `Inventory usage checked (${r.period_days ?? 90} days): no supplies are currently at stock-out risk.`;
+      return `${plural(atRisk.length, 'supply item')} at stock-out or low-stock risk:\n${list(
+        atRisk.map((i) =>
+          `${i.item_name}: ${i.quantity} ${i.unit ?? 'pcs'} left${i.estimated_days_until_stockout != null ? ` (~${i.estimated_days_until_stockout} days left)` : ` (min ${i.min_stock_level})`}`
+        )
+      )}`;
+    }
+    case 'get_clinic_analytics': {
+      const fin = r.financials ?? {};
+      const ap = r.appointments ?? {};
+      return `Clinic analytics (${r.period_days ?? 180} days): ${plural(Number(ap.total_bookings ?? 0), 'booking')} (${ap.completion_rate_pct ?? 0}% completed, ${ap.cancellation_rate_pct ?? 0}% cancelled, ${ap.no_show_rate_pct ?? 0}% no-show), ${peso(fin.collected_revenue)} collected of ${peso(fin.gross_billed)} billed (${fin.collection_rate_pct ?? 0}% collection rate).`;
+    }
     case 'search_patients': {
       const pts: any[] = r.patients ?? [];
       if (!pts.length) return `No patients matched "${step.tool_args?.query ?? ''}".`;

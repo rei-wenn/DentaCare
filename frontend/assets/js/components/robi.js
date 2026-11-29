@@ -3,8 +3,11 @@
 // One chat shell for everyone. The signed-in user's role (from Supabase
 // profiles.role) picks the mode, and each mode brings its own copy, starters,
 // capabilities and conversation context:
-//   guest / patient -> patient mode (robi-patient.js)
-//   admin           -> staff mode   (robi-staff.js)
+//   guest / patient      -> patient mode, the front desk (robi-patient.js)
+//   admin, dashboard     -> staff mode, the staff copilot (robi-staff.js)
+//   admin, public pages  -> the same front desk visitors get. It talks to the
+//                           server as a visitor (public clinic tools only), so
+//                           no clinic records are loaded on the website.
 // The browser's choice is only for rendering: the `robi` Edge Function
 // re-resolves the role on every request and RLS guards every query.
 // When the role changes (sign in, sign out, another account) the conversation
@@ -51,6 +54,7 @@ import { getClinicData } from '../core/clinic-data.js';
 import { ROUTES } from '../core/routes.js';
 import { supabase } from '../core/supabase.js';
 import { callRobi, transcribeSpeech } from './robi-client.js';
+import { SESSION_EXPIRED, signInHref } from './robi-errors.js';
 import { ROBI_MOODS, pokeAvatar, setAvatarVoiceState } from './robi-avatar.js';
 import { createToothOrb } from './robi-orb.js';
 import { createListenFx } from './robi-listen-fx.js';
@@ -65,6 +69,7 @@ import { correctDentistNames } from './robi-names.js';
 import { createInterruptListener, interruptSupported, parseControlCommand, speechAround } from './robi-interrupt.js';
 import { isExplicitApproval, parseConsentReply } from './robi-consent.js';
 import { describeControls, isStaffPage, openDialogEl, parseSiteAction, runSiteAction } from './robi-actions.js';
+import { describeCards, readDashboardCards } from './robi-card-reader.js';
 import {
   findHeadingOnPage,
   formatScreenScan,
@@ -186,6 +191,8 @@ const ICON_PATHS = {
   speaker: 'M3.5 7.8h2.8L10 4.6v10.8l-3.7-3.2H3.5zM13.2 7.4a3.6 3.6 0 010 5.2M15.4 5.2a6.7 6.7 0 010 9.6',
   speakerOff: 'M3.5 7.8h2.8L10 4.6v10.8l-3.7-3.2H3.5zM13 8l4 4M17 8l-4 4',
   stop: 'M6.5 6.5h7v7h-7z',
+  chart: 'M4 4v12h12M7 13l3-3.5 2.5 2L16 7',
+  book: 'M10 5.2C8.6 4.3 6.6 4 4 4.2v10.6c2.6-.2 4.6.1 6 1 1.4-.9 3.4-1.2 6-1V4.2c-2.6-.2-4.6.1-6 1zM10 5.2v10.6',
   tooth:
     'M6.6 4.2c1 0 1.9.6 3.4.6s2.4-.6 3.4-.6c1.7 0 2.8 1.4 2.8 3.2 0 1.6-.7 3-1.1 4.5-.3 1.3-.8 3-1.8 3-.8 0-1.2-1.1-1.6-2.3-.3-.8-.7-1.3-1.7-1.3s-1.4.5-1.7 1.3c-.4 1.2-.8 2.3-1.6 2.3-1 0-1.5-1.7-1.8-3C5.3 10.4 4.6 9 4.6 7.4c0-1.8 1.1-3.2 2.8-3.2z',
 };
@@ -386,6 +393,11 @@ export function mountRobi() {
   // One conversation context per role session; replaced whenever the role changes.
   let role = null;
   let mode = null;
+  // True for a signed-in admin on the public website: Robi is the front desk
+  // there, and talks to the server as a visitor (see serverRole below).
+  let frontDesk = false;
+  /** The role the server answers as: a visitor for the front desk, else the real one. */
+  const serverRole = () => (frontDesk ? 'guest' : role);
   // `transcript` is what the chat shows (text only), carried to the next page on a move.
   let context = { conversationId: null, history: [], transcript: [] };
   let isBusy = false;
@@ -441,6 +453,10 @@ export function mountRobi() {
   // reply that arrives later for the old turn is dropped.
   let activeTurn = 0;
   let turnSeq = 0;
+  // The question of the answer being worked on, and the answer a role switch
+  // last cut off: a question cut off by a sign-out is asked again as a visitor.
+  let askedQuestion = null;
+  let roleSwitchTurn = 0;
   // What Robi has just said or is saying (the interrupt listener's echo check),
   // the part of it he is saying around now, and his last reply, for "say that again".
   let recentSpeech = '';
@@ -884,8 +900,10 @@ export function mountRobi() {
       return;
     }
     const gen = speechGen;
+    const maxChars = mode?.key === 'staff' ? 900 : 600;
+    const speakable = toSpeakable(text, maxChars);
     // Kept for the interrupt listener: Robi's own words coming back are not the person.
-    recentSpeech = `${recentSpeech} ${toSpeakable(text)}`.slice(-1500);
+    recentSpeech = `${recentSpeech} ${speakable}`.slice(-1500);
     // The card's line keeps up with the voice, word by word.
     let captioned = false;
     const progress = (fraction, spoken) => {
@@ -899,13 +917,13 @@ export function mountRobi() {
         if (gen !== speechGen) return null;
         // A live mic never stays open while Robi talks: it would hear him.
         if (voice.listening) voice.cancelListening();
-        speakingNow = speechAround(toSpeakable(text), 0);
-        return voice.speak(text, voiceStyle(), { onStart, onProgress: progress });
+        speakingNow = speechAround(speakable, 0);
+        return voice.speak(text, voiceStyle(), { onStart, onProgress: progress, maxChars });
       })
       .catch(() => null)
       .finally(() => {
         // No word timings (or no voice after all): the whole line at once.
-        if (!captioned && gen === speechGen) setCaption('bot', toSpeakable(text));
+        if (!captioned && gen === speechGen) setCaption('bot', speakable);
         onStart?.();
         onEnd?.();
       });
@@ -1319,15 +1337,31 @@ export function mountRobi() {
   }
 
   function applyRole(nextRole, { announce = false } = {}) {
-    if (nextRole === role && mode) return;
+    // An admin on the public website gets the front desk, like any visitor;
+    // the staff copilot is on the dashboard pages.
+    const nextFrontDesk = nextRole === 'admin' && !isStaffPage(currentPageKey(), location.pathname);
+    if (nextRole === role && nextFrontDesk === frontDesk && mode) return;
     const hadConversation = context.history.length > 0;
+    const signedOut = Boolean(mode) && role !== 'guest' && nextRole === 'guest';
+    // The answer this switch cuts off (0 when none, or the person had already stopped it).
+    roleSwitchTurn = activeTurn;
     role = nextRole;
-    mode = role === 'admin' ? createStaffMode(ui) : createPatientMode(ui);
+    frontDesk = nextFrontDesk;
+    mode = role === 'admin' && !frontDesk ? createStaffMode(ui) : createPatientMode(ui);
     renderModeChrome();
     startConversation();
     syncVoiceUi();
     if (announce && hadConversation && welcomeEl) {
-      const notice = node('p', 'dq-welcome-note', 'Your account changed, so this is a fresh conversation.');
+      const notice = node(
+        'p',
+        'dq-welcome-note',
+        signedOut ? 'You’ve been signed out, so this is a fresh conversation. ' : 'Your account changed, so this is a fresh conversation.'
+      );
+      if (signedOut) {
+        const signIn = node('a', null, 'Sign in again');
+        signIn.href = signInHref();
+        notice.append(signIn);
+      }
       notice.setAttribute('role', 'status');
       welcomeEl.prepend(notice);
     }
@@ -1356,8 +1390,13 @@ export function mountRobi() {
     return {
       ...scanScreen({ exclude: panel, role, view: currentView(), whole }),
       controls: describeControls({ exclude: panel, whole }),
+      // Every card on the staff view with all its numbers: chart rows, legends, totals.
+      cards: whole ? describeCards(readDashboardCards({ exclude: panel })) : '',
     };
   }
+
+  /** The cards on the staff view that is open, read as data (none off the staff pages). */
+  const readCards = () => (onStaffPage() ? readDashboardCards({ exclude: panel }) : []);
 
   function say(text) {
     addMessage('bot', text);
@@ -1417,6 +1456,7 @@ export function mountRobi() {
     addMessage('bot', departure, null, { quiet: true, record: false });
     saveCarryOver({
       role,
+      frontDesk,
       conversationId: context.conversationId,
       history: context.history.slice(-MAX_HISTORY_TURNS),
       transcript: context.transcript.slice(-MAX_CARRIED_MESSAGES),
@@ -1643,7 +1683,9 @@ export function mountRobi() {
   /** Picks the conversation up on the new page and says where the person is now. */
   async function arrive(carry) {
     leaving = false;
-    const sameRole = carry.role === role;
+    // The same assistant on both pages: the dashboard's staff copilot and the
+    // website's front desk are separate conversations, even for one admin.
+    const sameRole = carry.role === role && Boolean(carry.frontDesk) === frontDesk;
     settleWelcome();
     if (sameRole) {
       // Rebuilt from the hand-over (a page restored by "back" still shows its old chat).
@@ -1707,7 +1749,7 @@ export function mountRobi() {
     const offSite = offSiteNavigationTarget(text, { role, pageKey: currentPageKey(), findHeading });
     if (offSite) {
       setMood('idle');
-      return say(offSiteNavigationReply(offSite, { role }));
+      return say(offSiteNavigationReply(offSite, { role: serverRole() }));
     }
     const answer = screenQuestionReply(text, readScreen(), { role });
     return answer ? say(answer) : null;
@@ -1734,6 +1776,12 @@ export function mountRobi() {
     send: (prompt) => handleUserPrompt(prompt),
     /** A compact scan of the person's screen, sent with each message as page context. */
     screenContext: () => formatScreenScan(readScreen(), { maxChars: onStaffPage() ? STAFF_SCAN_CHARS : 1500 }),
+    /** The staff view's cards as data, so a question about one is answered from what is shown. */
+    readCards,
+    /** The name of the staff view that is open ("Analytics"), or ''. */
+    staffViewLabel: () => (onStaffPage() ? staffViewByKey(currentView())?.label || '' : ''),
+    /** The key of the staff view that is open ('analytics'), or ''. */
+    staffView: () => (onStaffPage() ? currentView() : ''),
     /** Moves the person (a command from navigator / the assistant). Resolves to what was said. */
     navigate: (command, opts) => navigateTo(command, opts),
     /** Does something on the page for the person (an action from the assistant). Resolves to what was said. */
@@ -1752,17 +1800,23 @@ export function mountRobi() {
     dropSpeech() {
       speechOverride = null;
     },
+    /** In voice mode, says these short words for the next reply instead of reading all of it. */
+    speakAs(text) {
+      speechOverride = text ? String(text) : null;
+    },
     /** Calls the assistant with live SSE token streaming & tool status updates. */
     async call(payload = {}, path = '') {
       const canStreamText = !path && !payload.toolCall && !willSpeak();
       // Stopped while the answer was on its way: whatever comes back is dropped.
       const turn = activeTurn;
+      const callRole = role;
       const stale = () => turn !== 0 && turn !== activeTurn;
       const res = await callRobi(
         { conversationId: context.conversationId, channel: ioMode, ...payload },
         {
           path,
-          roleHint: role,
+          roleHint: serverRole(),
+          asGuest: frontDesk,
           onStatus: (label) => {
             if (!stale()) setLiveToolStatus(label);
           },
@@ -1775,6 +1829,17 @@ export function mountRobi() {
             : null,
         }
       );
+      // The sign-in ended (turned down, and it couldn't be renewed): Robi carries
+      // on as the visitor's front desk, and a patient's question is asked again there.
+      if (res.error?.code === SESSION_EXPIRED) {
+        activeStreamTurn?.discard();
+        await syncRole({ announce: true }).catch(() => {});
+        if (role !== callRole) {
+          const question = askedQuestion;
+          if (callRole === 'patient' && turn && roleSwitchTurn === turn && question?.turn === turn) askAgainAsVisitor(question);
+          return { ...res, roleChanged: true };
+        }
+      }
       if (stale()) {
         if (res.ok && res.data?.conversationId && !res.data.role) context.conversationId = res.data.conversationId;
         return { ok: false, status: 0, error: null, cancelled: true };
@@ -1783,7 +1848,7 @@ export function mountRobi() {
       if (res.ok) {
         speechOverride = typeof res.data.speech === 'string' && res.data.speech ? res.data.speech : null;
         if (res.data.conversationId) context.conversationId = res.data.conversationId;
-        if (res.data.role && res.data.role !== role) {
+        if (res.data.role && res.data.role !== serverRole()) {
           activeStreamTurn?.discard();
           applyRole(res.data.role, { announce: true });
           return { ...res, ok: false, roleChanged: true };
@@ -1992,6 +2057,7 @@ export function mountRobi() {
     isBusy = true;
     const turn = ++turnSeq;
     activeTurn = turn;
+    askedQuestion = { turn, text: clean, heard };
     settleWelcome();
     input.value = '';
     syncSend();
@@ -2042,6 +2108,30 @@ export function mountRobi() {
         syncVoiceUi();
       }
     }
+  }
+
+  /**
+   * The person's sign-in ended while Robi worked on their question: the chat
+   * is now the visitor's front desk, so Robi says why and answers it there.
+   */
+  function askAgainAsVisitor({ text, heard }) {
+    // Once the cut-off turn has unwound.
+    setTimeout(() => {
+      if (role !== 'guest' || isBusy || leaving || !mode) return;
+      settleWelcome();
+      addMessage(
+        'bot',
+        'You’ve been signed out, so I’ll answer as I would for any visitor. Sign in again to see your own visits and bills.',
+        (bubble) => {
+          const signIn = node('a', 'dq-link', 'Sign in again');
+          signIn.href = signInHref();
+          signIn.append(createIcon('arrow', 16));
+          bubble.append(signIn);
+        },
+        { quiet: true, record: false }
+      );
+      handleUserPrompt(text, { heard });
+    }, 0);
   }
 
   // ---------- Open / close / dock ----------

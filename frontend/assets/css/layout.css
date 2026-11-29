@@ -66,6 +66,20 @@ body.home-ap.hero-under .site-header:not(.is-open) .auth .btn-solid:hover {
   color: #0F2629;
 }
 
+/* Dark theme (portal and staff patient record only): the bar keeps its
+   flat ground, now spruce, with porcelain ink and lighter hairlines. */
+:root[data-theme="dark"] .site-header {
+  --hdr-ink-2: #B5CBC6;
+  --hdr-on-ink: #0E1C1E;
+  --hdr-rule: rgba(226, 237, 235, 0.14);
+  --hdr-rule-strong: rgba(226, 237, 235, 0.4);
+  --hdr-plate: rgba(226, 237, 235, 0.1);
+}
+
+:root[data-theme="dark"] .site-header .brand .care {
+  color: #4FBFC8;
+}
+
 .brand {
   position: relative;
   z-index: 2;
@@ -236,10 +250,59 @@ body.home-ap.hero-under .site-header:not(.is-open) .brand .care {
   background: transparent;
 }
 
+/* The signed-in person: a solid disc in the header's own ink, so the
+   initials read at a glance on every ground (stone, porcelain, the film's
+   veil, dark). Teal stays the page's primary action, so the disc is ink. */
 .site-header .user-avatar {
-  border: 1px solid var(--hdr-rule);
-  background: var(--hdr-plate);
+  background: var(--hdr-ink);
+  color: var(--hdr-on-ink);
+  box-shadow: 0 1px 2px rgba(19, 46, 49, 0.18);
+}
+
+body.home-ap.hero-under .site-header:not(.is-open) .user-avatar {
+  color: #0F2629;
+}
+
+/* Light / dark switch (signed in on the portal and the staff patient
+   record; core/theme.js flips it). A round hairline control in the
+   header's ink; in the phone menu it becomes a labelled row. */
+.site-header .theme-toggle {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  padding: 0;
+  border: 1px solid var(--hdr-rule-strong);
+  border-radius: var(--rounded-full);
+  background: transparent;
   color: var(--hdr-ink);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-hover) var(--ease-base),
+    border-color var(--dur-hover) var(--ease-base);
+}
+
+.site-header .theme-toggle:hover {
+  border-color: var(--hdr-ink);
+  background: var(--hdr-plate);
+}
+
+.site-header .theme-toggle svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.site-header .theme-toggle-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
 }
 
 .site-header .hello {
@@ -900,6 +963,36 @@ body.has-drawer-open {
     justify-content: center;
   }
 
+  .nav-panel .theme-toggle {
+    display: flex;
+    gap: var(--space-75);
+    justify-content: center;
+    width: 100%;
+    height: auto;
+    min-height: var(--space-600);
+    /* Same size as the account buttons around it (body.app-page .auth .btn) */
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  .nav-panel .theme-toggle .theme-icon--sun,
+  :root[data-theme="dark"] .nav-panel .theme-toggle .theme-icon--moon {
+    display: none;
+  }
+
+  :root[data-theme="dark"] .nav-panel .theme-toggle .theme-icon--sun {
+    display: block;
+  }
+
+  .nav-panel .theme-toggle .theme-toggle-label {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+  }
+
   /* Links arrive one after another in reading order (60ms step, 400ms cap) */
   .nav-panel nav a,
   .nav-panel .auth > * {
@@ -942,6 +1035,7 @@ body.has-drawer-open {
   .drawer-close,
   .portal-tab,
   .user-pill,
+  .site-header .theme-toggle,
   .footer-col a,
   .footer-legal a,
   .footer-cta,
