@@ -20,18 +20,15 @@ import { renderPatientProfilePage } from './admin-records.js';
 import {
   renderAnalyticsView,
   renderRevenueView,
-  renderInteractiveDonutChart,
   buildAnalyticsCsv,
   buildRevenueCsv,
 } from './admin-analytics.js';
 import {
-  weekTrends,
+  manilaDate,
   dailyCollected,
   billedOn,
   chairTime,
-  treatmentMix,
   initials,
-  renderTrendCards,
   renderSnapChart,
   renderChairs,
 } from './admin-desk.js';
@@ -119,6 +116,10 @@ const BILL_PAGE_SIZE = 20;
 let billStatusFilter = '';
 let billSort = 'newest';
 let billPage = 1;
+const STOCK_PAGE_SIZE = 20;
+let stockStatusFilter = '';
+let stockSort = 'alerts';
+let stockPage = 1;
 const INQ_PAGE_SIZE = 15;
 let inqStatusFilter = '';
 let inqSort = 'newest';
@@ -155,7 +156,7 @@ if (adminDate) {
 }
 
 // ---------- Reusable Accessible Confirm Dialog ----------
-function openConfirmDialog({ title, message, confirmLabel = 'Confirm', showReason = false, onConfirm }) {
+function openConfirmDialog({ title, message, confirmLabel = 'Confirm', showReason = false, tone = 'danger', onConfirm }) {
   const dialog = $('confirmDialog');
   if (!dialog) {
     onConfirm?.('');
@@ -170,6 +171,7 @@ function openConfirmDialog({ title, message, confirmLabel = 'Confirm', showReaso
   const okBtn = $('confirmDialogOk');
   const cancelBtn = $('confirmDialogCancel');
   okBtn.textContent = confirmLabel;
+  okBtn.className = tone === 'primary' ? 'btn btn-solid' : 'btn btn-danger';
 
   const cleanup = () => {
     okBtn.onclick = null;
@@ -430,23 +432,52 @@ function writeSeen(map) {
 
 function todaysBoardRows() {
   const todayIso = todayInManila();
+  // Strictly appointments scheduled on today's Manila calendar date
   const rows = adminStore.appts
-    .filter((a) => a.date === todayIso)
+    .filter((a) => (a.starts_at ? manilaDate(a.starts_at) === todayIso : a.date === todayIso))
     .sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)));
-  if (rows.length) return rows;
-  // Read-only fallback when only the schedule RPC answered
-  return adminStore.today.map((t, i) => ({
-    id: t.id || `today-${i}`,
-    readOnly: true,
-    starts_at: t.starts_at,
-    time: fmtTime(t.starts_at),
-    name: t.patient || '—',
-    dentist: t.dentist || '—',
-    service: t.service || '—',
-    status: String(t.status || 'pending').toLowerCase().replace(/[\s-]/g, '_'),
-    type: 'online',
-    priority: 'normal',
-  }));
+  if (rows.length || adminStore.appts.length) return rows;
+  // Read-only fallback when only the schedule RPC answered (still filtered to today in Manila)
+  return adminStore.today
+    .filter((t) => !t.starts_at || manilaDate(t.starts_at) === todayIso)
+    .map((t, i) => ({
+      id: t.id || `today-${i}`,
+      readOnly: true,
+      starts_at: t.starts_at,
+      time: fmtTime(t.starts_at),
+      name: t.patient || '—',
+      dentist: t.dentist || '—',
+      service: t.service || '—',
+      status: String(t.status || 'pending').toLowerCase().replace(/[\s-]/g, '_'),
+      type: 'online',
+      priority: 'normal',
+    }));
+}
+
+/**
+ * Wait label for an active walk-in on today's board.
+ * Only counts time elapsed TODAY in Manila — never uses a created_at from a prior day
+ * (which produced bogus multi-day wait numbers like "Waiting 9972 min").
+ */
+function walkinWaitLabel(a, todayIso, nowMs) {
+  const startMs = a.starts_at ? new Date(a.starts_at).getTime() : NaN;
+  const createdMs = a.created_at ? new Date(a.created_at).getTime() : NaN;
+  const createdToday = Boolean(a.created_at && manilaDate(a.created_at) === todayIso && !Number.isNaN(createdMs));
+
+  let sinceMs = NaN;
+  if (createdToday && createdMs <= nowMs) {
+    sinceMs = createdMs;
+  } else if (!Number.isNaN(startMs) && startMs <= nowMs) {
+    sinceMs = startMs;
+  }
+  if (Number.isNaN(sinceMs)) return '';
+
+  const mins = Math.max(0, Math.round((nowMs - sinceMs) / 60000));
+  if (mins < 1) return 'Just arrived';
+  if (mins < 60) return `Waiting ${mins} min`;
+  const hrs = Math.floor(mins / 60);
+  const rem = mins % 60;
+  return rem ? `Waiting ${hrs}h ${rem}m` : `Waiting ${hrs}h`;
 }
 
 function boardAction(a, nowMs) {
@@ -489,46 +520,39 @@ function renderDayMarks(done, total) {
 }
 
 function renderTodayPulse(rows, s) {
+  const todayIso = todayInManila();
   const done = rows.filter((a) => a.status === 'completed').length;
   const open = rows.filter((a) => a.status === 'pending' || a.status === 'confirmed').length;
   const plannable = done + open;
 
-  setNum('heroRevenue', s ? peso(s.revenue_today) : '—');
-  setNum('snapBilled', peso(billedOn(adminStore, todayInManila())));
+  // Compute collected today strictly from payments recorded today in Manila time,
+  // matching the "Today" bar in #snapChart. Fall back to stats RPC only if payments didn't load.
+  const todayCollectedEntry = dailyCollected(adminStore, todayIso).find((d) => d.isToday);
+  const collectedToday = adminStore.payments.length
+    ? (todayCollectedEntry?.value ?? 0)
+    : (s?.revenue_today ?? 0);
+
+  setNum('heroRevenue', peso(collectedToday));
+  setNum('snapBilled', peso(billedOn(adminStore, todayIso)));
   const heroDone = $('heroDone');
   if (heroDone) heroDone.textContent = `${done} of ${plannable}`;
   renderDayMarks(done, plannable);
   const sub = $('dayProgressSub');
-  if (sub) sub.textContent = open ? `${open} still on the board` : plannable ? 'Board is clear' : 'No visits booked yet';
+  if (sub) sub.textContent = open ? `${open} still on today's board` : plannable ? 'Today’s board is clear' : 'No visits scheduled today';
 
   const greeting = $('overviewGreeting');
   if (greeting) greeting.textContent = greetingFor() + (adminFirstName ? `, ${adminFirstName}` : '');
 }
 
-/** The desk's figures: the week's trends, the 7-day takings, chair time and the treatment mix. */
+/** The desk's figures: the 7-day takings strip and today's chair time. */
 let deskDrawnFor = null;
 function renderDesk() {
   const todayIso = todayInManila();
-  // Chair time moves with the clock; the rest only changes when the data does.
+  // Chair time moves with the clock; the takings strip only changes when data reloads.
   renderChairs($('chairSplit'), $('dentistList'), chairTime(adminStore, todayIso), $('chairsHours'));
   if (deskDrawnFor === adminStore.loadedAt) return;
   deskDrawnFor = adminStore.loadedAt;
-  renderTrendCards($('trendCards'), weekTrends(adminStore, todayIso));
   renderSnapChart($('snapChart'), dailyCollected(adminStore, todayIso));
-  const MIX_COLORS = [
-    'var(--mix-1, #0E7C82)',
-    'var(--mix-2, #2B6CB0)',
-    'var(--mix-3, #C87A14)',
-    'var(--mix-4, #6E59A5)',
-    'var(--mix-5, #768E98)',
-  ];
-  const mix = treatmentMix(adminStore, todayIso).map((seg, i) => ({ ...seg, color: MIX_COLORS[i] }));
-  renderInteractiveDonutChart($('treatMix'), mix, {
-    centerTitle: String(mix.reduce((sum, seg) => sum + seg.value, 0)),
-    centerSub: 'Visits',
-    valueFormatter: (v) => `${v} ${v === 1 ? 'visit' : 'visits'}`,
-    emptyMessage: 'No visits in the last 30 days.',
-  });
 }
 
 function renderOverview() {
@@ -537,39 +561,62 @@ function renderOverview() {
   const nowMs = Date.now();
   const rows = todaysBoardRows();
 
-  // Today's visits card: the board's count and the facts beside it
-  if (s) {
-    setNum('stToday', s.today);
-    setNum('stUpcoming', s.upcoming ?? s.confirmed_upcoming);
-    setNum('stWalkins', s.walk_ins_today);
-    setNum('stPatients', s.total_patients ?? s.registered_patients);
-  } else {
-    setNum('stToday', rows.length);
-    setNum('stWalkins', rows.filter((a) => a.type === 'walk-in').length);
-    setNum('stPatients', adminStore.patients.length);
-  }
+  // Strictly today's visit counts (single source of truth from todaysBoardRows)
+  const activeRows = rows.filter((a) => a.status === 'pending' || a.status === 'confirmed');
+  const completedToday = rows.filter((a) => a.status === 'completed').length;
+  const cancelledToday = rows.filter((a) => a.status === 'cancelled' || a.status === 'no_show').length;
+  const waitingWalkins = activeRows.filter((a) => a.type === 'walk-in');
 
-  // Needs you
-  const pendingCount = adminStore.appts.filter((a) => a.status === 'pending' && a.date >= todayIso).length;
-  const waitingWalkins = rows.filter((a) => a.type === 'walk-in' && (a.status === 'pending' || a.status === 'confirmed'));
+  // Actionable queues across the clinic
+  const pendingCount = adminStore.appts.filter((a) => a.status === 'pending' && (a.starts_at ? manilaDate(a.starts_at) >= todayIso : a.date >= todayIso)).length;
+  const pendingFinal = s?.pending ?? pendingCount;
   const unpaid = adminStore.bills.filter((b) => b.status === 'unpaid' || b.status === 'partial');
   const outstanding = unpaid.reduce((sum, b) => sum + Number(b.balance || 0), 0);
   const flagged = adminStore.stock
     .map((i) => ({ ...i, alert: itemAlertState(i, todayIso) }))
     .filter((i) => i.alert);
 
-  setNum('stPending', s?.pending ?? pendingCount);
+  setNum('stPending', pendingFinal);
   setNum('needWalkinsNum', waitingWalkins.length);
   setNum('stUnpaid', s?.outstanding_bills ?? s?.unpaid_bills ?? unpaid.length);
   setNum('stOutstanding', peso(s?.outstanding_amount ?? outstanding));
   setNum('stLowStock', flagged.length);
+
+  const confirmSub = $('needConfirmSub');
+  if (confirmSub) confirmSub.textContent = pendingFinal > 0 ? 'Pending bookings' : 'All confirmed';
+  const walkinSub = $('needWalkinsSub');
+  if (walkinSub) walkinSub.textContent = waitingWalkins.length > 0 ? 'Active in queue' : 'No walk-ins waiting';
+  const stockSub = $('needStockSub');
+  if (stockSub) stockSub.textContent = flagged.length > 0 ? 'Low or expiring' : 'All stocked';
+
   const flag = (id, on) => $(id)?.classList.toggle('glance-item--on', Boolean(on));
-  flag('needConfirm', Number(s?.pending ?? pendingCount) > 0);
+  flag('needConfirm', Number(pendingFinal) > 0);
   flag('needWalkins', waitingWalkins.length > 0);
   // Unpaid bills are a standing ledger, not today's queue: the figure stays neutral.
   flag('needBills', false);
   flag('needStock', flagged.length > 0);
   renderTodayPulse(rows, s);
+
+  // Today's visits summary pills — strictly today's counts only
+  const boardSummary = $('boardSummary');
+  if (boardSummary) {
+    boardSummary.textContent = '';
+    const chips = [
+      { label: `${activeRows.length} active`, tone: activeRows.length > 0 ? 'active' : 'muted' },
+    ];
+    if (waitingWalkins.length) {
+      chips.push({ label: `${waitingWalkins.length} walk-in${waitingWalkins.length === 1 ? '' : 's'}`, tone: 'due' });
+    }
+    if (completedToday) {
+      chips.push({ label: `${completedToday} completed`, tone: 'done' });
+    }
+    if (cancelledToday) {
+      chips.push({ label: `${cancelledToday} cancelled`, tone: 'muted' });
+    }
+    chips.forEach((c) => {
+      boardSummary.append(el('span', { className: `board-chip board-chip--${c.tone} num`, textContent: c.label }));
+    });
+  }
 
   // The board: one list in time order, each visit a row with its single action
   const todayBody = $('todayBody');
@@ -583,7 +630,7 @@ function renderOverview() {
     }
 
     if (!rows.length) {
-      todayBody.append(el('li', { className: 'empty-line', textContent: 'No appointments or walk-ins today yet. New bookings appear here as they come in.' }));
+      todayBody.append(el('li', { className: 'empty-line', textContent: 'No appointments or walk-ins scheduled for today yet.' }));
     }
 
     let changedCount = 0;
@@ -628,13 +675,16 @@ function renderOverview() {
       if (isNextUp) nextUpMarked = true;
       const action = boardAction(a, nowMs);
       const isWalkinWaiting = a.type === 'walk-in' && (a.status === 'pending' || a.status === 'confirmed');
-      // Amber is reserved for what needs staff soon: waiting walk-ins, visits due to
-      // complete, and unconfirmed bookings starting within the next three hours.
+      const waitText = isWalkinWaiting ? walkinWaitLabel(a, todayIso, nowMs) : '';
+      // Amber is reserved for what needs staff soon: waiting walk-ins who have arrived,
+      // visits due to complete, and unconfirmed bookings starting within the next three hours.
       const soon = startMs - nowMs <= 3 * 60 * 60000;
-      const needsYou = isWalkinWaiting || (Boolean(action) && (action.next === 'completed' || soon));
+      const needsYou = Boolean(waitText) || (Boolean(action) && (action.next === 'completed' || soon));
       const isDone = ['completed', 'cancelled', 'no_show'].includes(a.status);
+      const isHiddenDone = isDone && !boardShowDone && hasOpenRows;
 
-      const change = !(a.id in seen) ? 'New' : seen[a.id] !== a.status ? 'Changed' : '';
+      // Only flag New/Changed on visible rows so folded finished visits stay collapsed cleanly
+      const change = isHiddenDone ? '' : !(a.id in seen) ? 'New' : seen[a.id] !== a.status ? 'Changed' : '';
       if (change) changedCount += 1;
 
       if (inChair) li.classList.add('visit--now');
@@ -642,18 +692,15 @@ function renderOverview() {
       if (change) li.classList.add('visit--changed');
       if (isDone) {
         li.classList.add('visit--done');
-        // Finished visits fold away so the board opens on what is happening now.
-        if (!boardShowDone && !change && hasOpenRows) li.hidden = true;
+        if (isHiddenDone) li.hidden = true;
       }
 
       const nameLine = el('p', { className: 'visit-name' }, el('span', { className: 'board-name', textContent: a.name }));
       if (inChair) nameLine.append(el('span', { className: 'chair-tag', textContent: 'In the chair' }));
       if (isNextUp) nameLine.append(el('span', { className: 'next-up-badge', textContent: 'Next' }));
       if (a.type === 'walk-in') {
-        const arrivedMs = new Date(a.created_at || a.starts_at).getTime();
-        const waitMins = Math.max(0, Math.round((nowMs - arrivedMs) / 60000));
         nameLine.append(el('span', { className: 'walkin-tag', textContent: a.priority === 'urgent' ? 'Walk-in · urgent' : 'Walk-in' }));
-        if (isWalkinWaiting) nameLine.append(el('span', { className: 'wait-pill', textContent: `Waiting ${waitMins} min` }));
+        if (waitText) nameLine.append(el('span', { className: 'wait-pill', textContent: waitText }));
       }
       if (change) {
         const ack = el('button', { type: 'button', className: 'change-tag', textContent: change });
@@ -789,7 +836,7 @@ function openRegisterWalkinDrawer(presetPatient = null) {
       id: 'walkinDrawer',
       title: 'Register Walk-In Patient',
       subtitle: 'Inserts immediately into today’s walk-in queue with live wait timer.',
-      width: '28rem',
+      width: '34rem',
     });
   }
 
@@ -824,13 +871,17 @@ function openRegisterWalkinDrawer(presetPatient = null) {
   const msg = el('p', { className: 'form-msg', role: 'alert' });
 
   form.append(
-    el('label', { textContent: 'Patient name' }, nameIn),
-    el('label', { textContent: 'Age' }, ageIn),
-    el('label', { textContent: 'Contact number' }, contactIn),
-    el('label', { textContent: 'Dentist' }, dentistSel),
-    el('label', { textContent: 'Service' }, serviceSel),
-    el('label', { textContent: 'Priority' }, prioritySel),
-    el('label', { textContent: 'Notes' }, notesIn),
+    el(
+      'div',
+      { className: 'modal-form-grid' },
+      el('label', { textContent: 'Patient name' }, nameIn),
+      el('label', { textContent: 'Age' }, ageIn),
+      el('label', { textContent: 'Contact number' }, contactIn),
+      el('label', { textContent: 'Priority' }, prioritySel),
+      el('label', { textContent: 'Dentist' }, dentistSel),
+      el('label', { textContent: 'Service' }, serviceSel),
+      el('label', { className: 'modal-field--full', textContent: 'Notes' }, notesIn)
+    ),
     msg
   );
 
@@ -1128,7 +1179,7 @@ function openAppointmentDetailsDrawer(a) {
       id: 'apptDetailDrawer',
       title: 'Appointment Details',
       subtitle: 'Schedule, contact, and status history.',
-      width: '28rem',
+      width: '34rem',
     });
   }
 
@@ -1984,19 +2035,29 @@ function downloadCsvFile(csvText, filename, toastMsg) {
 }
 
 function exportAnalyticsCsv() {
-  downloadCsvFile(
-    buildAnalyticsCsv(lastAnalyticsRows),
-    `dentacare-analytics-${todayInManila()}.csv`,
-    'Analytics CSV exported.'
-  );
+  const filename = `dentacare-analytics-${todayInManila()}.csv`;
+  const count = Array.isArray(lastAnalyticsRows) ? lastAnalyticsRows.length : 0;
+  openConfirmDialog({
+    title: 'Export analytics CSV?',
+    message: `Download ${filename} (${count} ${count === 1 ? 'row' : 'rows'}) for the selected period.`,
+    confirmLabel: 'Export CSV',
+    tone: 'primary',
+    onConfirm: () =>
+      downloadCsvFile(buildAnalyticsCsv(lastAnalyticsRows), filename, 'Analytics CSV exported.'),
+  });
 }
 
 function exportRevenueCsv() {
-  downloadCsvFile(
-    buildRevenueCsv(lastRevenueRows),
-    `dentacare-sales-${todayInManila()}.csv`,
-    'Revenue and sales CSV exported.'
-  );
+  const filename = `dentacare-sales-${todayInManila()}.csv`;
+  const count = Array.isArray(lastRevenueRows) ? lastRevenueRows.length : 0;
+  openConfirmDialog({
+    title: 'Export revenue & sales CSV?',
+    message: `Download ${filename} (${count} ${count === 1 ? 'row' : 'rows'}) for the selected range.`,
+    confirmLabel: 'Export CSV',
+    tone: 'primary',
+    onConfirm: () =>
+      downloadCsvFile(buildRevenueCsv(lastRevenueRows), filename, 'Revenue and sales CSV exported.'),
+  });
 }
 
 // ---------- Today: the Robi card ----------
@@ -2181,9 +2242,19 @@ function renderBills() {
   if (res && billPage > res.totalPages) billPage = res.totalPages;
 }
 
-// Stock tab: re-drawn on refresh and whenever its search or "Show" filter changes.
+// Stock tab: re-drawn on refresh and whenever its search, filter pill, sort, or page changes.
 function renderStock() {
-  renderStockView({ store: adminStore, onRefresh: refreshAll, onConfirmDelete: openConfirmDialog });
+  const res = renderStockView({
+    store: adminStore,
+    statusFilter: stockStatusFilter,
+    search: $('stockSearch')?.value || '',
+    sort: stockSort,
+    page: stockPage,
+    pageSize: STOCK_PAGE_SIZE,
+    onRefresh: refreshAll,
+    onConfirmDelete: openConfirmDialog,
+  });
+  if (res && stockPage > res.totalPages) stockPage = res.totalPages;
 }
 
 let firstRenderDone = false;
@@ -2305,6 +2376,7 @@ function wireControls() {
   initGooeyPill($('apptStatusPills'), { item: '.appt-status-pill', active: '[aria-pressed="true"]', attr: 'aria-pressed' });
   initGooeyPill($('patFilterPills'), { item: '.appt-status-pill', active: '[aria-pressed="true"]', attr: 'aria-pressed' });
   initGooeyPill($('billStatusPills'), { item: '.appt-status-pill', active: '[aria-pressed="true"]', attr: 'aria-pressed' });
+  initGooeyPill($('stockStatusPills'), { item: '.appt-status-pill', active: '[aria-pressed="true"]', attr: 'aria-pressed' });
   initGooeyPill($('inqStatusPills'), { item: '.appt-status-pill', active: '[aria-pressed="true"]', attr: 'aria-pressed' });
   document.querySelectorAll('.admin-shell .range-tabs').forEach((group) =>
     initGooeyPill(group, { item: 'button', active: '[aria-pressed="true"]', attr: 'aria-pressed' })
@@ -2428,8 +2500,40 @@ function wireControls() {
       renderPatients();
     });
   });
-  $('stockSearch')?.addEventListener('input', renderStock);
-  $('stockFilter')?.addEventListener('change', renderStock);
+  $('stockSearch')?.addEventListener('input', () => {
+    stockPage = 1;
+    renderStock();
+  });
+  $('stockSort')?.addEventListener('change', (e) => {
+    stockSort = e.target.value || 'alerts';
+    stockPage = 1;
+    renderStock();
+  });
+  document.querySelectorAll('#stockStatusPills .appt-status-pill').forEach((pill) => {
+    pill.addEventListener('click', () => {
+      stockStatusFilter = pill.dataset.filter ?? '';
+      stockPage = 1;
+      renderStock();
+    });
+  });
+  const scrollStockTop = () => {
+    const card = $('view-stock')?.querySelector('.table-card');
+    if (card && card.getBoundingClientRect().top < 80) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+  $('stockPrevPage')?.addEventListener('click', () => {
+    if (stockPage > 1) {
+      stockPage -= 1;
+      renderStock();
+      scrollStockTop();
+    }
+  });
+  $('stockNextPage')?.addEventListener('click', () => {
+    stockPage += 1;
+    renderStock();
+    scrollStockTop();
+  });
 
   const scrollApptsTop = () => {
     const card = $('view-appointments')?.querySelector('.table-card');

@@ -41,17 +41,21 @@ test('Search matches item, category or supplier, any case, and combines with the
   assert.deepEqual(filterStock(ITEMS, { query: 'xyz' }, TODAY), []);
 });
 
-test('Stock tab has a search box, a Show filter and a results note', () => {
+test('Stock tab has a search box, status filter pills, sort control and a results note', () => {
   const html = fs.readFileSync(path.resolve('frontend/admin/index.html'), 'utf8');
   const stock = html.slice(html.indexOf('id="view-stock"'), html.indexOf('id="view-inquiries"'));
   assert.match(stock, /<input type="search" id="stockSearch"/);
-  assert.match(stock, /<select id="stockFilter">/);
-  for (const option of ['All items', 'Low stock', 'Out of stock']) assert.ok(stock.includes(`>${option}</option>`), option);
+  assert.match(stock, /id="stockStatusPills"/);
+  for (const label of ['All', 'Low stock', 'Out of stock', 'Expiring', 'In stock']) {
+    assert.ok(stock.includes(`<span>${label}</span>`), label);
+  }
+  assert.match(stock, /<select id="stockSort">/);
   assert.match(stock, /id="stockTotals" aria-live="polite"/);
 
   const adminJs = fs.readFileSync(path.resolve('frontend/assets/js/pages/admin.js'), 'utf8');
-  assert.ok(adminJs.includes("$('stockSearch')?.addEventListener('input', renderStock)"));
-  assert.ok(adminJs.includes("$('stockFilter')?.addEventListener('change', renderStock)"));
+  assert.ok(adminJs.includes("$('stockSearch')?.addEventListener('input'"));
+  assert.ok(adminJs.includes("#stockStatusPills .appt-status-pill"));
+  assert.ok(adminJs.includes("$('stockSort')?.addEventListener('change'"));
 });
 
 test('Movement log lines read in plain words, whichever action names the database uses', async () => {

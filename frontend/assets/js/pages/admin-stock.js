@@ -6,7 +6,7 @@ import { supabase } from '../core/supabase.js';
 import { fmtDate, todayInManila } from '../core/format.js';
 import { createDrawer } from '../components/drawer.js';
 import { showToast } from '../components/toast.js';
-import { itemAlertState, filterStock, movementLabel, movementLine, movementLogError } from './admin-stock-filter.js';
+import { itemAlertState, stockLevel, filterStock, movementLabel, movementLine, movementLogError } from './admin-stock-filter.js';
 
 export { itemAlertState, stockLevel, filterStock } from './admin-stock-filter.js';
 
@@ -15,6 +15,23 @@ const el = (tag, props = {}, ...kids) => {
   Object.assign(node, props);
   node.append(...kids);
   return node;
+};
+
+function buildStockKpi({ label, value, sub, tone = '' }) {
+  const head = el('div', { className: 'stat-head' }, el('span', { className: 'lbl', textContent: label }));
+  const numCls = tone === 'due' ? 'num stock-kpi-due' : tone === 'danger' ? 'num stock-kpi-danger' : 'num';
+  const stat = el('div', { className: 'stat' }, head, el('span', { className: numCls, textContent: String(value) }));
+  if (sub) {
+    stat.append(el('div', { className: 'stat-meta' }, el('span', { className: 'stat-sub', textContent: sub })));
+  }
+  return stat;
+}
+
+const ALERT_RANK = {
+  expired: 0,
+  'out of stock': 1,
+  'near expiration': 2,
+  'low stock': 3,
 };
 
 let itemDrawer = null;
@@ -26,7 +43,7 @@ function ensureStockDrawers() {
       id: 'stockItemDrawer',
       title: 'Add Stock Item',
       subtitle: 'Track supplies, minimum levels, supplier, and expiry dates.',
-      width: '28rem',
+      width: '34rem',
     });
   }
   if (!adjustDrawer) {
@@ -34,7 +51,7 @@ function ensureStockDrawers() {
       id: 'stockAdjustDrawer',
       title: 'Adjust Stock Quantity',
       subtitle: 'Every adjustment logs a movement reason for audit visibility.',
-      width: '26rem',
+      width: '30rem',
     });
   }
 }
@@ -61,11 +78,19 @@ export function openStockItemDrawer({ item = null, onSaved }) {
 
   form.append(
     el('label', { textContent: 'Item name' }, nameIn),
-    el('label', { textContent: 'Category' }, categoryIn),
-    el('label', { textContent: 'Supplier' }, supplierIn),
-    el('label', { textContent: 'Unit' }, unitIn),
-    el('label', { textContent: 'Current quantity' }, qtyIn),
-    el('label', { textContent: 'Minimum stock level' }, minIn),
+    el(
+      'div',
+      { className: 'modal-form-grid' },
+      el('label', { textContent: 'Category' }, categoryIn),
+      el('label', { textContent: 'Supplier' }, supplierIn)
+    ),
+    el(
+      'div',
+      { className: 'modal-form-grid modal-form-grid--3' },
+      el('label', { textContent: 'Current quantity' }, qtyIn),
+      el('label', { textContent: 'Minimum level' }, minIn),
+      el('label', { textContent: 'Unit' }, unitIn)
+    ),
     el('label', { textContent: 'Expiry date (optional)' }, expiryIn),
     msg
   );
@@ -138,8 +163,12 @@ export function openStockAdjustDrawer({ item, onSaved }) {
 
   form.append(
     summary,
-    el('label', { textContent: 'Movement type' }, actionSel),
-    el('label', { textContent: 'Quantity' }, deltaIn),
+    el(
+      'div',
+      { className: 'modal-form-grid' },
+      el('label', { textContent: 'Movement type' }, actionSel),
+      el('label', { textContent: 'Quantity' }, deltaIn)
+    ),
     el('label', { textContent: 'Reason / note' }, reasonIn),
     msg
   );
@@ -229,7 +258,7 @@ async function toggleMovementLogRow(item, anchorRow) {
     return;
   }
 
-  const cell = el('td', { colSpan: 8, textContent: 'Loading stock movement history…' });
+  const cell = el('td', { colSpan: 5, textContent: 'Loading stock movement history…' });
   const logRow = el('tr', { className: 'stock-log-row' }, cell);
   anchorRow.after(logRow);
 
@@ -256,42 +285,178 @@ async function toggleMovementLogRow(item, anchorRow) {
   cell.append(ul);
 }
 
-export function renderStockView({ store, onRefresh, onConfirmDelete }) {
+export function renderStockView({
+  store,
+  statusFilter = '',
+  search = '',
+  sort = 'alerts',
+  page = 1,
+  pageSize = 20,
+  onRefresh,
+  onConfirmDelete,
+}) {
   const body = document.getElementById('stockBody');
-  if (!body) return;
-  body.textContent = '';
   const totalsEl = document.getElementById('stockTotals');
-  if (totalsEl) totalsEl.textContent = '';
+  const summaryNote = document.getElementById('stockSummaryNote');
+  const kpiHost = document.getElementById('stockKpis');
+  if (!body) return { totalPages: 1, filteredCount: 0 };
 
-  if (!store.stock.length) {
-    body.append(
-      el('tr', {}, el('td', { colSpan: 8, className: 'empty-line', textContent: 'No stock items yet. Use Add stock item to create the first one.' }))
-    );
-    return;
-  }
-
+  const all = store.stock || [];
   const todayStr = todayInManila();
-  const query = (document.getElementById('stockSearch')?.value || '').trim();
-  const show = document.getElementById('stockFilter')?.value || '';
-  const rows = filterStock(store.stock, { query, show }, todayStr);
 
-  if (totalsEl && (query || show)) {
-    totalsEl.textContent = `Showing ${rows.length} of ${store.stock.length} item${store.stock.length === 1 ? '' : 's'}`;
-  }
-  if (!rows.length) {
-    const text = query ? `No items match “${query}”${show ? ' with this filter' : ''}.` : EMPTY_FILTER_TEXT[show] || 'No items to show.';
-    body.append(el('tr', {}, el('td', { colSpan: 8, className: 'empty-line', textContent: text })));
-    return;
+  // Clinic-wide inventory aggregates for KPIs and pill counts
+  let lowCount = 0;
+  let outCount = 0;
+  let expiringCount = 0;
+  let okCount = 0;
+  let alertTotal = 0;
+  const categories = new Set();
+
+  for (const item of all) {
+    if (item.category) categories.add(item.category);
+    const lvl = stockLevel(item);
+    const alert = itemAlertState(item, todayStr);
+    if (lvl === 'out') outCount += 1;
+    else if (lvl === 'low') lowCount += 1;
+    if (alert === 'expired' || alert === 'near expiration') expiringCount += 1;
+    if (alert) alertTotal += 1;
+    else okCount += 1;
   }
 
-  rows.forEach((item) => {
+  if (summaryNote) {
+    summaryNote.textContent = !all.length
+      ? 'No items tracked yet'
+      : alertTotal > 0
+        ? `${all.length} item${all.length === 1 ? '' : 's'} tracked · ${alertTotal} need${alertTotal === 1 ? 's' : ''} attention`
+        : `${all.length} item${all.length === 1 ? '' : 's'} tracked · All stocked`;
+  }
+
+  if (kpiHost) {
+    kpiHost.textContent = '';
+    kpiHost.append(
+      buildStockKpi({
+        label: 'Total items',
+        value: all.length,
+        sub: categories.size ? `${categories.size} ${categories.size === 1 ? 'category' : 'categories'}` : 'Inventory catalog',
+      }),
+      buildStockKpi({
+        label: 'Low stock',
+        value: lowCount,
+        sub: lowCount > 0 ? 'At or below minimum' : 'All above minimum',
+        tone: lowCount > 0 ? 'due' : '',
+      }),
+      buildStockKpi({
+        label: 'Out of stock',
+        value: outCount,
+        sub: outCount > 0 ? 'Needs immediate restock' : 'None empty',
+        tone: outCount > 0 ? 'danger' : '',
+      }),
+      buildStockKpi({
+        label: 'Expiring / expired',
+        value: expiringCount,
+        sub: expiringCount > 0 ? 'Within 30 days or past' : 'All fresh',
+        tone: expiringCount > 0 ? 'due' : '',
+      })
+    );
+  }
+
+  const countMap = {
+    stockCountAll: all.length,
+    stockCountLow: lowCount,
+    stockCountOut: outCount,
+    stockCountExpiring: expiringCount,
+    stockCountOk: okCount,
+  };
+  Object.entries(countMap).forEach(([id, val]) => {
+    const node = document.getElementById(id);
+    if (node) node.textContent = String(val);
+  });
+
+  document.querySelectorAll('#stockStatusPills .appt-status-pill').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String((btn.dataset.filter ?? '') === statusFilter));
+  });
+
+  const query = String(search || '').trim();
+  let rows;
+  if (statusFilter === 'ok') {
+    rows = filterStock(all, { query, show: '' }, todayStr).filter((item) => !itemAlertState(item, todayStr));
+  } else {
+    rows = filterStock(all, { query, show: statusFilter }, todayStr);
+  }
+
+  // Sort
+  rows = rows.slice().sort((a, b) => {
+    if (sort === 'name') return String(a.name || '').localeCompare(String(b.name || ''));
+    if (sort === 'lowest') {
+      const ratioA = a.min > 0 ? a.qty / a.min : a.qty;
+      const ratioB = b.min > 0 ? b.qty / b.min : b.qty;
+      return ratioA - ratioB || String(a.name || '').localeCompare(String(b.name || ''));
+    }
+    if (sort === 'expiry') {
+      const expA = a.expiry_date || '9999-12-31';
+      const expB = b.expiry_date || '9999-12-31';
+      return expA.localeCompare(expB) || String(a.name || '').localeCompare(String(b.name || ''));
+    }
+    // Default: needs attention first
+    const rankA = ALERT_RANK[itemAlertState(a, todayStr)] ?? 9;
+    const rankB = ALERT_RANK[itemAlertState(b, todayStr)] ?? 9;
+    return rankA - rankB || String(a.name || '').localeCompare(String(b.name || ''));
+  });
+
+  if (totalsEl) {
+    totalsEl.textContent =
+      query || statusFilter
+        ? `Showing ${rows.length} of ${all.length} item${all.length === 1 ? '' : 's'}`
+        : `${all.length} item${all.length === 1 ? '' : 's'}`;
+  }
+
+  const safeSize = Math.max(1, Number(pageSize) || 20);
+  const totalPages = Math.max(1, Math.ceil(rows.length / safeSize));
+  const currentPage = Math.min(Math.max(1, Number(page) || 1), totalPages);
+  const startIdx = (currentPage - 1) * safeSize;
+  const visible = rows.slice(startIdx, startIdx + safeSize);
+
+  const pageInfo = document.getElementById('stockPageInfo');
+  const pagerControls = document.getElementById('stockPagerControls');
+  const pageNum = document.getElementById('stockPageNum');
+  const prevBtn = document.getElementById('stockPrevPage');
+  const nextBtn = document.getElementById('stockNextPage');
+
+  if (pageInfo) {
+    pageInfo.textContent = rows.length
+      ? `Showing ${startIdx + 1}–${startIdx + visible.length} of ${rows.length} item${rows.length === 1 ? '' : 's'}`
+      : '0 items';
+  }
+  if (pagerControls) pagerControls.hidden = rows.length === 0;
+  if (pageNum) pageNum.textContent = `Page ${currentPage} of ${totalPages}`;
+  if (prevBtn) prevBtn.disabled = currentPage <= 1;
+  if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
+
+  body.textContent = '';
+  if (!all.length) {
+    body.append(
+      el('tr', {}, el('td', { colSpan: 5, className: 'empty-line', textContent: 'No stock items yet. Use Add stock item to create the first one.' }))
+    );
+    return { totalPages: 1, filteredCount: 0 };
+  }
+  if (!visible.length) {
+    const emptyMsg = query
+      ? `No items match “${query}”${statusFilter ? ' with this filter' : ''}.`
+      : statusFilter === 'ok'
+        ? 'No items are currently fully stocked.'
+        : EMPTY_FILTER_TEXT[statusFilter] || 'No items to show.';
+    body.append(el('tr', {}, el('td', { colSpan: 5, className: 'empty-line', textContent: emptyMsg })));
+    return { totalPages, filteredCount: 0 };
+  }
+
+  visible.forEach((item) => {
     const alert = itemAlertState(item, todayStr);
     const pillClass =
       alert === 'expired' || alert === 'out of stock'
         ? 'cancelled'
         : alert === 'low stock' || alert === 'near expiration'
-        ? 'pending'
-        : 'completed';
+          ? 'pending'
+          : 'completed';
     const pillLabel = alert ? alert.charAt(0).toUpperCase() + alert.slice(1) : 'In stock';
 
     const tr = el('tr');
@@ -338,18 +503,54 @@ export function renderStockView({ store, onRefresh, onConfirmDelete }) {
       })
     );
 
+    // Column 1: Item name + category chip + supplier
+    const metaRow = el('div', { className: 'stock-item-meta' });
+    if (item.category) {
+      metaRow.append(el('span', { className: 'rev-method-chip', textContent: item.category }));
+    }
+    if (item.supplier) {
+      metaRow.append(el('span', { className: 'cell-sub', textContent: item.supplier }));
+    }
+    const itemCell = el('td', {}, el('span', { className: 'cell-main', textContent: item.name }));
+    if (metaRow.childNodes.length) itemCell.append(metaRow);
+
+    // Column 2: Stock level (qty + min + visual shelf gauge)
+    const fill = Math.max(0, Math.min(1, item.min > 0 ? item.qty / (item.min * 2) : item.qty > 0 ? 1 : 0));
+    const gauge = el('span', { className: `stock-gauge stock-gauge--${pillClass}`, ariaHidden: 'true' }, el('i'));
+    gauge.firstChild.style.width = (fill * 100).toFixed(0) + '%';
+    const levelCell = el(
+      'td',
+      {},
+      el(
+        'div',
+        { className: 'stock-level-cell' },
+        el(
+          'div',
+          { className: 'stock-level-nums' },
+          el('span', { className: 'cell-main num', textContent: `${item.qty} ${item.unit}` }),
+          el('span', { className: 'stock-level-min num', textContent: `min ${item.min}` })
+        ),
+        gauge
+      )
+    );
+
+    // Column 3: Expiry with contextual tone
+    const expiryCls =
+      alert === 'expired'
+        ? 'num stock-expiry--danger'
+        : alert === 'near expiration'
+          ? 'num stock-expiry--warn'
+          : 'num';
+    const expiryCell = el('td', {
+      className: expiryCls,
+      textContent: item.expiry_date ? fmtDate(item.expiry_date, 'short') : '—',
+    });
+
     const statusPill = el('span', { className: `status-pill status-pill--${pillClass}`, textContent: pillLabel });
 
-    tr.append(
-      el('td', { textContent: item.name }),
-      el('td', { textContent: item.category || '—' }),
-      el('td', { textContent: item.supplier || '—' }),
-      el('td', { textContent: `${item.qty} ${item.unit}` }),
-      el('td', { textContent: String(item.min) }),
-      el('td', { textContent: item.expiry_date ? fmtDate(item.expiry_date, 'short') : '—' }),
-      el('td', {}, statusPill),
-      el('td', {}, actions)
-    );
+    tr.append(itemCell, levelCell, expiryCell, el('td', {}, statusPill), el('td', {}, actions));
     body.append(tr);
   });
+
+  return { totalPages, filteredCount: rows.length };
 }

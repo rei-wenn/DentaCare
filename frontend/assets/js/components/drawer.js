@@ -58,8 +58,21 @@ export function createDrawer({
   const closeBtn = document.createElement('button');
   closeBtn.type = 'button';
   closeBtn.className = 'drawer-close';
-  closeBtn.setAttribute('aria-label', 'Close panel');
-  closeBtn.textContent = '×';
+  closeBtn.setAttribute('aria-label', 'Close dialog');
+  const closeSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  closeSvg.setAttribute('viewBox', '0 0 24 24');
+  closeSvg.setAttribute('fill', 'none');
+  closeSvg.setAttribute('stroke', 'currentColor');
+  closeSvg.setAttribute('stroke-width', '2');
+  closeSvg.setAttribute('stroke-linecap', 'round');
+  closeSvg.setAttribute('stroke-linejoin', 'round');
+  closeSvg.setAttribute('aria-hidden', 'true');
+  for (const d of ['M18 6 6 18', 'm6 6 12 12']) {
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', d);
+    closeSvg.append(p);
+  }
+  closeBtn.append(closeSvg);
 
   head.append(headingWrap, closeBtn);
 

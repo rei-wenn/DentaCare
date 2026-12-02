@@ -185,7 +185,7 @@ function ensureDrawers() {
       id: 'createBillDrawer',
       title: 'Create New Bill',
       subtitle: 'Link a charge to a registered patient (and optionally an appointment).',
-      width: '28rem',
+      width: '32rem',
     });
   }
   if (!recordPaymentDrawer) {
@@ -193,7 +193,7 @@ function ensureDrawers() {
       id: 'recordPaymentDrawer',
       title: 'Record Payment',
       subtitle: 'Log Cash, GCash, Card, or Bank Transfer with optional reference number.',
-      width: '26rem',
+      width: '30rem',
     });
   }
 }
@@ -324,8 +324,12 @@ export function openRecordPaymentDrawer({ bill, onSaved }) {
 
   form.append(
     summary,
-    el('label', { textContent: 'Payment amount (PHP ₱)' }, amountInput),
-    el('label', { textContent: 'Payment method' }, methodSel),
+    el(
+      'div',
+      { className: 'modal-form-grid' },
+      el('label', { textContent: 'Payment amount (PHP ₱)' }, amountInput),
+      el('label', { textContent: 'Payment method' }, methodSel)
+    ),
     el('label', { textContent: 'Reference number (optional)' }, refInput),
     msg
   );

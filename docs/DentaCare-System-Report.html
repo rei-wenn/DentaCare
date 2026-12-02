@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DentaCare System Report</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 20mm 16mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    font-size: 10.5pt;
+    line-height: 1.55;
+    color: #1d2733;
+    margin: 0;
+  }
+  h1, h2, h3, h4 { color: #0f3b5c; line-height: 1.25; }
+  h1 { font-size: 26pt; margin: 0 0 6pt; letter-spacing: -.4pt; }
+  h2 {
+    font-size: 16pt; margin: 26pt 0 10pt; padding-bottom: 5pt;
+    border-bottom: 2px solid #1c7ed6; page-break-after: avoid;
+  }
+  h3 { font-size: 12pt; margin: 16pt 0 6pt; page-break-after: avoid; }
+  h4 { font-size: 10.5pt; margin: 12pt 0 4pt; page-break-after: avoid; color: #17506f; }
+  p { margin: 0 0 8pt; text-align: left; }
+  ul, ol { margin: 0 0 9pt; padding-left: 16pt; }
+  li { margin-bottom: 3.5pt; }
+  code {
+    font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+    font-size: 9pt; background: #eef3f8; color: #0b4f7a;
+    padding: 1px 3px; border-radius: 3px;
+  }
+  pre {
+    font-family: "Cascadia Mono", Consolas, monospace; font-size: 8.5pt;
+    background: #f5f8fb; border: 1px solid #dbe4ec; border-left: 3px solid #1c7ed6;
+    padding: 8pt 10pt; border-radius: 4px; overflow-x: hidden;
+    white-space: pre-wrap; margin: 0 0 10pt;
+  }
+  pre code { background: none; padding: 0; font-size: 8.5pt; color: #1d2733; }
+  table { width: 100%; border-collapse: collapse; margin: 0 0 10pt; font-size: 9pt; }
+  thead { display: table-header-group; }
+  tr { page-break-inside: avoid; }
+  th, td { border: 1px solid #d3dde7; padding: 5pt 7pt; text-align: left; vertical-align: top; }
+  th { background: #e8f1f9; color: #0f3b5c; font-weight: 600; }
+  tbody tr:nth-child(odd) td { background: #fafcfe; }
+  .cover {
+    height: 245mm; display: flex; flex-direction: column;
+    justify-content: center; page-break-after: always;
+  }
+  .cover .kicker {
+    text-transform: uppercase; letter-spacing: 2.5pt; font-size: 8.5pt;
+    color: #1c7ed6; font-weight: 700; margin-bottom: 14pt;
+  }
+  .cover .lede { font-size: 12pt; color: #45596b; max-width: 130mm; margin-top: 10pt; }
+  .cover .rule { width: 70mm; height: 4px; background: #1c7ed6; margin: 22pt 0; border-radius: 2px; }
+  .cover .meta { font-size: 9.5pt; color: #5b6f80; }
+  .cover .meta strong { color: #1d2733; }
+  .note {
+    background: #f2f8fd; border: 1px solid #cfe4f6; border-left: 3px solid #1c7ed6;
+    padding: 8pt 11pt; border-radius: 4px; margin: 0 0 10pt; font-size: 9.5pt;
+    page-break-inside: avoid;
+  }
+  .note strong { color: #0f3b5c; }
+  .toc { page-break-after: always; }
+  .toc ol { list-style: none; padding-left: 0; counter-reset: toc; }
+  .toc li {
+    counter-increment: toc; padding: 4pt 0; border-bottom: 1px dotted #dbe4ec;
+    font-size: 10pt; display: flex;
+  }
+  .toc li::before {
+    content: counter(toc) "."; color: #1c7ed6; font-weight: 700;
+    width: 20pt; flex: none;
+  }
+  .toc .sub { color: #5b6f80; font-size: 9pt; margin-left: 6pt; }
+  .avoid-break { page-break-inside: avoid; }
+  .pagebreak { page-break-before: always; }
+  footer { display: none; }
+</style>
+</head>
+<body>
+<section class="cover">
+  <div class="kicker">System Documentation</div>
+  <h1>DentaCare</h1>
+  <p class="lede">How the clinic website, booking system, staff dashboard, database and automation actually work — from the browser down to the database row.</p>
+  <div class="rule"></div>
+  <p class="meta">
+    <strong>Scope:</strong> Backend, Database, Frontend, Email automation, Security<br>
+    <strong>Plus:</strong> A separate closing section on the AI assistant (Robi)<br>
+    <strong>Prepared:</strong> December 2026
+  </p>
+</section>
+
+<section class="toc">
+  <h2 style="margin-top:0">Contents</h2>
+  <ol>
+    <li>System Overview <span class="sub">what DentaCare is and how the pieces fit</span></li>
+    <li>Backend <span class="sub">Node.js, Express, API routes, validation, errors</span></li>
+    <li>Database <span class="sub">Supabase, Postgres tables, RLS, RPCs, triggers</span></li>
+    <li>Frontend <span class="sub">static HTML/CSS/JS modules, pages, realtime, theming</span></li>
+    <li>Email and Reminders <span class="sub">outbox, Edge Functions, scheduling</span></li>
+    <li>Security Model <span class="sub">where trust is enforced and where it is not</span></li>
+    <li>The AI Assistant (Robi) <span class="sub">separate section: roles, tools, approvals, voice</span></li>
+  </ol>
+</section>
+
+<h2>1. System Overview</h2>
+
+<p>DentaCare is a dental clinic system for a single practice in Alangilan, Batangas. It does three jobs at once: it is a public marketing website, a patient self-service portal, and a staff operations dashboard. All three are served by the same codebase and the same database.</p>
+
+<h3>1.1 The three layers</h3>
+
+<table>
+  <thead><tr><th style="width:22%">Layer</th><th style="width:26%">Technology</th><th>Responsibility</th></tr></thead>
+  <tbody>
+    <tr>
+    <td><strong>Frontend</strong></td>
+    <td>Static HTML, CSS and JavaScript ES modules. No build step.</td>
+    <td>Every screen a person sees: the public site, the booking flow, the patient portal, the staff dashboard, sign-up and login.</td>
+  </tr>
+  <tr>
+    <td><strong>Backend</strong></td>
+    <td>Node.js 20.12+ and Express 5, one process.</td>
+    <td>Serves the website files and a small JSON API under <code>/api</code>. Public reads, booking, and contact inquiries.</td>
+  </tr>
+  <tr>
+    <td><strong>Database</strong></td>
+    <td>Supabase: PostgreSQL 17, Auth, Row Level Security, RPC functions, Realtime, Edge Functions.</td>
+    <td>Stores all clinic data and enforces the real business rules and permissions.</td>
+  </tr>
+  </tbody>
+</table>
+
+<p>The important structural fact is that the Express backend is <em>not</em> the gatekeeper for most operations. The frontend talks to Supabase directly for anything that needs a signed-in identity, and PostgreSQL decides whether the request is allowed. Express is a thin convenience layer for public reads and two public writes. This is why the security model in Section 6 is mostly a database story.</p>
+
+<h3>1.2 One server, two jobs</h3>
+
+<p><code>backend/app.js</code> builds a single Express app. It mounts the JSON API at <code>/api</code>, then serves the <code>frontend/</code> folder as static files, including a custom 404 page. <code>backend/server.js</code> starts it on port 8080 and handles graceful shutdown. In development the same URL therefore serves both <code>http://localhost:8080/</code> (the website) and <code>http://localhost:8080/api/health</code> (the API).</p>
+
+<pre><code>GET  /                     frontend/index.html
+GET  /pages/booking.html   static page
+GET  /admin/index.html     static page
+GET  /api/health           JSON
+POST /api/appointments     JSON (Bearer token required)
+POST /api/inquiries        JSON (rate limited)</code></pre>
+
+<h3>1.3 Who uses it</h3>
+
+<table>
+  <thead><tr><th style="width:18%">Role</th><th style="width:26%">Entry point</th><th>What they can do</th></tr></thead>
+  <tbody>
+    <tr>
+    <td><strong>Visitor</strong></td>
+    <td><code>/</code>, <code>/pages/*</code></td>
+    <td>Read services, dentists, clinic hours and prices. Send a contact inquiry. Start a booking, which requires an account.</td>
+  </tr>
+  <tr>
+    <td><strong>Patient</strong></td>
+    <td><code>/account/login.html</code>, then <code>/pages/portal.html</code></td>
+    <td>Book, reschedule and cancel their own appointments. See their own visit history, bills and records. Edit their own name, phone and avatar.</td>
+  </tr>
+  <tr>
+    <td><strong>Staff / admin</strong></td>
+    <td><code>/admin/index.html</code></td>
+    <td>Run the clinic: confirm appointments, register walk-ins, manage patients, billing, payments, inventory, records, services and inquiries.</td>
+  </tr>
+  </tbody>
+</table>
+
+<p>The distinction between patient and staff is stored in <code>profiles.role</code> and read by the SQL helper <code>is_admin()</code>. Nothing in the browser decides it; the browser only reflects what the database allows.</p>
+
+<h3>1.4 A booking, end to end</h3>
+
+<ol>
+  <li>The visitor opens the booking page. The page loads clinic data through <code>GET /api/clinic</code>, falling back to a direct Supabase read and then to a static copy if both fail.</li>
+  <li>They pick a service and a dentist. Available times come from the <code>get_available_slots()</code> RPC, which subtracts the dentist's schedule, time off and existing appointments.</li>
+  <li>They must be signed in with a username. The booking call is <code>book_appointment()</code>, a database function that re-checks the service, the time, and the dentist's availability inside a transaction.</li>
+  <li>A GiST exclusion constraint on the <code>appointments</code> table makes a double booking physically impossible, even if two requests arrive in the same millisecond.</li>
+  <li>A database trigger writes an <code>email_outbox</code> row. An Edge Function picks it up within a minute and emails the patient a confirmation with a calendar attachment.</li>
+  <li>The new appointment appears in the staff dashboard over Supabase Realtime, and in the patient's portal the same way.</li>
+</ol>
+
+<div class="note">
+  <strong>Why this matters:</strong> steps 3 and 4 are the reason the system can be trusted. The browser can be modified by anyone; the function and the constraint cannot.
+</div>
+
+<h2 class="pagebreak">2. Backend</h2>
+
+<p>The backend is deliberately small: about 1,500 lines across four route files, three library files and one middleware file. It is a Node.js 20.12+ process running Express 5. Its job is to serve the static site, expose a narrow public API, and forward authenticated booking requests to the database.</p>
+
+<h3>2.1 Composition</h3>
+
+<p><code>createApp()</code> in <code>backend/app.js</code> builds the application without starting it, which lets the test suite run it on a random port with a fake database. The order of middleware is the order of trust:</p>
+
+<pre><code>app.disable('x-powered-by')          // no version fingerprint
+app.set('trust proxy', 1)            // one proxy hop, so req.ip is real
+requestLogger                        // "GET /api/services 200 12ms"
+securityHeaders                      // nosniff, SAMEORIGIN, referrer, permissions
+/api  express.json({ limit: '20kb' })
+/api  health → clinic → appointments → inquiries → 404
+/*    express.static(frontend)
+/*    pageNotFound → 404.html
+errorHandler                         // single JSON error shape</code></pre>
+
+<p>Two details are worth noting. The JSON body limit is 20 KB, so no request can be used to push large payloads into memory. And <code>trust proxy</code> is set to exactly one hop, which is what makes the per-IP rate limit on inquiries meaningful behind a hosting proxy.</p>
+
+<h3>2.2 The API surface</h3>
+
+<table>
+  <thead><tr><th style="width:26%">Route</th><th style="width:16%">Auth</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><code>GET /api/health</code></td><td>none</td><td>Returns status, uptime and whether the database answers. Used by uptime checks.</td></tr>
+  <tr><td><code>GET /api/clinic</code></td><td>none</td><td>Clinic info, active services and active dentists with weekly schedules, in one call. Cached 60 seconds.</td></tr>
+  <tr><td><code>GET /api/clinic/info</code></td><td>none</td><td>Just the single <code>clinic_info</code> row.</td></tr>
+  <tr><td><code>GET /api/services</code></td><td>none</td><td>Active services. <code>?featured=true</code> narrows to the home-page set.</td></tr>
+  <tr><td><code>GET /api/dentists</code></td><td>none</td><td>Active dentists, each with their schedule rows grouped in.</td></tr>
+  <tr><td><code>GET /api/slots</code></td><td>none</td><td>Open times for one dentist, one service, one date. Calls <code>get_available_slots()</code>. Never cached.</td></tr>
+  <tr><td><code>POST /api/appointments</code></td><td>Bearer token</td><td>Books a visit through <code>book_appointment()</code>. Returns 201 with the new row.</td></tr>
+  <tr><td><code>POST /api/inquiries</code></td><td>none, rate limited</td><td>Contact form. 5 requests per minute per IP. Returns a human reference like <code>INQ-9F3A21BC</code>.</td></tr>
+  </tbody>
+</table>
+
+<h3>2.3 Reading clinic data</h3>
+
+<p><code>clinicRoutes</code> is built around three loaders: <code>loadInfo</code>, <code>loadServices</code> and <code>loadDentists</code>. Each selects an explicit column list rather than <code>*</code>, so a future column cannot leak into a public response by accident. All three run through the anonymous Supabase client, which means row-level security applies exactly as it would in a browser.</p>
+
+<p>The combined <code>/api/clinic</code> endpoint uses <code>Promise.allSettled</code>. A failed dentist query still returns clinic info and services; only when all three fail does it raise a 503. Dentist schedules are loaded in a second query and grouped in memory, and a schedule failure degrades to dentists without schedule badges rather than an error. Public responses carry <code>Cache-Control: public, max-age=60</code>.</p>
+
+<h3>2.4 Booking through the API</h3>
+
+<p><code>POST /api/appointments</code> is the only authenticated route. It does three things and no more:</p>
+
+<ol>
+  <li><code>requireAuth</code> extracts the token from <code>Authorization: Bearer &lt;token&gt;</code> and stores it on the request. A missing or malformed header is a 401 before any database work.</li>
+  <li><code>validateBooking</code> checks that both IDs are UUIDs, that <code>startsAt</code> parses as a date-time, and that notes are at most 1,000 characters.</li>
+  <li>It builds a Supabase client that forwards the patient's own token and calls the <code>book_appointment</code> RPC.</li>
+</ol>
+
+<p>That third step is the design decision that matters. The server never uses a service-role key and never decides who the patient is. It passes the caller's identity through, so <code>auth.uid()</code> inside the database function is the real user. The database then applies its own rules: profile completeness, service existence, no past dates, dentist availability, and the exclusion constraint.</p>
+
+<h3>2.5 Validation and error shape</h3>
+
+<p>Validation lives in <code>backend/lib/validate.js</code> and mirrors the website's form rules, so a request sent by curl or Postman is checked the same way as one sent by the page. Failures throw an <code>HttpError</code> with a status, a machine code and a human sentence:</p>
+
+<pre><code>{
+  "error": {
+    "code": "BAD_REQUEST",
+    "message": "date must be a date like 2026-12-01.",
+    "details": { "field": "date" }
+  }
+}</code></pre>
+
+<p><code>fromSupabase()</code> maps database failures onto HTTP statuses while keeping the database's own code. A Postgres <code>42501</code> becomes 403, a JWT problem becomes 401, a missing function becomes 501, an upstream 5xx becomes 502, and a network failure becomes 503. Business codes such as <code>DENTIST_UNAVAILABLE</code>, <code>DATE_IN_PAST</code> or <code>PROFILE_INCOMPLETE</code> pass through unchanged so the frontend can show the right sentence from its error dictionary.</p>
+
+<p>The single error handler also normalises two Express-level failures: malformed JSON becomes <code>400 INVALID_JSON</code> and an oversized body becomes <code>413 PAYLOAD_TOO_LARGE</code>. Unexpected errors are logged server-side and returned as a generic <code>500 INTERNAL_ERROR</code> with no stack trace or internal message.</p>
+
+<h3>2.6 Middleware</h3>
+
+<table>
+  <thead><tr><th style="width:24%">Middleware</th><th>Behaviour</th></tr></thead>
+  <tbody>
+    <tr><td><code>requestLogger</code></td><td>Logs API calls and any response with status 400 or above, with duration in milliseconds.</td></tr>
+  <tr><td><code>securityHeaders</code></td><td><code>X-Content-Type-Options: nosniff</code>, <code>X-Frame-Options: SAMEORIGIN</code>, strict-origin referrer policy, and a permissions policy that allows geolocation for the map's "Locate me" button but blocks payment.</td></tr>
+  <tr><td><code>rateLimit</code></td><td>In-memory sliding window per IP. On limit it sets <code>Retry-After</code> and returns <code>429 RATE_LIMITED</code>. Used only by the inquiry route.</td></tr>
+  <tr><td><code>requireAuth</code></td><td>Parses the bearer token. It does not verify it — verification happens when Supabase receives the token.</td></tr>
+  <tr><td><code>apiNotFound</code></td><td>Any unmatched <code>/api/*</code> path returns JSON 404, never the HTML 404 page.</td></tr>
+  <tr><td><code>pageNotFound</code></td><td>Any unmatched page path returns <code>frontend/404.html</code>.</td></tr>
+  </tbody>
+</table>
+
+<div class="note">
+  <strong>What the backend does not do:</strong> it does not read appointments, patients, bills, inventory or records. Those are read directly from Supabase by the signed-in browser, where row-level security applies per user. Keeping them out of Express means there is no second permission system to keep in sync.
+</div>
+
+<h2 class="pagebreak">3. Database</h2>
+
+<p>Everything durable lives in Supabase: a PostgreSQL 17 database with Supabase Auth in front of it, Row Level Security on every table, a set of <code>SECURITY DEFINER</code> functions for operations that must be atomic, and Realtime channels for live updates. The database is the application. The backend and the browser are clients of it.</p>
+
+<h3>3.1 How the schema is built</h3>
+
+<p>There is no ORM and no generated schema file. The schema is 29 numbered SQL migrations in <code>supabase/migrations/</code>, applied in filename order. They are written to be idempotent: every table uses <code>create table if not exists</code>, every policy is dropped before it is recreated, every function is <code>create or replace</code>. That makes <code>npm run db:push</code> safe to run against a database that is already partially migrated, which matters because the project has been repaired in place several times.</p>
+
+<p>Later migrations are corrective rather than additive. For example <code>20261122000001_recreate_inventory_logs.sql</code> rebuilds the stock movement log with a stricter shape, and <code>20261134000000_inventory_logs_staff_access.sql</code> restores the grants and policy that the rebuild removed. Reading the migrations in order is the only accurate way to know the current schema.</p>
+
+<h3>3.2 The tables</h3>
+
+<table>
+  <thead><tr><th style="width:24%">Table</th><th>Purpose and notable columns</th></tr></thead>
+  <tbody>
+    <tr><td><code>profiles</code></td><td>One row per auth user, created by a trigger on sign-up. <code>full_name</code>, <code>email</code>, <code>phone</code>, <code>avatar_url</code>, <code>role</code> (<code>patient</code> or <code>admin</code>), <code>username</code>, and the two notification preferences.</td></tr>
+  <tr><td><code>clinic_info</code></td><td>A single row (<code>check (id = 1)</code>) holding the clinic name, tagline, story, mission, vision, values, address, phone, email, opening hours as JSON, and map coordinates.</td></tr>
+  <tr><td><code>services</code></td><td>Treatments: name, description, <code>duration_minutes</code>, price, <code>is_featured</code> for the home page, <code>is_active</code> for visibility.</td></tr>
+  <tr><td><code>dentists</code></td><td>Name, specialization, bio, photo, <code>is_active</code>, and an optional link to a <code>profiles</code> row.</td></tr>
+  <tr><td><code>dentist_schedules</code></td><td>Weekly working hours: <code>day_of_week</code> 0–6, <code>start_time</code>, <code>end_time</code>, with a check that the end is after the start.</td></tr>
+  <tr><td><code>dentist_time_off</code></td><td>Leave and blocked periods as a time range with a reason.</td></tr>
+  <tr><td><code>appointments</code></td><td>The core table: patient, dentist, service, <code>starts_at</code>, <code>ends_at</code>, status, notes, referral source, <code>walk_in_name</code>, <code>walk_in_contact</code>, <code>walk_in_age</code>, <code>priority</code>, <code>status_reason</code>, <code>reminder_sent_at</code>, timestamps.</td></tr>
+  <tr><td><code>inventory</code></td><td>Stock items: name, quantity, unit, expiry, supplier, category, minimum stock level.</td></tr>
+  <tr><td><code>inventory_logs</code></td><td>Every stock movement: item, action, <code>change_amount</code>, <code>old_quantity</code>, <code>new_quantity</code>, who did it. A check constraint enforces that new = old + change.</td></tr>
+  <tr><td><code>billing</code></td><td>Invoices: patient, appointment, description, total, amount paid, balance, status.</td></tr>
+  <tr><td><code>payments</code></td><td>Individual payments against a bill: amount, method, reference number.</td></tr>
+  <tr><td><code>medical_records</code></td><td>Clinical notes: patient, dentist, diagnosis, treatment, notes, record date, optional document URL.</td></tr>
+  <tr><td><code>inquiries</code></td><td>Contact-form messages: name, email, optional phone and subject, message, status (<code>new</code>, <code>replied</code>, <code>archived</code>), staff reply.</td></tr>
+  <tr><td><code>appointment_events</code></td><td>An append-only timeline per appointment: created, status changed, rescheduled, with old and new values in <code>metadata</code>.</td></tr>
+  <tr><td><code>email_outbox</code></td><td>The email queue. One row per email to send, unique on appointment + template + version, with attempts and last error.</td></tr>
+  <tr><td><code>admin_audit_logs</code></td><td>Who changed what in the staff dashboard, used by the staff-facing audit trail.</td></tr>
+  </tbody>
+</table>
+
+<p>Four enums keep the vocabulary closed: <code>user_role</code>, <code>appointment_status</code> (<code>pending</code>, <code>confirmed</code>, <code>cancelled</code>, <code>completed</code>, <code>no_show</code>), <code>billing_status</code> and <code>inventory_action</code>. The inventory action enum accepts both wordings (<code>stock_in</code>/<code>restock</code>, <code>stock_out</code>/<code>usage</code>) because older databases only had one pair.</p>
+
+<h3>3.3 The double-booking constraint</h3>
+
+<p>This is the single most important object in the schema:</p>
+
+<pre><code>alter table public.appointments
+  add constraint no_double_booking exclude using gist (
+    dentist_id with =,
+    tstzrange(starts_at, ends_at) with &amp;&amp;
+  ) where (status in ('pending', 'confirmed'));</code></pre>
+
+<p>A GiST exclusion constraint with <code>btree_gist</code> means the database itself refuses to store two overlapping appointments for the same dentist while either is pending or confirmed. Cancelled, completed and no-show rows are outside the constraint, so history is preserved and slots free up correctly. The booking function also checks availability before inserting, but that check is a courtesy for a good error message; the constraint is the guarantee.</p>
+
+<h3>3.4 Status transitions</h3>
+
+<p>A trigger, <code>enforce_appointment_status_transition</code>, validates every status change against an explicit map:</p>
+
+<table>
+  <thead><tr><th style="width:24%">From</th><th>Allowed to</th></tr></thead>
+  <tbody>
+    <tr><td><code>pending</code></td><td><code>confirmed</code>, <code>approved</code>, <code>rejected</code>, <code>cancelled</code>, <code>no_show</code></td></tr>
+  <tr><td><code>approved</code></td><td><code>confirmed</code>, <code>rejected</code>, <code>cancelled</code></td></tr>
+  <tr><td><code>confirmed</code></td><td><code>completed</code>, <code>cancelled</code>, <code>no_show</code></td></tr>
+  <tr><td><code>cancelled</code>, <code>completed</code>, <code>no_show</code></td><td>nothing (terminal)</td></tr>
+  </tbody>
+</table>
+
+<p>Anything else raises <code>Illegal appointment status transition</code> with SQLSTATE <code>23514</code>. There is one deliberate escape hatch: the staff RPC sets a transaction-local setting <code>app.appointment_undo</code>, which the validator honours so an accidental status change can be undone. The flag only exists inside that one transaction.</p>
+
+<h3>3.5 Row Level Security</h3>
+
+<p>RLS is enabled on every table, and it is the real permission system. The pattern is consistent:</p>
+
+<ul>
+  <li><strong>Public read</strong> on <code>clinic_info</code>, active rows of <code>services</code> and <code>dentists</code>, and <code>dentist_schedules</code>. Inactive services and dentists are visible only to admins.</li>
+  <li><strong>Own-row read</strong> on <code>appointments</code>, <code>billing</code>, <code>payments</code>, <code>medical_records</code> and <code>appointment_events</code>: the policy compares the row's patient to <code>auth.uid()</code>.</li>
+  <li><strong>Admin-only</strong> on inventory, inventory logs, inquiries, email outbox and audit logs, using <code>public.is_admin()</code>.</li>
+  <li><strong>No direct access at all</strong> to <code>email_outbox</code> for normal users: <code>revoke all ... from anon, authenticated</code>. Only the Edge Function's service role and the notification trigger touch it.</li>
+</ul>
+
+<p>Profiles are the subtle case. A patient may update their own row, but the original policy allowed them to change <em>any</em> column, including <code>role</code>. A later hardening migration restricts patient updates to <code>full_name</code>, <code>phone</code> and <code>avatar_url</code>, so a patient cannot promote themselves to admin by editing their profile.</p>
+
+<div class="note">
+  <strong>Rule of thumb used throughout:</strong> if a write must be atomic, cross-row, or audited, it is not exposed as a table write. It is a <code>SECURITY DEFINER</code> function that checks <code>is_admin()</code> or <code>auth.uid()</code> itself and is granted only to the role that needs it.
+</div>
+
+<h3>3.6 The functions that do the work</h3>
+
+<p>The RPC layer is where business logic lives. Each function is <code>SECURITY DEFINER</code> with <code>set search_path = public</code>, checks the caller itself, and is granted only to the roles that need it.</p>
+
+<table>
+  <thead><tr><th style="width:32%">Function</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><code>get_available_slots(dentist, date, service)</code></td><td>Generates candidate start times inside the dentist's working window for that weekday, stepping by the service duration, then filters out past times, existing appointments and time off. Returns slot start and end.</td></tr>
+  <tr><td><code>is_dentist_available(dentist, start, end)</code></td><td>The single availability rule used by slots, alternatives and booking: dentist active, within a schedule window on the same Manila day, no overlapping appointment, no overlapping time off.</td></tr>
+  <tr><td><code>suggest_alternative_dentists(...)</code></td><td>Other active dentists who are free for that exact time and duration. This backs the "refer to another dentist" step.</td></tr>
+  <tr><td><code>book_appointment(...)</code></td><td>Requires a signed-in user with a username, validates the service and that the time is in the future, computes the end time from the service duration, inserts the row, and converts an exclusion violation into <code>DENTIST_UNAVAILABLE</code>.</td></tr>
+  <tr><td><code>cancel_appointment(id)</code></td><td>Patient cancels their own pending or confirmed visit. Anything else returns <code>APPOINTMENT_NOT_FOUND_OR_NOT_CANCELLABLE</code>.</td></tr>
+  <tr><td><code>confirm_appointment(id)</code></td><td>Confirms a pending appointment, with the same ownership and state checks.</td></tr>
+  <tr><td><code>patient_reschedule_appointment(...)</code></td><td>Moves a patient's own visit to a new dentist, time and optional service, recomputing the duration and re-checking availability in one transaction.</td></tr>
+  <tr><td><code>complete_patient_profile(...)</code></td><td>Finishes a Google sign-up by saving the chosen username and details.</td></tr>
+  <tr><td><code>username_available(name)</code>, <code>is_valid_username(name)</code>, <code>check_email_status(email)</code></td><td>Sign-up helpers callable by visitors: is the username free, does it match the allowed pattern, and does this email already have an account.</td></tr>
+  <tr><td><code>set_my_username(name)</code></td><td>Lets a signed-in Google user pick their username once.</td></tr>
+  <tr><td><code>admin_dashboard_stats()</code></td><td>One JSON object with today's counts, pending appointments, revenue and low-stock items for the Overview tab.</td></tr>
+  <tr><td><code>admin_today_schedule()</code></td><td>Today's appointments in Manila time, joined with patient, dentist and service names.</td></tr>
+  <tr><td><code>admin_reports(days)</code></td><td>Aggregates for the Analytics tab: appointments per day, per status, per dentist, peak hours, revenue.</td></tr>
+  <tr><td><code>admin_set_appointment_status(id, status, reason, undo)</code></td><td>Staff status change with a reason, the transition validator, and the undo escape hatch.</td></tr>
+  <tr><td><code>admin_bulk_confirm_appointments(ids)</code></td><td>Confirms many pending visits in one transaction, used by the dashboard's bulk action.</td></tr>
+  <tr><td><code>admin_reschedule_appointment(...)</code></td><td>Staff-side reschedule, with the same availability checks.</td></tr>
+  <tr><td><code>admin_create_walk_in(...)</code></td><td>Registers a same-day walk-in: name, contact, optional age, dentist, service, time and priority. Creates an appointment without a patient account.</td></tr>
+  <tr><td><code>admin_create_bill(...)</code>, <code>admin_record_payment(...)</code></td><td>Creates an invoice and records a payment, recalculating <code>amount_paid</code>, <code>balance</code> and <code>status</code> so a bill can never drift out of sync with its payments.</td></tr>
+  <tr><td><code>admin_adjust_inventory(...)</code></td><td>Changes stock and writes the matching <code>inventory_logs</code> row with old and new quantity in the same transaction.</td></tr>
+  <tr><td><code>get_patient_details(id)</code></td><td>Assembles one patient's profile, visits, bills and records for the staff patient page.</td></tr>
+  <tr><td><code>assistant_role()</code></td><td>Returns <code>guest</code>, <code>patient</code> or <code>admin</code> for the current caller. Used only by the AI assistant, described in Section 7.</td></tr>
+  </tbody>
+</table>
+
+<h3>3.7 Triggers</h3>
+
+<table>
+  <thead><tr><th style="width:30%">Trigger</th><th>Effect</th></tr></thead>
+  <tbody>
+    <tr><td><code>on_auth_user_created</code></td><td>Runs <code>handle_new_user()</code> after a Supabase Auth insert. Creates the matching <code>profiles</code> row, copying the name and username from the sign-up metadata.</td></tr>
+  <tr><td><code>appointments_set_updated_at</code></td><td>Sets <code>updated_at</code> before every update.</td></tr>
+  <tr><td><code>enforce_appointment_status_transition</code></td><td>Rejects illegal status changes.</td></tr>
+  <tr><td><code>appointments_notifications_after_change</code></td><td>On insert or on a status/schedule change, writes an <code>appointment_events</code> row and queues an <code>email_outbox</code> row — unless the patient has turned email notifications off.</td></tr>
+  <tr><td><code>touch_inventory_updated</code></td><td>Refreshes <code>inventory.last_updated</code> on any stock change.</td></tr>
+  </tbody>
+</table>
+
+<p>The notification trigger is the seam between the database and email. It never sends anything itself. It records the event and enqueues a row, which keeps the booking transaction fast and makes delivery retryable.</p>
+
+<h3>3.8 Realtime</h3>
+
+<p>Supabase Realtime broadcasts row changes over websockets, filtered by RLS. The frontend subscribes in two places:</p>
+
+<ul>
+  <li><strong>Patient portal</strong> — the signed-in patient's own <code>appointments</code> rows, so a staff confirmation appears without a refresh.</li>
+  <li><strong>Staff dashboard</strong> — <code>appointments</code>, <code>inquiries</code>, <code>inventory</code> and <code>email_outbox</code>. A new booking, a new message or a failed email shows up live.</li>
+</ul>
+
+<p>Because Realtime respects RLS, a patient's subscription cannot receive another patient's rows even if the client asks for them.</p>
+
+<h3>3.9 Time zone</h3>
+
+<p>The clinic operates in <code>Asia/Manila</code>. Timestamps are stored as <code>timestamptz</code>, and every place that needs a local calendar day converts explicitly with <code>at time zone 'Asia/Manila'</code> — in slot generation, in availability checks, in today's schedule and in the reports. This is what stops a late-evening booking from landing on the wrong day.</p>
+
+<h2 class="pagebreak">4. Frontend</h2>
+
+<p>The frontend is plain HTML, CSS and JavaScript. There is no bundler, no framework, no <code>node_modules</code> at runtime and no build step. You edit a file and reload the page. That choice keeps the site fast and easy to hand over, but it pushes discipline onto the module structure: each page loads one small entry script, and shared behaviour lives in <code>core/</code> and <code>components/</code>.</p>
+
+<h3>4.1 How modules load</h3>
+
+<p>Every page declares an import map in the document head and then loads its page script with <code>type="module"</code>:</p>
+
+<pre><code>&lt;script type="importmap"&gt;
+{ "imports": {
+    "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.117.3",
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+} }
+&lt;/script&gt;</code></pre>
+
+<p>That lets source files use a normal bare import (<code>import { createClient } from '@supabase/supabase-js'</code>) while the browser fetches the library from a CDN. Three.js is used only for the home page's animated hero tooth; Leaflet is loaded on demand by the map component with a graceful fallback to a Google Maps embed.</p>
+
+<h3>4.2 Pages</h3>
+
+<table>
+  <thead><tr><th style="width:30%">File</th><th>Screen</th></tr></thead>
+  <tbody>
+    <tr><td><code>index.html</code></td><td>Home: hero, featured services, dentists, how booking works, clinic map, contact strip.</td></tr>
+  <tr><td><code>pages/about.html</code></td><td>Clinic story, mission, vision, values, the dentists.</td></tr>
+  <tr><td><code>pages/services.html</code></td><td>Full treatment list with prices and durations, each opening a details modal.</td></tr>
+  <tr><td><code>pages/appointment.html</code></td><td>The booking flow: service, dentist, date, slot, notes, confirm.</td></tr>
+  <tr><td><code>pages/contact.html</code></td><td>Contact form, clinic details, interactive map with a "Locate me" button.</td></tr>
+  <tr><td><code>pages/privacy.html</code>, <code>pages/terms.html</code></td><td>Policy pages.</td></tr>
+  <tr><td><code>account/signup.html</code></td><td>Email or Google sign-up, with live username availability and email checks.</td></tr>
+  <tr><td><code>account/login.html</code></td><td>Email/password or Google sign-in, with specific messages for no account, wrong password, Google-only account and unconfirmed email.</td></tr>
+  <tr><td><code>account/complete-profile.html</code></td><td>Google users choose a username and finish their profile.</td></tr>
+  <tr><td><code>account/reset-password.html</code></td><td>Password recovery.</td></tr>
+  <tr><td><code>account/welcome.html</code></td><td>Post-sign-up landing page.</td></tr>
+  <tr><td><code>account/portal.html</code></td><td>Patient portal with four tabs: My Appointments, Treatment History, Bills &amp; Receipts, Profile &amp; Notification Preferences.</td></tr>
+  <tr><td><code>admin/index.html</code></td><td>Staff dashboard: Overview, Analytics, Revenue, Appointments, Patients, Bills, Stock, Inquiries.</td></tr>
+  <tr><td><code>admin/patient.html</code></td><td>One patient's full record: visits, medical records, bills.</td></tr>
+  <tr><td><code>404.html</code></td><td>Not-found page, served by the backend for any unmatched route.</td></tr>
+  </tbody>
+</table>
+
+<h3>4.3 Core modules</h3>
+
+<table>
+  <thead><tr><th style="width:26%">Module</th><th>Responsibility</th></tr></thead>
+  <tbody>
+    <tr><td><code>core/supabase.js</code></td><td>Creates the single Supabase client, configured for PKCE auth, session persistence and token refresh.</td></tr>
+  <tr><td><code>core/config.js</code></td><td>The project URL and publishable key. Shared with the backend, so there is one source of truth.</td></tr>
+  <tr><td><code>core/api.js</code></td><td>Client for the Express API. Returns <code>{ data, error }</code> like Supabase does, and automatically falls back to a direct Supabase call when <code>/api</code> is not there (static hosting).</td></tr>
+  <tr><td><code>core/auth.js</code></td><td>Session helpers, Google OAuth settling, provider detection, and the rule for where a user goes after login.</td></tr>
+  <tr><td><code>core/auth-helpers.js</code></td><td>Pure helpers kept separate so they can be unit-tested in Node: safe redirect targets, OAuth callback detection, display names.</td></tr>
+  <tr><td><code>core/clinic-data.js</code></td><td>Loads clinic info, services and dentists with a three-level fallback: API, then Supabase, then a static copy. Cached in <code>sessionStorage</code> for five minutes.</td></tr>
+  <tr><td><code>core/realtime.js</code></td><td>Subscription helpers for the patient portal and the staff workspace.</td></tr>
+  <tr><td><code>core/errors.js</code></td><td>The dictionary that turns codes like <code>DENTIST_UNAVAILABLE</code> into the sentence a person reads.</td></tr>
+  <tr><td><code>core/format.js</code></td><td>Date, time, peso and dentist-name formatting, always in Manila time.</td></tr>
+  <tr><td><code>core/routes.js</code></td><td>Every page URL in one place, so links do not drift.</td></tr>
+  <tr><td><code>core/theme.js</code></td><td>Light/dark theme. Loaded as a classic script before the stylesheets paint, so a stored dark theme never flashes light first.</td></tr>
+  <tr><td><code>core/validate.js</code>, <code>core/form.js</code></td><td>Shared field validation and form behaviour, matching the backend's rules.</td></tr>
+  </tbody>
+</table>
+
+<h3>4.4 The booking page</h3>
+
+<p><code>pages/booking.js</code> is the most involved page script. It keeps a small state object (service, dentist, date, slot) and re-renders the dependent steps whenever one changes:</p>
+
+<ol>
+  <li>Services and dentists come from <code>clinic-data.js</code>. Choosing a service fixes the appointment length; choosing a dentist fixes which days are possible.</li>
+  <li>Dates are generated from the dentist's weekly schedule, so a closed day is never offered.</li>
+  <li>Times come from <code>GET /api/slots</code>. If the API is down, the page calls <code>get_available_slots()</code> directly.</li>
+  <li>If the chosen time is taken between loading and confirming, the error handler catches <code>DENTIST_UNAVAILABLE</code> and offers <code>suggest_alternative_dentists()</code> — the "refer to another dentist" path.</li>
+  <li>Booking requires a signed-in patient with a username. A visitor is sent to sign-up and returned to the same step afterwards.</li>
+  <li>On success the page shows the confirmed details and offers a calendar download, built client-side as an <code>.ics</code> file.</li>
+</ol>
+
+<h3>4.5 The patient portal</h3>
+
+<p><code>account/portal.html</code> is a single page with four tabs, each rendered from data the patient is allowed to read:</p>
+
+<ul>
+  <li><strong>My Appointments</strong> — upcoming and past visits, with cancel and reschedule actions. It subscribes to Realtime for this patient's rows, so a staff confirmation appears immediately.</li>
+  <li><strong>Treatment History</strong> — medical records written by the clinic.</li>
+  <li><strong>Bills &amp; Receipts</strong> — invoices with balance and payment history.</li>
+  <li><strong>Profile &amp; Notification Preferences</strong> — name, phone, avatar, and the two email toggles that the notification trigger reads.</li>
+</ul>
+
+<h3>4.6 The staff dashboard</h3>
+
+<p><code>admin/index.html</code> loads <code>pages/admin.js</code>, which builds one shared <code>adminStore</code> from a single fetch and hands it to each view. That avoids eight separate queries for one screen.</p>
+
+<table>
+  <thead><tr><th style="width:22%">View</th><th>What staff do there</th></tr></thead>
+  <tbody>
+    <tr><td>Overview</td><td>Today's KPIs, the live today board, pending confirmations, low stock and unread inquiries.</td></tr>
+  <tr><td>Analytics</td><td>Appointments per day, status mix, per-dentist load, peak hours.</td></tr>
+  <tr><td>Revenue</td><td>Collected versus billed over a chosen period.</td></tr>
+  <tr><td>Appointments</td><td>Filter and search, confirm, complete, mark no-show, reschedule, bulk confirm, register a walk-in.</td></tr>
+  <tr><td>Patients</td><td>Patient list and the per-patient page with records.</td></tr>
+  <tr><td>Bills</td><td>Create an invoice, record a payment, see balances.</td></tr>
+  <tr><td>Stock</td><td>Stock levels, low-stock alerts, stock in/out, and the movement log.</td></tr>
+  <tr><td>Inquiries</td><td>Read contact messages, reply, archive.</td></tr>
+  </tbody>
+</table>
+
+<p>Writes go through the <code>admin_*</code> RPCs rather than table updates. The dashboard also subscribes to Realtime on appointments, inquiries, inventory and the email outbox, so two staff members working at once see each other's changes.</p>
+
+<h3>4.7 Components and shared behaviour</h3>
+
+<p><code>components/</code> holds the pieces that appear on more than one page: the site header and its auth state (<code>site-layout.js</code>, <code>header-auth.js</code>), toasts, drawers, the service modal, the clinic map, the animated hero, scroll effects, calendar export, and the assistant's browser-side modules. Components construct DOM with <code>textContent</code> and <code>createElement</code> rather than <code>innerHTML</code>, which removes the usual injection surface for user-supplied text such as a patient name or an inquiry message.</p>
+
+<h3>4.8 Visual system</h3>
+
+<p>Styling is plain CSS with custom properties. Colour, spacing, radius and shadow are tokens, and the dark theme is a second set of values on the same tokens rather than a separate stylesheet. Type uses a small scale, and the layout is responsive from phone to desktop. Interactive elements are real buttons and links with visible focus states, dialogs are accessible dialogs with focus trapping, and tab interfaces use <code>aria-selected</code>. Motion is subtle and short, and the page respects a reduced-motion preference.</p>
+
+<h3>4.9 Static-host behaviour</h3>
+
+<p>Because <code>core/api.js</code> falls back to direct Supabase calls, the site still works if it is deployed as pure static files with no Express process. In that mode the public pages read Supabase with the anonymous key under RLS, booking calls <code>book_appointment()</code> directly with the patient's token, and the contact form inserts into <code>inquiries</code>. The only things lost are the server-side rate limit and the server's cache headers.</p>
+
+<h2 class="pagebreak">5. Email and Reminders</h2>
+
+<p>Patients get email at five moments: the request is received, it is confirmed, it is rescheduled, it is cancelled, and 24 hours before the visit. None of that happens inside the booking request. Booking writes a row; a scheduled job sends the mail. This section explains that pipeline, because it is the only part of the system that talks to the outside world asynchronously.</p>
+
+<h3>5.1 The chain</h3>
+
+<pre><code>booking / status change
+   │
+   ├─ trigger: trg_appointment_notifications
+   │     ├─ insert into appointment_events   (audit timeline)
+   │     └─ insert into email_outbox         (status = 'queued')
+   │
+   ├─ pg_cron job "process-emails", every minute
+   │     └─ net.http_post → Edge Function process-emails
+   │            ├─ take 5 queued rows due now
+   │            ├─ claim each row: queued → sending, attempts + 1
+   │            ├─ render template + .ics attachment
+   │            ├─ send through Gmail SMTP (port 465)
+   │            └─ mark sent, or failed with last_error
+   │
+   └─ Edge Function appointment-reminders (scheduled)
+          └─ scans confirmed visits 23–25h ahead → queues appt_reminder_24h</code></pre>
+
+<h3>5.2 What the trigger decides</h3>
+
+<table>
+  <thead><tr><th style="width:34%">Change</th><th style="width:26%">Template key</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td>New appointment, status <code>pending</code></td><td><code>appt_pending</code></td><td>"Booking Request Received — pending confirmation." No calendar attachment.</td></tr>
+  <tr><td>New appointment, status <code>confirmed</code></td><td><code>appt_confirmed</code></td><td>Created already confirmed, e.g. a walk-in. Attaches the invite.</td></tr>
+  <tr><td>Status changes to <code>confirmed</code></td><td><code>appt_confirmed</code></td><td>The confirmation the patient is waiting for. Attaches the invite.</td></tr>
+  <tr><td>Status changes to <code>cancelled</code></td><td><code>appt_cancelled</code></td><td>Attaches a cancellation calendar message so the event disappears from their calendar.</td></tr>
+  <tr><td>Status changes to <code>completed</code> / <code>no_show</code></td><td><code>appt_completed</code> / <code>appt_no_show</code></td><td>Thank-you or missed-visit note.</td></tr>
+  <tr><td>Time or dentist changes</td><td><code>appt_rescheduled</code></td><td>New time with an updated invite.</td></tr>
+  <tr><td>23–25 hours before a confirmed visit</td><td><code>appt_reminder_24h</code></td><td>Reminder, queued by the reminders function.</td></tr>
+  </tbody>
+</table>
+
+<p>The trigger is careful about noise. An update that changes neither status nor schedule returns immediately, so editing a note does not email anyone. If the patient has switched <code>email_notifications</code> off, no outbox row is written. Walk-ins have no account, so the trigger uses <code>walk_in_contact</code> as the recipient only when it looks like an email address.</p>
+
+<h3>5.3 Why an outbox</h3>
+
+<p>Sending email inside the booking transaction would make booking slow and would fail whenever the mail provider hiccuped. The outbox decouples the two. It also gives three properties that a direct send cannot:</p>
+
+<ul>
+  <li><strong>Exactly once.</strong> A unique constraint on <code>(appointment_id, template_key, event_version)</code> means a retried trigger or a double update cannot queue the same email twice.</li>
+  <li><strong>Safe concurrency.</strong> A worker claims a row by updating <code>status</code> from <code>queued</code> to <code>sending</code> and only proceeds if that update matched. Two overlapping runs cannot send the same row.</li>
+  <li><strong>Visibility.</strong> Every email has a status, an attempt count and a last error, which the staff dashboard can show and retry.</li>
+</ul>
+
+<h3>5.4 The sender</h3>
+
+<p><code>process-emails</code> is a Deno Edge Function. It takes at most five due rows per run, ordered by <code>scheduled_for</code>, claims each one, loads the appointment's patient, dentist and service names, renders the clinic's HTML and plain-text template, attaches the <code>.ics</code> file, and sends through Gmail SMTP on port 465 with implicit TLS. Port 587 is blocked on Supabase, which is why 465 is used. The app password is stored as a secret and stripped of the spaces Gmail displays it with.</p>
+
+<p>Outcomes are recorded precisely: <code>sent</code> with a timestamp, <code>failed</code> with the first 500 characters of the error, or <code>skipped</code> when the recipient address is unusable. The function is protected by a shared webhook secret that the cron job reads from Supabase Vault, so the secret never appears in the cron job's SQL text.</p>
+
+<p>A second sender, <code>send-appointment-email</code>, does the same job through Resend and is callable by an admin for a manual retry of a specific outbox row. It caps attempts at three; after that a row is treated as permanently failed and only an explicit admin retry moves it.</p>
+
+<h3>5.5 Reminders</h3>
+
+<p><code>appointment-reminders</code> runs on a schedule with the same webhook secret. Each run looks for <code>confirmed</code> appointments whose <code>starts_at</code> falls between 23 and 25 hours from now and whose <code>reminder_sent_at</code> is null. For each one it checks the address and both notification preferences, inserts an <code>appt_reminder_24h</code> outbox row, and stamps <code>reminder_sent_at</code>. The stamp is what prevents a second reminder if the job runs again inside the window; the unique constraint on the outbox is the second line of defence.</p>
+
+<p>The 23–25 hour window rather than an exact 24 is deliberate: a scheduled job that runs hourly or drifts slightly still catches every visit exactly once.</p>
+
+<h3>5.6 Calendar files</h3>
+
+<p>Invites are generated server-side as iCalendar text with a stable UID per appointment. Confirmed and rescheduled mail uses method <code>REQUEST</code> so the event is added or updated in the patient's calendar; cancellation mail uses method <code>CANCEL</code> so the same UID removes it. Because the UID is stable, a reschedule updates the existing event instead of creating a duplicate.</p>
+
+<div class="note">
+  <strong>Failure behaviour:</strong> a mail failure never rolls back a booking. The appointment exists, the patient sees it in the portal, and the email is retried. This is the correct trade-off: the clinic's schedule is the source of truth, and email is a notification about it.
+</div>
+
+<h2 class="pagebreak">6. Security Model</h2>
+
+<p>The system assumes the browser is hostile. Everything that matters is enforced either by PostgreSQL or by an Edge Function holding a secret. This section states where each control lives, so a reviewer can check it in one place.</p>
+
+<h3>6.1 Identity</h3>
+
+<table>
+  <thead><tr><th style="width:26%">Concern</th><th>Implementation</th></tr></thead>
+  <tbody>
+    <tr><td>Sign-in methods</td><td>Email and password, plus Google OAuth. Both produce a Supabase session with a short-lived access token and a refresh token.</td></tr>
+  <tr><td>OAuth flow</td><td>PKCE. The client keeps a code verifier and exchanges the code for a session, so an intercepted redirect cannot be replayed.</td></tr>
+  <tr><td>Session storage</td><td>Persisted by the Supabase client and refreshed automatically. The Express server never stores a session; it forwards the bearer token per request.</td></tr>
+  <tr><td>Profile creation</td><td>A trigger on <code>auth.users</code> creates the matching <code>profiles</code> row. The client cannot create one directly, so there is no window where a user exists without a profile.</td></tr>
+  <tr><td>Role</td><td><code>profiles.role</code>, defaulting to <code>patient</code>. Only an existing admin or a direct database change can set <code>admin</code>.</td></tr>
+  </tbody>
+</table>
+
+<h3>6.2 Authorisation</h3>
+
+<p>There are three layers, and each one is sufficient on its own:</p>
+
+<ol>
+  <li><strong>Row Level Security.</strong> Every table has RLS enabled. A patient's query for appointments returns only rows where <code>patient_id = auth.uid()</code>, regardless of what the client asks for. Staff tables return nothing to a non-admin.</li>
+  <li><strong>Function checks.</strong> Every <code>SECURITY DEFINER</code> function begins with <code>if not public.is_admin() then raise exception 'FORBIDDEN'</code>, or with an ownership check on <code>auth.uid()</code>. Because the function runs with elevated rights, this check is what stands between a patient and another patient's data.</li>
+  <li><strong>Grant hygiene.</strong> Functions are revoked from <code>public</code> and <code>anon</code> and granted only to <code>authenticated</code>, or to nobody where only the service role should call them. <code>email_outbox</code> and <code>admin_audit_logs</code> have no grants to normal users at all.</li>
+</ol>
+
+<p>The patient profile update is the case worth calling out. The original policy allowed a patient to update their own row, which would have let them set <code>role = 'admin'</code>. The hardening migration narrows patient updates to <code>full_name</code>, <code>phone</code> and <code>avatar_url</code>. Admin updates remain unrestricted for admins.</p>
+
+<h3>6.3 Secrets</h3>
+
+<table>
+  <thead><tr><th style="width:30%">Secret</th><th>Where it lives and who uses it</th></tr></thead>
+  <tbody>
+    <tr><td>Supabase URL and publishable key</td><td>In <code>core/config.js</code>, shipped to the browser. This is safe: the key only identifies the project, and RLS does the authorising.</td></tr>
+  <tr><td>Service role key</td><td>Only inside Edge Functions, read from the function environment. Never in the frontend, never in the Express server.</td></tr>
+  <tr><td><code>INTERNAL_WEBHOOK_SECRET</code></td><td>Shared between pg_cron (via Supabase Vault) and the email and reminder functions. Requests without it are rejected with 401.</td></tr>
+  <tr><td><code>GMAIL_USER</code>, <code>GMAIL_APP_PASSWORD</code></td><td>Edge Function secrets for the SMTP sender.</td></tr>
+  <tr><td><code>RESEND_API_KEY</code></td><td>Edge Function secret for the Resend sender.</td></tr>
+  <tr><td>LLM API key</td><td>Edge Function secret, used only by the assistant. Described in Section 7.</td></tr>
+  </tbody>
+</table>
+
+<h3>6.4 Input handling</h3>
+
+<p>Every layer validates independently. The browser checks fields for a good user experience; the Express API re-checks the same rules in <code>lib/validate.js</code> so a scripted request is held to the same standard; and the database enforces types, checks and constraints regardless. The contact form caps the name at 120 characters, the subject at 120, the message between 10 and 5,000, and the phone at 32 characters, and the API body itself is capped at 20 KB.</p>
+
+<p>On the output side, the frontend builds DOM with <code>textContent</code> and <code>createElement</code> instead of <code>innerHTML</code>, so a patient name or an inquiry message containing markup is displayed as text. Combined with <code>X-Content-Type-Options: nosniff</code> and <code>X-Frame-Options: SAMEORIGIN</code>, the common injection and clickjacking paths are closed.</p>
+
+<h3>6.5 Abuse limits</h3>
+
+<table>
+  <thead><tr><th style="width:30%">Surface</th><th>Limit</th></tr></thead>
+  <tbody>
+    <tr><td><code>POST /api/inquiries</code></td><td>5 requests per minute per IP, with <code>Retry-After</code> on rejection.</td></tr>
+  <tr><td>API request body</td><td>20 KB.</td></tr>
+  <tr><td>Assistant, guest and patient</td><td>20 requests per minute.</td></tr>
+  <tr><td>Assistant, staff</td><td>30 requests per minute.</td></tr>
+  <tr><td>Assistant tool loop</td><td>Bounded number of rounds and steps, so a single message cannot run indefinitely.</td></tr>
+  </tbody>
+</table>
+
+<p>The Express rate limiter is in-memory and therefore per process. It is a spam deterrent for a single-instance deployment, not a distributed defence. The assistant's limits are enforced in the Edge Function against a database table, so they survive restarts and apply across instances.</p>
+
+<h3>6.6 Audit</h3>
+
+<p>Two trails exist. <code>appointment_events</code> records every status change and reschedule with old and new values, the actor and a timestamp, and patients can read their own timeline. <code>admin_audit_logs</code> records staff actions taken through the dashboard, including those performed by the assistant on a staff member's behalf. Staff writes made through the assistant additionally produce an <code>agent_runs</code> row with its plan and per-step status.</p>
+
+<h3>6.7 What is deliberately not protected</h3>
+
+<p>Public data is public: clinic details, active services and prices, active dentists and their weekly schedules. That is the same information printed on a clinic wall. The system does not try to hide it, and the API caches it for a minute on the assumption that it is not sensitive.</p>
+
+<p>Availability is also public in effect: anyone can query slots for a dentist and date. That is necessary for booking without an account. What is not public is who booked them — slot queries return times, never patient identities.</p>
+
+<h2 class="pagebreak">7. The AI Assistant (Robi)</h2>
+
+<div class="note">
+  <strong>Scope of this section.</strong> Everything above describes the clinic system without the assistant. Robi is documented separately here because it is a distinct subsystem: a different runtime, a different trust model, and its own data. Nothing in Sections 1–6 depends on it, and the clinic works normally if the assistant is switched off.
+</div>
+
+<p>Robi is DentaCare's single AI assistant. It appears on the public website, in the patient portal, and in the staff dashboard, but it is one Edge Function and one codebase. What changes between those places is not the model or the interface. It is the set of tools the caller is allowed to use, and the approval rule attached to each tool.</p>
+
+<h3>7.1 Three roles, one assistant</h3>
+
+<table>
+  <thead><tr><th style="width:16%">Role</th><th style="width:14%">Mode</th><th style="width:22%">Tools</th><th>Character</th></tr></thead>
+  <tbody>
+    <tr>
+    <td><code>guest</code></td>
+    <td>patient</td>
+    <td>Public clinic tools only</td>
+    <td>Answers questions about services, prices, dentists, hours and location. Can check open slots and take the visitor to the booking page. Cannot see or change any personal data.</td>
+  </tr>
+  <tr>
+    <td><code>patient</code></td>
+    <td>patient</td>
+    <td>Public tools plus the caller's own records</td>
+    <td>Can read the signed-in patient's appointments, bills and treatment records, and can book, reschedule or cancel — each only after an on-screen confirmation.</td>
+  </tr>
+  <tr>
+    <td><code>admin</code></td>
+    <td>staff</td>
+    <td>Clinic operations</td>
+    <td>Reads the dashboard, analyses revenue and stock, drafts plans, and prepares writes that wait for the admin's approval. Speaks like a briefing, not a chat.</td>
+  </tr>
+  </tbody>
+</table>
+
+<p>The role is never taken from the browser. <code>resolveAssistantRole()</code> reads the verified Supabase user and their <code>profiles.role</code> row. A role sent by the client is treated as a hint and checked: claiming <code>admin</code> without an admin account is a 403, and a stale hint after signing out is a 409 so the interface starts a fresh, separate conversation rather than carrying context across roles.</p>
+
+<h3>7.2 The request path</h3>
+
+<pre><code>browser (robi.js + role panel)
+   │  POST /robi { message, history, conversationId, role?, channel?, pageContext? }
+   ▼
+Edge Function  supabase/functions/robi/index.ts
+   1. getCallerProfile()        verify JWT, load profile      (Supabase)
+   2. resolveAssistantRole()    guest | patient | admin
+   3. assertRoleHint()          reject a role you do not hold
+   4. assertActionAllowed()     session, chat, plan, approve, runs, transcribe, speak
+   5. resolveChannel()          text | voice
+   ▼
+patient/handler.ts  or  admin/handler.ts
+   ├─ rate limit (ai_rate_limits, 60s window)
+   ├─ build system prompt (role, name, time, page context)
+   ├─ run the tool loop (max 5 rounds; max 10 steps in staff mode)
+   ├─ execute read tools; queue write tools
+   └─ persist the turn (assistant_conversations / assistant_messages)
+   ▼
+JSON, or Server-Sent Events for streaming replies</code></pre>
+
+<p>The function supports streaming over SSE with <code>status</code>, <code>delta</code>, <code>message</code> and <code>done</code> events, so words appear as the model produces them and tool progress can be shown ("checking availability…"). Errors are returned as normal HTTP statuses before the stream opens, so the client can still distinguish a 403 from a 500.</p>
+
+<h3>7.3 Models and fallback</h3>
+
+<p>The default provider is Gemini through its OpenAI-compatible endpoint. Each mode has its own model setting, with a chain of environment overrides:</p>
+
+<table>
+  <thead><tr><th style="width:22%">Mode</th><th style="width:30%">Default model</th><th>Override order</th></tr></thead>
+  <tbody>
+    <tr><td>Patient / guest</td><td><code>gemini-3.5-flash-lite</code></td><td><code>LLM_MODEL_PATIENT</code> → <code>LLM_MODEL_DEN</code> → <code>LLM_MODEL</code></td></tr>
+  <tr><td>Staff</td><td><code>gemini-4-hydrogen</code></td><td><code>LLM_MODEL_ADMIN</code> → <code>LLM_MODEL_QUACK</code> → <code>LLM_MODEL</code></td></tr>
+  </tbody>
+</table>
+
+<p>The split is deliberate. Patient conversations are high-volume and mostly factual, so a fast, cheap model is appropriate. Staff conversations involve multi-step planning over clinic data, so they get the stronger model and a longer timeout. If no model is configured or the provider fails, the assistant does not go silent: it falls back to canned answers for the common questions (services, hours, prices, greetings) and, in staff mode, to a deterministic planner built from the request. In that state it tells the user what it can still do rather than pretending to reason.</p>
+
+<h3>7.4 What Robi can do</h3>
+
+<h4>Public tools (guest and patient)</h4>
+
+<p><code>list_services</code>, <code>list_dentists</code>, <code>get_clinic_info</code>, <code>check_available_slots</code>, <code>open_booking_page</code>, <code>submit_clinic_inquiry</code>, <code>navigate_to_page</code> and <code>page_action</code>. The last two are screen-only: the model chooses a page key or an action key from a fixed list, and the browser performs the move. The model never supplies a URL, so it cannot be talked into sending someone to an arbitrary site.</p>
+
+<h4>Patient tools (signed-in only)</h4>
+
+<p><code>get_my_appointments</code>, <code>get_my_bills</code>, <code>get_my_records</code>, and the mutations <code>book_appointment</code>, <code>reschedule_my_appointment</code> and <code>cancel_my_appointment</code>. Every query runs through the caller's own Supabase client, so RLS applies exactly as it does in the portal. There is no service-role shortcut that could return another patient's row.</p>
+
+<h4>Staff tools (admin only)</h4>
+
+<table>
+  <thead><tr><th style="width:18%">Tier</th><th>Tools</th></tr></thead>
+  <tbody>
+    <tr>
+    <td><strong>read</strong></td>
+    <td>Dashboard stats, today's schedule, pending appointments, appointment search, inventory, dentist slots, alternative dentists, patient search, full patient record, low stock, outstanding bills, new inquiries, revenue report, inventory usage, clinic analytics.</td>
+  </tr>
+  <tr>
+    <td><strong>write_low</strong></td>
+    <td>Adjust inventory, add an inventory item, create a walk-in, create a bill, record a payment, add a medical record, mark an inquiry replied.</td>
+  </tr>
+  <tr>
+    <td><strong>write_high</strong></td>
+    <td>Set appointment status, bulk confirm, reschedule an appointment, retry a failed email, draft and send an inquiry reply.</td>
+  </tr>
+  <tr>
+    <td><strong>screen</strong></td>
+    <td>Open a dashboard view, perform a page action, render a chart (maximum three per reply). These change nothing in the database and are never recorded as plan steps.</td>
+  </tr>
+  </tbody>
+</table>
+
+<h3>7.5 Patient consent: the Confirm tap</h3>
+
+<p>A patient can ask Robi to book, move or cancel a visit, but the model cannot complete any of those. The rule is enforced in three places:</p>
+
+<ol>
+  <li>When the model calls a mutating tool, <code>executePatientTool</code> does not execute it. It returns <code>requiresConfirmation</code> with a summary of exactly what would happen.</li>
+  <li>The server signs a token over the caller's user id, the canonical tool name and the exact arguments, using HMAC-SHA256 with a server-side secret. The signature is compared in constant time.</li>
+  <li>The reply tells the patient to check the details and tap <strong>Confirm</strong>. Only that tap sends <code>toolCall: { name, args, confirmationToken }</code> back. The model never sees or produces a valid token, and changing any argument — a different time, a different dentist — invalidates the signature.</li>
+</ol>
+
+<p>This is why a prompt-injection attempt cannot book a visit: the injected text can make the model <em>propose</em> something, but the proposal is inert until a human taps a button. Voice does not widen this. A spoken "yes" in patient mode still results in the same on-screen confirmation; the audio path is input and output, not authority.</p>
+
+<h3>7.6 Staff writes: plan, approve, audit</h3>
+
+<p>Staff mode uses a different pattern, because an admin is allowed to make changes but should never be surprised by one. Every staff message goes through a plan:</p>
+
+<pre><code>1. PLAN
+   The model reads what it needs with read tools (executed immediately,
+   under the admin's own RLS) and describes write steps as a plan.
+   Each write step is stored with a risk tier and a human-readable
+   preview of what will change.
+
+2. APPROVE
+   Nothing is written yet. Robi says what it prepared and asks
+   "Shall I go ahead?". The admin answers by voice or text, or taps
+   Approve. The browser then calls /robi/approve with the run id and
+   the step ids it accepts.
+
+3. EXECUTE
+   Approved steps run one by one. Each is claimed atomically
+   (status awaiting_approval → executed) so a double tap cannot run
+   a step twice. The result is stored on the step.
+
+4. AUDIT
+   Each executed step writes an admin_audit_logs row: actor, source
+   ('robi'), action, target table and id, before state, after state
+   and the run id.</code></pre>
+
+<p>Three properties follow. First, a read-only question never creates a run. Second, a write can be partially approved: the admin can accept one step and reject another, and the rejected one is recorded as rejected rather than silently dropped. Third, the audit trail is written by the same request that performs the change, so there is no window where a change exists without a record.</p>
+
+<p>Screen actions are excluded on purpose. Opening the Bills view or switching a filter is not a plan step, is not audited, and needs no approval. The distinction is whether the database changes.</p>
+
+<h3>7.7 Voice</h3>
+
+<p>Robi supports voice as an input and output channel on top of text, not as a separate assistant. Every message carries a <code>channel</code> of <code>text</code> or <code>voice</code>, stored with the turn, and a voice turn gets a short prompt addendum so replies are spoken-length rather than written-length. The reply also includes a <code>speech</code> copy with markdown, links and symbols stripped, so a screen reader or a speech engine does not read punctuation aloud.</p>
+
+<table>
+  <thead><tr><th style="width:30%">Path</th><th>Behaviour</th></tr></thead>
+  <tbody>
+    <tr><td>Browser speech recognition</td><td>Default. Uses the browser's built-in recogniser where available. Audio stays on the device.</td></tr>
+  <tr><td><code>POST /robi/transcribe</code></td><td>Fallback for browsers without a usable recogniser. Audio is transcribed in memory and never stored.</td></tr>
+  <tr><td>Browser speech synthesis</td><td>Default output. The device's own voice.</td></tr>
+  <tr><td><code>POST /robi/speak</code></td><td>Optional server voice, so the assistant sounds the same on every device. Text is synthesised in memory and never stored.</td></tr>
+  <tr><td>Wake word</td><td>Optional, client-side, used in the staff dashboard and on the site. It only starts listening; it grants no capability.</td></tr>
+  </tbody>
+</table>
+
+<p>Without a speech model key, both server voice routes answer <code>503 VOICE_UNAVAILABLE</code> and the browser falls back to its own engines. Voice never adds a tool, never bypasses a confirmation and never changes a role. The one thing it changes is pacing: patients get a calm, cheerful delivery, staff get a brisk briefing.</p>
+
+<h3>7.8 Safety rules</h3>
+
+<table>
+  <thead><tr><th style="width:28%">Rule</th><th>Where it is enforced</th></tr></thead>
+  <tbody>
+    <tr><td>Role comes from the database</td><td><code>resolveAssistantRole()</code>, before any model call, rate-limit increment or tool execution.</td></tr>
+  <tr><td>A role hint cannot elevate</td><td><code>assertRoleHint()</code>: 403 for claiming admin, 409 for a stale role.</td></tr>
+  <tr><td>Patient tools require a signed-in user</td><td><code>executePatientTool()</code> rejects personal tools for guests with 403.</td></tr>
+  <tr><td>Staff tools require a verified admin</td><td><code>handleAdminRequest()</code> re-checks <code>role</code>, <code>caller.isAdmin</code> and the profile, then refuses patient tool calls outright.</td></tr>
+  <tr><td>Prompt injection is refused, not debated</td><td><code>detectPromptInjection()</code> matches instructions to reveal the system prompt, ignore rules or expose secrets, and returns a fixed refusal before the model runs.</td></tr>
+  <tr><td>Off-topic staff requests are refused in patient mode</td><td><code>staffOnlyRefusal()</code>, so a patient cannot use the assistant as a back door to clinic analytics.</td></tr>
+  <tr><td>Tool loops are bounded</td><td>Five model rounds, and at most ten steps per staff message.</td></tr>
+  <tr><td>Rate limits</td><td><code>ai_rate_limits</code>, a 60-second window: 20 messages for guest and patient, 30 for admin. Over the limit, patient mode degrades to live-data offline answers; only sustained hammering is refused.</td></tr>
+  <tr><td>Charts are bounded</td><td>At most three per reply, and each spec is validated before it reaches the browser.</td></tr>
+  </tbody>
+</table>
+
+<h3>7.9 Data</h3>
+
+<table>
+  <thead><tr><th style="width:26%">Table</th><th>Contents</th></tr></thead>
+  <tbody>
+    <tr><td><code>assistant_conversations</code></td><td>One row per conversation: owner, <code>assistant_role</code> (<code>guest</code>, <code>patient</code> or <code>admin</code>), title, timestamps. A check constraint ties <code>guest</code> to the absence of a user id, so a guest conversation can never be attached to an account.</td></tr>
+  <tr><td><code>assistant_messages</code></td><td>Turns in order: role (<code>user</code>, <code>assistant</code>, <code>tool</code>), content, rich cards, token count.</td></tr>
+  <tr><td><code>ai_rate_limits</code></td><td>One row per bucket with a window start and a count. Read and written only by the service role.</td></tr>
+  <tr><td><code>agent_runs</code></td><td>One row per staff plan: admin, goal, plan, status, summary.</td></tr>
+  <tr><td><code>agent_steps</code></td><td>Each step of a plan: tool, arguments, risk tier, status, preview diff, result, who approved it and when.</td></tr>
+  <tr><td><code>admin_audit_logs</code></td><td>Append-only record of staff actions, with source <code>ui</code> or <code>robi</code>.</td></tr>
+  </tbody>
+</table>
+
+<p>RLS applies to all of these. Conversations and messages are readable only by their owner and only under the role they were created with, using <code>assistant_role()</code>. Rate-limit rows and audit logs are not granted to normal users at all. The assistant's own queries run through the caller's client, so a patient's tool call is subject to exactly the same policies as the portal.</p>
+
+<h3>7.10 The interface</h3>
+
+<p>The browser side is a set of modules in <code>frontend/assets/js/components/</code>: the panel and its role switch (<code>robi.js</code>, <code>robi-patient.js</code>, <code>robi-staff.js</code>), the animated orb and avatar, the voice layer and wake word, the navigator that performs page moves, the consent card that renders the Confirm button, the chart renderer, and the error formatter. They are shared across the site and the dashboard, so the assistant looks and behaves the same everywhere while its capabilities differ by role.</p>
+
+<p>Page context is passed with each message — which screen the user is on, and for staff which dashboard view is open — so "confirm the first one" or "show me last month" resolves against what is actually on screen. That context is sanitised before it reaches the prompt, and it is advisory: it can shape the answer but cannot grant a tool.</p>
+
+<h3>7.11 Operating limits</h3>
+
+<ul>
+  <li><strong>Model dependency.</strong> Without a provider key or with the provider down, answers come from canned responses and the deterministic staff planner. The assistant remains useful for common questions but does not reason freely.</li>
+  <li><strong>Not a clinician.</strong> Robi explains services, prices and logistics; it does not diagnose, prescribe or give clinical advice. The prompts scope it to clinic administration and self-service.</li>
+  <li><strong>No silent writes.</strong> There is no path where a staff write executes without an explicit approval, and no path where a patient mutation executes without an on-screen confirmation.</li>
+  <li><strong>Bounded context.</strong> Conversation history is trimmed to a fixed number of turns, and voice transcripts are capped by length, so a long session cannot grow without limit.</li>
+</ul>
+
+<h3>7.12 Summary</h3>
+
+<p>Robi is best understood as a permissioned tool runner with a language model in front of it. The model decides <em>which</em> tool to call and how to explain the result. The server decides <em>whether</em> the caller may call it, and the database decides whether the resulting read or write is legal. The two human gates — the patient's Confirm tap and the admin's Approve — are what keep an unreliable component (a language model) from becoming an unsafe one.</p>
+
+<div class="note">
+  <strong>Where this leaves the system as a whole:</strong> DentaCare's correctness rests on PostgreSQL constraints and functions; its convenience rests on Express and the static frontend; and its assistant is an additive layer that can be removed without breaking a single booking, bill or record.
+</div>
+
+</body>
+</html>
