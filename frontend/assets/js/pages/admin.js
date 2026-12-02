@@ -118,6 +118,7 @@ let revChartMode = 'area';
 const selectedPendingIds = new Set();
 let robiApi = null;
 let walkinDrawer = null;
+let apptDetailDrawer = null;
 let adminFirstName = '';
 
 // Set clinic Manila date pill
@@ -205,9 +206,20 @@ async function fetchAdminStore() {
     supabase
       .from('appointments')
       .select(
-        'id, patient_id, dentist_id, service_id, starts_at, created_at, status, type, priority, walk_in_name, walk_in_contact, notes, confirmed_at, patient:profiles(full_name), dentist:dentists!appointments_dentist_id_fkey(full_name), service:services(name, price, duration_minutes)'
+        'id, patient_id, dentist_id, service_id, starts_at, created_at, status, type, priority, walk_in_name, walk_in_contact, walk_in_age, notes, confirmed_at, patient:profiles(full_name, age), dentist:dentists!appointments_dentist_id_fkey(full_name), service:services(name, price, duration_minutes)'
       )
-      .order('starts_at', { ascending: false }),
+      .order('starts_at', { ascending: false })
+      .then((res) => {
+        if (res.error && /walk_in_age|42703/i.test(res.error.message || res.error.code || '')) {
+          return supabase
+            .from('appointments')
+            .select(
+              'id, patient_id, dentist_id, service_id, starts_at, created_at, status, type, priority, walk_in_name, walk_in_contact, notes, confirmed_at, patient:profiles(full_name, age), dentist:dentists!appointments_dentist_id_fkey(full_name), service:services(name, price, duration_minutes)'
+            )
+            .order('starts_at', { ascending: false });
+        }
+        return res;
+      }),
     supabase
       .from('profiles')
       .select('id, full_name, username, email, phone, age, role, created_at')
@@ -302,6 +314,7 @@ async function fetchAdminStore() {
       service_id: r.service_id,
       name: r.patient?.full_name || r.walk_in_name || 'Walk-in',
       walk_in_contact: r.walk_in_contact || '',
+      age: r.patient?.age ?? r.walk_in_age ?? null,
       starts_at: r.starts_at,
       created_at: r.created_at,
       confirmed_at: r.confirmed_at,
@@ -488,7 +501,13 @@ function renderDesk() {
   deskDrawnFor = adminStore.loadedAt;
   renderTrendCards($('trendCards'), weekTrends(adminStore, todayIso));
   renderSnapChart($('snapChart'), dailyCollected(adminStore, todayIso));
-  const MIX_COLORS = ['#0E7C82', '#22A6B3', '#7CC4CC', '#B7D3E8', '#DCE6F2'];
+  const MIX_COLORS = [
+    'var(--mix-1, #0E7C82)',
+    'var(--mix-2, #2B6CB0)',
+    'var(--mix-3, #C87A14)',
+    'var(--mix-4, #6E59A5)',
+    'var(--mix-5, #768E98)',
+  ];
   const mix = treatmentMix(adminStore, todayIso).map((seg, i) => ({ ...seg, color: MIX_COLORS[i] }));
   renderInteractiveDonutChart($('treatMix'), mix, {
     centerTitle: String(mix.reduce((sum, seg) => sum + seg.value, 0)),
@@ -758,6 +777,15 @@ function openRegisterWalkinDrawer(presetPatient = null) {
 
   const form = el('form', { noValidate: true });
   const nameIn = el('input', { type: 'text', value: presetPatient?.name ?? '', placeholder: 'Patient full name' });
+  const ageIn = el('input', {
+    type: 'number',
+    inputMode: 'numeric',
+    min: 0,
+    max: 120,
+    step: 1,
+    value: presetPatient?.age != null ? String(presetPatient.age) : '',
+    placeholder: 'e.g. 28',
+  });
   const contactIn = el('input', { type: 'tel', value: presetPatient?.phone ?? '', placeholder: '+63 9XX XXX XXXX' });
 
   const dentistSel = el('select', {});
@@ -779,6 +807,7 @@ function openRegisterWalkinDrawer(presetPatient = null) {
 
   form.append(
     el('label', { textContent: 'Patient name' }, nameIn),
+    el('label', { textContent: 'Age' }, ageIn),
     el('label', { textContent: 'Contact number' }, contactIn),
     el('label', { textContent: 'Dentist' }, dentistSel),
     el('label', { textContent: 'Service' }, serviceSel),
@@ -802,6 +831,11 @@ function openRegisterWalkinDrawer(presetPatient = null) {
   save.addEventListener('click', async () => {
     const walkInName = nameIn.value.trim();
     if (!walkInName) return (msg.textContent = 'Enter the walk-in patient name.');
+    const ageRaw = ageIn.value.trim();
+    const walkInAge = ageRaw === '' ? null : Number(ageRaw);
+    if (ageRaw !== '' && (!/^\d{1,3}$/.test(ageRaw) || walkInAge < 0 || walkInAge > 120)) {
+      return (msg.textContent = 'Enter an age from 0 to 120.');
+    }
     if (!dentistSel.value || !serviceSel.value) return (msg.textContent = 'Select a dentist and service.');
 
     save.disabled = true;
@@ -814,6 +848,7 @@ function openRegisterWalkinDrawer(presetPatient = null) {
     let { error } = await supabase.rpc('admin_create_walk_in', {
       p_walk_in_name: walkInName,
       p_walk_in_contact: walkInContact,
+      p_walk_in_age: walkInAge,
       p_dentist_id: dentistSel.value,
       p_service_id: serviceSel.value,
       p_starts_at: nowIso,
@@ -823,9 +858,23 @@ function openRegisterWalkinDrawer(presetPatient = null) {
     });
 
     if (error && /schema cache|does not exist|Could not find the function|PGRST202/i.test(error.message || '')) {
+      const notesWithAge = walkInAge != null ? [walkInNotes, `Age: ${walkInAge}`].filter(Boolean).join(' · ') : walkInNotes;
+      ({ error } = await supabase.rpc('admin_create_walk_in', {
+        p_walk_in_name: walkInName,
+        p_walk_in_contact: walkInContact,
+        p_dentist_id: dentistSel.value,
+        p_service_id: serviceSel.value,
+        p_starts_at: nowIso,
+        p_priority: prioritySel.value,
+        p_notes: notesWithAge,
+        p_patient_id: presetPatient?.id || null,
+      }));
+    }
+
+    if (error && /schema cache|does not exist|Could not find the function|PGRST202/i.test(error.message || '')) {
       const svc = adminStore.services.find((s) => String(s.id) === String(serviceSel.value));
       const endsIso = new Date(Date.now() + Math.max(15, Number(svc?.duration_minutes ?? 30)) * 60000).toISOString();
-      ({ error } = await supabase.from('appointments').insert({
+      const payload = {
         patient_id: presetPatient?.id || null,
         dentist_id: dentistSel.value,
         service_id: serviceSel.value,
@@ -836,8 +885,15 @@ function openRegisterWalkinDrawer(presetPatient = null) {
         priority: prioritySel.value,
         walk_in_name: walkInName,
         walk_in_contact: walkInContact,
+        walk_in_age: walkInAge,
         notes: walkInNotes,
-      }));
+      };
+      ({ error } = await supabase.from('appointments').insert(payload));
+      if (error && /walk_in_age|42703/i.test(error.message || error.code || '')) {
+        delete payload.walk_in_age;
+        payload.notes = walkInAge != null ? [walkInNotes, `Age: ${walkInAge}`].filter(Boolean).join(' · ') : walkInNotes;
+        ({ error } = await supabase.from('appointments').insert(payload));
+      }
     }
 
     save.disabled = false;
@@ -1027,28 +1083,195 @@ function closeAllOverflows() {
   });
 }
 
+function positionOverflowPopover(trigger, pop) {
+  const rect = trigger.getBoundingClientRect();
+  pop.style.position = 'fixed';
+  pop.style.zIndex = '120';
+  pop.style.right = 'auto';
+  pop.style.bottom = 'auto';
+  const popW = pop.offsetWidth || 184;
+  const popH = pop.offsetHeight || 160;
+  const pad = 12;
+  const left = Math.max(pad, Math.min(rect.right - popW, window.innerWidth - popW - pad));
+  const spaceBelow = window.innerHeight - rect.bottom - pad;
+  const spaceAbove = rect.top - pad;
+  const top =
+    spaceBelow >= popH || spaceBelow >= spaceAbove
+      ? Math.min(rect.bottom + 4, window.innerHeight - popH - pad)
+      : Math.max(pad, rect.top - popH - 4);
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${Math.round(top)}px`;
+}
+
 document.addEventListener('click', (e) => {
   if (!e.target.closest?.('.overflow-menu')) closeAllOverflows();
 });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeAllOverflows();
+});
+window.addEventListener('resize', closeAllOverflows, { passive: true });
+window.addEventListener('scroll', closeAllOverflows, { capture: true, passive: true });
 
-function renderAppointments() {
-  const body = $('apptBody');
-  if (!body) return;
-  const statusFilter = $('fltStatus')?.value || '';
+function openAppointmentDetailsDrawer(a) {
+  if (!apptDetailDrawer) {
+    apptDetailDrawer = createDrawer({
+      id: 'apptDetailDrawer',
+      title: 'Appointment Details',
+      subtitle: 'Schedule, contact, and status history.',
+      width: '28rem',
+    });
+  }
+
+  const head = el('div', { className: 'appt-detail-head' }, statusPill(a.status));
+  if (a.type === 'walk-in') {
+    head.append(el('span', { className: 'walkin-tag', textContent: a.priority === 'urgent' ? 'Walk-in · urgent' : 'Walk-in' }));
+  }
+
+  const fact = (label, value, wide = false) =>
+    el('div', { className: wide ? 'is-wide' : '' }, el('dt', { textContent: label }), el('dd', {}, value));
+
+  const patientVal = a.patient
+    ? el('a', { className: 'link-btn', href: `./patient.html?id=${encodeURIComponent(a.patient)}`, textContent: `${a.name} →` })
+    : el('span', { textContent: a.name });
+
+  const dl = el(
+    'dl',
+    { className: 'appt-detail-dl' },
+    fact('Patient', patientVal),
+    fact('Age', a.age != null ? `${a.age} yrs` : '—'),
+    fact('Date', fmtDate(a.date)),
+    fact('Time & duration', `${a.time} · ${a.duration}m`),
+    fact('Dentist', a.dentist),
+    fact('Service', a.service),
+    ...(a.walk_in_contact ? [fact('Contact', a.walk_in_contact)] : []),
+    fact('Booked', a.created_at ? `${fmtDate(a.created_at)}, ${fmtTime(a.created_at)}` : '—'),
+    ...(a.confirmed_at ? [fact('Confirmed', `${fmtDate(a.confirmed_at)}, ${fmtTime(a.confirmed_at)}`)] : []),
+    fact(
+      'Notes',
+      el('p', { className: 'appt-detail-notes', textContent: a.notes || 'No notes recorded.' }),
+      true
+    )
+  );
+
+  const body = el('div', {}, head, dl);
+  const footer = [
+    el('button', {
+      type: 'button',
+      className: 'btn btn-ghost',
+      textContent: 'Close',
+      onclick: () => apptDetailDrawer.close(),
+    }),
+  ];
+
+  if (a.status === 'pending' || a.status === 'confirmed') {
+    footer.push(
+      el('button', {
+        type: 'button',
+        className: 'btn btn-ghost',
+        textContent: 'Reschedule',
+        onclick: () => {
+          apptDetailDrawer.close();
+          openAdminRescheduleModal(a);
+        },
+      })
+    );
+  }
+  if (a.status === 'pending') {
+    footer.push(
+      el('button', {
+        type: 'button',
+        className: 'btn btn-solid',
+        textContent: 'Confirm',
+        onclick: () => {
+          apptDetailDrawer.close();
+          transitionWithUndo(a, 'confirmed');
+        },
+      })
+    );
+  } else if (a.status === 'confirmed') {
+    footer.push(
+      el('button', {
+        type: 'button',
+        className: 'btn btn-solid',
+        textContent: 'Complete',
+        onclick: () => {
+          apptDetailDrawer.close();
+          transitionWithUndo(a, 'completed');
+        },
+      })
+    );
+  }
+
+  apptDetailDrawer.open({
+    title: a.name,
+    subtitle: `${fmtDate(a.date)} · ${a.time}`,
+    content: body,
+    footer,
+  });
+}
+
+const APPT_STATUS_ORDER = { pending: 0, confirmed: 1, completed: 2, no_show: 3, cancelled: 4 };
+
+function filterAppointmentsBase() {
+  const whenFilter = $('fltWhen')?.value || '';
   const query = ($('apptSearch')?.value || '').trim().toLowerCase();
+  const todayIso = todayInManila();
 
-  let list = adminStore.appts.filter((a) => {
-    if (statusFilter && a.status !== statusFilter) return false;
-    if (query && !a.name.toLowerCase().includes(query) && !a.dentist.toLowerCase().includes(query) && !a.service.toLowerCase().includes(query)) {
+  return adminStore.appts.filter((a) => {
+    if (whenFilter === 'today' && a.date !== todayIso) return false;
+    if (whenFilter === 'upcoming' && a.date < todayIso) return false;
+    if (whenFilter === 'past' && a.date >= todayIso) return false;
+    if (
+      query &&
+      !a.name.toLowerCase().includes(query) &&
+      !a.dentist.toLowerCase().includes(query) &&
+      !a.service.toLowerCase().includes(query) &&
+      !a.notes.toLowerCase().includes(query) &&
+      !a.walk_in_contact.toLowerCase().includes(query)
+    ) {
       return false;
     }
     return true;
   });
+}
 
+function renderAppointments() {
+  const body = $('apptBody');
+  if (!body) return;
+  closeAllOverflows();
+
+  const statusFilter = $('fltStatus')?.value || '';
+  const baseList = filterAppointmentsBase();
+
+  // Update status summary pills with live counts matching current search & date window
+  const counts = { '': baseList.length, pending: 0, confirmed: 0, completed: 0, cancelled: 0, no_show: 0 };
+  baseList.forEach((a) => {
+    if (a.status in counts) counts[a.status] += 1;
+  });
+  document.querySelectorAll('#apptStatusPills .appt-status-pill').forEach((pill) => {
+    const st = pill.dataset.status ?? '';
+    pill.setAttribute('aria-pressed', String(st === statusFilter));
+    const badge = pill.querySelector('.appt-status-count');
+    if (badge) badge.textContent = String(counts[st] ?? 0);
+  });
+
+  const list = statusFilter ? baseList.filter((a) => a.status === statusFilter) : baseList.slice();
+
+  const parseStart = (item) => {
+    const t = Date.parse(item.starts_at || '');
+    return Number.isFinite(t) ? t : 0;
+  };
   list.sort((a, b) => {
-    const av = String(a[apptSort.key] || '');
-    const bv = String(b[apptSort.key] || '');
-    return apptSort.dir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
+    let cmp = 0;
+    if (apptSort.key === 'starts_at') {
+      cmp = parseStart(a) - parseStart(b);
+    } else if (apptSort.key === 'status') {
+      cmp = (APPT_STATUS_ORDER[a.status] ?? 99) - (APPT_STATUS_ORDER[b.status] ?? 99);
+    } else {
+      cmp = String(a[apptSort.key] || '').localeCompare(String(b[apptSort.key] || ''), undefined, { sensitivity: 'base' });
+    }
+    if (cmp !== 0) return apptSort.dir === 'asc' ? cmp : -cmp;
+    return parseStart(b) - parseStart(a);
   });
   document.querySelectorAll('.table-appointments .sort-btn').forEach((btn) => {
     const active = btn.dataset.sort === apptSort.key;
@@ -1060,6 +1283,16 @@ function renderAppointments() {
   const loadMore = $('apptLoadMore');
   if (pageInfo) pageInfo.textContent = `Showing ${visible.length} of ${list.length} appointments`;
   if (loadMore) loadMore.hidden = visible.length >= list.length;
+
+  // Sync select-all checkbox with currently filtered pending rows
+  const selectAll = $('apptSelectAll');
+  if (selectAll) {
+    const pendingInView = list.filter((a) => a.status === 'pending');
+    const selectedInView = pendingInView.filter((a) => selectedPendingIds.has(a.id)).length;
+    selectAll.disabled = pendingInView.length === 0;
+    selectAll.checked = pendingInView.length > 0 && selectedInView === pendingInView.length;
+    selectAll.indeterminate = selectedInView > 0 && selectedInView < pendingInView.length;
+  }
 
   body.textContent = '';
   if (!visible.length) {
@@ -1081,6 +1314,13 @@ function renderAppointments() {
       if (chk.checked) selectedPendingIds.add(a.id);
       else selectedPendingIds.delete(a.id);
       updateBulkBar();
+      const sa = $('apptSelectAll');
+      if (sa) {
+        const pendingInView = list.filter((x) => x.status === 'pending');
+        const selectedInView = pendingInView.filter((x) => selectedPendingIds.has(x.id)).length;
+        sa.checked = pendingInView.length > 0 && selectedInView === pendingInView.length;
+        sa.indeterminate = selectedInView > 0 && selectedInView < pendingInView.length;
+      }
     });
 
     // Email delivery visibility cell (outbox status + Retry action on failed rows)
@@ -1125,7 +1365,7 @@ function renderAppointments() {
       });
     }
 
-    // Contextual single 44px primary action + "more actions" overflow menu
+    // Contextual primary action (every status has a clear action) + floating overflow menu
     const actions = el('div', { className: 'row-actions' });
     if (a.status === 'pending') {
       actions.append(
@@ -1143,6 +1383,15 @@ function renderAppointments() {
           className: 'row-action row-action--primary',
           textContent: 'Complete',
           onclick: () => transitionWithUndo(a, 'completed'),
+        })
+      );
+    } else {
+      actions.append(
+        el('button', {
+          type: 'button',
+          className: 'row-action',
+          textContent: 'Details',
+          onclick: () => openAppointmentDetailsDrawer(a),
         })
       );
     }
@@ -1172,16 +1421,15 @@ function renderAppointments() {
       );
     };
 
+    addMenuItem('View details', () => openAppointmentDetailsDrawer(a));
+    if (a.patient) {
+      addMenuItem('Patient record', () => {
+        window.location.href = `./patient.html?id=${encodeURIComponent(a.patient)}`;
+      });
+    }
     if (a.status === 'pending' || a.status === 'confirmed') {
       addMenuItem('Reschedule…', () => openAdminRescheduleModal(a));
     }
-    addMenuItem('Audit info', () => {
-      showToast({
-        message: `${a.name} · Created ${fmtDate(a.created_at)} · Status: ${STATUS_LABEL[a.status] || a.status}${a.confirmed_at ? ` · Confirmed ${fmtTime(a.confirmed_at)}` : ''}`,
-        tone: 'info',
-        duration: 6000,
-      });
-    });
     if (a.status !== 'cancelled' && a.status !== 'completed') {
       addMenuItem(
         'Cancel with reason…',
@@ -1222,19 +1470,33 @@ function renderAppointments() {
       e.stopPropagation();
       const willOpen = pop.hidden;
       closeAllOverflows();
-      pop.hidden = !willOpen;
-      trigger.setAttribute('aria-expanded', String(willOpen));
+      if (willOpen) {
+        pop.hidden = false;
+        trigger.setAttribute('aria-expanded', 'true');
+        positionOverflowPopover(trigger, pop);
+      }
     });
 
     menuWrap.append(trigger, pop);
     actions.append(menuWrap);
 
-    const who = el('span', { className: 'cell-main', textContent: a.name });
-    const whoCell = a.type === 'walk-in' ? cell(who, el('span', { className: 'walkin-tag', textContent: 'Walk-in' })) : cell(who);
+    const who = a.patient
+      ? el('a', { className: 'cell-main patient-inline-link', href: `./patient.html?id=${encodeURIComponent(a.patient)}`, textContent: a.name })
+      : el('span', { className: 'cell-main', textContent: a.name });
+    const walkinMeta = [a.age != null ? `${a.age} yrs` : '', a.walk_in_contact].filter(Boolean).join(' · ');
+    const whoParts = [who];
+    if (a.type === 'walk-in') {
+      whoParts.push(el('span', { className: 'walkin-tag', textContent: a.priority === 'urgent' ? 'Walk-in · urgent' : 'Walk-in' }));
+      if (walkinMeta) whoParts.push(el('span', { className: 'cell-sub', textContent: walkinMeta }));
+    }
+
     tr.append(
       cell(chk),
-      cell(`${fmtDate(a.date)}, ${a.time}`),
-      whoCell,
+      cell(
+        el('span', { className: 'cell-main', textContent: fmtDate(a.date) }),
+        el('span', { className: 'cell-sub', textContent: `${a.time} · ${a.duration}m` })
+      ),
+      cell(...whoParts),
       cell(el('span', { className: 'cell-main', textContent: a.dentist }), el('span', { className: 'cell-sub', textContent: a.service })),
       cell(statusPill(a.status)),
       cell(emailCell),
@@ -1242,6 +1504,9 @@ function renderAppointments() {
     );
     body.append(tr);
   });
+
+  const wrap = body.closest('.table-wrap');
+  if (wrap) wrap.classList.toggle('is-scrollable', wrap.scrollWidth > wrap.clientWidth + 1);
 }
 
 // ---------- Patients Table (with Pagination) ----------
@@ -1698,6 +1963,7 @@ function wireControls() {
   );
   wireProfileMenu();
   initGooeyPill(document.querySelector('.desk-nav'), { item: '.desk-link', active: '[aria-current="page"]', attr: 'aria-current' });
+  initGooeyPill($('apptStatusPills'), { item: '.appt-status-pill', active: '[aria-pressed="true"]', attr: 'aria-pressed' });
   document.querySelectorAll('.admin-shell .range-tabs').forEach((group) =>
     initGooeyPill(group, { item: 'button', active: '[aria-pressed="true"]', attr: 'aria-pressed' })
   );
@@ -1747,8 +2013,27 @@ function wireControls() {
   $('exportAnalyticsCsv')?.addEventListener('click', exportAnalyticsCsv);
   $('adminRefreshBtn')?.addEventListener('click', refreshFromButton);
 
-  $('fltStatus')?.addEventListener('change', renderAppointments);
-  $('apptSearch')?.addEventListener('input', renderAppointments);
+  $('apptWalkinBtn')?.addEventListener('click', () => openRegisterWalkinDrawer());
+  $('fltWhen')?.addEventListener('change', () => {
+    apptLimit = 25;
+    renderAppointments();
+  });
+  $('fltStatus')?.addEventListener('change', () => {
+    apptLimit = 25;
+    renderAppointments();
+  });
+  $('apptSearch')?.addEventListener('input', () => {
+    apptLimit = 25;
+    renderAppointments();
+  });
+  document.querySelectorAll('#apptStatusPills .appt-status-pill').forEach((pill) => {
+    pill.addEventListener('click', () => {
+      const sel = $('fltStatus');
+      if (sel) sel.value = pill.dataset.status ?? '';
+      apptLimit = 25;
+      renderAppointments();
+    });
+  });
   $('xPatSearch')?.addEventListener('input', renderPatients);
   $('stockSearch')?.addEventListener('input', renderStock);
   $('stockFilter')?.addEventListener('change', renderStock);
@@ -1771,9 +2056,14 @@ function wireControls() {
   });
 
   $('apptSelectAll')?.addEventListener('change', (e) => {
-    selectedPendingIds.clear();
+    const statusFilter = $('fltStatus')?.value || '';
+    const base = filterAppointmentsBase();
+    const filtered = statusFilter ? base.filter((a) => a.status === statusFilter) : base;
+    const pendingInView = filtered.filter((a) => a.status === 'pending');
     if (e.target.checked) {
-      adminStore.appts.filter((a) => a.status === 'pending').forEach((a) => selectedPendingIds.add(a.id));
+      pendingInView.forEach((a) => selectedPendingIds.add(a.id));
+    } else {
+      pendingInView.forEach((a) => selectedPendingIds.delete(a.id));
     }
     renderAppointments();
     updateBulkBar();

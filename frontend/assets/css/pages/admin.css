@@ -25,6 +25,13 @@ body.staff-app {
   --desk-card: #FFFFFF;
   --desk-row-hover: #F7FBFA;
   --needs-flash: #FFE3B3;
+  --snap-bar: #64939F;
+  --snap-bar-today: linear-gradient(180deg, var(--color-accent-bright, #22A6B3), var(--teal));
+  --mix-1: #0E7C82;
+  --mix-2: #2B6CB0;
+  --mix-3: #C87A14;
+  --mix-4: #6E59A5;
+  --mix-5: #768E98;
   background: var(--desk-canvas);
 }
 
@@ -45,6 +52,13 @@ body.staff-app {
   --desk-row-hover: #1A2F32;
   --desk-shadow: 0 1px 2px rgba(0, 0, 0, 0.32), 0 10px 28px -16px rgba(0, 0, 0, 0.6);
   --desk-menu-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.65), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --snap-bar: #568B91;
+  --snap-bar-today: linear-gradient(180deg, #34C3D1, #158D94);
+  --mix-1: #2CC4D2;
+  --mix-2: #63A4F5;
+  --mix-3: #E8AA4B;
+  --mix-4: #A792E3;
+  --mix-5: #637F85;
 }
 body.staff-app #header-slot .site-header,
 body.staff-app #footer-slot {
@@ -841,6 +855,137 @@ table.grid tbody tr:hover td {
 }
 .table-appointments .walkin-tag {
   margin: 0.25rem 0 0;
+}
+.table-appointments .row-actions {
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+}
+.table-appointments .patient-inline-link {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.table-appointments .patient-inline-link:hover {
+  color: var(--color-accent-deep, var(--teal-dark));
+  text-decoration: underline;
+}
+
+/* Appointments status filter strip — matches the main desk-nav gooey pill bar */
+.appt-status-strip {
+  position: relative;
+  display: inline-flex;
+  gap: 0.125rem;
+  max-width: 100%;
+  padding: 0.25rem;
+  margin-bottom: 0.85rem;
+  overflow-x: auto;
+  border-radius: 999px;
+  background: var(--desk-card, var(--bg-card));
+  box-shadow: var(--desk-shadow);
+  scrollbar-width: none;
+}
+.appt-status-strip::-webkit-scrollbar {
+  display: none;
+}
+.appt-status-pill {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.375rem;
+  padding: 0 0.9rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-base),
+    color var(--dur-fast) var(--ease-base);
+}
+.appt-status-pill:not([aria-pressed="true"]):hover {
+  background: var(--desk-pale, var(--bg-tinted));
+}
+.appt-status-pill[aria-pressed="true"] {
+  background: var(--teal);
+  color: #FFFFFF;
+}
+.appt-status-strip.has-gooey-pill .appt-status-pill[aria-pressed="true"],
+.appt-status-strip.has-gooey-pill .appt-status-pill[aria-pressed="true"]:hover {
+  background: transparent;
+  color: #FFFFFF;
+}
+.appt-status-strip > .gooey-pill {
+  border-radius: 999px;
+  background: var(--teal);
+  box-shadow: 0 6px 14px -6px rgba(14, 124, 130, 0.6);
+}
+.appt-status-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.4rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--desk-pale, var(--bg-tinted));
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  transition:
+    background-color var(--dur-fast) var(--ease-base),
+    color var(--dur-fast) var(--ease-base);
+}
+.appt-status-pill[aria-pressed="true"] .appt-status-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #FFFFFF;
+}
+
+/* Appointment details drawer */
+.appt-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.appt-detail-dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem 1rem;
+  margin: 0;
+}
+.appt-detail-dl > div {
+  min-width: 0;
+}
+.appt-detail-dl > div.is-wide {
+  grid-column: 1 / -1;
+}
+.appt-detail-dl dt {
+  margin: 0 0 0.2rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.appt-detail-dl dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 500;
+  word-break: break-word;
+}
+.appt-detail-notes {
+  padding: 0.65rem 0.8rem;
+  border-radius: var(--radius-sm);
+  background: var(--desk-pale, var(--bg-tinted));
+  white-space: pre-wrap;
 }
 
 /* Actions sit flush right so every row's buttons line up, and stay in reach
@@ -1823,10 +1968,11 @@ button.email-status--failed:hover {
   border-color: transparent;
   background: transparent;
 }
-.range-tabs.has-gooey-pill button:hover {
+.range-tabs.has-gooey-pill button:not([aria-pressed="true"]):hover {
   background: rgba(255, 255, 255, 0.6);
 }
-.range-tabs.has-gooey-pill button[aria-pressed="true"] {
+.range-tabs.has-gooey-pill button[aria-pressed="true"],
+.range-tabs.has-gooey-pill button[aria-pressed="true"]:hover {
   border-color: transparent;
   background: transparent;
   color: var(--white);
@@ -2448,7 +2594,7 @@ body.staff-app textarea {
   min-height: 2.25rem;
   border-radius: 999px;
 }
-.range-tabs.has-gooey-pill button:hover {
+.range-tabs.has-gooey-pill button:not([aria-pressed="true"]):hover {
   background: var(--desk-pale);
 }
 .range-tabs > .gooey-pill {
@@ -2839,11 +2985,11 @@ body.staff-app textarea {
   position: relative;
   width: 100%;
   border-radius: 10px;
-  background: var(--desk-pale-2);
+  background: var(--snap-bar);
   transform-origin: bottom;
 }
 .snap-bar.is-today {
-  background: linear-gradient(180deg, var(--color-accent-bright, #22A6B3), var(--teal));
+  background: var(--snap-bar-today);
 }
 .snap-tag {
   position: absolute;

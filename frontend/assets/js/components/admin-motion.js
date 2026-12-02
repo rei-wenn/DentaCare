@@ -145,6 +145,7 @@ const ENTER_ITEMS = [
   ':scope > .view-head',
   ':scope > .desk-head',
   ':scope > .view-toolbar',
+  ':scope > .appt-status-strip',
   ':scope > .trend-grid > *',
   ':scope > .desk-grid > *',
   ':scope > .group > .group-title',

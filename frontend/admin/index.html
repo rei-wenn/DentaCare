@@ -418,13 +418,34 @@
           <section class="admin-view" id="view-appointments" aria-labelledby="appointmentsTitle" hidden>
             <div class="view-head view-head--split">
               <h2 id="appointmentsTitle">Appointments</h2>
+              <div class="row">
+                <button type="button" class="btn btn-solid" id="apptWalkinBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>Register walk-in</button>
+              </div>
             </div>
 
             <p class="view-note" id="apptMsg" role="alert"></p>
 
+            <div class="appt-status-strip" id="apptStatusPills" role="group" aria-label="Filter appointments by status">
+              <button type="button" class="appt-status-pill" data-status="" aria-pressed="true">All <span class="appt-status-count num">0</span></button>
+              <button type="button" class="appt-status-pill" data-status="pending" aria-pressed="false">Pending <span class="appt-status-count num">0</span></button>
+              <button type="button" class="appt-status-pill" data-status="confirmed" aria-pressed="false">Confirmed <span class="appt-status-count num">0</span></button>
+              <button type="button" class="appt-status-pill" data-status="completed" aria-pressed="false">Completed <span class="appt-status-count num">0</span></button>
+              <button type="button" class="appt-status-pill" data-status="cancelled" aria-pressed="false">Cancelled <span class="appt-status-count num">0</span></button>
+              <button type="button" class="appt-status-pill" data-status="no_show" aria-pressed="false">No-show <span class="appt-status-count num">0</span></button>
+            </div>
+
             <section class="card table-card" aria-label="Appointments list">
               <div class="card-toolbar">
-                <input type="search" id="apptSearch" placeholder="Search patient or dentist (/)" aria-label="Search appointments" />
+                <input type="search" id="apptSearch" placeholder="Search patient, dentist, or service (/)" aria-label="Search appointments" />
+                <label class="filter">
+                  <span>When</span>
+                  <select id="fltWhen">
+                    <option value="">All dates</option>
+                    <option value="today">Today</option>
+                    <option value="upcoming">Upcoming</option>
+                    <option value="past">Past</option>
+                  </select>
+                </label>
                 <label class="filter">
                   <span>Status</span>
                   <select id="fltStatus">
