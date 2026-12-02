@@ -2275,9 +2275,8 @@ function showView(name) {
     // Keep the path: the page's <base href="../"> would resolve a bare "#name" to the site root.
     history.replaceState(null, '', location.pathname + location.search + '#' + name);
   }
-  // Today has Robi's own card; every other view gets the floating orb, as on the public pages.
-  // Called by name ("Hi Robi"), Robi answers on whichever of the two is showing.
-  robiApi?.setLauncherHidden(name === 'overview');
+  // Keep the floating Robi orb visible across every dashboard view (including Today).
+  robiApi?.setLauncherHidden(false);
 }
 
 function renderAll() {
@@ -2778,10 +2777,9 @@ function wireControls() {
     });
   }
 
-  // Robi is mounted site-wide; the dashboard lends it live data.
+  // Robi is mounted site-wide; the dashboard lends it live data and keeps the floating orb visible.
   robiApi = attachStaffWorkspace({ getStore: getAdminStore, onNavigate: showView, onRefresh: refreshAll });
-  robiApi.setLauncherHidden($('view-overview')?.hidden === false);
-  wireRobiCard();
+  robiApi.setLauncherHidden(false);
 
   // Refresh walk-in wait timers every 60s and tear down on pagehide
   const walkinTimer = setInterval(() => {

@@ -3847,11 +3847,10 @@ body.staff-app textarea {
   min-width: 0;
   padding: 1.1rem 1.25rem 1.25rem;
 }
-.board-card { grid-column: span 8; }
-.robi-card { grid-column: span 4; }
-.snap-card { grid-column: span 4; }
-.chairs-card { grid-column: span 4; }
-.stock-card { grid-column: span 4; }
+.board-card { grid-column: span 7; }
+.snap-card { grid-column: span 5; }
+.chairs-card { grid-column: span 7; }
+.stock-card { grid-column: span 5; }
 .desk-card-head {
   display: flex;
   align-items: center;

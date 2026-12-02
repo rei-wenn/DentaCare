@@ -56,19 +56,12 @@ test('called by name, the chat opens as on the front desk, except in the Today c
   assert.match(bodyOf(src, 'function setLauncherHidden('), /leavingCard && voiceLive && mode\?\.key === 'staff'[^\n]*setOpen\(true\)/);
 });
 
-test('the Today card shows what was heard, then what Robi says, word by word', () => {
+test('Today uses the floating Robi orb instead of a separate Robi card', () => {
+  assert.doesNotMatch(adminHtml, /class="[^"]*\brobi-card\b/);
+  assert.doesNotMatch(adminHtml, /id="robiCardOrb"/);
+  assert.match(adminJs, /setLauncherHidden\(false\)/);
   assert.match(src, /if \(voice\.listening && text\) setCaption\('user', text\);/);
-  assert.match(bodyOf(src, 'async function handleUserPrompt('), /setCaption\('user', clean\);/);
   const speak = bodyOf(src, 'function speakReply(');
   assert.match(speak, /setCaption\('bot', spokenSoFar\(spoken, fraction\)\)/);
   assert.match(speak, /onProgress: progress/);
-  assert.match(bodyOf(src, 'function addMessage('), /setCaption\('bot', toSpeakable\(text\)\)/);
-
-  assert.match(adminHtml, /id="robiCardCaption"/);
-  // Its mic talks to Robi in the card (and ends it), instead of opening the chat.
-  const card = bodyOf(adminJs, 'function wireRobiCard(');
-  assert.match(card, /now\.live \? robiApi\.endTalk\(\) : robiApi\.talk\(\)/);
-  assert.match(card, /robiApi\.onCaption/);
-  assert.match(card, /robiApi\.onLiveChange/);
-  assert.doesNotMatch(adminHtml, /id="robiCardVoice"[^>]*data-robi-open/);
 });
