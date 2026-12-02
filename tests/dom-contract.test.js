@@ -18,7 +18,7 @@ const PAGES = [
   ['account/welcome.html', ['header-slot', 'footer-slot', 'welcomeCard', 'waitCard']],
   ['account/reset-password.html', ['header-slot', 'footer-slot', 'main-content', 'requestResetForm', 'updatePasswordForm']],
   ['account/portal.html', ['header-slot', 'footer-slot', 'main-content', 'portalApp', 'panel-appointments', 'panel-records', 'panel-bills', 'panel-profile', 'portalCancelDialog', 'profilePrefsForm']],
-  ['admin/index.html', ['header-slot', 'footer-slot', 'main-content', 'dashboard', 'registerWalkinBtn', 'apptLoadMore', 'createBillBtn', 'addStockItemBtn', 'exportAnalyticsCsv', 'view-revenue', 'revKpis', 'revTrendChart', 'revMethodsChart', 'revLedgerBody', 'exportRevenueCsv', 'chStatusDonut', 'chPeakHours', 'confirmDialog', 'confirmReasonInput', 'rescheduleDialog']],
+  ['admin/index.html', ['header-slot', 'footer-slot', 'main-content', 'dashboard', 'registerWalkinBtn', 'apptPrevPage', 'apptNextPage', 'createBillBtn', 'addStockItemBtn', 'exportAnalyticsCsv', 'view-revenue', 'revKpis', 'revTrendChart', 'revMethodsChart', 'revLedgerBody', 'exportRevenueCsv', 'chStatusDonut', 'chPeakHours', 'confirmDialog', 'confirmReasonInput', 'rescheduleDialog']],
   ['admin/patient.html', ['header-slot', 'footer-slot', 'main-content', 'profilePage', 'xProfile']],
 ];
 

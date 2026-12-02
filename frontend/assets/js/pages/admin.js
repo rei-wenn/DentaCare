@@ -110,8 +110,16 @@ export function getAdminStore() {
 // View state: filters, pagination, analytics & revenue filters
 const APPT_PAGE_SIZE = 50;
 let apptStatusFilter = '';
-let apptLimit = APPT_PAGE_SIZE;
-let patLimit = 25;
+let apptPage = 1;
+const PAT_PAGE_SIZE = 25;
+let patPage = 1;
+let patFilter = '';
+let patSort = 'name';
+const INQ_PAGE_SIZE = 15;
+let inqStatusFilter = '';
+let inqSort = 'newest';
+let inqPage = 1;
+let inqSelectedId = null;
 let analyticsUnit = 'month';
 let analyticsChartMode = 'area';
 let revUnit = 'month';
@@ -752,7 +760,7 @@ function goToView(name, filter) {
   if (filter) {
     if (name === 'appointments') {
       apptStatusFilter = filter;
-      apptLimit = APPT_PAGE_SIZE;
+      apptPage = 1;
       renderAppointments();
     } else if (name === 'bills') {
       const select = $('billFilterStatus');
@@ -1259,22 +1267,26 @@ function renderAppointments() {
     return cmp !== 0 ? cmp : parseTs(b.created_at) - parseTs(a.created_at);
   });
 
-  const visible = list.slice(0, apptLimit);
-  const remaining = Math.max(0, list.length - visible.length);
+  const totalPages = Math.max(1, Math.ceil(list.length / APPT_PAGE_SIZE));
+  if (apptPage > totalPages) apptPage = totalPages;
+  if (apptPage < 1) apptPage = 1;
+  const startIdx = (apptPage - 1) * APPT_PAGE_SIZE;
+  const visible = list.slice(startIdx, startIdx + APPT_PAGE_SIZE);
+
   const pageInfo = $('apptPageInfo');
-  const loadMore = $('apptLoadMore');
-  const showAll = $('apptShowAll');
-  if (pageInfo) pageInfo.textContent = `Showing ${visible.length} of ${list.length} appointments`;
-  if (loadMore) {
-    loadMore.hidden = remaining === 0;
-    if (remaining > 0) {
-      const nextBatch = Math.min(APPT_PAGE_SIZE, remaining);
-      loadMore.textContent = `Load ${nextBatch} more (${remaining} left)`;
-    }
+  const pagerControls = $('apptPagerControls');
+  const pageNum = $('apptPageNum');
+  const prevBtn = $('apptPrevPage');
+  const nextBtn = $('apptNextPage');
+  if (pageInfo) {
+    pageInfo.textContent = list.length
+      ? `Showing ${startIdx + 1}–${startIdx + visible.length} of ${list.length} appointments`
+      : 'Showing 0 appointments';
   }
-  if (showAll) {
-    showAll.hidden = remaining === 0;
-  }
+  if (pagerControls) pagerControls.hidden = list.length === 0;
+  if (pageNum) pageNum.textContent = `Page ${apptPage} of ${totalPages}`;
+  if (prevBtn) prevBtn.disabled = apptPage <= 1;
+  if (nextBtn) nextBtn.disabled = apptPage >= totalPages;
 
   body.textContent = '';
   if (!visible.length) {
@@ -1470,43 +1482,163 @@ function renderAppointments() {
   if (wrap) wrap.classList.toggle('is-scrollable', wrap.scrollWidth > wrap.clientWidth + 1);
 }
 
-// ---------- Patients Table (with Pagination) ----------
+// ---------- Patients Directory (Filters, Sort & Pagination) ----------
 function renderPatients() {
   const body = $('xPatBody');
   if (!body) return;
+
+  const today = todayInManila();
+  const CLOSED = new Set(['completed', 'cancelled', 'no_show']);
+
+  // Pre-index visits and balances per patient for O(N) rendering
+  const apptsByPat = new Map();
+  for (const a of adminStore.appts) {
+    if (!a.patient || a.status === 'cancelled') continue;
+    let bucket = apptsByPat.get(a.patient);
+    if (!bucket) {
+      bucket = [];
+      apptsByPat.set(a.patient, bucket);
+    }
+    bucket.push(a);
+  }
+  const balByPat = new Map();
+  for (const b of adminStore.bills) {
+    if (!b.patient_id) continue;
+    const key = String(b.patient_id);
+    balByPat.set(key, (balByPat.get(key) || 0) + Number(b.balance ?? 0));
+  }
+
+  const enriched = adminStore.patients.map((p) => {
+    const visits = apptsByPat.get(p.id) || [];
+    const sorted = [...visits].sort((a, b) => String(b.starts_at || '').localeCompare(String(a.starts_at || '')));
+    const nextVisit = sorted.filter((a) => a.date >= today && !CLOSED.has(a.status)).at(-1) || null;
+    const lastVisit = sorted.find((a) => a.date < today || a.status === 'completed') || sorted[0] || null;
+    const balance = balByPat.get(String(p.id)) || 0;
+    return {
+      ...p,
+      visitCount: visits.length,
+      nextVisit,
+      lastVisit,
+      balance,
+    };
+  });
+
+  // Update segment filter counts across the full directory
+  const setCount = (id, n) => {
+    const node = $(id);
+    if (node) node.textContent = String(n);
+  };
+  setCount('patCountAll', enriched.length);
+  setCount('patCountUpcoming', enriched.filter((p) => Boolean(p.nextVisit)).length);
+  setCount('patCountBalance', enriched.filter((p) => p.balance > 0).length);
+  setCount('patCountNone', enriched.filter((p) => p.visitCount === 0).length);
+
+  document.querySelectorAll('#patFilterPills .appt-status-pill').forEach((pill) => {
+    pill.setAttribute('aria-pressed', String((pill.dataset.filter ?? '') === patFilter));
+  });
+
   const q = ($('xPatSearch')?.value || '').trim().toLowerCase();
-  const filtered = adminStore.patients.filter(
-    (p) => !q || p.name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q)
-  );
-  const visible = filtered.slice(0, patLimit);
+  const filtered = enriched.filter((p) => {
+    if (patFilter === 'upcoming' && !p.nextVisit) return false;
+    if (patFilter === 'balance' && p.balance <= 0) return false;
+    if (patFilter === 'none' && p.visitCount > 0) return false;
+    if (q) {
+      const hay = `${p.name} ${p.email} ${p.phone}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  filtered.sort((a, b) => {
+    if (patSort === 'visits') return b.visitCount - a.visitCount || a.name.localeCompare(b.name);
+    if (patSort === 'balance') return b.balance - a.balance || a.name.localeCompare(b.name);
+    if (patSort === 'newest') return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+    return a.name.localeCompare(b.name);
+  });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAT_PAGE_SIZE));
+  if (patPage > totalPages) patPage = totalPages;
+  if (patPage < 1) patPage = 1;
+  const startIdx = (patPage - 1) * PAT_PAGE_SIZE;
+  const visible = filtered.slice(startIdx, startIdx + PAT_PAGE_SIZE);
 
   const info = $('patPageInfo');
-  const more = $('patLoadMore');
-  if (info) info.textContent = `Showing ${visible.length} of ${filtered.length} patients`;
-  if (more) more.hidden = visible.length >= filtered.length;
+  const pagerControls = $('patPagerControls');
+  const pageNum = $('patPageNum');
+  const prevBtn = $('patPrevPage');
+  const nextBtn = $('patNextPage');
+
+  if (info) {
+    info.textContent = filtered.length
+      ? `Showing ${startIdx + 1}–${startIdx + visible.length} of ${filtered.length} patient${filtered.length === 1 ? '' : 's'}`
+      : '0 patients';
+  }
+  if (pagerControls) pagerControls.hidden = filtered.length === 0;
+  if (pageNum) pageNum.textContent = `Page ${patPage} of ${totalPages}`;
+  if (prevBtn) prevBtn.disabled = patPage <= 1;
+  if (nextBtn) nextBtn.disabled = patPage >= totalPages;
 
   body.textContent = '';
   if (!visible.length) {
-    body.append(el('tr', {}, el('td', { colSpan: 5, className: 'empty-line', textContent: 'No patients found.' })));
+    const emptyMsg = q || patFilter
+      ? 'No patients match the current filter.'
+      : 'No patient records yet.';
+    body.append(el('tr', {}, el('td', { colSpan: 6, className: 'empty-line', textContent: emptyMsg })));
     return;
   }
 
   visible.forEach((p) => {
-    const mine = adminStore.appts.filter((a) => a.patient === p.id && a.status !== 'cancelled');
-    const firstDate = mine.length ? mine[mine.length - 1].date : '';
+    const href = `admin/patient.html?id=${encodeURIComponent(p.id)}`;
+    const contactText = p.phone || 'No phone on file';
+
+    const nameCell = el(
+      'div',
+      { className: 'pat-cell' },
+      el('span', { className: 'desk-initials pat-avatar', textContent: initials(p.name), ariaHidden: 'true' }),
+      el(
+        'div',
+        { className: 'pat-cell-info' },
+        el('a', { className: 'pat-name-link', href, textContent: p.name }),
+        el('span', { className: 'pat-sub num', textContent: contactText })
+      )
+    );
+
+    let visitTag;
+    if (p.nextVisit) {
+      visitTag = el('span', {
+        className: 'pat-visit-tag pat-visit-tag--next num',
+        textContent: `Next · ${fmtDate(p.nextVisit.date)}`,
+        title: `${p.nextVisit.service} with ${p.nextVisit.dentist}`,
+      });
+    } else if (p.lastVisit) {
+      visitTag = el('span', {
+        className: 'pat-visit-tag pat-visit-tag--last num',
+        textContent: `Last · ${fmtDate(p.lastVisit.date)}`,
+        title: `${p.lastVisit.service}`,
+      });
+    } else {
+      visitTag = el('span', { className: 'pat-visit-tag pat-visit-tag--none', textContent: 'No visits' });
+    }
+
+    const balanceNode =
+      p.balance > 0
+        ? el('span', { className: 'pat-balance pat-balance--due num', textContent: peso(p.balance) })
+        : el('span', { className: 'pat-balance pat-balance--clear', textContent: 'Settled' });
+
     body.append(
       el(
         'tr',
         {},
-        cell(p.name),
-        cell(p.age ?? '—'),
-        cell(firstDate ? fmtDate(firstDate) : '—'),
-        cell(String(mine.length)),
+        cell(nameCell),
+        el('td', { className: 'num', textContent: p.age != null ? String(p.age) : '—' }),
+        cell(visitTag),
+        el('td', { className: 'num', textContent: String(p.visitCount) }),
+        cell(balanceNode),
         cell(
           el('a', {
             className: 'row-action row-action--primary',
-            href: `admin/patient.html?id=${encodeURIComponent(p.id)}`,
-            textContent: 'View profile',
+            href,
+            textContent: 'Open record',
           })
         )
       )
@@ -1514,71 +1646,298 @@ function renderPatients() {
   });
 }
 
-// ---------- Inquiries ----------
+// ---------- Inquiries Inbox (Filters, Master-Detail Reader & Pagination) ----------
+function inqIcon(paths, cls = 'inq-icon') {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.9');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  if (cls) svg.setAttribute('class', cls);
+  for (const d of paths) {
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', d);
+    svg.append(p);
+  }
+  return svg;
+}
+
 function renderInquiries() {
   const host = $('inqList');
+  const reader = $('inqReader');
   if (!host) return;
+
+  const all = adminStore.inquiries || [];
+  const newCount = all.filter((q) => q.status === 'new').length;
+  const repliedCount = all.filter((q) => q.status !== 'new').length;
+
+  const setCount = (id, n) => {
+    const node = $(id);
+    if (node) node.textContent = String(n);
+  };
+  setCount('inqCountAll', all.length);
+  setCount('inqCountNew', newCount);
+  setCount('inqCountReplied', repliedCount);
+
+  const summaryNote = $('inqSummaryNote');
+  if (summaryNote) {
+    summaryNote.textContent = !all.length
+      ? ''
+      : newCount > 0
+        ? `${newCount} awaiting reply`
+        : 'All caught up';
+  }
+
+  document.querySelectorAll('#inqStatusPills .appt-status-pill').forEach((pill) => {
+    pill.setAttribute('aria-pressed', String((pill.dataset.status ?? '') === inqStatusFilter));
+  });
+
+  const qStr = ($('inqSearch')?.value || '').trim().toLowerCase();
+  const filtered = all.filter((item) => {
+    if (inqStatusFilter === 'new' && item.status !== 'new') return false;
+    if (inqStatusFilter === 'replied' && item.status === 'new') return false;
+    if (qStr) {
+      const hay = `${item.name} ${item.email} ${item.phone} ${item.subject} ${item.message}`.toLowerCase();
+      if (!hay.includes(qStr)) return false;
+    }
+    return true;
+  });
+
+  filtered.sort((a, b) => {
+    if (inqSort === 'oldest') return String(a.date || '').localeCompare(String(b.date || ''));
+    if (inqSort === 'unread') {
+      const aNew = a.status === 'new' ? 0 : 1;
+      const bNew = b.status === 'new' ? 0 : 1;
+      if (aNew !== bNew) return aNew - bNew;
+    }
+    return String(b.date || '').localeCompare(String(a.date || ''));
+  });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / INQ_PAGE_SIZE));
+  if (inqPage > totalPages) inqPage = totalPages;
+  if (inqPage < 1) inqPage = 1;
+  const startIdx = (inqPage - 1) * INQ_PAGE_SIZE;
+  const visible = filtered.slice(startIdx, startIdx + INQ_PAGE_SIZE);
+
+  const info = $('inqPageInfo');
+  const pagerControls = $('inqPagerControls');
+  const pageNum = $('inqPageNum');
+  const prevBtn = $('inqPrevPage');
+  const nextBtn = $('inqNextPage');
+
+  if (info) {
+    info.textContent = filtered.length
+      ? `Showing ${startIdx + 1}–${startIdx + visible.length} of ${filtered.length} inquir${filtered.length === 1 ? 'y' : 'ies'}`
+      : '0 inquiries';
+  }
+  if (pagerControls) pagerControls.hidden = filtered.length === 0;
+  if (pageNum) pageNum.textContent = `Page ${inqPage} of ${totalPages}`;
+  if (prevBtn) prevBtn.disabled = inqPage <= 1;
+  if (nextBtn) nextBtn.disabled = inqPage >= totalPages;
+
   host.textContent = '';
-  if (!adminStore.inquiries.length) {
-    host.append(el('p', { className: 'x-empty', textContent: 'No inquiries yet.' }));
+  if (!visible.length) {
+    const emptyTitle = qStr || inqStatusFilter ? 'No matching inquiries' : 'No inquiries yet';
+    const emptySub = qStr || inqStatusFilter
+      ? 'Try clearing your search or switching the status filter.'
+      : 'Messages sent through the clinic contact form will appear here.';
+    host.append(
+      el(
+        'div',
+        { className: 'inq-empty' },
+        el('p', { className: 'inq-empty-title', textContent: emptyTitle }),
+        el('p', { className: 'inq-empty-sub', textContent: emptySub })
+      )
+    );
+    if (reader) {
+      reader.replaceChildren(
+        el(
+          'div',
+          { className: 'inq-reader-empty' },
+          el('p', { className: 'inq-empty-title', textContent: 'Select a message to read' }),
+          el('p', { className: 'inq-empty-sub', textContent: 'Patient contact details and reply actions will open here.' })
+        )
+      );
+    }
     return;
   }
-  adminStore.inquiries.forEach((q) => {
-    const next = q.status === 'new' ? 'replied' : 'new';
-    const flip = el('button', {
+
+  // Keep current selection if still visible; otherwise default to first visible message
+  if (!visible.some((q) => String(q.id) === String(inqSelectedId))) {
+    inqSelectedId = visible[0].id;
+  }
+  const active = visible.find((q) => String(q.id) === String(inqSelectedId)) || visible[0];
+
+  visible.forEach((q) => {
+    const isNew = q.status === 'new';
+    const isSelected = String(q.id) === String(active.id);
+    const preview = String(q.message || '').replace(/\s+/g, ' ').trim();
+    const rowBtn = el(
+      'button',
+      {
+        type: 'button',
+        className: `inq-row${isNew ? ' is-unread' : ''}${isSelected ? ' is-selected' : ''}`,
+        onclick: () => {
+          inqSelectedId = q.id;
+          renderInquiries();
+          if (window.innerWidth <= 900 && reader) {
+            reader.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        },
+      },
+      el('span', { className: `desk-initials inq-avatar${isNew ? ' inq-avatar--new' : ''}`, textContent: initials(q.name), ariaHidden: 'true' }),
+      el(
+        'div',
+        { className: 'inq-row-body' },
+        el(
+          'div',
+          { className: 'inq-row-top' },
+          el('span', { className: 'inq-row-name', textContent: q.name }),
+          el('time', { className: 'inq-row-date num', dateTime: q.date, textContent: fmtDate(q.date) })
+        ),
+        el('p', { className: 'inq-row-subject', textContent: q.subject || 'General inquiry' }),
+        el('p', { className: 'inq-row-preview', textContent: preview }),
+        el(
+          'div',
+          { className: 'inq-row-foot' },
+          el('span', {
+            className: `inq-state-tag inq-state-tag--${isNew ? 'new' : 'replied'}`,
+            textContent: INQUIRY_LABEL[q.status] || (isNew ? 'New' : 'Replied'),
+          })
+        )
+      )
+    );
+    if (isSelected) rowBtn.setAttribute('aria-current', 'true');
+    host.append(el('div', { role: 'listitem' }, rowBtn));
+  });
+
+  if (!reader) return;
+  const isNew = active.status === 'new';
+  const nextStatus = isNew ? 'replied' : 'new';
+
+  const mailSvg = inqIcon(['M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z', 'm22 8-10 6L2 8']);
+  const phoneSvg = inqIcon(['M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92Z']);
+  const copySvg = inqIcon(['M9 9h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z', 'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1']);
+  const replySvg = inqIcon(['M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z', 'm22 8-10 6L2 8'], 'btn-icon');
+  const checkSvg = inqIcon(['M20 6 9 17l-5-5'], 'btn-icon');
+
+  const contacts = el(
+    'div',
+    { className: 'inq-reader-contacts' },
+    el(
+      'a',
+      { className: 'inq-contact-chip', href: `mailto:${active.email}` },
+      mailSvg,
+      el('span', { textContent: active.email })
+    )
+  );
+  if (active.phone) {
+    contacts.append(
+      el(
+        'a',
+        { className: 'inq-contact-chip', href: `tel:${active.phone.replace(/[^\d+]/g, '')}` },
+        phoneSvg,
+        el('span', { className: 'num', textContent: active.phone })
+      )
+    );
+  }
+  contacts.append(
+    el(
+      'button',
+      {
+        type: 'button',
+        className: 'inq-copy-btn',
+        title: 'Copy email address',
+        onclick: async () => {
+          try {
+            await navigator.clipboard.writeText(active.email);
+            showToast({ message: 'Email address copied.', tone: 'info', duration: 2000 });
+          } catch {
+            showToast({ message: 'Could not copy email address.', tone: 'error' });
+          }
+        },
+      },
+      copySvg,
+      el('span', { textContent: 'Copy email' })
+    )
+  );
+
+  const toggleBtn = el(
+    'button',
+    {
       type: 'button',
       className: 'btn btn-ghost',
-      textContent: q.status === 'new' ? 'Mark as replied' : 'Mark as new',
       onclick: async () => {
-        const { error } = await supabase.from('inquiries').update({ status: next }).eq('id', q.id);
+        toggleBtn.disabled = true;
+        const { error } = await supabase.from('inquiries').update({ status: nextStatus }).eq('id', active.id);
+        toggleBtn.disabled = false;
         if (error) {
           showToast({ message: error.message || 'Could not update inquiry.', tone: 'error' });
           return;
         }
-        q.status = next;
+        active.status = nextStatus;
+        showToast({
+          message: nextStatus === 'replied' ? 'Marked as replied.' : 'Marked as new.',
+          tone: 'success',
+          duration: 2200,
+        });
         renderInquiries();
         updateNavCounts();
       },
-    });
-    host.append(
+    },
+    ...(isNew ? [checkSvg, 'Mark as replied'] : ['Mark as new'])
+  );
+
+  const replyLink = el(
+    'a',
+    {
+      className: 'btn btn-solid',
+      href: `mailto:${active.email}?subject=${encodeURIComponent(active.subject ? `Re: ${active.subject}` : 'Re: your inquiry to DentaCare Clinic')}`,
+    },
+    replySvg,
+    'Reply by email'
+  );
+
+  reader.replaceChildren(
+    el(
+      'article',
+      { className: 'inq-detail' },
       el(
-        'article',
-        { className: 'x-card' },
+        'header',
+        { className: 'inq-detail-head' },
         el(
           'div',
-          { className: 'x-card-head' },
+          { className: 'inq-detail-who' },
+          el('span', { className: `desk-initials inq-avatar inq-avatar--lg${isNew ? ' inq-avatar--new' : ''}`, textContent: initials(active.name), ariaHidden: 'true' }),
           el(
-            'p',
-            { className: 'x-meta' },
-            el('strong', { textContent: q.name }),
-            el('a', { href: 'mailto:' + q.email, textContent: q.email }),
-            ...(q.phone ? [el('a', { href: 'tel:' + q.phone.replace(/[^\d+]/g, ''), textContent: q.phone })] : [])
-          ),
-          el(
-            'p',
-            { className: 'x-card-status' },
-            el('time', { className: 'x-date', dateTime: q.date, textContent: fmtDate(q.date) }),
-            el('span', {
-              className: `status-pill status-pill--${q.status === 'new' ? 'pending' : 'completed'}`,
-              textContent: INQUIRY_LABEL[q.status] || q.status.charAt(0).toUpperCase() + q.status.slice(1),
-            })
+            'div',
+            { className: 'inq-detail-id' },
+            el(
+              'div',
+              { className: 'inq-detail-title-row' },
+              el('h3', { className: 'inq-detail-name', textContent: active.name }),
+              el('span', {
+                className: `status-pill status-pill--${isNew ? 'pending' : 'completed'}`,
+                textContent: INQUIRY_LABEL[active.status] || (isNew ? 'New' : 'Replied'),
+              })
+            ),
+            el('time', { className: 'inq-detail-date num', dateTime: active.date, textContent: `Received ${fmtDate(active.date, 'record')}` })
           )
         ),
-        ...(q.subject ? [el('h3', { className: 'x-subject', textContent: q.subject })] : []),
-        el('p', { className: 'x-message', textContent: q.message }),
-        el(
-          'div',
-          { className: 'row' },
-          el('a', {
-            className: 'btn btn-solid',
-            href: 'mailto:' + q.email + '?subject=' + encodeURIComponent(q.subject ? `Re: ${q.subject}` : 'Re: your inquiry to DentaCare Clinic'),
-            textContent: 'Reply by email',
-          }),
-          flip
-        )
-      )
-    );
-  });
+        contacts
+      ),
+      el(
+        'div',
+        { className: 'inq-detail-body' },
+        el('h4', { className: 'inq-detail-subject', textContent: active.subject || 'General inquiry' }),
+        el('p', { className: 'inq-detail-message', textContent: active.message })
+      ),
+      el('footer', { className: 'inq-detail-actions' }, replyLink, toggleBtn)
+    )
+  );
 }
 
 // ---------- Analytics & Revenue (Delegated to admin-analytics.js) ----------
@@ -1925,6 +2284,8 @@ function wireControls() {
   wireProfileMenu();
   initGooeyPill(document.querySelector('.desk-nav'), { item: '.desk-link', active: '[aria-current="page"]', attr: 'aria-current' });
   initGooeyPill($('apptStatusPills'), { item: '.appt-status-pill', active: '[aria-pressed="true"]', attr: 'aria-pressed' });
+  initGooeyPill($('patFilterPills'), { item: '.appt-status-pill', active: '[aria-pressed="true"]', attr: 'aria-pressed' });
+  initGooeyPill($('inqStatusPills'), { item: '.appt-status-pill', active: '[aria-pressed="true"]', attr: 'aria-pressed' });
   document.querySelectorAll('.admin-shell .range-tabs').forEach((group) =>
     initGooeyPill(group, { item: 'button', active: '[aria-pressed="true"]', attr: 'aria-pressed' })
   );
@@ -1978,7 +2339,7 @@ function wireControls() {
   const syncDateFilter = () => {
     const clearBtn = $('fltDateClear');
     if (clearBtn) clearBtn.hidden = !($('fltDate')?.value);
-    apptLimit = APPT_PAGE_SIZE;
+    apptPage = 1;
     renderAppointments();
   };
   $('fltDate')?.addEventListener('change', syncDateFilter);
@@ -1989,31 +2350,107 @@ function wireControls() {
     syncDateFilter();
   });
   $('apptSearch')?.addEventListener('input', () => {
-    apptLimit = APPT_PAGE_SIZE;
+    apptPage = 1;
     renderAppointments();
   });
   document.querySelectorAll('#apptStatusPills .appt-status-pill').forEach((pill) => {
     pill.addEventListener('click', () => {
       apptStatusFilter = pill.dataset.status ?? '';
-      apptLimit = APPT_PAGE_SIZE;
+      apptPage = 1;
       renderAppointments();
     });
   });
-  $('xPatSearch')?.addEventListener('input', renderPatients);
+  $('xPatSearch')?.addEventListener('input', () => {
+    patPage = 1;
+    renderPatients();
+  });
+  $('patSort')?.addEventListener('change', (e) => {
+    patSort = e.target.value || 'name';
+    patPage = 1;
+    renderPatients();
+  });
+  $('patWalkinBtn')?.addEventListener('click', () => openRegisterWalkinDrawer());
+  document.querySelectorAll('#patFilterPills .appt-status-pill').forEach((pill) => {
+    pill.addEventListener('click', () => {
+      patFilter = pill.dataset.filter ?? '';
+      patPage = 1;
+      renderPatients();
+    });
+  });
   $('stockSearch')?.addEventListener('input', renderStock);
   $('stockFilter')?.addEventListener('change', renderStock);
 
-  $('apptLoadMore')?.addEventListener('click', () => {
-    apptLimit += APPT_PAGE_SIZE;
-    renderAppointments();
+  const scrollApptsTop = () => {
+    const card = $('view-appointments')?.querySelector('.table-card');
+    if (card && card.getBoundingClientRect().top < 80) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+  $('apptPrevPage')?.addEventListener('click', () => {
+    if (apptPage > 1) {
+      apptPage -= 1;
+      renderAppointments();
+      scrollApptsTop();
+    }
   });
-  $('apptShowAll')?.addEventListener('click', () => {
-    apptLimit = Infinity;
+  $('apptNextPage')?.addEventListener('click', () => {
+    apptPage += 1;
     renderAppointments();
+    scrollApptsTop();
   });
-  $('patLoadMore')?.addEventListener('click', () => {
-    patLimit += 25;
+
+  const scrollPatsTop = () => {
+    const card = $('view-patients')?.querySelector('.table-card');
+    if (card && card.getBoundingClientRect().top < 80) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+  $('patPrevPage')?.addEventListener('click', () => {
+    if (patPage > 1) {
+      patPage -= 1;
+      renderPatients();
+      scrollPatsTop();
+    }
+  });
+  $('patNextPage')?.addEventListener('click', () => {
+    patPage += 1;
     renderPatients();
+    scrollPatsTop();
+  });
+
+  $('inqSearch')?.addEventListener('input', () => {
+    inqPage = 1;
+    renderInquiries();
+  });
+  $('inqSort')?.addEventListener('change', (e) => {
+    inqSort = e.target.value || 'newest';
+    inqPage = 1;
+    renderInquiries();
+  });
+  document.querySelectorAll('#inqStatusPills .appt-status-pill').forEach((pill) => {
+    pill.addEventListener('click', () => {
+      inqStatusFilter = pill.dataset.status ?? '';
+      inqPage = 1;
+      renderInquiries();
+    });
+  });
+  const scrollInqTop = () => {
+    const card = $('view-inquiries')?.querySelector('.inq-shell');
+    if (card && card.getBoundingClientRect().top < 80) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+  $('inqPrevPage')?.addEventListener('click', () => {
+    if (inqPage > 1) {
+      inqPage -= 1;
+      renderInquiries();
+      scrollInqTop();
+    }
+  });
+  $('inqNextPage')?.addEventListener('click', () => {
+    inqPage += 1;
+    renderInquiries();
+    scrollInqTop();
   });
 
   document.querySelectorAll('#unitSeg button').forEach((b) =>
@@ -2065,6 +2502,8 @@ function wireControls() {
       event.preventDefault();
       const local = !$('view-patients')?.hidden
         ? $('xPatSearch')
+        : !$('view-inquiries')?.hidden
+        ? $('inqSearch')
         : !$('view-appointments')?.hidden
         ? $('apptSearch')
         : !$('view-stock')?.hidden

@@ -466,10 +466,15 @@
             </section>
             <div class="pagination-row" id="apptPager">
               <span class="note" id="apptPageInfo"></span>
-              <div class="row">
-                <button type="button" class="btn btn-ghost" id="apptLoadMore" hidden>Load more</button>
-                <button type="button" class="btn btn-ghost" id="apptShowAll" hidden>Show all</button>
-              </div>
+              <nav class="pager-controls" id="apptPagerControls" aria-label="Appointments pagination">
+                <button type="button" class="pager-btn" id="apptPrevPage" aria-label="Previous page" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
+                </button>
+                <span class="pager-status num" id="apptPageNum">Page 1 of 1</span>
+                <button type="button" class="pager-btn" id="apptNextPage" aria-label="Next page" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+                </button>
+              </nav>
             </div>
           </section>
 
@@ -477,33 +482,76 @@
           <section class="admin-view" id="view-patients" aria-labelledby="patientsTitle" hidden>
             <div class="view-head view-head--split">
               <h2 id="patientsTitle">Patients</h2>
+              <div class="row">
+                <button type="button" class="btn btn-solid" id="patWalkinBtn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                  Register walk-in
+                </button>
+              </div>
+            </div>
+
+            <div class="appt-status-strip" id="patFilterPills" role="group" aria-label="Filter patients">
+              <button type="button" class="appt-status-pill" data-filter="" aria-pressed="true">
+                <span>All</span>
+                <span class="appt-status-count num" id="patCountAll">0</span>
+              </button>
+              <button type="button" class="appt-status-pill" data-filter="upcoming" aria-pressed="false">
+                <span>Upcoming visit</span>
+                <span class="appt-status-count num" id="patCountUpcoming">0</span>
+              </button>
+              <button type="button" class="appt-status-pill" data-filter="balance" aria-pressed="false">
+                <span>Balance due</span>
+                <span class="appt-status-count num" id="patCountBalance">0</span>
+              </button>
+              <button type="button" class="appt-status-pill" data-filter="none" aria-pressed="false">
+                <span>No visits</span>
+                <span class="appt-status-count num" id="patCountNone">0</span>
+              </button>
             </div>
 
             <section class="card table-card" aria-label="Patient list">
               <div class="card-toolbar">
-                <input type="search" id="xPatSearch" placeholder="Search by name (/)" aria-label="Search patients" />
+                <input type="search" id="xPatSearch" placeholder="Search by name or phone" aria-label="Search patients" />
+                <label class="filter">
+                  <span>Sort</span>
+                  <select id="patSort">
+                    <option value="name">Name (A–Z)</option>
+                    <option value="visits">Most visits</option>
+                    <option value="balance">Balance due</option>
+                    <option value="newest">Newest first</option>
+                  </select>
+                </label>
               </div>
               <div class="table-wrap">
                 <table class="grid table-patients table-end">
                   <caption class="sr-only">Patient records</caption>
                   <thead>
                     <tr>
-                      <th scope="col">Name</th>
+                      <th scope="col">Patient</th>
                       <th scope="col">Age</th>
-                      <th scope="col">First appointment</th>
-                      <th scope="col">Appointments</th>
+                      <th scope="col">Visit status</th>
+                      <th scope="col">Visits</th>
+                      <th scope="col">Balance</th>
                       <th scope="col"><span class="sr-only">Actions</span></th>
                     </tr>
                   </thead>
                   <tbody id="xPatBody">
-                    <tr><td colspan="5"><span class="skeleton skeleton--row"></span></td></tr>
+                    <tr><td colspan="6"><span class="skeleton skeleton--row"></span></td></tr>
                   </tbody>
                 </table>
               </div>
             </section>
-            <div class="pagination-row">
+            <div class="pagination-row" id="patPager">
               <span class="note" id="patPageInfo"></span>
-              <button type="button" class="btn btn-ghost" id="patLoadMore" hidden>Load more</button>
+              <nav class="pager-controls" id="patPagerControls" aria-label="Patients pagination" hidden>
+                <button type="button" class="pager-btn" id="patPrevPage" aria-label="Previous page" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
+                </button>
+                <span class="pager-status num" id="patPageNum">Page 1 of 1</span>
+                <button type="button" class="pager-btn" id="patNextPage" aria-label="Next page" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+                </button>
+              </nav>
             </div>
           </section>
 
@@ -597,10 +645,56 @@
 
           <!-- Inquiries -->
           <section class="admin-view" id="view-inquiries" aria-labelledby="inquiriesTitle" hidden>
-            <div class="view-head">
+            <div class="view-head view-head--split">
               <h2 id="inquiriesTitle">Inquiries</h2>
+              <p class="note inq-summary-note" id="inqSummaryNote" aria-live="polite"></p>
             </div>
-            <div class="x-list" id="inqList"></div>
+
+            <div class="appt-status-strip" id="inqStatusPills" role="group" aria-label="Filter inquiries by status">
+              <button type="button" class="appt-status-pill" data-status="" aria-pressed="true">
+                <span>All</span>
+                <span class="appt-status-count num" id="inqCountAll">0</span>
+              </button>
+              <button type="button" class="appt-status-pill" data-status="new" aria-pressed="false">
+                <span>New</span>
+                <span class="appt-status-count num" id="inqCountNew">0</span>
+              </button>
+              <button type="button" class="appt-status-pill" data-status="replied" aria-pressed="false">
+                <span>Replied</span>
+                <span class="appt-status-count num" id="inqCountReplied">0</span>
+              </button>
+            </div>
+
+            <section class="card table-card inq-shell" aria-label="Patient inquiries inbox">
+              <div class="card-toolbar">
+                <input type="search" id="inqSearch" placeholder="Search by sender, subject, or message" aria-label="Search inquiries" />
+                <label class="filter">
+                  <span>Sort</span>
+                  <select id="inqSort">
+                    <option value="newest">Newest first</option>
+                    <option value="unread">Unread first</option>
+                    <option value="oldest">Oldest first</option>
+                  </select>
+                </label>
+              </div>
+              <div class="inq-layout">
+                <div class="inq-list" id="inqList" role="list" aria-label="Inquiry messages"></div>
+                <div class="inq-reader" id="inqReader" aria-live="polite"></div>
+              </div>
+            </section>
+
+            <div class="pagination-row" id="inqPager">
+              <span class="note" id="inqPageInfo"></span>
+              <nav class="pager-controls" id="inqPagerControls" aria-label="Inquiries pagination" hidden>
+                <button type="button" class="pager-btn" id="inqPrevPage" aria-label="Previous page" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
+                </button>
+                <span class="pager-status num" id="inqPageNum">Page 1 of 1</span>
+                <button type="button" class="pager-btn" id="inqNextPage" aria-label="Next page" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+                </button>
+              </nav>
+            </div>
           </section>
         </div>
       </div>

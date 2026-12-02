@@ -80,7 +80,7 @@ body.staff-app #footer-slot {
 /* ---------- Working area ---------- */
 .admin-main {
   min-width: 0;
-  padding: 1rem clamp(1rem, 2.6vw, 2.5rem) 3rem;
+  padding: 1rem clamp(1rem, 2.6vw, 2.5rem) 8.5rem;
 }
 
 .admin-view {
@@ -1023,8 +1023,11 @@ table.grid tbody tr:hover td {
 .table-bills :is(th, td):is(:nth-child(3), :nth-child(4)),
 .table-stock :is(th, td):is(:nth-child(4), :nth-child(5)),
 .table-ledger :is(th, td):nth-child(5),
-.table-patients :is(th, td):is(:nth-child(2), :nth-child(4)) {
+.table-patients :is(th, td):is(:nth-child(2), :nth-child(4), :nth-child(5)) {
   text-align: right;
+}
+.table-patients td:is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5)) {
+  white-space: nowrap;
 }
 .table-stock td:is(:nth-child(4), :nth-child(5), :nth-child(6), :nth-child(7)),
 .table-bills td:is(:nth-child(3), :nth-child(4)) {
@@ -1143,9 +1146,9 @@ th[aria-sort="descending"] .sort-icon path {
   background: var(--bg-tinted);
 }
 
-/* ---------- Patients ---------- */
+/* ---------- Patients Directory ---------- */
 #xPatSearch {
-  width: 16rem;
+  width: 18rem;
   max-width: 100%;
   min-height: var(--touch-min);
   margin: 0;
@@ -1154,6 +1157,84 @@ th[aria-sort="descending"] .sort-icon path {
   border-radius: var(--radius-sm);
   background: var(--bg-card);
   font-size: 0.85rem;
+}
+.pat-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.pat-avatar {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  flex: none;
+}
+.pat-cell-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.pat-name-link {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  text-underline-offset: 0.2em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pat-name-link:hover {
+  color: var(--teal-dark);
+  text-decoration: underline;
+}
+.pat-name-link:focus-visible {
+  outline: 2px solid var(--needs);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.pat-sub {
+  color: var(--muted);
+  font-size: 0.78rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 28ch;
+}
+.pat-visit-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.pat-visit-tag--next {
+  background: var(--desk-teal-wash, rgba(14, 124, 130, 0.1));
+  color: var(--teal-dark);
+}
+.pat-visit-tag--last {
+  background: var(--desk-pale);
+  color: var(--ink);
+}
+.pat-visit-tag--none {
+  color: var(--muted);
+  font-weight: 500;
+  padding-inline: 0;
+}
+.pat-balance {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.pat-balance--due {
+  color: var(--needs-ink);
+}
+.pat-balance--clear {
+  color: var(--muted);
+  font-weight: 500;
 }
 
 /* ---------- Stock management ---------- */
@@ -1211,88 +1292,318 @@ th[aria-sort="descending"] .sort-icon path {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- Inquiries ---------- */
-.x-list {
-  display: grid;
-  gap: 0.85rem;
-}
+/* ---------- Inquiries Inbox ---------- */
 .x-empty {
   padding: 0.75rem 0;
   color: var(--muted);
   font-size: 0.84rem;
 }
-.admin-view .x-card {
-  padding: 1.1rem 1.25rem 1.25rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
+.inq-summary-note {
+  margin: 0;
+  font-weight: 600;
+  color: var(--muted);
+}
+#inqSearch {
+  width: 20rem;
+  max-width: 100%;
+  min-height: var(--touch-min);
+  margin: 0;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
   background: var(--bg-card);
+  font-size: 0.85rem;
 }
-.x-meta {
-  margin-bottom: 0.6rem;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  line-height: 1.55;
+.inq-shell {
+  overflow: hidden;
 }
-.x-meta strong {
-  color: var(--ink);
+.inq-layout {
+  display: grid;
+  grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr);
+  min-height: 26rem;
 }
-.x-meta a {
-  color: var(--teal-dark);
-}
-.x-card > p:not(.x-meta) {
-  margin-bottom: 0.85rem;
-  color: var(--text);
-  font-size: 0.875rem;
-  line-height: 1.55;
-}
-.admin-view .x-card .btn {
-  margin-top: 0.2rem;
-}
-
-/* Inquiry card: who and how to reach them, then when and where it stands */
-.x-card-head {
+.inq-list {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  border-right: 1px solid var(--desk-line);
+  max-height: 40rem;
+  overflow-y: auto;
+}
+.inq-row {
+  display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  margin-bottom: 0.75rem;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.95rem 1.1rem;
+  border: 0;
+  border-bottom: 1px solid var(--desk-line);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-base);
 }
-.x-card-head .x-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.85rem;
-  margin: 0;
+.inq-row:hover {
+  background: var(--desk-pale);
 }
-.x-card-head .x-meta strong {
-  font-size: 0.9375rem;
+.inq-row.is-selected {
+  background: var(--desk-teal-wash, rgba(14, 124, 130, 0.09));
 }
-.x-card-head .x-meta a {
-  text-underline-offset: 3px;
+.inq-row:focus-visible {
+  outline: 2px solid var(--needs);
+  outline-offset: -2px;
 }
-.x-card-status {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin: 0;
-}
-.x-date {
-  color: var(--muted);
+.inq-avatar {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 10px;
   font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.inq-avatar--lg {
+  width: 2.85rem;
+  height: 2.85rem;
+  border-radius: 12px;
+  font-size: 0.95rem;
+}
+.inq-avatar--new {
+  background: rgba(240, 162, 59, 0.18);
+  color: var(--needs-ink);
+}
+.inq-row-body {
+  min-width: 0;
+  flex: 1;
+}
+.inq-row-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.inq-row-name {
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
-.x-subject {
-  margin: 0 0 0.3rem;
-  color: var(--ink);
-  font-size: 1rem;
+.inq-row.is-unread .inq-row-name {
   font-weight: 700;
-  line-height: 1.4;
 }
-.admin-view .x-card > .x-message {
-  max-width: 72ch;
-  margin-bottom: 1rem;
+.inq-row-date {
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  flex: none;
+}
+.inq-row-subject {
+  margin: 0.2rem 0 0;
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inq-row-preview {
+  margin: 0.18rem 0 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inq-row-foot {
+  margin-top: 0.4rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.inq-state-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.inq-state-tag--new {
+  background: rgba(240, 162, 59, 0.16);
+  color: var(--needs-ink);
+}
+.inq-state-tag--replied {
+  background: var(--desk-pale);
+  color: var(--muted);
+}
+
+/* Reading & action pane */
+.inq-reader {
+  padding: clamp(1.25rem, 2.2vw, 1.85rem);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.inq-detail {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 1.25rem;
+}
+.inq-detail-head {
+  padding-bottom: 1.1rem;
+  border-bottom: 1px solid var(--desk-line);
+}
+.inq-detail-who {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+}
+.inq-detail-id {
+  min-width: 0;
+  flex: 1;
+}
+.inq-detail-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.65rem;
+}
+.inq-detail-name {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.inq-detail-date {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.inq-reader-contacts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.85rem;
+  margin-top: 0.85rem;
+}
+.inq-icon {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex: none;
+  opacity: 0.82;
+}
+.inq-contact-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--teal-dark);
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: none;
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+}
+.inq-contact-chip:hover {
+  text-decoration: underline;
+}
+.inq-contact-chip:focus-visible {
+  outline: 2px solid var(--needs);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.inq-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--desk-line);
+  border-radius: 999px;
+  background: var(--desk-pale);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-base), border-color var(--dur-fast) var(--ease-base);
+}
+.inq-copy-btn:hover {
+  background: var(--desk-pale-2);
+  border-color: var(--desk-hatch);
+}
+.inq-copy-btn:focus-visible {
+  outline: 2px solid var(--needs);
+  outline-offset: 2px;
+}
+.inq-detail-body {
+  flex: 1;
+}
+.inq-detail-subject {
+  margin: 0 0 0.65rem;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.inq-detail-message {
+  margin: 0;
+  max-width: 65ch;
+  color: var(--text);
+  font-size: 0.9375rem;
+  line-height: 1.62;
+  white-space: pre-line;
+}
+.inq-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--desk-line);
+}
+.inq-detail-actions .btn-icon {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex: none;
+}
+.inq-detail-actions .btn.btn-ghost {
+  background: var(--desk-pale);
+  box-shadow: none;
+}
+.inq-detail-actions .btn.btn-ghost:hover {
+  background: var(--desk-pale-2);
+}
+.inq-empty,
+.inq-reader-empty {
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+}
+.inq-empty-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.inq-empty-sub {
+  margin: 0.35rem auto 0;
+  max-width: 38ch;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+@media (max-width: 900px) {
+  .inq-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .inq-list {
+    border-right: 0;
+    border-bottom: 1px solid var(--desk-line);
+    max-height: 20rem;
+  }
 }
 
 /* ---------- Badges (stock / status text) ---------- */
@@ -1359,8 +1670,8 @@ th[aria-sort="descending"] .sort-icon path {
 
 /* =====================================================================
    Patient record (admin/patient.html)
-   The dashboard's top bar, a breadcrumb, then one desk card: the
-   patient's name with the one action, four facts, and three tabs.
+   The dashboard's top bar, a breadcrumb, then one desk card: clinical
+   identity hero, 4-part snapshot strip, and gooey-pill record tabs.
    ===================================================================== */
 /* The top bar's sections are links here, back into the dashboard */
 a.desk-link {
@@ -1376,7 +1687,7 @@ a.desk-link {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem;
-  margin: 0 0 0.5rem;
+  margin: 0 0 0.65rem;
   color: var(--muted);
   font-size: 0.8125rem;
   font-weight: 600;
@@ -1402,73 +1713,161 @@ a.desk-link {
 }
 
 .record {
-  padding: clamp(1.25rem, 2.4vw, 2rem);
+  padding: clamp(1.25rem, 2.4vw, 2.15rem);
   border-radius: var(--desk-radius);
   background: var(--desk-card);
   box-shadow: var(--desk-shadow);
 }
 .record > .skeleton--card {
-  height: 20rem;
+  height: 22rem;
 }
 .record .num {
   font-variant-numeric: tabular-nums;
 }
+.record-icon {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex: none;
+  opacity: 0.8;
+}
+.record .btn-icon {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
 
-/* Who, how to reach them, and the one thing to do */
+/* Identity hero: avatar, name + status badges, contact chips, actions */
 .record-head {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem 1.5rem;
+  gap: 1.25rem 1.5rem;
+}
+.record-identity {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  min-width: 0;
+  flex: 1 1 20rem;
+}
+.record-avatar {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 14px;
+  background: var(--desk-teal-wash, rgba(14, 124, 130, 0.12));
+  color: var(--teal-dark);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  flex: none;
 }
 .record-id {
   min-width: 0;
+  flex: 1;
+}
+.record-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.65rem;
 }
 .record-name {
   margin: 0;
   color: var(--ink);
-  font-size: clamp(1.75rem, 1.2rem + 1.5vw, 2.25rem);
+  font-size: clamp(1.5rem, 1.15rem + 1.2vw, 2rem);
   font-weight: 600;
-  line-height: 1.15;
+  line-height: 1.18;
   letter-spacing: -0.025em;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
+.record-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.record-badge--teal {
+  background: var(--desk-teal-wash, rgba(14, 124, 130, 0.11));
+  color: var(--teal-dark);
+}
+.record-badge--due {
+  background: rgba(240, 162, 59, 0.16);
+  color: var(--needs-ink);
+}
+.record-badge--muted {
+  background: var(--desk-pale);
+  color: var(--muted);
+}
 .record-contact {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.15rem 1.25rem;
-  margin: 0.45rem 0 0;
+  align-items: center;
+  gap: 0.4rem 0.9rem;
+  margin: 0.55rem 0 0;
   color: var(--muted);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
-.record-contact a {
+.record-contact-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   color: var(--teal-dark);
   text-decoration: none;
   text-underline-offset: 0.2em;
   overflow-wrap: anywhere;
+  font-weight: 500;
 }
-.record-contact a:hover {
+.record-contact-chip:hover {
   text-decoration: underline;
+}
+.record-contact-chip:focus-visible {
+  outline: 2px solid var(--needs);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.record-contact-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--muted);
+}
+.record-contact-empty {
+  color: var(--muted);
+}
+.record-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
 }
 .record-missing {
   margin: 0.5rem 0 1.25rem;
   color: var(--muted);
 }
 
-/* Four facts on one ruled line */
+/* Four clinical facts on one ruled strip */
 .record-facts {
   display: grid;
-  grid-template-columns: repeat(4, max-content);
-  gap: 1rem clamp(2rem, 5vw, 4.5rem);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem 1.5rem;
   margin: 1.5rem 0 0;
-  padding-top: 1.15rem;
+  padding: 1.15rem 0 0;
   border-top: 1px solid var(--desk-line);
+}
+.record-fact {
+  min-width: 0;
 }
 .record-fact dt {
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: 0.78rem;
   font-weight: 600;
 }
 .record-fact dt label {
@@ -1479,11 +1878,19 @@ a.desk-link {
 .record-fact dd {
   display: flex;
   align-items: center;
-  min-height: var(--touch-min);
-  margin: 0.2rem 0 0;
+  min-height: 2.25rem;
+  margin: 0.25rem 0 0;
   color: var(--ink);
   font-size: 1.0625rem;
   font-weight: 600;
+}
+.record-fact dd.record-fact-sub {
+  min-height: 0;
+  margin-top: 0.15rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.35;
 }
 .record-none {
   color: var(--muted);
@@ -1492,66 +1899,192 @@ a.desk-link {
 .record-fact .is-due {
   color: var(--needs-ink);
 }
+.record-fact .is-settled {
+  color: var(--teal-dark);
+}
+.record-age-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
 .record-age {
-  width: 4.25rem;
-  min-height: var(--touch-min);
+  width: 3.75rem;
+  min-height: 2.25rem;
   margin: 0;
-  padding: 0 0.7rem;
-  border: 1.5px solid var(--desk-line);
-  border-radius: 10px;
-  background: var(--desk-card);
+  padding: 0 0.55rem;
+  border: 1px solid var(--desk-line);
+  border-radius: 8px;
+  background: var(--desk-pale);
   color: var(--ink);
-  font-size: 1.0625rem;
+  font-size: 1rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  transition: border-color var(--dur-fast) var(--ease-base), background-color var(--dur-fast) var(--ease-base);
 }
 .record-age:hover {
   border-color: var(--desk-hatch);
 }
+.record-age:focus {
+  background: var(--desk-card);
+  border-color: var(--teal);
+  outline: 2px solid var(--needs);
+  outline-offset: 1px;
+}
 .record-age[aria-busy="true"] {
   opacity: 0.6;
 }
+.record-age-unit {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
 
-/* Visits | Clinical notes | Bills */
+/* Sliding gooey-pill tabs: Visits | Clinical notes | Bills */
 .record-tabs {
+  position: relative;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 0.25rem;
-  margin: 1.75rem 0 1.25rem;
-  padding-bottom: 0;
-  border-bottom-color: var(--desk-line);
+  max-width: 100%;
+  overflow-x: auto;
   scrollbar-width: none;
-}
-.record-tabs .portal-tab {
-  margin-bottom: -1px;
-  padding: 0.55rem 0.9rem;
-  border-radius: 10px 10px 0 0;
-  font-size: 0.875rem;
-}
-.record-tabs .portal-tab:hover {
+  margin: 1.65rem 0 1.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--desk-line);
+  border-radius: 999px;
   background: var(--desk-pale);
 }
-.record-tabs .portal-tab[aria-selected="true"] {
-  background: transparent;
+.record-tabs::-webkit-scrollbar {
+  display: none;
 }
-.record-tabs .portal-tab:focus-visible {
+.record-tabs > .gooey-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 999px;
+  background: var(--teal);
+  pointer-events: none;
+}
+.record-tab {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.35rem;
+  padding: 0.4rem 0.95rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-base), background-color var(--dur-fast) var(--ease-base);
+}
+.record-tab:hover:not([aria-selected="true"]) {
+  background: var(--desk-pale-2);
+}
+.record-tab[aria-selected="true"] {
+  color: #FFFFFF;
+}
+.record-tabs:not(.has-gooey-pill) .record-tab[aria-selected="true"] {
+  background: var(--teal);
+}
+.record-tab:focus-visible {
   outline: 2px solid var(--needs);
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
 .record-tab-count {
   min-width: 1.35rem;
   padding: 0 0.4rem;
   border-radius: 999px;
-  background: var(--desk-pale);
+  background: rgba(19, 46, 49, 0.08);
   color: var(--muted);
   font-size: 0.75rem;
-  line-height: 1.35rem;
+  line-height: 1.3rem;
   text-align: center;
 }
 .record-tab-count:empty {
   display: none;
 }
-.portal-tab[aria-selected="true"] .record-tab-count {
-  color: var(--ink);
+.record-tab[aria-selected="true"] .record-tab-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #FFFFFF;
 }
+
+/* Upcoming appointment banner inside Visits tab */
+.record-next-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 1rem;
+  padding: 0.85rem 1.1rem;
+  border: 1px solid var(--desk-line);
+  border-radius: 12px;
+  background: var(--desk-pale);
+}
+.record-next-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.85rem;
+}
+.record-next-label {
+  color: var(--teal-dark);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.record-next-when {
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.record-next-detail {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.record-cell-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+.record-cell-primary {
+  color: var(--ink);
+  font-weight: 600;
+}
+.record-cell-sub {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.record-empty {
+  padding: 2.25rem 1.5rem;
+  border: 1px dashed var(--desk-line);
+  border-radius: 12px;
+  text-align: center;
+}
+.record-empty-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.record-empty-sub {
+  margin: 0.35rem auto 0;
+  max-width: 44ch;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 .record .table-wrap {
   border: 1px solid var(--desk-line);
   border-radius: 12px;
@@ -1565,7 +2098,7 @@ a.desk-link {
 }
 .record table.grid td.record-visit-notes {
   min-width: 12rem;
-  max-width: 32ch;
+  max-width: 34ch;
   color: var(--muted);
   white-space: normal;
 }
@@ -1584,7 +2117,7 @@ a.desk-link {
   background: var(--desk-pale-2);
 }
 
-/* Clinical notes: the history reads first, the form waits beside it */
+/* Clinical notes: chronological chart left, sticky composer right */
 .notes-layout {
   display: grid;
   gap: 1.5rem;
@@ -1595,7 +2128,7 @@ a.desk-link {
   list-style: none;
 }
 .note-item {
-  padding: 1rem 0;
+  padding: 1.1rem 0;
   border-bottom: 1px solid var(--desk-line);
 }
 .note-item:first-child {
@@ -1605,33 +2138,52 @@ a.desk-link {
   border-bottom: 0;
 }
 .note-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
   margin: 0;
   color: var(--muted);
   font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
 }
-.note-meta time {
+.note-date {
   color: var(--ink);
   font-weight: 600;
 }
+.note-dentist {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: var(--desk-pale);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
 .note-title {
-  margin: 0.3rem 0 0;
+  margin: 0.4rem 0 0;
   color: var(--ink);
   font-size: 1rem;
   font-weight: 600;
   line-height: 1.4;
 }
 .note-body {
-  max-width: 70ch;
+  max-width: 65ch;
   margin: 0.35rem 0 0;
   color: var(--text);
   font-size: 0.9375rem;
-  line-height: 1.55;
+  line-height: 1.58;
   white-space: pre-line;
+}
+.record .record-add-form {
+  padding: 1.15rem 1.25rem;
+  border: 1px solid var(--desk-line);
+  border-radius: 12px;
+  background: var(--desk-pale);
 }
 @media (min-width: 900px) {
   .notes-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(18rem, 23rem);
+    grid-template-columns: minmax(0, 1fr) minmax(19rem, 23.5rem);
     grid-template-areas: "history add";
     align-items: start;
     gap: 2rem;
@@ -1699,7 +2251,24 @@ a.desk-link {
     flex-wrap: wrap;
   }
   #revSearch,
-  #apptSearch {
+  #apptSearch,
+  #xPatSearch,
+  #inqSearch {
+    width: 100%;
+  }
+  .record-avatar {
+    width: 2.85rem;
+    height: 2.85rem;
+    font-size: 1rem;
+  }
+  .record-actions {
+    width: 100%;
+  }
+  .record-actions .btn {
+    flex: 1;
+    justify-content: center;
+  }
+  .record-tabs {
     width: 100%;
   }
   .kpi {
@@ -1814,6 +2383,57 @@ button.email-status--failed:hover {
   justify-content: space-between;
   gap: 0.75rem;
   margin-top: 0.85rem;
+}
+.pager-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.pager-controls[hidden] {
+  display: none;
+}
+.pager-status {
+  min-width: 6.25rem;
+  text-align: center;
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pager-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 1px solid var(--desk-line, var(--border-strong));
+  border-radius: 999px;
+  background: var(--desk-card, var(--surface));
+  color: var(--ink);
+  box-shadow: var(--desk-shadow, 0 1px 2px rgba(15, 33, 39, 0.06));
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-base), border-color var(--dur-fast) var(--ease-base), color var(--dur-fast) var(--ease-base), transform var(--dur-fast) var(--ease-base);
+}
+.pager-btn svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  display: block;
+}
+.pager-btn:hover:not(:disabled) {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #FFFFFF;
+}
+.pager-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.pager-btn:focus-visible {
+  outline: 2px solid var(--needs);
+  outline-offset: 2px;
+}
+.pager-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
 }
 #apptSearch {
   width: 15rem;
@@ -2546,7 +3166,8 @@ body.staff-app textarea {
 .admin-main {
   max-width: 1680px;
   margin: 0 auto;
-  padding: 1.75rem clamp(1rem, 2.4vw, 2rem) 3rem;
+  /* Extra bottom clearance so the last table rows & actions never sit behind the floating Robi launcher */
+  padding: 1.75rem clamp(1rem, 2.4vw, 2rem) 8.5rem;
 }
 .admin-view .card,
 .admin-view .stat {
@@ -3771,13 +4392,52 @@ body.app-page {
 :root[data-theme="dark"] .hours-col.is-peak .hours-bar i {
   background: var(--chart-ink);
 }
+:root[data-theme="dark"] .pat-visit-tag--next,
+:root[data-theme="dark"] .record-badge--teal,
+:root[data-theme="dark"] .record-avatar {
+  background: rgba(34, 166, 179, 0.16);
+  color: #7AD6DE;
+}
+:root[data-theme="dark"] .record-badge--due {
+  background: rgba(240, 162, 59, 0.2);
+  color: #F3C274;
+}
+:root[data-theme="dark"] .pat-balance--due,
+:root[data-theme="dark"] .record-fact .is-due {
+  color: #F3C274;
+}
+:root[data-theme="dark"] .record-tab-count {
+  background: rgba(255, 255, 255, 0.08);
+}
+:root[data-theme="dark"] .record-tab[aria-selected="true"] .record-tab-count {
+  background: rgba(255, 255, 255, 0.22);
+}
+:root[data-theme="dark"] .record-next-label,
+:root[data-theme="dark"] .record-fact .is-settled {
+  color: #7AD6DE;
+}
+:root[data-theme="dark"] .inq-avatar--new,
+:root[data-theme="dark"] .inq-state-tag--new {
+  background: rgba(240, 162, 59, 0.2);
+  color: #F3C274;
+}
+:root[data-theme="dark"] .inq-row.is-selected {
+  background: rgba(34, 166, 179, 0.14);
+}
+:root[data-theme="dark"] .inq-contact-chip {
+  color: #7AD6DE;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .desk-link,
   .desk-icon,
   .desk-avatar,
   .visit,
-  .robi-card-btn {
+  .robi-card-btn,
+  .record-tab,
+  .record-age,
+  .inq-row,
+  .inq-copy-btn {
     transition: none;
   }
   .admin-view.is-entering .snap-bar,
