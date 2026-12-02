@@ -436,51 +436,29 @@
 
             <section class="card table-card" aria-label="Appointments list">
               <div class="card-toolbar">
-                <input type="search" id="apptSearch" placeholder="Search patient, dentist, or service (/)" aria-label="Search appointments" />
+                <input type="search" id="apptSearch" placeholder="Search patient, dentist, or service" aria-label="Search appointments" />
                 <label class="filter">
-                  <span>When</span>
-                  <select id="fltWhen">
-                    <option value="">All dates</option>
-                    <option value="today">Today</option>
-                    <option value="upcoming">Upcoming</option>
-                    <option value="past">Past</option>
-                  </select>
+                  <span>Date</span>
+                  <input type="date" id="fltDate" aria-label="Filter appointments by date" />
                 </label>
-                <label class="filter">
-                  <span>Status</span>
-                  <select id="fltStatus">
-                    <option value="">All</option>
-                    <option value="pending">Pending</option>
-                    <option value="confirmed">Confirmed</option>
-                    <option value="completed">Completed</option>
-                    <option value="cancelled">Cancelled</option>
-                    <option value="no_show">No-show</option>
-                  </select>
-                </label>
-              </div>
-              <!-- Selection actions sit with the rows they act on -->
-              <div class="bulk-bar" id="bulkBar" hidden>
-                <span id="bulkCount">0 selected</span>
-                <button type="button" class="btn btn-solid" id="bulkConfirmBtn">Confirm selected</button>
-                <button type="button" class="btn btn-ghost" id="bulkClearBtn">Clear</button>
+                <button type="button" class="row-action row-action--muted" id="fltDateClear" hidden>Clear date</button>
               </div>
               <div class="table-wrap">
                 <table class="grid table-end table-appointments">
                   <caption class="sr-only">All appointments</caption>
                   <thead>
                     <tr>
-                      <th scope="col"><input type="checkbox" id="apptSelectAll" aria-label="Select all pending appointments" /></th>
-                      <th scope="col" aria-sort="descending"><button type="button" class="sort-btn" data-sort="starts_at">When<svg class="sort-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m5 6.5 3-3 3 3M5 9.5l3 3 3-3" /></svg></button></th>
-                      <th scope="col" aria-sort="none"><button type="button" class="sort-btn" data-sort="name">Patient<svg class="sort-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m5 6.5 3-3 3 3M5 9.5l3 3 3-3" /></svg></button></th>
+                      <th scope="col">Date</th>
+                      <th scope="col">Patient</th>
                       <th scope="col">Dentist &amp; service</th>
-                      <th scope="col" aria-sort="none"><button type="button" class="sort-btn" data-sort="status">Status<svg class="sort-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m5 6.5 3-3 3 3M5 9.5l3 3 3-3" /></svg></button></th>
+                      <th scope="col">Status</th>
                       <th scope="col">Email</th>
                       <th scope="col" class="col-actions">Actions</th>
                     </tr>
                   </thead>
                   <tbody id="apptBody">
                     <tr>
-                      <td colspan="7"><span class="skeleton skeleton--row"></span></td>
+                      <td colspan="6"><span class="skeleton skeleton--row"></span></td>
                     </tr>
                   </tbody>
                 </table>
@@ -488,7 +466,10 @@
             </section>
             <div class="pagination-row" id="apptPager">
               <span class="note" id="apptPageInfo"></span>
-              <button type="button" class="btn btn-ghost" id="apptLoadMore" hidden>Load more</button>
+              <div class="row">
+                <button type="button" class="btn btn-ghost" id="apptLoadMore" hidden>Load more</button>
+                <button type="button" class="btn btn-ghost" id="apptShowAll" hidden>Show all</button>
+              </div>
             </div>
           </section>
 

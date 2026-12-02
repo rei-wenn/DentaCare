@@ -107,15 +107,15 @@ export function getAdminStore() {
   return adminStore;
 }
 
-// View state: sorting, pagination, bulk selection, analytics & revenue filters
-let apptSort = { key: 'starts_at', dir: 'desc' };
-let apptLimit = 25;
+// View state: filters, pagination, analytics & revenue filters
+const APPT_PAGE_SIZE = 50;
+let apptStatusFilter = '';
+let apptLimit = APPT_PAGE_SIZE;
 let patLimit = 25;
 let analyticsUnit = 'month';
 let analyticsChartMode = 'area';
 let revUnit = 'month';
 let revChartMode = 'area';
-const selectedPendingIds = new Set();
 let robiApi = null;
 let walkinDrawer = null;
 let apptDetailDrawer = null;
@@ -750,10 +750,16 @@ function goToView(name, filter) {
   }
   showView(name);
   if (filter) {
-    const select = name === 'appointments' ? $('fltStatus') : name === 'bills' ? $('billFilterStatus') : null;
-    if (select) {
-      select.value = filter;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
+    if (name === 'appointments') {
+      apptStatusFilter = filter;
+      apptLimit = APPT_PAGE_SIZE;
+      renderAppointments();
+    } else if (name === 'bills') {
+      const select = $('billFilterStatus');
+      if (select) {
+        select.value = filter;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      }
     }
   }
   const heading = document.querySelector('#view-' + name + ' h2');
@@ -1067,15 +1073,7 @@ async function openAdminRescheduleModal(appt) {
   await loadModalSlots();
 }
 
-// ---------- Appointments Table (Bulk, Sort, Pagination, Overflow Menu, Email Visibility) ----------
-function updateBulkBar() {
-  const bar = $('bulkBar');
-  if (!bar) return;
-  const n = selectedPendingIds.size;
-  bar.hidden = n === 0;
-  $('bulkCount').textContent = `${n} pending visit${n === 1 ? '' : 's'} selected`;
-}
-
+// ---------- Appointments Table (Pagination, Overflow Menu, Email Visibility) ----------
 function closeAllOverflows() {
   document.querySelectorAll('.overflow-popover:not([hidden])').forEach((p) => {
     p.hidden = true;
@@ -1210,17 +1208,12 @@ function openAppointmentDetailsDrawer(a) {
   });
 }
 
-const APPT_STATUS_ORDER = { pending: 0, confirmed: 1, completed: 2, no_show: 3, cancelled: 4 };
-
 function filterAppointmentsBase() {
-  const whenFilter = $('fltWhen')?.value || '';
+  const dateFilter = $('fltDate')?.value || '';
   const query = ($('apptSearch')?.value || '').trim().toLowerCase();
-  const todayIso = todayInManila();
 
   return adminStore.appts.filter((a) => {
-    if (whenFilter === 'today' && a.date !== todayIso) return false;
-    if (whenFilter === 'upcoming' && a.date < todayIso) return false;
-    if (whenFilter === 'past' && a.date >= todayIso) return false;
+    if (dateFilter && a.date !== dateFilter) return false;
     if (
       query &&
       !a.name.toLowerCase().includes(query) &&
@@ -1240,7 +1233,7 @@ function renderAppointments() {
   if (!body) return;
   closeAllOverflows();
 
-  const statusFilter = $('fltStatus')?.value || '';
+  const statusFilter = apptStatusFilter;
   const baseList = filterAppointmentsBase();
 
   // Update status summary pills with live counts matching current search & date window
@@ -1257,71 +1250,40 @@ function renderAppointments() {
 
   const list = statusFilter ? baseList.filter((a) => a.status === statusFilter) : baseList.slice();
 
-  const parseStart = (item) => {
-    const t = Date.parse(item.starts_at || '');
+  const parseTs = (iso) => {
+    const t = Date.parse(iso || '');
     return Number.isFinite(t) ? t : 0;
   };
   list.sort((a, b) => {
-    let cmp = 0;
-    if (apptSort.key === 'starts_at') {
-      cmp = parseStart(a) - parseStart(b);
-    } else if (apptSort.key === 'status') {
-      cmp = (APPT_STATUS_ORDER[a.status] ?? 99) - (APPT_STATUS_ORDER[b.status] ?? 99);
-    } else {
-      cmp = String(a[apptSort.key] || '').localeCompare(String(b[apptSort.key] || ''), undefined, { sensitivity: 'base' });
-    }
-    if (cmp !== 0) return apptSort.dir === 'asc' ? cmp : -cmp;
-    return parseStart(b) - parseStart(a);
-  });
-  document.querySelectorAll('.table-appointments .sort-btn').forEach((btn) => {
-    const active = btn.dataset.sort === apptSort.key;
-    btn.closest('th')?.setAttribute('aria-sort', active ? (apptSort.dir === 'asc' ? 'ascending' : 'descending') : 'none');
+    const cmp = parseTs(b.starts_at) - parseTs(a.starts_at);
+    return cmp !== 0 ? cmp : parseTs(b.created_at) - parseTs(a.created_at);
   });
 
   const visible = list.slice(0, apptLimit);
+  const remaining = Math.max(0, list.length - visible.length);
   const pageInfo = $('apptPageInfo');
   const loadMore = $('apptLoadMore');
+  const showAll = $('apptShowAll');
   if (pageInfo) pageInfo.textContent = `Showing ${visible.length} of ${list.length} appointments`;
-  if (loadMore) loadMore.hidden = visible.length >= list.length;
-
-  // Sync select-all checkbox with currently filtered pending rows
-  const selectAll = $('apptSelectAll');
-  if (selectAll) {
-    const pendingInView = list.filter((a) => a.status === 'pending');
-    const selectedInView = pendingInView.filter((a) => selectedPendingIds.has(a.id)).length;
-    selectAll.disabled = pendingInView.length === 0;
-    selectAll.checked = pendingInView.length > 0 && selectedInView === pendingInView.length;
-    selectAll.indeterminate = selectedInView > 0 && selectedInView < pendingInView.length;
+  if (loadMore) {
+    loadMore.hidden = remaining === 0;
+    if (remaining > 0) {
+      const nextBatch = Math.min(APPT_PAGE_SIZE, remaining);
+      loadMore.textContent = `Load ${nextBatch} more (${remaining} left)`;
+    }
+  }
+  if (showAll) {
+    showAll.hidden = remaining === 0;
   }
 
   body.textContent = '';
   if (!visible.length) {
-    body.append(el('tr', {}, el('td', { colSpan: 7, className: 'empty-line', textContent: 'No appointments found.' })));
+    body.append(el('tr', {}, el('td', { colSpan: 6, className: 'empty-line', textContent: 'No appointments found.' })));
     return;
   }
 
   visible.forEach((a) => {
     const tr = el('tr');
-
-    // Bulk checkbox (enabled for pending visits)
-    const chk = el('input', {
-      type: 'checkbox',
-      checked: selectedPendingIds.has(a.id),
-      disabled: a.status !== 'pending',
-      ariaLabel: `Select ${a.name}`,
-    });
-    chk.addEventListener('change', () => {
-      if (chk.checked) selectedPendingIds.add(a.id);
-      else selectedPendingIds.delete(a.id);
-      updateBulkBar();
-      const sa = $('apptSelectAll');
-      if (sa) {
-        const pendingInView = list.filter((x) => x.status === 'pending');
-        const selectedInView = pendingInView.filter((x) => selectedPendingIds.has(x.id)).length;
-        sa.checked = pendingInView.length > 0 && selectedInView === pendingInView.length;
-        sa.indeterminate = selectedInView > 0 && selectedInView < pendingInView.length;
-      }
-    });
 
     // Email delivery visibility cell (outbox status + Retry action on failed rows)
     const outbox = a.email_outbox;
@@ -1365,8 +1327,9 @@ function renderAppointments() {
       });
     }
 
-    // Contextual primary action (every status has a clear action) + floating overflow menu
+    // Contextual primary action + overflow menu only when extra actions exist
     const actions = el('div', { className: 'row-actions' });
+    const hasDetailsPrimary = a.status !== 'pending' && a.status !== 'confirmed';
     if (a.status === 'pending') {
       actions.append(
         el('button', {
@@ -1389,7 +1352,7 @@ function renderAppointments() {
       actions.append(
         el('button', {
           type: 'button',
-          className: 'row-action',
+          className: 'row-action row-action--muted',
           textContent: 'Details',
           onclick: () => openAppointmentDetailsDrawer(a),
         })
@@ -1421,11 +1384,8 @@ function renderAppointments() {
       );
     };
 
-    addMenuItem('View details', () => openAppointmentDetailsDrawer(a));
-    if (a.patient) {
-      addMenuItem('Patient record', () => {
-        window.location.href = `./patient.html?id=${encodeURIComponent(a.patient)}`;
-      });
+    if (!hasDetailsPrimary) {
+      addMenuItem('View details', () => openAppointmentDetailsDrawer(a));
     }
     if (a.status === 'pending' || a.status === 'confirmed') {
       addMenuItem('Reschedule…', () => openAdminRescheduleModal(a));
@@ -1466,19 +1426,21 @@ function renderAppointments() {
       );
     }
 
-    trigger.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const willOpen = pop.hidden;
-      closeAllOverflows();
-      if (willOpen) {
-        pop.hidden = false;
-        trigger.setAttribute('aria-expanded', 'true');
-        positionOverflowPopover(trigger, pop);
-      }
-    });
+    if (pop.childElementCount > 0) {
+      trigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const willOpen = pop.hidden;
+        closeAllOverflows();
+        if (willOpen) {
+          pop.hidden = false;
+          trigger.setAttribute('aria-expanded', 'true');
+          positionOverflowPopover(trigger, pop);
+        }
+      });
 
-    menuWrap.append(trigger, pop);
-    actions.append(menuWrap);
+      menuWrap.append(trigger, pop);
+      actions.append(menuWrap);
+    }
 
     const who = a.patient
       ? el('a', { className: 'cell-main patient-inline-link', href: `./patient.html?id=${encodeURIComponent(a.patient)}`, textContent: a.name })
@@ -1491,7 +1453,6 @@ function renderAppointments() {
     }
 
     tr.append(
-      cell(chk),
       cell(
         el('span', { className: 'cell-main', textContent: fmtDate(a.date) }),
         el('span', { className: 'cell-sub', textContent: `${a.time} · ${a.duration}m` })
@@ -2014,23 +1975,27 @@ function wireControls() {
   $('adminRefreshBtn')?.addEventListener('click', refreshFromButton);
 
   $('apptWalkinBtn')?.addEventListener('click', () => openRegisterWalkinDrawer());
-  $('fltWhen')?.addEventListener('change', () => {
-    apptLimit = 25;
+  const syncDateFilter = () => {
+    const clearBtn = $('fltDateClear');
+    if (clearBtn) clearBtn.hidden = !($('fltDate')?.value);
+    apptLimit = APPT_PAGE_SIZE;
     renderAppointments();
-  });
-  $('fltStatus')?.addEventListener('change', () => {
-    apptLimit = 25;
-    renderAppointments();
+  };
+  $('fltDate')?.addEventListener('change', syncDateFilter);
+  $('fltDate')?.addEventListener('input', syncDateFilter);
+  $('fltDateClear')?.addEventListener('click', () => {
+    const inp = $('fltDate');
+    if (inp) inp.value = '';
+    syncDateFilter();
   });
   $('apptSearch')?.addEventListener('input', () => {
-    apptLimit = 25;
+    apptLimit = APPT_PAGE_SIZE;
     renderAppointments();
   });
   document.querySelectorAll('#apptStatusPills .appt-status-pill').forEach((pill) => {
     pill.addEventListener('click', () => {
-      const sel = $('fltStatus');
-      if (sel) sel.value = pill.dataset.status ?? '';
-      apptLimit = 25;
+      apptStatusFilter = pill.dataset.status ?? '';
+      apptLimit = APPT_PAGE_SIZE;
       renderAppointments();
     });
   });
@@ -2039,69 +2004,16 @@ function wireControls() {
   $('stockFilter')?.addEventListener('change', renderStock);
 
   $('apptLoadMore')?.addEventListener('click', () => {
-    apptLimit += 25;
+    apptLimit += APPT_PAGE_SIZE;
+    renderAppointments();
+  });
+  $('apptShowAll')?.addEventListener('click', () => {
+    apptLimit = Infinity;
     renderAppointments();
   });
   $('patLoadMore')?.addEventListener('click', () => {
     patLimit += 25;
     renderPatients();
-  });
-
-  document.querySelectorAll('.sort-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const key = btn.dataset.sort;
-      apptSort = { key, dir: apptSort.key === key && apptSort.dir === 'desc' ? 'asc' : 'desc' };
-      renderAppointments();
-    });
-  });
-
-  $('apptSelectAll')?.addEventListener('change', (e) => {
-    const statusFilter = $('fltStatus')?.value || '';
-    const base = filterAppointmentsBase();
-    const filtered = statusFilter ? base.filter((a) => a.status === statusFilter) : base;
-    const pendingInView = filtered.filter((a) => a.status === 'pending');
-    if (e.target.checked) {
-      pendingInView.forEach((a) => selectedPendingIds.add(a.id));
-    } else {
-      pendingInView.forEach((a) => selectedPendingIds.delete(a.id));
-    }
-    renderAppointments();
-    updateBulkBar();
-  });
-
-  $('bulkClearBtn')?.addEventListener('click', () => {
-    selectedPendingIds.clear();
-    if ($('apptSelectAll')) $('apptSelectAll').checked = false;
-    renderAppointments();
-    updateBulkBar();
-  });
-
-  $('bulkConfirmBtn')?.addEventListener('click', async () => {
-    const ids = [...selectedPendingIds];
-    if (!ids.length) return;
-    selectedPendingIds.clear();
-    updateBulkBar();
-    const bulkRes = await supabase.rpc('admin_bulk_confirm_appointments', { p_appointment_ids: ids });
-    let confirmedCount = ids.length;
-    if (bulkRes.error) {
-      const missingRpc = /schema cache|does not exist|Could not find the function|PGRST202/i.test(
-        bulkRes.error.message || ''
-      );
-      if (!missingRpc) {
-        showToast({ message: bulkRes.error.message || 'Could not confirm selected visits.', tone: 'error' });
-        await refreshAll();
-        return;
-      }
-      const results = await Promise.allSettled(ids.map((id) => commitAppointmentStatus(id, 'confirmed')));
-      confirmedCount = results.filter((r) => r.status === 'fulfilled').length;
-    } else if (Array.isArray(bulkRes.data)) {
-      confirmedCount = bulkRes.data.filter((r) => r.success || r.outcome === 'confirmed').length;
-    }
-    showToast({
-      message: `Confirmed ${confirmedCount} of ${ids.length} pending visit${ids.length === 1 ? '' : 's'}.`,
-      tone: confirmedCount > 0 ? 'success' : 'warning',
-    });
-    await refreshAll();
   });
 
   document.querySelectorAll('#unitSeg button').forEach((b) =>
