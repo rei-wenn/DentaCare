@@ -115,6 +115,10 @@ const PAT_PAGE_SIZE = 25;
 let patPage = 1;
 let patFilter = '';
 let patSort = 'name';
+const BILL_PAGE_SIZE = 20;
+let billStatusFilter = '';
+let billSort = 'newest';
+let billPage = 1;
 const INQ_PAGE_SIZE = 15;
 let inqStatusFilter = '';
 let inqSort = 'newest';
@@ -122,8 +126,10 @@ let inqPage = 1;
 let inqSelectedId = null;
 let analyticsUnit = 'month';
 let analyticsChartMode = 'area';
+const REV_PAGE_SIZE = 15;
 let revUnit = 'month';
 let revChartMode = 'area';
+let revPage = 1;
 let robiApi = null;
 let walkinDrawer = null;
 let apptDetailDrawer = null;
@@ -763,11 +769,9 @@ function goToView(name, filter) {
       apptPage = 1;
       renderAppointments();
     } else if (name === 'bills') {
-      const select = $('billFilterStatus');
-      if (select) {
-        select.value = filter;
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-      }
+      billStatusFilter = filter;
+      billPage = 1;
+      renderBills();
     }
   }
   const heading = document.querySelector('#view-' + name + ' h2');
@@ -1959,6 +1963,8 @@ function renderRevenue() {
     chartType: revChartMode,
     search: $('revSearch')?.value || '',
     statusFilter: $('revStatusFilter')?.value || '',
+    page: revPage,
+    pageSize: REV_PAGE_SIZE,
     onRecordPayment: (billId) => {
       const bill = adminStore.bills.find((b) => String(b.id) === String(billId));
       if (bill) openRecordPaymentDrawer({ bill, onSaved: refreshAll });
@@ -2156,10 +2162,23 @@ function renderAll() {
   renderRevenue();
   renderAppointments();
   renderPatients();
-  renderBillsView({ store: adminStore, onRefresh: refreshAll });
+  renderBills();
   renderStock();
   renderInquiries();
   updateNavCounts();
+}
+
+function renderBills() {
+  const res = renderBillsView({
+    store: adminStore,
+    statusFilter: billStatusFilter,
+    search: $('billSearch')?.value || '',
+    sort: billSort,
+    page: billPage,
+    pageSize: BILL_PAGE_SIZE,
+    onRefresh: refreshAll,
+  });
+  if (res && billPage > res.totalPages) billPage = res.totalPages;
 }
 
 // Stock tab: re-drawn on refresh and whenever its search or "Show" filter changes.
@@ -2285,6 +2304,7 @@ function wireControls() {
   initGooeyPill(document.querySelector('.desk-nav'), { item: '.desk-link', active: '[aria-current="page"]', attr: 'aria-current' });
   initGooeyPill($('apptStatusPills'), { item: '.appt-status-pill', active: '[aria-pressed="true"]', attr: 'aria-pressed' });
   initGooeyPill($('patFilterPills'), { item: '.appt-status-pill', active: '[aria-pressed="true"]', attr: 'aria-pressed' });
+  initGooeyPill($('billStatusPills'), { item: '.appt-status-pill', active: '[aria-pressed="true"]', attr: 'aria-pressed' });
   initGooeyPill($('inqStatusPills'), { item: '.appt-status-pill', active: '[aria-pressed="true"]', attr: 'aria-pressed' });
   document.querySelectorAll('.admin-shell .range-tabs').forEach((group) =>
     initGooeyPill(group, { item: 'button', active: '[aria-pressed="true"]', attr: 'aria-pressed' })
@@ -2329,9 +2349,40 @@ function wireControls() {
     openCreateBillDrawer({ store: adminStore, onSaved: refreshAll })
   );
   $('addStockItemBtn')?.addEventListener('click', () => openStockItemDrawer({ onSaved: refreshAll }));
-  $('billFilterStatus')?.addEventListener('change', () =>
-    renderBillsView({ store: adminStore, onRefresh: refreshAll })
-  );
+  $('billSearch')?.addEventListener('input', () => {
+    billPage = 1;
+    renderBills();
+  });
+  $('billSort')?.addEventListener('change', (e) => {
+    billSort = e.target.value || 'newest';
+    billPage = 1;
+    renderBills();
+  });
+  document.querySelectorAll('#billStatusPills .appt-status-pill').forEach((pill) => {
+    pill.addEventListener('click', () => {
+      billStatusFilter = pill.dataset.status ?? '';
+      billPage = 1;
+      renderBills();
+    });
+  });
+  const scrollBillsTop = () => {
+    const card = $('view-bills')?.querySelector('.table-card');
+    if (card && card.getBoundingClientRect().top < 80) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+  $('billPrevPage')?.addEventListener('click', () => {
+    if (billPage > 1) {
+      billPage -= 1;
+      renderBills();
+      scrollBillsTop();
+    }
+  });
+  $('billNextPage')?.addEventListener('click', () => {
+    billPage += 1;
+    renderBills();
+    scrollBillsTop();
+  });
   $('exportAnalyticsCsv')?.addEventListener('click', exportAnalyticsCsv);
   $('adminRefreshBtn')?.addEventListener('click', refreshFromButton);
 
@@ -2472,6 +2523,7 @@ function wireControls() {
   document.querySelectorAll('#revUnitSeg button').forEach((b) =>
     b.addEventListener('click', () => {
       revUnit = b.dataset.unit;
+      revPage = 1;
       document.querySelectorAll('#revUnitSeg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       renderRevenue();
     })
@@ -2485,8 +2537,25 @@ function wireControls() {
     })
   );
 
-  $('revSearch')?.addEventListener('input', renderRevenue);
-  $('revStatusFilter')?.addEventListener('change', renderRevenue);
+  $('revSearch')?.addEventListener('input', () => {
+    revPage = 1;
+    renderRevenue();
+  });
+  $('revStatusFilter')?.addEventListener('change', () => {
+    revPage = 1;
+    renderRevenue();
+  });
+  $('revPrevPage')?.addEventListener('click', () => {
+    if (revPage > 1) {
+      revPage -= 1;
+      renderRevenue();
+    }
+  });
+  $('revNextPage')?.addEventListener('click', () => {
+    revPage += 1;
+    renderRevenue();
+  });
+  $('revOpenBillsBtn')?.addEventListener('click', () => showView('bills'));
   $('revCreateBillBtn')?.addEventListener('click', () =>
     openCreateBillDrawer({ store: adminStore, onSaved: refreshAll })
   );
@@ -2502,6 +2571,8 @@ function wireControls() {
       event.preventDefault();
       const local = !$('view-patients')?.hidden
         ? $('xPatSearch')
+        : !$('view-bills')?.hidden
+        ? $('billSearch')
         : !$('view-inquiries')?.hidden
         ? $('inqSearch')
         : !$('view-appointments')?.hidden

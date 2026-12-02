@@ -274,7 +274,8 @@ table.grid tbody tr:hover td {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 #xKpis .stat,
-#revKpis .stat {
+#revKpis .stat,
+#billKpis .stat {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
@@ -284,7 +285,8 @@ table.grid tbody tr:hover td {
   background: var(--bg-card);
 }
 #xKpis .lbl,
-#revKpis .lbl {
+#revKpis .lbl,
+#billKpis .lbl {
   color: var(--muted);
   font-size: 0.8rem;
   font-weight: 500;
@@ -305,12 +307,26 @@ table.grid tbody tr:hover td {
   flex: none;
 }
 #xKpis .num,
-#revKpis .num {
+#revKpis .num,
+#billKpis .num {
   color: var(--ink);
   font-size: 1.55rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
+}
+.bill-kpis {
+  margin-bottom: 1rem;
+}
+#billKpis .bill-kpi-due {
+  color: var(--needs-ink, #7A4A06);
+}
+.bill-method-chip {
+  margin-top: 0.25rem;
+}
+.table-bills .row-actions {
+  flex-wrap: nowrap;
+  gap: 0.4rem;
 }
 .stat-meta {
   display: flex;
@@ -651,20 +667,88 @@ table.grid tbody tr:hover td {
   font-variant-numeric: tabular-nums;
 }
 
-/* Revenue Lower Section (Dentist Perf + Sales Ledger) */
+/* ---------- Revenue & Sales ---------- */
+.rev-title-block {
+  min-width: 0;
+}
+.rev-period-note {
+  margin: 0.25rem 0 0;
+}
+#view-revenue .btn-icon {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex: none;
+}
+
+.rev-sources-grid {
+  display: grid;
+  grid-template-columns: minmax(19rem, 1fr) minmax(0, 1.1fr) minmax(0, 1.1fr);
+  gap: 1rem;
+  align-items: stretch;
+}
+@media (max-width: 1180px) {
+  .rev-sources-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rev-source-methods {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 720px) {
+  .rev-sources-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.rev-ledger-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  margin-bottom: 0.75rem;
+}
+.rev-ledger-header .group-title {
+  margin-bottom: 0.15rem;
+}
+.rev-ledger-sub {
+  margin: 0;
+}
+.rev-bills-link {
+  font-size: 0.8125rem;
+}
+.rev-method-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--desk-pale);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.rev-patient-cell {
+  font-weight: 600;
+  color: var(--ink);
+}
+.rev-paid-amt {
+  font-weight: 600;
+  color: var(--ink);
+}
+.rev-total-of {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
 .rev-lower-grid {
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 0.95rem;
   margin-top: 0.95rem;
 }
-.rev-ledger-head {
-  padding: 0.9rem 1rem 0.65rem;
-  margin-bottom: 0;
-}
 #revSearch {
-  width: 14rem;
+  width: 18rem;
   max-width: 100%;
   min-height: var(--touch-min);
   margin: 0;
@@ -4403,7 +4487,8 @@ body.app-page {
   color: #F3C274;
 }
 :root[data-theme="dark"] .pat-balance--due,
-:root[data-theme="dark"] .record-fact .is-due {
+:root[data-theme="dark"] .record-fact .is-due,
+:root[data-theme="dark"] #billKpis .bill-kpi-due {
   color: #F3C274;
 }
 :root[data-theme="dark"] .record-tab-count {
@@ -4428,6 +4513,393 @@ body.app-page {
   color: #7AD6DE;
 }
 
+/* ---------- Official Payment Receipt dialog & print sheet ---------- */
+.receipt-dialog {
+  width: min(94vw, 448px);
+  max-height: 92vh;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  overflow: auto;
+  background: var(--bg-soft);
+  color: var(--text);
+  box-shadow: 0 24px 60px rgba(15, 38, 41, 0.28);
+}
+.receipt-dialog::backdrop {
+  background: rgba(15, 38, 41, 0.58);
+  backdrop-filter: blur(4px);
+}
+.receipt-dialog[open] {
+  animation: pop var(--dur-med) var(--ease-out-expo);
+}
+body:has(.receipt-dialog[open]) {
+  overflow: hidden;
+}
+
+.receipt-dialog__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1.15rem 0.7rem;
+}
+.receipt-dialog__bar-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+.receipt-dialog__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.receipt-dialog__close:hover {
+  background: var(--surface-muted);
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+
+.receipt-stage {
+  padding: 0.15rem 1.15rem 1.25rem;
+}
+
+/* The physical receipt paper: stays crisp off-white paper with dark ink in both
+   light and dark modes so it always reads like a real printed clinic receipt. */
+.receipt-paper {
+  position: relative;
+  background: #FFFFFF;
+  color: #132E31;
+  border-radius: 6px 6px 0 0;
+  padding: 1.5rem 1.45rem 1.75rem;
+  box-shadow: 0 10px 28px rgba(15, 38, 41, 0.12);
+}
+/* Crisp geometric serrated tear-off edge at the bottom of the paper */
+.receipt-paper::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -9px;
+  height: 10px;
+  background:
+    linear-gradient(-45deg, transparent 50%, #FFFFFF 50%) 0 0 / 12px 12px repeat-x,
+    linear-gradient(45deg, transparent 50%, #FFFFFF 50%) 0 0 / 12px 12px repeat-x;
+  filter: drop-shadow(0 3px 3px rgba(15, 38, 41, 0.08));
+}
+
+.receipt-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.22rem;
+}
+.receipt-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: #0E7C82;
+}
+.receipt-logo {
+  flex: none;
+  color: #0E7C82;
+}
+.receipt-clinic-name {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 800;
+  color: #132E31;
+  letter-spacing: -0.02em;
+}
+.receipt-clinic-line {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: #4A6665;
+}
+
+.receipt-rule {
+  border: 0;
+  border-top: 1px dashed #BBD0CE;
+  margin: 0.95rem 0;
+}
+
+.receipt-doc-title {
+  margin: 0 0 0.75rem;
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #0E7C82;
+}
+.receipt-doc-title--void {
+  color: #B3261E;
+}
+
+.receipt-meta {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+}
+.receipt-meta-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.receipt-meta-row dt {
+  color: #536E6D;
+  font-weight: 500;
+  flex: none;
+}
+.receipt-meta-row dd {
+  margin: 0;
+  color: #132E31;
+  font-weight: 600;
+  text-align: right;
+  word-break: break-word;
+}
+.receipt-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+}
+
+.receipt-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #536E6D;
+  margin-bottom: 0.45rem;
+}
+
+.receipt-line {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.32rem 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.receipt-line-main {
+  font-weight: 600;
+  color: #132E31;
+}
+.receipt-line-sub {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #536E6D;
+}
+.receipt-line-amt {
+  flex: none;
+  font-weight: 700;
+  color: #132E31;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.receipt-line-amt--credit {
+  color: #1B6338;
+  font-weight: 600;
+}
+
+.receipt-payments {
+  margin-top: 0.65rem;
+  padding-top: 0.6rem;
+  border-top: 1px dotted #C8D9D7;
+}
+
+.receipt-totals {
+  display: grid;
+  gap: 0.32rem;
+}
+.receipt-total-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.84rem;
+  color: #4A6665;
+}
+.receipt-total-row strong {
+  color: #132E31;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.receipt-total-row--grand {
+  margin-top: 0.35rem;
+  padding-top: 0.55rem;
+  border-top: 1.5px solid #132E31;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #132E31;
+}
+.receipt-total-row--grand strong {
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.receipt-total-row--due strong {
+  color: #8C530C;
+}
+.receipt-total-row--settled strong {
+  color: #1B6338;
+}
+
+.receipt-stamp-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 0.95rem;
+}
+.receipt-stamp {
+  display: inline-block;
+  padding: 0.25rem 0.85rem;
+  border: 2px double currentColor;
+  border-radius: 5px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transform: rotate(-3deg);
+}
+.receipt-stamp--paid {
+  color: #1B6338;
+  background: rgba(27, 99, 56, 0.05);
+}
+.receipt-stamp--partial {
+  color: #8C530C;
+  background: rgba(140, 83, 12, 0.06);
+}
+.receipt-stamp--unpaid {
+  color: #B3261E;
+  background: rgba(179, 38, 30, 0.05);
+}
+.receipt-stamp--cancelled {
+  color: #4F6B68;
+  background: rgba(79, 107, 104, 0.06);
+}
+
+.receipt-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.28rem;
+}
+.receipt-barcode {
+  width: min(100%, 210px);
+  height: 32px;
+  color: #132E31;
+  fill: currentColor;
+}
+.receipt-barcode-code {
+  font-size: 0.75rem;
+  color: #4A6665;
+  margin-bottom: 0.35rem;
+}
+.receipt-thanks {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #132E31;
+}
+.receipt-note {
+  margin: 0;
+  font-size: 0.75rem;
+  color: #536E6D;
+}
+
+.receipt-dialog__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  padding: 0.85rem 1.15rem 1.05rem;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface);
+}
+.receipt-dialog__actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+:root[data-theme="dark"] .receipt-dialog {
+  background: #102427;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+:root[data-theme="dark"] .receipt-dialog__actions {
+  background: #142B2F;
+  border-top-color: rgba(197, 238, 242, 0.12);
+}
+:root[data-theme="dark"] .receipt-paper {
+  background: #FBFDFC;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+}
+:root[data-theme="dark"] .receipt-paper::after {
+  background:
+    linear-gradient(-45deg, transparent 50%, #FBFDFC 50%) 0 0 / 12px 12px repeat-x,
+    linear-gradient(45deg, transparent 50%, #FBFDFC 50%) 0 0 / 12px 12px repeat-x;
+}
+
+@media print {
+  body:has(#receiptPrintDialog[open]) > *:not(#receiptPrintDialog) {
+    display: none !important;
+  }
+  #receiptPrintDialog[open] {
+    position: static;
+    inset: auto;
+    width: 100%;
+    max-width: 82mm;
+    max-height: none;
+    margin: 0 auto;
+    padding: 0;
+    overflow: visible;
+    background: #FFFFFF !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  #receiptPrintDialog::backdrop,
+  .receipt-dialog__bar,
+  .receipt-dialog__actions {
+    display: none !important;
+  }
+  .receipt-stage {
+    padding: 0;
+  }
+  .receipt-paper {
+    box-shadow: none !important;
+    border-radius: 0;
+    padding: 4mm 2mm;
+    background: #FFFFFF !important;
+  }
+  .receipt-paper::after {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .desk-link,
   .desk-icon,
@@ -4437,9 +4909,11 @@ body.app-page {
   .record-tab,
   .record-age,
   .inq-row,
-  .inq-copy-btn {
+  .inq-copy-btn,
+  .receipt-dialog__close {
     transition: none;
   }
+  .receipt-dialog[open],
   .admin-view.is-entering .snap-bar,
   .robi-card[data-voice] .robi-orb {
     animation: none !important;

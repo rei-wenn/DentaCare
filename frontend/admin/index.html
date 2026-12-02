@@ -309,12 +309,22 @@
           <!-- Revenue & Sales -->
           <section class="admin-view" id="view-revenue" aria-labelledby="revenueTitle" hidden>
             <div class="view-head view-head--split">
-              <h2 id="revenueTitle">Revenue &amp; sales</h2>
+              <div class="rev-title-block">
+                <h2 id="revenueTitle">Revenue &amp; sales</h2>
+                <p class="view-note rev-period-note" id="revNote"></p>
+              </div>
               <div class="row">
-                <button type="button" class="btn btn-ghost" id="exportRevenueCsv">Export sales CSV</button>
-                <button type="button" class="btn btn-solid" id="revCreateBillBtn">Create bill</button>
+                <button type="button" class="btn btn-ghost" id="exportRevenueCsv">
+                  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+                  Export CSV
+                </button>
+                <button type="button" class="btn btn-solid" id="revCreateBillBtn">
+                  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                  Create bill
+                </button>
               </div>
             </div>
+
             <!-- Controls that change the numbers and charts below -->
             <div class="view-toolbar">
               <div class="toolbar-field">
@@ -334,7 +344,6 @@
                 </div>
               </div>
             </div>
-            <p class="view-note" id="revNote"></p>
 
             <div class="kpi-grid kpi-grid--4" id="revKpis"></div>
 
@@ -350,8 +359,8 @@
 
             <section class="group" aria-labelledby="revSourcesTitle">
               <h3 class="group-title" id="revSourcesTitle">Where it comes from</h3>
-              <div class="chart-grid chart-grid--3">
-                <section class="card chart-card">
+              <div class="rev-sources-grid">
+                <section class="card chart-card rev-source-methods">
                   <div class="chart-card-head">
                     <h4>Payment methods</h4>
                     <span class="note">Share of collected total</span>
@@ -375,11 +384,17 @@
               </div>
             </section>
 
-            <div class="rev-lower-grid">
-              <section class="card table-card" aria-labelledby="revLedgerTitle">
+            <section class="group" aria-labelledby="revLedgerTitle">
+              <div class="rev-ledger-header">
+                <div>
+                  <h3 class="group-title" id="revLedgerTitle">Sales &amp; payment ledger</h3>
+                  <p class="note rev-ledger-sub">Period audit trail of invoices and recorded payments</p>
+                </div>
+                <button type="button" class="btn btn-ghost rev-bills-link" id="revOpenBillsBtn">Manage in Bills &rarr;</button>
+              </div>
+              <section class="card table-card" aria-label="Sales and payment ledger">
                 <div class="card-toolbar">
-                  <h3 class="card-title" id="revLedgerTitle">Recent sales ledger</h3>
-                  <input type="search" id="revSearch" placeholder="Filter patient, description, method" aria-label="Filter sales ledger" />
+                  <input type="search" id="revSearch" placeholder="Search patient, description, or method" aria-label="Filter sales ledger" />
                   <label class="filter">
                     <span>Status</span>
                     <select id="revStatusFilter">
@@ -390,6 +405,7 @@
                       <option value="cancelled">Cancelled</option>
                     </select>
                   </label>
+                  <p class="toolbar-note" id="revLedgerSummary" aria-live="polite"></p>
                 </div>
                 <div class="table-wrap">
                   <table class="grid table-ledger table-end">
@@ -411,7 +427,19 @@
                   </table>
                 </div>
               </section>
-            </div>
+              <div class="pagination-row" id="revPager">
+                <span class="note" id="revPageInfo"></span>
+                <nav class="pager-controls" id="revPagerControls" aria-label="Sales ledger pagination" hidden>
+                  <button type="button" class="pager-btn" id="revPrevPage" aria-label="Previous page" disabled>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
+                  </button>
+                  <span class="pager-status num" id="revPageNum">Page 1 of 1</span>
+                  <button type="button" class="pager-btn" id="revNextPage" aria-label="Next page" disabled>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+                  </button>
+                </nav>
+              </div>
+            </section>
           </section>
 
           <!-- Appointments -->
@@ -558,25 +586,55 @@
           <!-- Bills & payments -->
           <section class="admin-view" id="view-bills" aria-labelledby="billsTitle" hidden>
             <div class="view-head view-head--split">
-              <h2 id="billsTitle">Bills &amp; payments</h2>
-              <div class="row">
-                <button type="button" class="btn btn-solid" id="createBillBtn">Create bill</button>
+              <div>
+                <h2 id="billsTitle">Bills &amp; payments</h2>
+                <p class="view-note" id="billSummaryNote" aria-live="polite"></p>
               </div>
+              <div class="row">
+                <button type="button" class="btn btn-solid" id="createBillBtn">
+                  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                  Create bill
+                </button>
+              </div>
+            </div>
+
+            <div class="kpi-grid kpi-grid--4 bill-kpis" id="billKpis"></div>
+
+            <div class="appt-status-strip" id="billStatusPills" role="group" aria-label="Filter bills by status">
+              <button type="button" class="appt-status-pill" data-status="" aria-pressed="true">
+                <span>All</span>
+                <span class="appt-status-count num" id="billCountAll">0</span>
+              </button>
+              <button type="button" class="appt-status-pill" data-status="unpaid" aria-pressed="false">
+                <span>Unpaid</span>
+                <span class="appt-status-count num" id="billCountUnpaid">0</span>
+              </button>
+              <button type="button" class="appt-status-pill" data-status="partial" aria-pressed="false">
+                <span>Partial</span>
+                <span class="appt-status-count num" id="billCountPartial">0</span>
+              </button>
+              <button type="button" class="appt-status-pill" data-status="paid" aria-pressed="false">
+                <span>Paid</span>
+                <span class="appt-status-count num" id="billCountPaid">0</span>
+              </button>
+              <button type="button" class="appt-status-pill" data-status="cancelled" aria-pressed="false">
+                <span>Cancelled</span>
+                <span class="appt-status-count num" id="billCountCancelled">0</span>
+              </button>
             </div>
 
             <section class="card table-card" aria-label="Bill list">
               <div class="card-toolbar">
+                <input type="search" id="billSearch" placeholder="Search patient or treatment" aria-label="Search bills by patient or treatment" />
                 <label class="filter">
-                  <span>Status</span>
-                  <select id="billFilterStatus">
-                    <option value="">All</option>
-                    <option value="unpaid">Unpaid</option>
-                    <option value="partial">Partial</option>
-                    <option value="paid">Paid</option>
-                    <option value="cancelled">Cancelled</option>
+                  <span>Sort</span>
+                  <select id="billSort">
+                    <option value="newest">Newest first</option>
+                    <option value="balance">Highest balance</option>
+                    <option value="total">Highest total</option>
+                    <option value="patient">Patient (A–Z)</option>
                   </select>
                 </label>
-                <!-- What the filter currently shows, read beside the filter that set it -->
                 <p class="toolbar-note" id="billTotals" aria-live="polite"></p>
               </div>
               <div class="table-wrap">
@@ -585,11 +643,11 @@
                   <thead>
                     <tr>
                       <th scope="col">Patient</th>
-                      <th scope="col">Description</th>
+                      <th scope="col">Treatment</th>
                       <th scope="col">Total</th>
                       <th scope="col">Balance</th>
                       <th scope="col">Status</th>
-                      <th scope="col">Actions</th>
+                      <th scope="col"><span class="sr-only">Actions</span></th>
                     </tr>
                   </thead>
                   <tbody id="billBody">
@@ -598,6 +656,18 @@
                 </table>
               </div>
             </section>
+            <div class="pagination-row" id="billPager">
+              <span class="note" id="billPageInfo"></span>
+              <nav class="pager-controls" id="billPagerControls" aria-label="Bills pagination" hidden>
+                <button type="button" class="pager-btn" id="billPrevPage" aria-label="Previous page" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
+                </button>
+                <span class="pager-status num" id="billPageNum">Page 1 of 1</span>
+                <button type="button" class="pager-btn" id="billNextPage" aria-label="Next page" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+                </button>
+              </nav>
+            </div>
           </section>
 
           <!-- Stock -->

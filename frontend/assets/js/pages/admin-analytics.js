@@ -1043,6 +1043,8 @@ export function renderRevenueView({
   chartType = 'area',
   search = '',
   statusFilter = '',
+  page = 1,
+  pageSize = 15,
   onRecordPayment,
 }) {
   const noteEl = document.getElementById('revNote');
@@ -1057,16 +1059,10 @@ export function renderRevenueView({
     unit,
   });
 
-  noteEl.textContent = `Showing ${fmtDate(summary.series.from.toISOString())} to ${fmtDate(new Date(summary.series.to.getTime() - 1).toISOString())} · Real billing & payment records.`;
+  noteEl.textContent = `${fmtDate(summary.series.from.toISOString())} – ${fmtDate(new Date(summary.series.to.getTime() - 1).toISOString())} · Real billing & payment records`;
 
   kpiHost.textContent = '';
   kpiHost.append(
-    buildModernKpi(
-      'Gross billed sales',
-      peso(summary.grossBilled),
-      summary.series.deltas.billed,
-      `${summary.counts.total} invoices`
-    ),
     buildModernKpi(
       'Collected revenue',
       peso(summary.collectedRevenue),
@@ -1074,10 +1070,16 @@ export function renderRevenueView({
       `${summary.counts.paid} paid in full`
     ),
     buildModernKpi(
+      'Gross billed sales',
+      peso(summary.grossBilled),
+      summary.series.deltas.billed,
+      `${summary.counts.total} invoice${summary.counts.total === 1 ? '' : 's'}`
+    ),
+    buildModernKpi(
       'Outstanding balance',
       peso(summary.outstandingBalance),
       null,
-      `${summary.counts.unpaid + summary.counts.partial} open bills`
+      `${summary.counts.unpaid + summary.counts.partial} open bill${summary.counts.unpaid + summary.counts.partial === 1 ? '' : 's'}`
     ),
     buildModernKpi(
       'Collection rate',
@@ -1094,8 +1096,8 @@ export function renderRevenueView({
     valueFormatter: peso,
     tickFormatter: compact,
     series: [
-      { name: 'Collected Cashflow', values: summary.series.collectedRevenue, color: '#2C7A80', fill: 'rgba(44, 122, 128, 0.16)' },
-      { name: 'Gross Billed', values: summary.series.billedSales, color: '#4FB3BE', fill: 'rgba(79, 179, 190, 0.12)' },
+      { name: 'Collected Cashflow', values: summary.series.collectedRevenue, color: '#0E7C82', fill: 'rgba(14, 124, 130, 0.16)' },
+      { name: 'Gross Billed', values: summary.series.billedSales, color: '#22A6B3', fill: 'rgba(34, 166, 179, 0.12)' },
     ],
   });
 
@@ -1131,7 +1133,7 @@ export function renderRevenueView({
     'No dentist activity in this period.'
   );
 
-  // Searchable Sales & Payment Ledger
+  // Searchable & Paginated Sales & Payment Ledger
   const q = String(search || '').trim().toLowerCase();
   const filtered = summary.transactions.filter((t) => {
     if (statusFilter && t.status !== statusFilter) return false;
@@ -1139,13 +1141,42 @@ export function renderRevenueView({
     return true;
   });
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.max(1, Math.min(page, totalPages));
+  const startIdx = (safePage - 1) * pageSize;
+  const visible = filtered.slice(startIdx, startIdx + pageSize);
+
+  const summaryEl = document.getElementById('revLedgerSummary');
+  if (summaryEl) {
+    const filteredCollected = filtered.reduce((s, t) => s + Number(t.paid || 0), 0);
+    summaryEl.textContent = filtered.length
+      ? `${filtered.length} record${filtered.length === 1 ? '' : 's'} · ${peso(filteredCollected)} collected`
+      : 'No matching records';
+  }
+
+  const infoEl = document.getElementById('revPageInfo');
+  const pagerControls = document.getElementById('revPagerControls');
+  const pageNum = document.getElementById('revPageNum');
+  const prevBtn = document.getElementById('revPrevPage');
+  const nextBtn = document.getElementById('revNextPage');
+
+  if (infoEl) {
+    infoEl.textContent = filtered.length
+      ? `Showing ${startIdx + 1}–${startIdx + visible.length} of ${filtered.length} transaction${filtered.length === 1 ? '' : 's'}`
+      : '0 transactions';
+  }
+  if (pagerControls) pagerControls.hidden = filtered.length === 0;
+  if (pageNum) pageNum.textContent = `Page ${safePage} of ${totalPages}`;
+  if (prevBtn) prevBtn.disabled = safePage <= 1;
+  if (nextBtn) nextBtn.disabled = safePage >= totalPages;
+
   const tbody = document.getElementById('revLedgerBody');
   if (tbody) {
     tbody.textContent = '';
-    if (!filtered.length) {
+    if (!visible.length) {
       tbody.append(el('tr', {}, el('td', { colSpan: 7, className: 'empty-line', textContent: 'No sales transactions match the current filter.' })));
     } else {
-      filtered.slice(0, 40).forEach((t) => {
+      visible.forEach((t) => {
         const pill = el('span', {
           className: `status-pill status-pill--${BILL_PILL_TONE[t.status] || 'pending'}`,
           textContent: t.status.charAt(0).toUpperCase() + t.status.slice(1),
@@ -1163,15 +1194,26 @@ export function renderRevenueView({
           actionTd.append(el('span', { className: 'note', textContent: t.status === 'paid' ? 'Settled' : '—' }));
         }
 
+        const methodNode = t.method && t.method !== '—'
+          ? el('span', { className: 'rev-method-chip', textContent: t.method })
+          : el('span', { className: 'note', textContent: '—' });
+
+        const moneyTd = el(
+          'td',
+          { 'data-label': 'Paid / Total', className: 'num' },
+          el('span', { className: 'rev-paid-amt', textContent: peso(t.paid) }),
+          el('span', { className: 'rev-total-of', textContent: ` / ${peso(t.total)}` })
+        );
+
         tbody.append(
           el(
             'tr',
             {},
-            el('td', { 'data-label': 'Date', textContent: fmtDate(t.date, 'short') }),
-            el('td', { 'data-label': 'Patient', textContent: t.patientName }),
+            el('td', { 'data-label': 'Date', className: 'num', textContent: fmtDate(t.date, 'short') }),
+            el('td', { 'data-label': 'Patient', className: 'rev-patient-cell', textContent: t.patientName }),
             el('td', { 'data-label': 'Description', textContent: t.description }),
-            el('td', { 'data-label': 'Method', textContent: t.method }),
-            el('td', { 'data-label': 'Paid / Total', textContent: `${peso(t.paid)} / ${peso(t.total)}` }),
+            el('td', { 'data-label': 'Method' }, methodNode),
+            moneyTd,
             el('td', { 'data-label': 'Status' }, pill),
             actionTd
           )
