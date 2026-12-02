@@ -240,6 +240,14 @@
   background: var(--bg-elevated);
   box-shadow: var(--shadow-lg);
 }
+:root[data-theme="dark"] .modal,
+:root[data-theme="dark"] .confirm-dialog {
+  border-color: rgba(122, 214, 222, 0.28);
+  box-shadow:
+    0 0 0 1px rgba(34, 166, 179, 0.16),
+    0 0 28px rgba(34, 166, 179, 0.16),
+    0 24px 64px rgba(0, 0, 0, 0.56);
+}
 .confirm-dialog {
   width: min(92vw, 460px);
   padding: 1.5rem;

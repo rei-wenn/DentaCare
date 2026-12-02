@@ -39,6 +39,31 @@
         </div>
       </section>
 
+      <!-- Page loading skeleton while checking sign-in state -->
+      <div class="page-skeleton page-skeleton--narrow" id="bookingLoading" aria-busy="true" aria-label="Loading appointment booking">
+        <div class="page-skeleton__panel">
+          <div class="page-skeleton__pills">
+            <span class="skeleton skeleton--pill" style="width: 7.5rem; height: 2rem;"></span>
+            <span class="skeleton skeleton--pill" style="width: 6rem; height: 2rem;"></span>
+            <span class="skeleton skeleton--pill" style="width: 5.5rem; height: 2rem;"></span>
+          </div>
+          <span class="skeleton skeleton--title" style="width: 14rem;"></span>
+          <div class="page-skeleton__grid" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+            <span class="skeleton skeleton--row" style="height: 3.25rem;"></span>
+            <span class="skeleton skeleton--row" style="height: 3.25rem;"></span>
+          </div>
+          <span class="skeleton skeleton--text-short" style="width: 8rem;"></span>
+          <div class="page-skeleton__pills">
+            <span class="skeleton skeleton--pill" style="width: 4.5rem;"></span>
+            <span class="skeleton skeleton--pill" style="width: 4.5rem;"></span>
+            <span class="skeleton skeleton--pill" style="width: 4.5rem;"></span>
+            <span class="skeleton skeleton--pill" style="width: 4.5rem;"></span>
+            <span class="skeleton skeleton--pill" style="width: 4.5rem;"></span>
+          </div>
+          <span class="skeleton skeleton--btn" style="width: 100%; height: 3rem;"></span>
+        </div>
+      </div>
+
       <!-- Shown to visitors who are not signed in -->
       <section class="booking-gate" id="gate" aria-labelledby="gateTitle" hidden data-reveal>
         <div class="ap-wrap gate-grid">

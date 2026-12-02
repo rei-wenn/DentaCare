@@ -482,10 +482,18 @@ function walkinWaitLabel(a, todayIso, nowMs) {
 
 function boardAction(a, nowMs) {
   if (a.readOnly) return null;
-  if (a.status === 'pending') return { label: 'Confirm', next: 'confirmed' };
+  const startMs = new Date(a.starts_at).getTime();
+  const durationMs = Number(a.duration || 30) * 60000;
+  if (a.status === 'pending') {
+    if (!Number.isNaN(startMs) && startMs + durationMs <= nowMs) {
+      return { label: 'Cancel', next: 'cancelled', tone: 'warn' };
+    }
+    return { label: 'Confirm', next: 'confirmed', tone: 'primary' };
+  }
   if (a.status === 'confirmed') {
-    const startMs = new Date(a.starts_at).getTime();
-    if (startMs <= nowMs) return { label: 'Complete', next: 'completed' };
+    if (!Number.isNaN(startMs) && startMs <= nowMs) {
+      return { label: 'Complete', next: 'completed', tone: 'primary' };
+    }
   }
   return null;
 }
@@ -563,9 +571,13 @@ function renderOverview() {
 
   // Strictly today's visit counts (single source of truth from todaysBoardRows)
   const activeRows = rows.filter((a) => a.status === 'pending' || a.status === 'confirmed');
+  const pendingToday = rows.filter((a) => a.status === 'pending').length;
+  const confirmedToday = rows.filter((a) => a.status === 'confirmed').length;
   const completedToday = rows.filter((a) => a.status === 'completed').length;
   const cancelledToday = rows.filter((a) => a.status === 'cancelled' || a.status === 'no_show').length;
   const waitingWalkins = activeRows.filter((a) => a.type === 'walk-in');
+  const doneCount = completedToday + cancelledToday;
+  const hasOpenRows = doneCount < rows.length;
 
   // Actionable queues across the clinic
   const pendingCount = adminStore.appts.filter((a) => a.status === 'pending' && (a.starts_at ? manilaDate(a.starts_at) >= todayIso : a.date >= todayIso)).length;
@@ -597,15 +609,16 @@ function renderOverview() {
   flag('needStock', flagged.length > 0);
   renderTodayPulse(rows, s);
 
-  // Today's visits summary pills — strictly today's counts only
+  // Today's visits summary pills — mutually exclusive counts so totals always add up cleanly
   const boardSummary = $('boardSummary');
   if (boardSummary) {
     boardSummary.textContent = '';
-    const chips = [
-      { label: `${activeRows.length} active`, tone: activeRows.length > 0 ? 'active' : 'muted' },
-    ];
-    if (waitingWalkins.length) {
-      chips.push({ label: `${waitingWalkins.length} walk-in${waitingWalkins.length === 1 ? '' : 's'}`, tone: 'due' });
+    const chips = [];
+    if (pendingToday) {
+      chips.push({ label: `${pendingToday} pending`, tone: 'due' });
+    }
+    if (confirmedToday) {
+      chips.push({ label: `${confirmedToday} confirmed`, tone: 'active' });
     }
     if (completedToday) {
       chips.push({ label: `${completedToday} completed`, tone: 'done' });
@@ -613,9 +626,46 @@ function renderOverview() {
     if (cancelledToday) {
       chips.push({ label: `${cancelledToday} cancelled`, tone: 'muted' });
     }
+    if (!chips.length) {
+      chips.push({ label: 'No visits today', tone: 'muted' });
+    }
     chips.forEach((c) => {
       boardSummary.append(el('span', { className: `board-chip board-chip--${c.tone} num`, textContent: c.label }));
     });
+
+    if (doneCount && hasOpenRows) {
+      const chev = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      chev.setAttribute('viewBox', '0 0 24 24');
+      chev.setAttribute('fill', 'none');
+      chev.setAttribute('stroke', 'currentColor');
+      chev.setAttribute('stroke-width', '2');
+      chev.setAttribute('stroke-linecap', 'round');
+      chev.setAttribute('stroke-linejoin', 'round');
+      chev.setAttribute('aria-hidden', 'true');
+      const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      poly.setAttribute('points', '6 9 12 15 18 9');
+      chev.append(poly);
+
+      const toggle = el(
+        'button',
+        {
+          type: 'button',
+          className: 'board-fold-btn',
+          ariaExpanded: String(boardShowDone),
+        },
+        el('span', {
+          textContent: boardShowDone
+            ? `Hide ${doneCount} finished`
+            : `Show ${doneCount} finished`,
+        }),
+        chev
+      );
+      toggle.addEventListener('click', () => {
+        boardShowDone = !boardShowDone;
+        renderOverview();
+      });
+      boardSummary.append(toggle);
+    }
   }
 
   // The board: one list in time order, each visit a row with its single action
@@ -635,23 +685,6 @@ function renderOverview() {
 
     let changedCount = 0;
     let nextUpMarked = false;
-    const doneCount = rows.filter((a) => ['completed', 'cancelled', 'no_show'].includes(a.status)).length;
-    const hasOpenRows = doneCount < rows.length;
-    if (doneCount && hasOpenRows) {
-      const toggle = el('button', {
-        type: 'button',
-        className: 'link-btn',
-        textContent: boardShowDone
-          ? `Hide ${doneCount} finished ${doneCount === 1 ? 'visit' : 'visits'}`
-          : `Show ${doneCount} finished ${doneCount === 1 ? 'visit' : 'visits'}`,
-      });
-      toggle.setAttribute('aria-expanded', String(boardShowDone));
-      toggle.addEventListener('click', () => {
-        boardShowDone = !boardShowDone;
-        renderOverview();
-      });
-      todayBody.append(el('li', { className: 'visit-fold' }, toggle));
-    }
     // The Now line: a live rule between what has started and what is still to come.
     const nowRow = rows.length
       ? el(
@@ -670,6 +703,8 @@ function renderOverview() {
       li.dataset.id = a.id;
       const startMs = new Date(a.starts_at).getTime();
       const duration = Number(a.duration || 30) * 60000;
+      const isPastSlot = !Number.isNaN(startMs) && startMs + duration <= nowMs;
+      const isOverdue = a.status === 'pending' && isPastSlot;
       const inChair = a.status === 'confirmed' && startMs <= nowMs && nowMs < startMs + duration;
       const isNextUp = !nextUpMarked && !inChair && startMs > nowMs && (a.status === 'confirmed' || a.status === 'pending');
       if (isNextUp) nextUpMarked = true;
@@ -677,9 +712,9 @@ function renderOverview() {
       const isWalkinWaiting = a.type === 'walk-in' && (a.status === 'pending' || a.status === 'confirmed');
       const waitText = isWalkinWaiting ? walkinWaitLabel(a, todayIso, nowMs) : '';
       // Amber is reserved for what needs staff soon: waiting walk-ins who have arrived,
-      // visits due to complete, and unconfirmed bookings starting within the next three hours.
+      // overdue pending visits, visits due to complete, and unconfirmed bookings starting within 3 hours.
       const soon = startMs - nowMs <= 3 * 60 * 60000;
-      const needsYou = Boolean(waitText) || (Boolean(action) && (action.next === 'completed' || soon));
+      const needsYou = Boolean(waitText) || isOverdue || (Boolean(action) && (action.next === 'completed' || soon));
       const isDone = ['completed', 'cancelled', 'no_show'].includes(a.status);
       const isHiddenDone = isDone && !boardShowDone && hasOpenRows;
 
@@ -695,7 +730,17 @@ function renderOverview() {
         if (isHiddenDone) li.hidden = true;
       }
 
+      const apptRecord = a.readOnly ? null : adminStore.appts.find((x) => x.id === a.id);
+      if (apptRecord) {
+        li.classList.add('visit--clickable');
+        li.addEventListener('click', (e) => {
+          if (e.target.closest('button')) return;
+          openAppointmentDetailsDrawer(apptRecord);
+        });
+      }
+
       const nameLine = el('p', { className: 'visit-name' }, el('span', { className: 'board-name', textContent: a.name }));
+      if (isOverdue) nameLine.append(el('span', { className: 'overdue-tag', textContent: 'Overdue' }));
       if (inChair) nameLine.append(el('span', { className: 'chair-tag', textContent: 'In the chair' }));
       if (isNextUp) nameLine.append(el('span', { className: 'next-up-badge', textContent: 'Next' }));
       if (a.type === 'walk-in') {
@@ -705,7 +750,8 @@ function renderOverview() {
       if (change) {
         const ack = el('button', { type: 'button', className: 'change-tag', textContent: change });
         ack.setAttribute('aria-label', `${change}: ${a.name}. Mark as seen`);
-        ack.addEventListener('click', () => {
+        ack.addEventListener('click', (e) => {
+          e.stopPropagation();
           const map = readSeen() || {};
           map[a.id] = a.status;
           writeSeen(map);
@@ -723,16 +769,25 @@ function renderOverview() {
 
       const act = el('div', { className: 'visit-act' });
       if (action) {
-        const btn = el('button', { type: 'button', className: 'row-action row-action--primary', textContent: action.label });
+        const toneClass = action.tone === 'warn' ? 'row-action row-action--warn' : 'row-action row-action--primary';
+        const btn = el('button', { type: 'button', className: toneClass, textContent: action.label });
         btn.setAttribute('aria-label', `${action.label} ${a.name}'s ${a.time} visit`);
-        btn.addEventListener('click', () => {
-          const appt = adminStore.appts.find((x) => x.id === a.id);
-          if (!appt) return;
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (!apptRecord) return;
           // Your own change is already seen; record it before the board re-renders.
           const map = readSeen() || {};
           map[a.id] = action.next;
           writeSeen(map);
-          transitionWithUndo(appt, action.next);
+          transitionWithUndo(apptRecord, action.next);
+        });
+        act.append(btn);
+      } else if (apptRecord) {
+        const btn = el('button', { type: 'button', className: 'row-action row-action--subtle', textContent: 'Details' });
+        btn.setAttribute('aria-label', `View details for ${a.name}'s ${a.time} visit`);
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openAppointmentDetailsDrawer(apptRecord);
         });
         act.append(btn);
       }
@@ -1000,12 +1055,19 @@ async function commitAppointmentStatus(id, nextStatus, reason = '', undo = false
     if (directErr) throw directErr;
     return;
   }
+  // Older DB trigger (pre-20261127) only allows no_show from confirmed; step pending -> confirmed -> no_show.
+  if (error && nextStatus === 'no_show' && /pending\s*->\s*no_show/i.test(error.message || '')) {
+    await commitAppointmentStatus(id, 'confirmed', reason, undo);
+    await commitAppointmentStatus(id, 'no_show', reason, undo);
+    return;
+  }
   if (error) throw error;
 }
 
 function transitionWithUndo(appt, nextStatus) {
   const prevStatus = appt.status;
   appt.status = nextStatus;
+  renderOverview();
   renderAppointments();
   updateNavCounts();
 
@@ -1016,6 +1078,7 @@ function transitionWithUndo(appt, nextStatus) {
     actionLabel: 'Undo',
     onUndo: () => {
       appt.status = prevStatus;
+      renderOverview();
       renderAppointments();
       updateNavCounts();
       announce(`Reverted ${appt.name}'s appointment back to ${STATUS_LABEL[prevStatus]}.`);
@@ -1025,10 +1088,14 @@ function transitionWithUndo(appt, nextStatus) {
         await commitAppointmentStatus(appt.id, nextStatus);
         announce(`${appt.name}'s appointment is now ${STATUS_LABEL[nextStatus]}.`);
         await refreshAll();
-      } catch {
+      } catch (err) {
+        console.error('[admin] appointment status update failed:', err);
         appt.status = prevStatus;
+        renderOverview();
         renderAppointments();
-        showToast({ message: `Could not update ${appt.name}'s appointment.`, tone: 'error' });
+        updateNavCounts();
+        const detail = err?.message ? ` (${err.message})` : '';
+        showToast({ message: `Could not update ${appt.name}'s appointment.${detail}`, tone: 'error' });
       }
     },
   });
@@ -1192,7 +1259,7 @@ function openAppointmentDetailsDrawer(a) {
     el('div', { className: wide ? 'is-wide' : '' }, el('dt', { textContent: label }), el('dd', {}, value));
 
   const patientVal = a.patient
-    ? el('a', { className: 'link-btn', href: `./patient.html?id=${encodeURIComponent(a.patient)}`, textContent: `${a.name} →` })
+    ? el('a', { className: 'link-btn', href: `admin/patient.html?id=${encodeURIComponent(a.patient)}`, textContent: `${a.name} →` })
     : el('span', { textContent: a.name });
 
   const dl = el(
@@ -1225,6 +1292,21 @@ function openAppointmentDetailsDrawer(a) {
   ];
 
   if (a.status === 'pending' || a.status === 'confirmed') {
+    const startMs = a.starts_at ? new Date(a.starts_at).getTime() : NaN;
+    const isPastSlot = !Number.isNaN(startMs) && startMs + Number(a.duration || 30) * 60000 <= Date.now();
+    if (isPastSlot) {
+      footer.push(
+        el('button', {
+          type: 'button',
+          className: 'btn btn-ghost',
+          textContent: 'Mark no-show',
+          onclick: () => {
+            apptDetailDrawer.close();
+            transitionWithUndo(a, 'no_show');
+          },
+        })
+      );
+    }
     footer.push(
       el('button', {
         type: 'button',
@@ -1510,7 +1592,7 @@ function renderAppointments() {
     }
 
     const who = a.patient
-      ? el('a', { className: 'cell-main patient-inline-link', href: `./patient.html?id=${encodeURIComponent(a.patient)}`, textContent: a.name })
+      ? el('a', { className: 'cell-main patient-inline-link', href: `admin/patient.html?id=${encodeURIComponent(a.patient)}`, textContent: a.name })
       : el('span', { className: 'cell-main', textContent: a.name });
     const walkinMeta = [a.age != null ? `${a.age} yrs` : '', a.walk_in_contact].filter(Boolean).join(' · ');
     const whoParts = [who];
@@ -2061,33 +2143,21 @@ function exportRevenueCsv() {
 }
 
 // ---------- Today: the Robi card ----------
-// Questions the staff assistant answers from the dashboard's own data.
-const ROBI_SUGGESTIONS = [
-  "Show me today's schedule and who hasn't confirmed yet.",
-  'Which walk-ins are waiting, and for how long?',
-  'What is running low in stock?',
-  'How much have we collected this week?',
-  'Which bills are still unpaid?',
-];
-let robiSuggestion = 0;
-
 /**
  * The Today card is where Robi answers on this view: called by name ("Hi
  * Robi") or with the card's mic, the conversation plays out here, the chat
- * left closed. What was heard, then what Robi says, shows in place of the
- * suggested question, word by word as he speaks.
+ * left closed. What was heard, then what Robi says, shows word by word as he speaks.
  */
 function wireRobiCard() {
-  if (!robiApi || !$('robiCardPrompt')) return;
-  const prompt = $('robiCardPrompt');
+  const orb = $('robiCardOrb');
+  if (!robiApi || !orb) return;
   const state = $('robiCardState');
   const caption = $('robiCardCaption');
   const captionText = $('robiCardCaptionText');
   const voiceBtn = $('robiCardVoice');
   const voiceLabel = $('robiCardVoiceLabel');
-  const next = $('robiCardNext');
-  robiApi.mountOrb($('robiCardOrb'));
-  const card = prompt.closest('.robi-card');
+  robiApi.mountOrb(orb);
+  const card = orb.closest('.robi-card');
   const now = { live: false, voice: '', mood: 'idle', line: null };
 
   const render = () => {
@@ -2108,8 +2178,6 @@ function wireRobiCard() {
           ? 'Voice chat on'
           : 'Ready to help';
     }
-    prompt.hidden = now.live;
-    if (next) next.hidden = now.live;
     if (caption && captionText) {
       caption.hidden = !now.live;
       const line = now.line;
@@ -2140,14 +2208,9 @@ function wireRobiCard() {
     render();
   });
 
-  prompt.addEventListener('click', () => robiApi.ask(prompt.textContent));
   // Mid-conversation the chat opens with the voice still on (the whole reply, and Approve, are there).
   $('robiCardChat')?.addEventListener('click', () => robiApi.openIn(now.live ? 'voice' : 'text'));
   voiceBtn?.addEventListener('click', () => (now.live ? robiApi.endTalk() : robiApi.talk()));
-  next?.addEventListener('click', () => {
-    robiSuggestion = (robiSuggestion + 1) % ROBI_SUGGESTIONS.length;
-    prompt.textContent = ROBI_SUGGESTIONS[robiSuggestion];
-  });
 }
 
 // ---------- Top bar badges & view switching ----------
@@ -2749,6 +2812,7 @@ export const adminReady = (async () => {
     return false;
   }
 
+  if ($('adminLoading')) $('adminLoading').hidden = true;
   if ($('adminGate')) $('adminGate').hidden = true;
   if ($('dashboard')) $('dashboard').hidden = false;
   const fullName = String(me.full_name || '').trim();

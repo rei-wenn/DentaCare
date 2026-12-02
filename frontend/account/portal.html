@@ -29,6 +29,28 @@
     <div id="header-slot"></div>
 
     <main id="main-content">
+      <!-- Page loading skeleton while verifying session -->
+      <div class="page-skeleton page-skeleton--narrow" id="portalLoading" aria-busy="true" aria-label="Loading patient portal">
+        <div class="page-skeleton__head">
+          <div class="page-skeleton__stack" style="flex: 1;">
+            <span class="skeleton skeleton--title"></span>
+            <span class="skeleton skeleton--text-short" style="width: 14rem;"></span>
+          </div>
+          <span class="skeleton skeleton--btn"></span>
+        </div>
+        <div class="page-skeleton__pills">
+          <span class="skeleton skeleton--pill" style="width: 8.5rem; height: 2.35rem;"></span>
+          <span class="skeleton skeleton--pill" style="width: 8.5rem; height: 2.35rem;"></span>
+          <span class="skeleton skeleton--pill" style="width: 7.5rem; height: 2.35rem;"></span>
+          <span class="skeleton skeleton--pill" style="width: 9rem; height: 2.35rem;"></span>
+        </div>
+        <div class="page-skeleton__panel">
+          <span class="skeleton skeleton--text-short" style="width: 11rem;"></span>
+          <span class="skeleton skeleton--card" style="height: 8rem;"></span>
+          <span class="skeleton skeleton--card" style="height: 8rem;"></span>
+        </div>
+      </div>
+
       <!-- Signed out: the portal's front door, in the editorial world (.ap-scope) -->
       <section class="ap-scope portal-gate" id="portalGate" aria-labelledby="portalGateTitle" hidden data-reveal>
         <div class="ap-wrap">
@@ -96,12 +118,17 @@
         <section class="portal-panel" id="panel-appointments" role="tabpanel" aria-labelledby="tab-appointments">
           <div class="portal-section">
             <h2>Upcoming appointments</h2>
-            <div class="portal-cards" id="upcomingList" aria-live="polite"></div>
+            <div class="portal-cards" id="upcomingList" aria-live="polite">
+              <span class="skeleton skeleton--card" style="height: 8.5rem;" aria-hidden="true"></span>
+              <span class="skeleton skeleton--card" style="height: 8.5rem;" aria-hidden="true"></span>
+            </div>
           </div>
 
           <div class="portal-section">
             <h2>Past &amp; cancelled</h2>
-            <div class="portal-cards" id="pastList"></div>
+            <div class="portal-cards" id="pastList">
+              <span class="skeleton skeleton--card" style="height: 6.5rem;" aria-hidden="true"></span>
+            </div>
           </div>
         </section>
 
@@ -109,13 +136,20 @@
         <section class="portal-panel" id="panel-records" role="tabpanel" aria-labelledby="tab-records" hidden>
           <h2>Treatment history</h2>
           <p class="note">Read-only clinical records logged by your dentist after visits.</p>
-          <div class="records-timeline" id="recordsList"></div>
+          <div class="records-timeline" id="recordsList">
+            <span class="skeleton skeleton--card" style="height: 7rem;" aria-hidden="true"></span>
+            <span class="skeleton skeleton--card" style="height: 7rem;" aria-hidden="true"></span>
+          </div>
         </section>
 
         <!-- Tab 3: Bills & Receipts -->
         <section class="portal-panel" id="panel-bills" role="tabpanel" aria-labelledby="tab-bills" hidden>
           <h2>Bills &amp; receipts</h2>
-          <div class="bill-summary-grid" id="billSummary"></div>
+          <div class="bill-summary-grid" id="billSummary">
+            <span class="skeleton skeleton--kpi" aria-hidden="true"></span>
+            <span class="skeleton skeleton--kpi" aria-hidden="true"></span>
+            <span class="skeleton skeleton--kpi" aria-hidden="true"></span>
+          </div>
           <div class="portal-card table-card">
             <div class="table-wrap">
               <table class="portal-table">
@@ -129,7 +163,10 @@
                     <th scope="col">Status</th>
                   </tr>
                 </thead>
-                <tbody id="portalBillsBody"></tbody>
+                <tbody id="portalBillsBody">
+                  <tr><td colspan="6"><span class="skeleton skeleton--row" aria-hidden="true"></span></td></tr>
+                  <tr><td colspan="6"><span class="skeleton skeleton--row" aria-hidden="true"></span></td></tr>
+                </tbody>
               </table>
             </div>
           </div>

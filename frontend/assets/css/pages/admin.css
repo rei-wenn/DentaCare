@@ -3847,11 +3847,11 @@ body.staff-app textarea {
   min-width: 0;
   padding: 1.1rem 1.25rem 1.25rem;
 }
-.board-card { grid-column: span 7; }
-.snap-card { grid-column: span 5; }
-.chairs-card { grid-column: span 5; }
+.board-card { grid-column: span 8; }
+.robi-card { grid-column: span 4; }
+.snap-card { grid-column: span 4; }
+.chairs-card { grid-column: span 4; }
 .stock-card { grid-column: span 4; }
-.robi-card { grid-column: span 3; }
 .desk-card-head {
   display: flex;
   align-items: center;
@@ -4271,12 +4271,23 @@ body.staff-app textarea {
 /* Robi card: a starry night sky, the tooth orb glowing at its heart */
 .robi-card {
   position: relative;
+  isolation: isolate;
   align-items: center;
   justify-content: space-between;
   gap: 1.1rem;
   overflow: hidden;
   border-radius: var(--desk-radius);
   background-color: #04081A;
+  box-shadow: 0 18px 36px -18px rgba(4, 10, 34, 0.85);
+  color: #FFFFFF;
+  text-align: center;
+}
+.robi-card::before {
+  content: "";
+  position: absolute;
+  inset: -10%;
+  z-index: 0;
+  pointer-events: none;
   background-image: url("../../images/photos/robi-night-sky.jpg");
   background-image: image-set(
     url("../../images/photos/robi-night-sky.webp") type("image/webp"),
@@ -4284,9 +4295,27 @@ body.staff-app textarea {
   );
   background-position: center;
   background-size: cover;
-  box-shadow: 0 18px 36px -18px rgba(4, 10, 34, 0.85);
-  color: #FFFFFF;
-  text-align: center;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .robi-card::before {
+    animation: robi-sky-drift 26s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+  }
+}
+@keyframes robi-sky-drift {
+  0% {
+    transform: translate3d(-2%, -1.5%, 0) scale(1.02);
+  }
+  50% {
+    transform: translate3d(1.8%, -0.8%, 0) scale(1.06);
+  }
+  100% {
+    transform: translate3d(-0.6%, 2%, 0) scale(1.03);
+  }
+}
+.robi-card > * {
+  position: relative;
+  z-index: 1;
 }
 .robi-card-head {
   display: flex;
@@ -4309,11 +4338,14 @@ body.staff-app textarea {
 /* Robi's tooth orb (robi-orb.js), glowing on the night sky. Its
    light turns, speeds up and breathes in robi.css. */
 .robi-orb {
-  margin-top: auto;
+  margin-block: auto;
   display: grid;
   place-items: center;
   width: 10rem;
   aspect-ratio: 1;
+}
+.robi-card.is-live .robi-orb {
+  margin-bottom: 0;
 }
 .robi-orb-face {
   display: grid;
@@ -5387,81 +5419,14 @@ body.staff-app {
     0 2px 12px -2px rgba(34, 166, 179, 0.36);
 }
 
-/* ---------- Interactive KPI Summary Cards ----------
-   Today's 4 week-figure cards (Collected, Visits, New patients, Average bill)
-   plus Analytics & Revenue summary KPI cards (#xKpis .stat, #revKpis .stat). */
-.trend-card,
-#xKpis .stat,
-#revKpis .stat {
-  transition:
-    box-shadow var(--glow-dur) var(--glow-ease),
-    transform var(--glow-dur) var(--glow-ease),
-    filter var(--glow-dur) var(--glow-ease);
-}
-
-.trend-card:hover,
-#xKpis .stat:hover,
-#revKpis .stat:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--desk-shadow), var(--glow-kpi-hover);
-}
-
-.trend-card .spark,
-.trend-card .trend-label svg {
-  transition:
-    filter var(--glow-dur) var(--glow-ease),
-    color var(--glow-dur) var(--glow-ease);
-}
-
-.trend-card:hover .spark {
-  filter: var(--glow-spark);
-}
-
-.trend-card:hover .trend-label svg {
-  color: var(--teal);
-  filter: drop-shadow(0 0 4px rgba(14, 124, 130, 0.35));
-}
-
-:root[data-theme="dark"] .trend-card:hover .trend-label svg {
-  color: #6FCDD4;
-  filter: drop-shadow(0 0 6px rgba(111, 205, 212, 0.55));
-}
-
-/* ---------- Chart Container & Visual Glow ----------
-   Covers Analytics/Revenue chart cards (.chart-card), Today's 7-day bar card
-   (.snap-card), Treatments donut card (.mix-card), and Chair time (.chairs-card). */
-.admin-view .chart-card,
-.admin-view .snap-card,
-.admin-view .mix-card,
-.admin-view .chairs-card {
-  transition:
-    box-shadow var(--glow-dur) var(--glow-ease),
-    transform var(--glow-dur) var(--glow-ease),
-    filter var(--glow-dur) var(--glow-ease);
-}
-
-.admin-view .chart-card:hover,
-.admin-view .snap-card:hover,
-.admin-view .mix-card:hover,
-.admin-view .chairs-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--desk-shadow), var(--glow-chart-hover);
-}
-
-.donut-ring svg,
-.ichart-svg,
-.donut-seg,
-.chair-seg {
+/* ---------- Interactive Data-Point Highlights ----------
+   Cards themselves stay grounded (no hover lift or container glow); individual
+   bars and active chart segments still highlight on direct pointer hover. */
+.donut-seg {
   transition:
     filter var(--glow-dur) var(--glow-ease),
     stroke-width var(--glow-dur) var(--glow-ease),
     opacity var(--glow-dur) var(--glow-ease);
-}
-
-.chart-card:hover .donut-ring svg,
-.mix-card:hover .donut-ring svg,
-.chart-card:hover .ichart-svg {
-  filter: var(--glow-chart-svg);
 }
 
 .donut-seg.is-active {
@@ -5480,8 +5445,7 @@ body.staff-app {
     filter var(--glow-dur) var(--glow-ease);
 }
 
-.snap-well:hover .snap-bar,
-.snap-card:hover .snap-bar.is-today {
+.snap-well:hover .snap-bar {
   box-shadow: var(--glow-bar);
   filter: brightness(1.06);
 }
@@ -5489,16 +5453,6 @@ body.staff-app {
 .hours-col:not(.is-empty):hover .hours-bar,
 .hrow:hover .track {
   box-shadow: var(--glow-bar);
-}
-
-.chairs-card:hover .chair-seg--used,
-.chairs-card:hover .chair-seg--ahead {
-  filter: drop-shadow(0 0 6px rgba(14, 124, 130, 0.38));
-}
-
-:root[data-theme="dark"] .chairs-card:hover .chair-seg--used,
-:root[data-theme="dark"] .chairs-card:hover .chair-seg--ahead {
-  filter: drop-shadow(0 0 8px rgba(44, 196, 210, 0.48));
 }
 
 /* ---------- Toggle & Switch Glow (Active / On States) ----------

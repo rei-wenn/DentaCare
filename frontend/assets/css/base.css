@@ -749,6 +749,103 @@ button:focus-visible,
   }
 }
 
+/* Full-page & section loading skeletons (hidden once page auth/data resolves) */
+.page-skeleton[hidden] {
+  display: none;
+}
+.page-skeleton {
+  display: grid;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 1360px;
+  margin-inline: auto;
+  padding: 1.5rem clamp(1rem, 3vw, 2.25rem) 3rem;
+}
+.page-skeleton--narrow {
+  max-width: 56rem;
+}
+.page-skeleton__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.page-skeleton__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.page-skeleton__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.page-skeleton__stack {
+  display: grid;
+  gap: 0.65rem;
+}
+.page-skeleton__kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+.page-skeleton__kpis--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.page-skeleton__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 1rem;
+}
+.page-skeleton__panel {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+}
+.skeleton--title {
+  height: 1.85rem;
+  width: min(16rem, 60%);
+  border-radius: var(--radius-sm);
+}
+.skeleton--btn {
+  height: 2.5rem;
+  width: 9rem;
+  border-radius: 999px;
+}
+.skeleton--chart {
+  height: 10rem;
+  width: 100%;
+  border-radius: var(--radius-md);
+}
+.skeleton--map {
+  width: 100%;
+  height: 100%;
+  min-height: 20rem;
+  border-radius: inherit;
+}
+@media (max-width: 900px) {
+  .page-skeleton__kpis,
+  .page-skeleton__kpis--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .page-skeleton__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  .page-skeleton__kpis,
+  .page-skeleton__kpis--3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ---------- Buttons ---------- */
 .btn {
   display: inline-flex;

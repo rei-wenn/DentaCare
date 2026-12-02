@@ -96,7 +96,8 @@
             <div class="contact-map-frame">
               <!-- Filled by components/clinic-map.js: a Leaflet map, or the Google Maps embed if Leaflet cannot load. -->
               <div class="contact-map-canvas" id="clinicMap" role="region" aria-label="Map of DentaCare Clinic in Alangilan, Batangas">
-                <p class="contact-map-loading">Loading the map…</p>
+                <span class="skeleton skeleton--map" aria-hidden="true"></span>
+                <span class="sr-only">Loading the map…</span>
               </div>
             </div>
             <div class="contact-map-actions">

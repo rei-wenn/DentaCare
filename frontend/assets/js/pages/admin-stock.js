@@ -36,6 +36,7 @@ const ALERT_RANK = {
 
 let itemDrawer = null;
 let adjustDrawer = null;
+let logDrawer = null;
 
 function ensureStockDrawers() {
   if (!itemDrawer) {
@@ -52,6 +53,14 @@ function ensureStockDrawers() {
       title: 'Adjust Stock Quantity',
       subtitle: 'Every adjustment logs a movement reason for audit visibility.',
       width: '30rem',
+    });
+  }
+  if (!logDrawer) {
+    logDrawer = createDrawer({
+      id: 'stockLogDrawer',
+      title: 'Movement History',
+      subtitle: 'Recent stock adjustments and clinic usage.',
+      width: '40rem',
     });
   }
 }
@@ -251,38 +260,136 @@ export function openStockAdjustDrawer({ item, onSaved }) {
   });
 }
 
-async function toggleMovementLogRow(item, anchorRow) {
-  const existing = anchorRow.nextElementSibling;
-  if (existing?.classList.contains('stock-log-row')) {
-    existing.remove();
-    return;
+function svgIcon(paths, size = 14) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const d of paths) {
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', d);
+    svg.append(p);
   }
+  return svg;
+}
 
-  const cell = el('td', { colSpan: 5, textContent: 'Loading stock movement history…' });
-  const logRow = el('tr', { className: 'stock-log-row' }, cell);
-  anchorRow.after(logRow);
+function movementTone(action, delta) {
+  const a = String(action || '').toLowerCase();
+  if (a === 'waste' || a === 'expired') return 'danger';
+  if (a === 'stock_in' || a === 'restock' || delta > 0) return 'in';
+  if (a === 'adjustment') return 'adjust';
+  return 'out';
+}
+
+async function openStockLogModal(item, onRefresh) {
+  ensureStockDrawers();
+
+  const countBadge = el('span', { className: 'stock-log-count num', textContent: 'Loading…' });
+  const head = el(
+    'div',
+    { className: 'stock-log-head' },
+    el(
+      'div',
+      { className: 'stock-log-title' },
+      svgIcon(['M12 8v4l2.5 1.5', 'M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5'], 15),
+      el('span', { textContent: 'Movement history' }),
+      countBadge
+    )
+  );
+
+  const bodyHost = el(
+    'div',
+    { className: 'stock-log-body' },
+    el(
+      'div',
+      { className: 'stock-log-skeleton' },
+      el('span', { className: 'skeleton skeleton--row' }),
+      el('span', { className: 'skeleton skeleton--row' }),
+      el('span', { className: 'skeleton skeleton--row' })
+    )
+  );
+
+  const panel = el('div', { className: 'stock-log-panel' }, head, bodyHost);
+
+  const subtitleParts = [`${item.qty} ${item.unit} in stock`, `min ${item.min}`];
+  if (item.category) subtitleParts.push(item.category);
+  if (item.supplier) subtitleParts.push(item.supplier);
+
+  const closeBtn = el('button', {
+    type: 'button',
+    className: 'btn btn-ghost',
+    textContent: 'Close',
+    onclick: () => logDrawer.close(),
+  });
+  const adjustBtn = el('button', {
+    type: 'button',
+    className: 'btn btn-solid',
+    textContent: 'Adjust stock',
+    onclick: () => {
+      logDrawer.close();
+      openStockAdjustDrawer({ item, onSaved: onRefresh });
+    },
+  });
+
+  logDrawer.open({
+    title: item.name,
+    subtitle: subtitleParts.join(' · '),
+    content: panel,
+    footer: [closeBtn, adjustBtn],
+  });
 
   const { data, error } = await supabase
     .from('inventory_logs')
     .select('created_at, action, change_amount, old_quantity, new_quantity, notes')
     .eq('item_id', item.id)
     .order('created_at', { ascending: false })
-    .limit(10);
+    .limit(20);
 
-  cell.textContent = '';
+  bodyHost.textContent = '';
   if (error) {
     console.error('[admin] stock movement log query failed:', error);
-    cell.textContent = movementLogError(error);
+    countBadge.textContent = 'Unavailable';
+    bodyHost.append(el('p', { className: 'stock-log-state stock-log-state--error', textContent: movementLogError(error) }));
     return;
   }
   if (!data?.length) {
-    cell.textContent = 'No stock movements logged yet.';
+    countBadge.textContent = '0 entries';
+    bodyHost.append(el('p', { className: 'stock-log-state', textContent: 'No stock movements logged yet.' }));
     return;
   }
 
+  countBadge.textContent = data.length === 1 ? '1 entry' : `${data.length} recent`;
   const ul = el('ul', { className: 'movement-log-list' });
-  data.forEach((entry) => ul.append(el('li', { textContent: movementLine(entry, fmtDate(entry.created_at, 'short')) })));
-  cell.append(ul);
+  data.forEach((entry) => {
+    const delta = Number(entry.change_amount ?? 0);
+    const tone = movementTone(entry.action, delta);
+    const signed = delta > 0 ? `+${delta}` : String(delta);
+    const hasQtySpan = entry.old_quantity != null && entry.new_quantity != null;
+
+    const li = el(
+      'li',
+      { className: 'movement-log-item' },
+      el('span', { className: 'mlog-date num', textContent: fmtDate(entry.created_at, 'short') }),
+      el('span', { className: `mlog-badge mlog-badge--${tone}`, textContent: movementLabel(entry.action) }),
+      el(
+        'span',
+        { className: 'mlog-qty num' },
+        el('strong', { className: `mlog-delta mlog-delta--${tone}`, textContent: signed }),
+        hasQtySpan
+          ? el('span', { className: 'mlog-range', textContent: `${entry.old_quantity} → ${entry.new_quantity}` })
+          : ''
+      ),
+      el('span', { className: 'mlog-note', textContent: entry.notes || '—', title: entry.notes || '' })
+    );
+    ul.append(li);
+  });
+  bodyHost.append(ul);
 }
 
 export function renderStockView({
@@ -359,18 +466,6 @@ export function renderStockView({
       })
     );
   }
-
-  const countMap = {
-    stockCountAll: all.length,
-    stockCountLow: lowCount,
-    stockCountOut: outCount,
-    stockCountExpiring: expiringCount,
-    stockCountOk: okCount,
-  };
-  Object.entries(countMap).forEach(([id, val]) => {
-    const node = document.getElementById(id);
-    if (node) node.textContent = String(val);
-  });
 
   document.querySelectorAll('#stockStatusPills .appt-status-pill').forEach((btn) => {
     btn.setAttribute('aria-pressed', String((btn.dataset.filter ?? '') === statusFilter));
@@ -479,7 +574,7 @@ export function renderStockView({
         type: 'button',
         className: 'row-action row-action--muted',
         textContent: 'Log',
-        onclick: () => toggleMovementLogRow(item, tr),
+        onclick: () => openStockLogModal(item, onRefresh),
       }),
       el('button', {
         type: 'button',

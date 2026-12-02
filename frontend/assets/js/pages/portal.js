@@ -62,6 +62,7 @@ try {
   profile = null;
 }
 
+if ($('portalLoading')) $('portalLoading').hidden = true;
 if (!session || !profile) {
   $('portalGate').hidden = false;
 } else if (!profile.username) {

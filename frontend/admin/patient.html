@@ -74,7 +74,28 @@
           </nav>
           <section class="record" id="xProfile" aria-busy="true">
             <h1 class="sr-only">Patient profile</h1>
-            <span class="skeleton skeleton--card"></span>
+            <div class="page-skeleton" style="padding: 0;">
+              <div class="page-skeleton__panel">
+                <div class="page-skeleton__head">
+                  <div class="page-skeleton__stack" style="flex: 1;">
+                    <span class="skeleton skeleton--title"></span>
+                    <span class="skeleton skeleton--text-short" style="width: 14rem;"></span>
+                  </div>
+                  <span class="skeleton skeleton--btn"></span>
+                </div>
+              </div>
+              <div class="page-skeleton__kpis page-skeleton__kpis--3">
+                <span class="skeleton skeleton--kpi" style="height: 5.5rem;"></span>
+                <span class="skeleton skeleton--kpi" style="height: 5.5rem;"></span>
+                <span class="skeleton skeleton--kpi" style="height: 5.5rem;"></span>
+              </div>
+              <div class="page-skeleton__panel">
+                <span class="skeleton skeleton--text-short" style="width: 10rem;"></span>
+                <span class="skeleton skeleton--row"></span>
+                <span class="skeleton skeleton--row"></span>
+                <span class="skeleton skeleton--row"></span>
+              </div>
+            </div>
           </section>
         </div>
       </div>

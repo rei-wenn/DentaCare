@@ -24,7 +24,6 @@
     border-color var(--dur-hover) var(--ease-base);
 }
 .portal-card:hover {
-  transform: translateY(-2px);
   box-shadow: var(--shadow-md);
   border-color: var(--border-strong);
 }
@@ -113,7 +112,6 @@
 }
 
 .record-card:hover {
-  transform: translateY(-2px);
   box-shadow: var(--shadow-md);
   border-color: var(--border-strong);
 }
@@ -125,11 +123,6 @@
   .portal-table tbody tr,
   .visit-tracker li::before {
     transition: none;
-  }
-  .portal-card:hover,
-  .record-card:hover,
-  .bill-kpi:hover {
-    transform: none;
   }
 }
 .record-date {
@@ -162,12 +155,10 @@
   background: var(--bg-card);
   box-shadow: var(--shadow-sm);
   transition:
-    transform var(--dur-slow) var(--ease-base),
     box-shadow var(--dur-hover) var(--ease-base),
     border-color var(--dur-hover) var(--ease-base);
 }
 .bill-kpi:hover {
-  transform: translateY(-2px);
   box-shadow: var(--shadow-md);
   border-color: var(--border-strong);
 }

@@ -85,10 +85,12 @@ async function initBooking() {
   try {
     profile = await getProfile();
   } catch (error) {
+    if ($('bookingLoading')) $('bookingLoading').hidden = true;
     $('gate').hidden = false;
     $('gateMsg').textContent = friendlyError(error);
     return;
   }
+  if ($('bookingLoading')) $('bookingLoading').hidden = true;
   if (!profile) {
     $('gate').hidden = false;
     return;
