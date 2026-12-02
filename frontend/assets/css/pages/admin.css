@@ -2579,20 +2579,180 @@ button.email-status--failed:hover {
   background: var(--bg-card);
   font-size: 0.85rem;
 }
+tr.is-log-open td {
+  background: var(--desk-pale) !important;
+  border-bottom-color: transparent !important;
+}
 .stock-log-row td {
-  background: var(--bg-canvas) !important;
-  padding: 0.85rem 1rem !important;
+  background: var(--bg-card) !important;
+  padding: 0 0.85rem 0.9rem !important;
 }
 /* The log row's one cell is also its "last" cell, which .table-end pins and right-aligns. */
 .table-end .stock-log-row td:last-child {
   position: static;
   text-align: left;
 }
+.stock-log-panel {
+  border: 1px solid var(--desk-line);
+  border-radius: 12px;
+  background: var(--desk-pale);
+  overflow: hidden;
+}
+.stock-log-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid var(--desk-line);
+  background: var(--bg-canvas);
+}
+.stock-log-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.stock-log-title svg {
+  color: var(--color-accent-deep, #095D62);
+  flex: none;
+}
+.stock-log-count {
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  background: var(--desk-pale);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.stock-log-close {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--desk-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--dur-hover) var(--ease-base), color var(--dur-hover) var(--ease-base), border-color var(--dur-hover) var(--ease-base);
+}
+.stock-log-close:hover {
+  background: var(--desk-pale);
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+.stock-log-body {
+  padding: 0.25rem 0;
+}
+.stock-log-skeleton {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem 0.9rem;
+}
+.stock-log-state {
+  margin: 0;
+  padding: 0.85rem 0.9rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.stock-log-state--error {
+  color: var(--danger);
+}
 .movement-log-list {
   margin: 0;
-  padding-left: 1.2rem;
-  font-size: 0.82rem;
+  padding: 0;
+  list-style: none;
+}
+.movement-log-item {
+  display: grid;
+  grid-template-columns: 6.75rem 7.25rem 8.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0.9rem;
+  font-size: 0.8125rem;
+  border-bottom: 1px solid var(--desk-line);
+}
+.movement-log-item:last-child {
+  border-bottom: 0;
+}
+.mlog-date {
   color: var(--muted);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+.mlog-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.mlog-badge--in {
+  background: var(--status-completed-bg, #EAF4EE);
+  color: var(--status-completed-fg, #1B6338);
+}
+.mlog-badge--out {
+  background: rgba(14, 124, 130, 0.1);
+  color: var(--color-accent-deep, #095D62);
+}
+.mlog-badge--adjust {
+  background: var(--needs-bg, #FFF4E2);
+  color: var(--needs-ink, #7A4A06);
+}
+.mlog-badge--danger {
+  background: rgba(198, 69, 69, 0.12);
+  color: #9A2828;
+}
+.mlog-qty {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+.mlog-delta {
+  min-width: 2.25rem;
+  font-weight: 700;
+}
+.mlog-delta--in {
+  color: var(--status-completed-fg, #1B6338);
+}
+.mlog-delta--out {
+  color: var(--ink);
+}
+.mlog-delta--adjust {
+  color: var(--needs-ink, #7A4A06);
+}
+.mlog-delta--danger {
+  color: #9A2828;
+}
+.mlog-range {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.mlog-note {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .movement-log-item {
+    grid-template-columns: auto auto 1fr;
+    gap: 0.35rem 0.6rem;
+  }
+  .mlog-note {
+    grid-column: 1 / -1;
+    white-space: normal;
+  }
 }
 /* A pale well inside the record card, not a card of its own */
 .record-add-form {
@@ -3482,6 +3642,35 @@ body.staff-app textarea {
   background: var(--status-completed-bg, #EAF4EE);
   color: var(--status-completed-fg, #1B6338);
 }
+.board-fold-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-left: auto;
+  padding: 0.22rem 0.65rem;
+  border: 1px solid var(--desk-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--dur-hover) var(--ease-base), color var(--dur-hover) var(--ease-base), border-color var(--dur-hover) var(--ease-base);
+}
+.board-fold-btn:hover {
+  background: var(--desk-pale);
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+.board-fold-btn svg {
+  width: 0.8rem;
+  height: 0.8rem;
+  transition: transform var(--dur-hover) var(--ease-base);
+}
+.board-fold-btn[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
 .glance {
   display: flex;
   flex-wrap: wrap;
@@ -3908,12 +4097,15 @@ body.staff-app textarea {
 }
 .visit {
   display: grid;
-  grid-template-columns: 2.25rem minmax(0, 1fr) auto 5.5rem;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto minmax(5.75rem, auto);
   align-items: center;
   gap: 0.75rem;
-  padding: 0.5rem;
+  padding: 0.55rem 0.65rem;
   border-radius: 12px;
   transition: background-color var(--dur-fast) var(--ease-base);
+}
+.visit--clickable {
+  cursor: pointer;
 }
 .visit:hover {
   background: var(--desk-pale);
@@ -3955,16 +4147,42 @@ body.staff-app textarea {
   color: var(--ink);
   font-weight: 700;
 }
+.visit-status {
+  display: flex;
+  justify-content: flex-end;
+}
 .visit-act {
   display: flex;
   justify-content: flex-end;
 }
 .visit-act .row-action {
-  min-height: 2.25rem;
+  min-height: 2.125rem;
+  min-width: 5.5rem;
+  padding: 0 0.85rem;
   border-radius: 999px;
 }
+.visit-act .row-action--warn {
+  border: 1px solid rgba(199, 122, 10, 0.42);
+  background: rgba(240, 162, 59, 0.14);
+  color: var(--needs-ink, #7A4A06);
+}
+.visit-act .row-action--warn:hover {
+  background: rgba(240, 162, 59, 0.24);
+  border-color: rgba(199, 122, 10, 0.65);
+}
+.visit-act .row-action--subtle {
+  border: 1px solid var(--desk-line);
+  background: transparent;
+  color: var(--muted);
+}
+.visit-act .row-action--subtle:hover {
+  background: var(--desk-card);
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
 .next-up-badge,
-.chair-tag {
+.chair-tag,
+.overdue-tag {
   display: inline-flex;
   align-items: center;
   min-height: 1.25rem;
@@ -3972,6 +4190,10 @@ body.staff-app textarea {
   border-radius: 999px;
   font-size: 0.75rem;
   font-weight: 700;
+}
+.overdue-tag {
+  background: rgba(198, 69, 69, 0.14);
+  color: #9A2828;
 }
 .next-up-badge {
   background: var(--desk-pale-2);
@@ -4395,6 +4617,7 @@ body.staff-app textarea {
   height: 100%;
   border-radius: inherit;
 }
+.stock-gauge--completed i { background: #2EA05E; }
 .stock-gauge--pending i { background: var(--needs); }
 .stock-gauge--cancelled i { background: #DC2626; }
 .alert-list > .empty-line {
@@ -4633,6 +4856,50 @@ body.app-page {
 :root[data-theme="dark"] .board-chip--done {
   background: rgba(46, 160, 94, 0.18);
   color: #7ADFA5;
+}
+:root[data-theme="dark"] .overdue-tag {
+  background: rgba(224, 96, 96, 0.2);
+  color: #FCA5A5;
+}
+:root[data-theme="dark"] .visit-act .row-action--warn {
+  border-color: rgba(240, 162, 59, 0.45);
+  background: rgba(240, 162, 59, 0.16);
+  color: #F3C274;
+}
+:root[data-theme="dark"] .visit-act .row-action--warn:hover {
+  background: rgba(240, 162, 59, 0.26);
+  border-color: rgba(240, 162, 59, 0.72);
+}
+:root[data-theme="dark"] .stock-log-title svg {
+  color: #7AD6DE;
+}
+:root[data-theme="dark"] .mlog-badge--in {
+  background: rgba(46, 160, 94, 0.18);
+  color: #7ADFA5;
+}
+:root[data-theme="dark"] .mlog-badge--out {
+  background: rgba(34, 166, 179, 0.16);
+  color: #7AD6DE;
+}
+:root[data-theme="dark"] .mlog-badge--adjust {
+  background: rgba(240, 162, 59, 0.2);
+  color: #F3C274;
+}
+:root[data-theme="dark"] .mlog-badge--danger {
+  background: rgba(224, 96, 96, 0.2);
+  color: #FCA5A5;
+}
+:root[data-theme="dark"] .mlog-delta--in {
+  color: #7ADFA5;
+}
+:root[data-theme="dark"] .stock-gauge--completed i {
+  background: #4CC38A;
+}
+:root[data-theme="dark"] .mlog-delta--adjust {
+  color: #F3C274;
+}
+:root[data-theme="dark"] .mlog-delta--danger {
+  color: #FCA5A5;
 }
 :root[data-theme="dark"] .record-tab-count {
   background: rgba(255, 255, 255, 0.08);
@@ -4988,7 +5255,11 @@ body:has(.receipt-dialog[open]) {
 
 :root[data-theme="dark"] .receipt-dialog {
   background: #102427;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(122, 214, 222, 0.28);
+  box-shadow:
+    0 0 0 1px rgba(34, 166, 179, 0.16),
+    0 0 28px rgba(34, 166, 179, 0.16),
+    0 24px 64px rgba(0, 0, 0, 0.56);
 }
 :root[data-theme="dark"] .receipt-dialog__actions {
   background: #142B2F;
@@ -5042,11 +5313,390 @@ body:has(.receipt-dialog[open]) {
     display: none;
   }
 }
+/* =====================================================================
+   Interactive Glow Upgrades: KPI cards, charts, and active toggles/switches.
+   Uses brand teal (#0E7C82), chair cyan (#22A6B3), and spruce navy (#0F2629)
+   with dark-theme luminous equivalents and smooth 300ms transitions.
+   ===================================================================== */
+body.staff-app {
+  --glow-dur: var(--dur-hover, 300ms);
+  --glow-ease: var(--ease-base, cubic-bezier(0.22, 1, 0.36, 1));
+  --glow-kpi-hover:
+    0 0 0 1px rgba(14, 124, 130, 0.24),
+    0 12px 28px -8px rgba(14, 124, 130, 0.28),
+    0 0 22px -4px rgba(15, 38, 41, 0.14);
+  --glow-chart-hover:
+    0 0 0 1px rgba(14, 124, 130, 0.22),
+    0 14px 32px -8px rgba(14, 124, 130, 0.26),
+    0 0 24px -6px rgba(15, 38, 41, 0.16);
+  --glow-chart-svg:
+    drop-shadow(0 0 10px rgba(14, 124, 130, 0.26))
+    drop-shadow(0 2px 6px rgba(15, 38, 41, 0.14));
+  --glow-spark: drop-shadow(0 0 5px rgba(34, 166, 179, 0.55));
+  --glow-bar: 0 0 14px -1px rgba(14, 124, 130, 0.42);
+  --glow-switch-on:
+    0 0 0 1px rgba(34, 166, 179, 0.42),
+    0 4px 16px -2px rgba(14, 124, 130, 0.5),
+    0 0 14px rgba(34, 166, 179, 0.28);
+  --glow-pill-inner:
+    0 0 10px -1px rgba(14, 124, 130, 0.58),
+    0 0 0 1px rgba(34, 166, 179, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  --glow-toggle-hover:
+    0 0 0 1px rgba(14, 124, 130, 0.3),
+    0 0 16px -2px rgba(34, 166, 179, 0.38);
+  --glow-toggle-active:
+    0 0 0 1px rgba(34, 166, 179, 0.48),
+    0 0 18px -1px rgba(34, 166, 179, 0.44);
+  --glow-series-on:
+    0 0 0 1px rgba(14, 124, 130, 0.18),
+    0 2px 10px -3px rgba(14, 124, 130, 0.28);
+}
+
+:root[data-theme="dark"] body.staff-app {
+  --glow-kpi-hover:
+    0 0 0 1px rgba(44, 196, 210, 0.36),
+    0 12px 30px -6px rgba(34, 166, 179, 0.36),
+    0 0 24px -4px rgba(14, 124, 130, 0.28);
+  --glow-chart-hover:
+    0 0 0 1px rgba(44, 196, 210, 0.34),
+    0 14px 36px -8px rgba(34, 166, 179, 0.36),
+    0 0 28px -4px rgba(14, 124, 130, 0.3);
+  --glow-chart-svg:
+    drop-shadow(0 0 12px rgba(44, 196, 210, 0.38))
+    drop-shadow(0 2px 8px rgba(14, 124, 130, 0.26));
+  --glow-spark: drop-shadow(0 0 6px rgba(44, 196, 210, 0.72));
+  --glow-bar: 0 0 16px -1px rgba(44, 196, 210, 0.52);
+  --glow-switch-on:
+    0 0 0 1px rgba(111, 205, 212, 0.48),
+    0 4px 18px -2px rgba(34, 166, 179, 0.56),
+    0 0 16px rgba(44, 196, 210, 0.36);
+  --glow-pill-inner:
+    0 0 11px -1px rgba(44, 196, 210, 0.65),
+    0 0 0 1px rgba(111, 205, 212, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --glow-toggle-hover:
+    0 0 0 1px rgba(44, 196, 210, 0.44),
+    0 0 18px -2px rgba(34, 166, 179, 0.48);
+  --glow-toggle-active:
+    0 0 0 1px rgba(111, 205, 212, 0.56),
+    0 0 20px rgba(44, 196, 210, 0.48),
+    inset 0 0 8px rgba(44, 196, 210, 0.14);
+  --glow-series-on:
+    0 0 0 1px rgba(44, 196, 210, 0.32),
+    0 2px 12px -2px rgba(34, 166, 179, 0.36);
+}
+
+/* ---------- Interactive KPI Summary Cards ----------
+   Today's 4 week-figure cards (Collected, Visits, New patients, Average bill)
+   plus Analytics & Revenue summary KPI cards (#xKpis .stat, #revKpis .stat). */
+.trend-card,
+#xKpis .stat,
+#revKpis .stat {
+  transition:
+    box-shadow var(--glow-dur) var(--glow-ease),
+    transform var(--glow-dur) var(--glow-ease),
+    filter var(--glow-dur) var(--glow-ease);
+}
+
+.trend-card:hover,
+#xKpis .stat:hover,
+#revKpis .stat:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--desk-shadow), var(--glow-kpi-hover);
+}
+
+.trend-card .spark,
+.trend-card .trend-label svg {
+  transition:
+    filter var(--glow-dur) var(--glow-ease),
+    color var(--glow-dur) var(--glow-ease);
+}
+
+.trend-card:hover .spark {
+  filter: var(--glow-spark);
+}
+
+.trend-card:hover .trend-label svg {
+  color: var(--teal);
+  filter: drop-shadow(0 0 4px rgba(14, 124, 130, 0.35));
+}
+
+:root[data-theme="dark"] .trend-card:hover .trend-label svg {
+  color: #6FCDD4;
+  filter: drop-shadow(0 0 6px rgba(111, 205, 212, 0.55));
+}
+
+/* ---------- Chart Container & Visual Glow ----------
+   Covers Analytics/Revenue chart cards (.chart-card), Today's 7-day bar card
+   (.snap-card), Treatments donut card (.mix-card), and Chair time (.chairs-card). */
+.admin-view .chart-card,
+.admin-view .snap-card,
+.admin-view .mix-card,
+.admin-view .chairs-card {
+  transition:
+    box-shadow var(--glow-dur) var(--glow-ease),
+    transform var(--glow-dur) var(--glow-ease),
+    filter var(--glow-dur) var(--glow-ease);
+}
+
+.admin-view .chart-card:hover,
+.admin-view .snap-card:hover,
+.admin-view .mix-card:hover,
+.admin-view .chairs-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--desk-shadow), var(--glow-chart-hover);
+}
+
+.donut-ring svg,
+.ichart-svg,
+.donut-seg,
+.chair-seg {
+  transition:
+    filter var(--glow-dur) var(--glow-ease),
+    stroke-width var(--glow-dur) var(--glow-ease),
+    opacity var(--glow-dur) var(--glow-ease);
+}
+
+.chart-card:hover .donut-ring svg,
+.mix-card:hover .donut-ring svg,
+.chart-card:hover .ichart-svg {
+  filter: var(--glow-chart-svg);
+}
+
+.donut-seg.is-active {
+  filter: drop-shadow(0 0 6px rgba(14, 124, 130, 0.45));
+}
+
+:root[data-theme="dark"] .donut-seg.is-active {
+  filter: drop-shadow(0 0 8px rgba(44, 196, 210, 0.6));
+}
+
+.snap-bar,
+.hours-bar,
+.hrow .track {
+  transition:
+    box-shadow var(--glow-dur) var(--glow-ease),
+    filter var(--glow-dur) var(--glow-ease);
+}
+
+.snap-well:hover .snap-bar,
+.snap-card:hover .snap-bar.is-today {
+  box-shadow: var(--glow-bar);
+  filter: brightness(1.06);
+}
+
+.hours-col:not(.is-empty):hover .hours-bar,
+.hrow:hover .track {
+  box-shadow: var(--glow-bar);
+}
+
+.chairs-card:hover .chair-seg--used,
+.chairs-card:hover .chair-seg--ahead {
+  filter: drop-shadow(0 0 6px rgba(14, 124, 130, 0.38));
+}
+
+:root[data-theme="dark"] .chairs-card:hover .chair-seg--used,
+:root[data-theme="dark"] .chairs-card:hover .chair-seg--ahead {
+  filter: drop-shadow(0 0 8px rgba(44, 196, 210, 0.48));
+}
+
+/* ---------- Toggle & Switch Glow (Active / On States) ----------
+   Dark/light theme toggle, segmented period/mode toggles, status pill switches,
+   chart series toggles, active nav pills, and native switches/checkboxes. */
+.desk-icon,
+.desk-avatar {
+  transition:
+    background-color var(--dur-fast) var(--ease-base),
+    transform var(--dur-fast) var(--ease-base),
+    box-shadow var(--glow-dur) var(--glow-ease),
+    color var(--glow-dur) var(--glow-ease),
+    filter var(--glow-dur) var(--glow-ease);
+}
+
+.desk-icon.theme-toggle .theme-icon {
+  transition:
+    opacity var(--dur-med) var(--ease-base),
+    transform var(--dur-slow) var(--ease-base),
+    filter var(--glow-dur) var(--glow-ease);
+}
+
+.desk-icon.theme-toggle:hover {
+  box-shadow: var(--desk-shadow), var(--glow-toggle-hover);
+}
+
+.desk-icon.theme-toggle:hover .theme-icon {
+  filter: drop-shadow(0 0 5px rgba(14, 124, 130, 0.45));
+}
+
+/* Dark theme active ("on") state glow */
+:root[data-theme="dark"] .desk-icon.theme-toggle {
+  color: #7AD6DE;
+  box-shadow: var(--desk-shadow), var(--glow-toggle-active);
+}
+
+:root[data-theme="dark"] .desk-icon.theme-toggle .theme-icon--sun {
+  filter: drop-shadow(0 0 6px rgba(111, 205, 212, 0.75));
+}
+
+:root[data-theme="dark"] .desk-icon.theme-toggle:hover {
+  box-shadow:
+    var(--desk-shadow),
+    0 0 0 1px rgba(111, 205, 212, 0.72),
+    0 0 24px rgba(44, 196, 210, 0.6),
+    inset 0 0 10px rgba(44, 196, 210, 0.2);
+}
+
+:root[data-theme="dark"] .desk-icon.theme-toggle:hover .theme-icon--sun {
+  filter: drop-shadow(0 0 9px rgba(111, 205, 212, 0.92));
+}
+
+/* Open account menu toggle */
+.desk-profile[open] > .desk-avatar {
+  box-shadow:
+    0 0 0 2px var(--desk-card),
+    0 0 0 4px var(--teal),
+    0 0 16px rgba(34, 166, 179, 0.45);
+}
+
+/* Segmented switches (Period, Show as) and status/tab pill switches */
+.gooey-pill {
+  transition:
+    box-shadow var(--glow-dur) var(--glow-ease),
+    filter var(--glow-dur) var(--glow-ease);
+}
+
+.range-tabs button {
+  transition:
+    background-color var(--dur-hover) var(--ease-base),
+    color var(--dur-hover) var(--ease-base),
+    border-color var(--dur-hover) var(--ease-base),
+    box-shadow var(--glow-dur) var(--glow-ease);
+}
+
+.appt-status-pill {
+  transition:
+    background-color var(--dur-fast) var(--ease-base),
+    color var(--dur-fast) var(--ease-base),
+    box-shadow var(--glow-dur) var(--glow-ease);
+}
+
+.desk-link {
+  transition:
+    background-color var(--dur-fast) var(--ease-base),
+    color var(--dur-fast) var(--ease-base),
+    box-shadow var(--glow-dur) var(--glow-ease);
+}
+
+.record-tab {
+  transition:
+    color var(--dur-fast) var(--ease-base),
+    background-color var(--dur-fast) var(--ease-base),
+    box-shadow var(--glow-dur) var(--glow-ease);
+}
+
+.range-tabs > .gooey-pill,
+.range-tabs:not(.has-gooey-pill) button[aria-pressed="true"] {
+  box-shadow: var(--glow-switch-on);
+}
+
+/* Inner-padded glow inside overflow-x: auto strips so shadow never clips vertically */
+.appt-status-strip > .gooey-pill,
+.appt-status-strip:not(.has-gooey-pill) .appt-status-pill[aria-pressed="true"],
+.desk-nav > .gooey-pill,
+.desk-nav:not(.has-gooey-pill) .desk-link[aria-current="page"],
+.desk-nav:not(.has-gooey-pill) .desk-link[aria-current="true"],
+.record-tabs > .gooey-pill,
+.record-tabs:not(.has-gooey-pill) .record-tab[aria-selected="true"] {
+  box-shadow: var(--glow-pill-inner);
+}
+
+.range-tabs.has-gooey-pill,
+.appt-status-strip,
+.desk-nav {
+  transition: box-shadow var(--glow-dur) var(--glow-ease);
+}
+
+.range-tabs.has-gooey-pill:hover,
+.appt-status-strip:hover,
+.desk-nav:hover {
+  box-shadow: var(--desk-shadow), 0 0 18px -6px rgba(14, 124, 130, 0.26);
+}
+
+:root[data-theme="dark"] .range-tabs.has-gooey-pill:hover,
+:root[data-theme="dark"] .appt-status-strip:hover,
+:root[data-theme="dark"] .desk-nav:hover {
+  box-shadow: var(--desk-shadow), 0 0 20px -4px rgba(44, 196, 210, 0.3);
+}
+
+/* Interactive chart series legend switches (on vs off) */
+.ichart-series-btn {
+  transition:
+    background-color var(--dur-hover) var(--ease-base),
+    border-color var(--dur-hover) var(--ease-base),
+    opacity var(--dur-hover) var(--ease-base),
+    box-shadow var(--glow-dur) var(--glow-ease),
+    filter var(--glow-dur) var(--glow-ease);
+}
+
+.ichart-series-btn:not(.is-off) {
+  border-color: rgba(14, 124, 130, 0.28);
+  box-shadow: var(--glow-series-on);
+}
+
+:root[data-theme="dark"] .ichart-series-btn:not(.is-off) {
+  border-color: rgba(44, 196, 210, 0.34);
+}
+
+.ichart-series-btn:not(.is-off):hover {
+  box-shadow: var(--glow-toggle-hover);
+}
+
+.ichart-series-btn.is-off {
+  box-shadow: none;
+}
+
+/* Native checkbox & role="switch" controls in active/on state */
+.admin-shell input[type="checkbox"],
+.admin-shell [role="switch"] {
+  transition:
+    box-shadow var(--glow-dur) var(--glow-ease),
+    filter var(--glow-dur) var(--glow-ease);
+}
+
+.admin-shell input[type="checkbox"]:checked,
+.admin-shell [role="switch"][aria-checked="true"] {
+  box-shadow: var(--glow-toggle-active);
+}
 
 @media (prefers-reduced-motion: reduce) {
   .desk-link,
   .desk-icon,
+  .desk-icon.theme-toggle .theme-icon,
   .desk-avatar,
+  .desk-nav,
+  .appt-status-strip,
+  .appt-status-pill,
+  .range-tabs.has-gooey-pill,
+  .range-tabs button,
+  .gooey-pill,
+  .trend-card,
+  .trend-card .spark,
+  .trend-card .trend-label svg,
+  #xKpis .stat,
+  #revKpis .stat,
+  .admin-view .chart-card,
+  .admin-view .snap-card,
+  .admin-view .mix-card,
+  .admin-view .chairs-card,
+  .donut-ring svg,
+  .donut-seg,
+  .ichart-svg,
+  .ichart-series-btn,
+  .chair-seg,
+  .snap-bar,
+  .hours-bar,
+  .hrow .track,
   .visit,
   .robi-card-btn,
   .record-tab,
@@ -5055,6 +5705,19 @@ body:has(.receipt-dialog[open]) {
   .inq-copy-btn,
   .receipt-dialog__close {
     transition: none;
+  }
+  .admin-shell input[type="checkbox"],
+  .admin-shell [role="switch"] {
+    transition: none;
+  }
+  .trend-card:hover,
+  #xKpis .stat:hover,
+  #revKpis .stat:hover,
+  .admin-view .chart-card:hover,
+  .admin-view .snap-card:hover,
+  .admin-view .mix-card:hover,
+  .admin-view .chairs-card:hover {
+    transform: none;
   }
   .receipt-dialog[open],
   .admin-view.is-entering .snap-bar,
