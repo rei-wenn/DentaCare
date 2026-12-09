@@ -1,17 +1,77 @@
+# ---------------------------------------------------------------
 # Dependencies
+# ---------------------------------------------------------------
 node_modules/
 
-# Secrets (copy .env.example to .env)
+# ---------------------------------------------------------------
+# Secrets and environment files
+#   Only the template is committed. Never commit real values.
+# ---------------------------------------------------------------
 .env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
 
-# Supabase CLI cache (project link, versions)
+# Keys, certificates and credential bundles
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.jks
+*service-account*.json
+*credential*.json
+secrets/
+
+# Local database exports and backups
+*.dump
+*.sql.gz
+*.bak
+*.backup
+*.sqlite
+*.sqlite3
+*.db
+
+# ---------------------------------------------------------------
+# Supabase CLI cache and local state
+# ---------------------------------------------------------------
 .temp/
 .branches/
+supabase/.temp/
+supabase/.branches/
+.supabase/
 
-# Editor / OS files
+# ---------------------------------------------------------------
+# Local tooling and agent scaffolding (not part of the product)
+# ---------------------------------------------------------------
+.impeccable/
+.agents/skills/
+.claude/
+.codex/
+.cursor/
+
+# ---------------------------------------------------------------
+# Build output, coverage and logs
+# ---------------------------------------------------------------
+dist/
+build/
+coverage/
+.next/
+.nuxt/
+out/
+*.log
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ---------------------------------------------------------------
+# Editor and OS files
+# ---------------------------------------------------------------
 .vscode/
+.idea/
+*.swp
 .DS_Store
 Thumbs.db
-
-# Local tool state (impeccable design hook)
-.impeccable/
+Desktop.ini
